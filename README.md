@@ -8,6 +8,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/speicher`: Spielstände in IndexedDB (gzip, Prüfsumme, drei Fassungen je Platz)
 - `src/sitzung.ts`, `src/arbeiter.ts`: Verbindung im Hintergrund-Thread
 - `src/ui`: Oberfläche in React
+- `src/ui/bilder`: selbst gezeichnete Bilder, erzeugt mit `werkzeug/bilder.mjs`. Keine echten Wappen, Pokale oder fremden Fotos
 - `test`: Tests. Mit `lokal/startdaten.json` wird zusätzlich gegen echte Bundesligawerte geprüft.
 
 Echte Kader gehören nicht in dieses Repository. Die Kaderdatei wird in der App als Datei geladen.

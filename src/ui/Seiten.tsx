@@ -4,26 +4,28 @@ import type { Ereignis } from '../kern/typen.ts';
 import { kern } from './kern.ts';
 import { Kenntnis, Losschicken } from './Scouting.tsx';
 import { Verhandlung } from './Transfers.tsx';
+import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 import { Fit, Form, geld, Karte, LigaWahl, Spielzeile, Staerke, staerkeKlasse, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag } from './teile.tsx';
 
 export function Zentrale() {
   const d = useAnsicht('zentrale'), k = useAnsicht('kopf'), { gehe } = useApp(); if (!d || !k) return null;
   const n = d.naechstes, tage = n ? tageZwischen(k.datum, n.datum) : 0;
-  return <div className="raster">
+  return <><Held gruss="Willkommen zurück," name={k.nutzer} /><div className="raster">
+    <Vereinskarte name={k.verein.name} v={k.verein} l={d.lage} unter={k.ligaName} onClick={() => gehe({ art: 'kader' })} />
     {n && <section className="naechstes" style={{ '--h': n.h.farbe, '--a': n.a.farbe } as React.CSSProperties}>
       <p>{tage === 0 ? 'Heute' : tage === 1 ? 'Morgen' : `In ${tage} Tagen`}, {zeigeMitTag(n.datum)}, {n.pokal && `${n.pokal}, `}{n.runde}</p>
-      <div className="duell"><button onClick={() => gehe({ art: 'verein', id: n.h.id })}><b>{n.h.name}</b>{d.gestartet && n.platzH && <small>Platz {n.platzH}</small>}<Form f={n.formH} /></button><span>gegen</span><button onClick={() => gehe({ art: 'verein', id: n.a.id })}><b>{n.a.name}</b>{d.gestartet && n.platzA && <small>Platz {n.platzA}</small>}<Form f={n.formA} /></button></div>
+      <div className="duell"><button onClick={() => gehe({ art: 'verein', id: n.h.id })}><Wappen v={n.h} gross /><b>{n.h.name}</b>{d.gestartet && n.platzH && <small>Platz {n.platzH}</small>}<Form f={n.formH} /></button><span>gegen</span><button onClick={() => gehe({ art: 'verein', id: n.a.id })}><Wappen v={n.a} gross /><b>{n.a.name}</b>{d.gestartet && n.platzA && <small>Platz {n.platzA}</small>}<Form f={n.formA} /></button></div>
       <p>{n.stadion}</p>
       {k.modus === 'trainer' && d.maengel.length > 0 && <div className="warnung">{d.maengel.join(' ')} <button className="link" onClick={() => gehe({ art: 'taktik' })}>Aufstellung ändern</button></div>}
     </section>}
     {k.freigaben > 0 && <button className="hinweisband" onClick={() => gehe({ art: 'personal' })}>{k.freigaben === 1 ? 'Ein Transfer wartet' : `${k.freigaben} Transfers warten`} auf deine Freigabe</button>}
     {d.angebote > 0 && k.modus === 'sportdirektor' && <button className="hinweisband" onClick={() => gehe({ art: 'transfers' })}>{d.angebote === 1 ? 'Ein Angebot für einen deiner Spieler' : `${d.angebote} Angebote für deine Spieler`} ansehen</button>}
+    <Uebersicht l={d.lage} spiel={false} alle={() => gehe({ art: 'liga' })} /><TopNews l={d.lage} alle={() => gehe({ art: 'medien' })} />
     <Karte titel="Nachrichten" rechts={<button className="link" onClick={() => gehe({ art: 'post' })}>Alle</button>}><ul className="post">{d.post.map(p => <li key={p.id} className={p.gelesen ? '' : 'neu'}><span className="von">{p.von}</span><small>{zeige(p.datum)}</small><b>{p.titel}</b><p>{p.text}</p>{p.offen && <button className="link antwort" onClick={() => gehe({ art: 'post' })}>Antworten</button>}</li>)}</ul></Karte>
-    {d.medien.length > 0 && <Karte titel="Medien" rechts={<button className="link" onClick={() => gehe({ art: 'medien' })}>Alle</button>}><ul className="post">{d.medien.map(b => <li key={b.id}><span className="von">{b.name}</span><small>{zeige(b.datum)}</small><p>{b.text}</p></li>)}</ul></Karte>}
     <Karte titel={k.ligaName} rechts={<button className="link" onClick={() => gehe({ art: 'liga' })}>Tabelle</button>} eng><table className="tab"><tbody>{d.tabelle.map(z => <tr key={z.verein} className={z.verein === k.verein.id ? 'ich' : ''}><td>{z.platz}</td><td className="name"><Wappen v={z.v} />{z.v.name}</td><td>{z.sp}</td><td>{z.tore - z.gegen > 0 ? '+' : ''}{z.tore - z.gegen}</td><td><b>{z.punkte}</b></td></tr>)}</tbody></table></Karte>
     <Karte titel="Letzte Spiele" rechts={<button className="link" onClick={() => gehe({ art: 'spielplan' })}>Spielplan</button>} eng>{d.letzte.length ? d.letzte.map(s => <Spielzeile key={s.id} s={s} />) : <p className="leer">In dieser Saison wurde noch nicht gespielt.</p>}</Karte>
     <Karte titel="Kaderlage" eng>{[...d.ausfaelle, ...d.muede].length ? <ul className="liste">{d.ausfaelle.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small className="rot">{s.status}{s.bis ? ` bis ${zeige(s.bis)}` : ''}</small></button></li>)}{d.muede.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small>Fitness {s.fit} %</small></button></li>)}</ul> : <p className="leer">Alle {d.kaderGroesse} Spieler sind einsatzbereit. Altersschnitt {d.schnittAlter.toFixed(1).replace('.', ',')} Jahre.</p>}</Karte>
-  </div>;
+  </div></>;
 }
 
 export function Kader({ id }: { id?: string }) {

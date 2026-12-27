@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { kern } from './kern.ts';
-import { Fenster, LigaWahl, useApp, zeige } from './teile.tsx';
+import direktor from './bilder/direktor.webp';
+import tafel from './bilder/trainer.webp';
+import { Logo, Winkel, Zeichen } from './Symbole.tsx';
+import { Fenster, LigaWahl, useApp, zeige, type Seite } from './teile.tsx';
+import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 
+type Modus = 'trainer' | 'sportdirektor';
 type Lage = Awaited<ReturnType<Sitzung['start']>>;
-const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzelanweisungen vor und greifst im Spiel ein.'], sportdirektor: ['Sportdirektor', 'Du führst den Verein, der Trainer stellt auf. Spiele siehst du live an.'] } as const;
+const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzelanweisungen vor und greifst im Spiel ein.', 'Taktik bestimmen & Team coachen'], sportdirektor: ['Sportdirektor', 'Du führst den Verein, der Trainer stellt auf. Spiele siehst du live an.', 'Verein führen & Transfers gestalten'] } as const;
 
 export async function gibDatei(name: string, inhalt: Uint8Array) {
   const datei = new File([inhalt as BlobPart], name, { type: 'application/octet-stream' });
@@ -13,8 +18,8 @@ export async function gibDatei(name: string, inhalt: Uint8Array) {
 }
 export const DateiKnopf = ({ text, onDatei, haupt }: { text: string; onDatei: (f: File) => void; haupt?: boolean }) => <label className={haupt ? 'knopf haupt' : 'knopf'}>{text}<input type="file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onDatei(f); }} /></label>;
 
-export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null) => void }) {
-  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false);
+export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, ziel?: Seite) => void }) {
+  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, setEinst] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false);
   const hole = useCallback(async () => {
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
@@ -27,18 +32,24 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null) =
   if (!l && kaputt) return <p className="leer">Auf diesem Gerät lässt sich nichts speichern. Öffne die App in einem normalen, nicht privaten Browserfenster.</p>;
   if (!l) return <p className="leer">Lädt …</p>;
   const frisch = () => setAnsicht(n => n + 1);
-  const lade = async (p: string) => { const r = await tu(kern.lade(p)); if (r) auf(r.live, r.hinweis); };
+  const lade = async (p: string, ziel?: Seite) => { const r = await tu(kern.lade(p)); if (r) auf(r.live, r.hinweis, ziel); };
   const daten = async (f: File) => { await tu(f.text().then(t => kern.ladeDaten(t)).then(() => melde('Kaderdatei geladen.'))); frisch(); };
+  const z = l.plaetze.find(p => p.platz === l.zuletzt)?.stand, lage = z?.lage ?? null;
   return <div className="start">
-    <h1>Karrieremodus<br />Fußball</h1>
-    {!l.daten ? <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section> : null}
-    <div className="modi">{(['trainer', 'sportdirektor'] as const).map(m => <section key={m}>
-      <h2>{MODI[m][0]}</h2><p>{MODI[m][1]}</p>
-      {l.plaetze.filter(p => p.modus === m).map(p => p.stand
-        ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[m][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => setWeg(p.platz)}>Verwalten</button></div>
-        : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => setNeu(p.platz)}><b>Neue Karriere</b><span>Platz {p.nr} ist frei</span></button></div>)}
-    </section>)}</div>
-    {l.daten && <footer><p>Kader: {l.daten.spieler} Spieler, Stand {zeige(l.daten.stand)}, {l.daten.status}</p><DateiKnopf text="Neue Kaderdatei laden" onDatei={daten} /></footer>}
+    <Held gruss={z ? 'Willkommen zurück,' : 'Willkommen im'} name={z ? z.name : 'Karrieremodus'}><div className="kopfzeile"><Logo /><span>Karriere<br />Modus</span><button aria-label="Einstellungen" onClick={() => setEinst(true)}><Zeichen n="zahnrad" /></button></div></Held>
+    <div className="inhalt">
+      {!l.daten && <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section>}
+      {z && <Vereinskarte name={z.vereinName} v={{ kurz: lage?.kurz ?? '–', farbe: z.farbe }} l={lage} unter={zeige(z.datum)} onClick={() => lade(z.platz)} />}
+      <div className="modi">{(['sportdirektor', 'trainer'] as const).map(m => { const n = l.plaetze.filter(p => p.modus === m && p.stand).length; return <button key={m} className="modus" style={{ backgroundImage: `linear-gradient(90deg, #111215 15%, #111215b8 60%, #11121566), url("${m === 'trainer' ? tafel : direktor}")` }} onClick={() => setModus(m)}>
+        <Zeichen n={m === 'trainer' ? 'trainer' : 'direktor'} /><b>{MODI[m][0]}</b><span>{MODI[m][2]}</span><small>{n ? `${n} von 3 Karrieren` : 'Neue Karriere'}</small><i><Winkel /></i></button>; })}</div>
+      {z && lage && <><Uebersicht l={lage} spiel alle={() => lade(z.platz, { art: 'liga' })} /><TopNews l={lage} alle={() => lade(z.platz, { art: 'medien' })} /></>}
+    </div>
+    {modus && <Fenster titel={MODI[modus][0]} zu={() => setModus(null)}><p className="unter">{MODI[modus][1]}</p>
+      {l.plaetze.filter(p => p.modus === modus).map(p => p.stand
+        ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[modus][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => { setModus(null); setWeg(p.platz); }}>Verwalten</button></div>
+        : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
+    {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
+      <h3>Karrieren sichern</h3><p className="unter">Öffne Sportdirektor oder Cheftrainer und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p></Fenster>}
     {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}
     {weg && <Verwalten platz={weg} name={l.plaetze.find(p => p.platz === weg)!.stand!.vereinName} zu={() => { setWeg(null); frisch(); }} />}
   </div>;

@@ -1,5 +1,5 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, spielbild, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, kurzlage, spielbild, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -34,13 +34,16 @@ export class Sitzung {
   constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0) { this.ablage = ablage; this.saat = saat; }
   private get welt() { if (!this.w) throw new Error('Kein Spielstand geladen.'); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
-  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison }; }
+  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
   private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), JSON.stringify({ welt: this.welt, partie: this.p } satisfies Inhalt)); }
   private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
 
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
-    return { plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
+    // Der Startbildschirm zeigt die zuletzt gespielte Karriere. Ältere Stände haben noch keine Kurzfassung, dann wird sie einmal berechnet.
+    const zuletzt = [...m.values()].sort((a, b) => b.gespeichert.localeCompare(a.gespeichert))[0] as Meta | undefined;
+    if (zuletzt && zuletzt.lage === undefined) try { zuletzt.lage = kurzlage(this.lies((await this.ablage.lade(zuletzt.platz)).text).welt); } catch { /* Beim Öffnen erscheint die Fehlermeldung. */ }
+    return { zuletzt: zuletzt?.platz ?? null, plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
       daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
   }
   async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }

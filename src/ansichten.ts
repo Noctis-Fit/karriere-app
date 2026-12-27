@@ -1,16 +1,17 @@
 /** Lesende Sichten auf die Spielwelt für die Oberfläche. Hier wird nichts verändert. */
 import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/tag.ts';
 import { einsatzbereit, kader } from './kern/aufstellung.ts';
-import { alter } from './kern/datum.ts';
+import { alter, tageZwischen } from './kern/datum.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aufstiegsplaetze, aufstiegsregel, hauptrunde, mitOberem, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie } from './kern/spiel.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilVon } from './kern/stile.ts';
 import { ligatabelle } from './kern/tabelle.ts';
-import { AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Pos, type Rolle, type Spiel, type Spieler, type Welt } from './kern/typen.ts';
+import { AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Pokal, type Pos, type Rolle, type Spiel, type Spieler, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
+import { siegerVon } from './kern/relegation.ts';
 import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, niveau, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
 
 import { ANLAGEN, ARTEN, bauhindernis, jahresgehalt, jeBesucher, kosten, kreditrahmen, MAX_STUFE, plaetze, unterhalt, type Plan } from './kern/finanzen.ts';
@@ -47,6 +48,30 @@ const sortiert = (l: Spieler[]) => l.sort((a, b) => POS_REIHE.indexOf(a.pos) - P
 /** Zeilen fremder Spieler, sortiert nach der geschätzten Stärke */
 const zeilen = (w: Welt, l: Spieler[]) => l.map(s => zeile(w, s)).sort((a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos) || b.staerke - a.staerke);
 
+/** Wie weit der eigene Verein in einem Pokal ist */
+function pokalstand(w: Welt, p: Pokal): { stand: string; aus: boolean } {
+  const alle = w.spiele.filter(s => s.liga === pokalLiga(p.id)), meine = alle.filter(s => s.h === w.verein || s.a === w.verein), offen = meine.find(s => !s.erg), letztes = meine.at(-1), da = (stand: string) => ({ stand, aus: false });
+  if (p.sieger === w.verein) return da('Sieger'); if (offen) return da(offen.runde!.split(',')[0]); if (p.frei?.includes(w.verein)) return da('Freilos');
+  if (letztes && !letztes.paar) { if (p.runde === 0) return da('Ligaphase'); if (p.runde === 1 && ligaphase(w, p).findIndex(z => z.verein === w.verein) < 8) return da('Achtelfinale'); }
+  if (letztes?.paar) { const l = alle.filter(s => s.paar === letztes.paar); if (siegerVon(l, l.length) === w.verein) return da('Weiter'); }
+  return { stand: 'Ausgeschieden', aus: true };
+}
+/** Die Schlagzeile: der neueste Pressetext über den eigenen Verein, sonst die neueste Nachricht im Postfach */
+function schlagzeile(w: Welt) {
+  const b = w.medien?.beitraege.filter(x => x.verein === w.verein && x.art !== 'ich'), m = b?.find(x => x.art === 'presse' && tageZwischen(x.datum, w.datum) <= 14) ?? b?.find(x => x.art === 'verein' && tageZwischen(x.datum, w.datum) <= 21) ?? b?.[0], p = w.post[0];
+  if (!m) return p ? { titel: p.titel, text: p.text, von: p.von ?? 'Geschäftsstelle', datum: p.datum, bild: 'presse' as const } : null;
+  // Der erste Satz wird zur Überschrift. Ein Punkt nach einer Zahl beendet keinen Satz.
+  const t = m.text.match(/^(.{14,}?[^\d][.!?])\s+(.+)$/s), titel = (t?.[1] ?? m.text).replace(/([^.])\.$/, '$1');
+  return { titel, text: t?.[2] ?? '', von: m.name, datum: m.datum, bild: /Pokal|League|Titel|Meister|Trophäe/.test(m.text) ? 'pokal' as const : /\d+:\d+/.test(m.text) ? m.id % 2 ? 'stadion' as const : 'ball' as const : m.id % 3 ? 'presse' as const : 'stadion' as const };
+}
+/** Kurzfassung der Karriere für Startbildschirm und Home. Ohne Verein gibt es keine. */
+export function kurzlage(w: Welt) {
+  if (!w.verein) return null; const l = meineLiga(w), t = ligaTabelle(w, l.id), i = t.findIndex(z => z.verein === w.verein), n = naechstesSpiel(w), gespielt = t[i].sp > 0;
+  return { datum: w.datum, kurz: w.vereine[w.verein].kurz, land: l.land, liga: l.name, platz: gespielt ? i + 1 : null, punkte: t[i].punkte, naechstes: n ? { datum: n.datum, heim: n.h === w.verein, gegner: w.vereine[n.h === w.verein ? n.a : n.h].name } : null, news: schlagzeile(w),
+    pokale: (w.pokale ?? []).filter(p => p.teilnehmer.includes(w.verein)).map(p => ({ name: p.name, europa: p.art === 'europa', ...pokalstand(w, p) })).sort((a, b) => +a.aus - +b.aus || +b.europa - +a.europa) };
+}
+export type Kurzlage = NonNullable<ReturnType<typeof kurzlage>>;
+
 export const ansichten = {
   kopf(w: Welt) {
     const heute = eigenesSpielHeute(w), l = meineLiga(w);
@@ -57,11 +82,11 @@ export const ansichten = {
     const n = naechstesSpiel(w), t = ligaTabelle(w, meineLiga(w).id), platz = (v: string) => w.vereine[v].liga === GAST ? null : (w.vereine[v].liga === meineLiga(w).id ? t : ligaTabelle(w, w.vereine[v].liga)).findIndex(z => z.verein === v) + 1, ich = platz(w.verein)! - 1, von = Math.max(0, Math.min(t.length - 5, ich - 2));
     const k = kader(w, w.verein);
     return {
-      naechstes: n && { ...spielZeile(w, n), platzH: platz(n.h), platzA: platz(n.a), formH: form(w, n.h), formA: form(w, n.a), stadion: w.vereine[n.h].stadion, trainerH: w.vereine[n.h].trainer, trainerA: w.vereine[n.a].trainer },
+      lage: kurzlage(w)!, naechstes: n && { ...spielZeile(w, n), platzH: platz(n.h), platzA: platz(n.a), formH: form(w, n.h), formA: form(w, n.a), stadion: w.vereine[n.h].stadion, trainerH: w.vereine[n.h].trainer, trainerA: w.vereine[n.a].trainer },
       gestartet: t[ich].sp > 0, tabelle: t.slice(von, von + 5).map((z, i) => ({ ...z, platz: von + i + 1, v: vk(w, z.verein) })),
       letzte: w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein)).slice(-4).reverse().map(s => spielZeile(w, s)),
       ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), angebote: w.angebote.length, muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
-      post: w.post.slice(0, 5).map(p => ({ id: p.id, von: p.von, titel: p.titel, text: p.text, datum: p.datum, gelesen: p.gelesen, offen: !!p.antworten && p.beantwortet === undefined })), medien: w.medien!.beitraege.filter(b => b.verein === w.verein).slice(0, 2).map(b => ({ id: b.id, name: b.name, text: b.text, datum: b.datum })), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
+      post: w.post.slice(0, 5).map(p => ({ id: p.id, von: p.von, titel: p.titel, text: p.text, datum: p.datum, gelesen: p.gelesen, offen: !!p.antworten && p.beantwortet === undefined })), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
     };
   },
   kader(w: Welt, id: string = w.verein) {

@@ -16,17 +16,21 @@ export function useAnsicht<K extends keyof Ansichten>(name: K, ...a: any[]): Ret
   useEffect(() => { let da = true; hole().then(x => da && x !== undefined && setW(x)); return () => { da = false; }; }, [hole, stand]);
   return w;
 }
-export const Wappen = ({ v, gross }: { v: { kurz: string; farbe: string }; gross?: boolean }) => <span className={gross ? 'wappen gross' : 'wappen'} style={{ background: v.farbe, color: hell(v.farbe) ? '#111' : '#fff' }}>{v.kurz}</span>;
+export const Wappen = ({ v, gross }: { v: { kurz: string; farbe: string }; gross?: boolean }) => <span className={gross ? 'wappen gross' : 'wappen'} style={{ '--w': v.farbe, color: hell(v.farbe) ? '#111' : '#fff' } as React.CSSProperties}>{v.kurz}</span>;
 export const hell = (f: string) => { const n = parseInt(f.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 150; };
 export const Form = ({ f }: { f: string[] }) => <span className="form" aria-label={`Letzte Spiele: ${f.join(' ') || 'keine'}`}>{f.map((x, i) => <i key={i} className={x}>{x}</i>)}</span>;
 export function Karte({ titel, rechts, children, eng }: { titel?: string; rechts?: ReactNode; children: ReactNode; eng?: boolean }) {
   return <section className={eng ? 'karte eng' : 'karte'}>{titel && <header><h2>{titel}</h2>{rechts}</header>}{children}</section>;
 }
+export const FLAGGE: Record<string, string> = { GER: '🇩🇪', ENG: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', ESP: '🇪🇸', ITA: '🇮🇹', FRA: '🇫🇷', NED: '🇳🇱', POR: '🇵🇹', BEL: '🇧🇪', AUT: '🇦🇹', SUI: '🇨🇭', GRE: '🇬🇷', KSA: '🇸🇦' };
 export const LAND: Record<string, string> = { GER: 'Deutschland', ENG: 'England', ESP: 'Spanien', ITA: 'Italien', FRA: 'Frankreich', NED: 'Niederlande', POR: 'Portugal', BEL: 'Belgien', AUT: 'Österreich', SUI: 'Schweiz', GRE: 'Griechenland', KSA: 'Saudi-Arabien' };
-/** Auswahl einer Liga, nach Ländern gruppiert. Bei nur einer Liga erscheint nichts. */
+/** Auswahl einer Liga: erst das Land, dann die Liga. So bleibt sie auch mit sehr vielen Ländern übersichtlich. Bei nur einer Liga erscheint nichts. */
 export function LigaWahl({ ligen, wert, onWahl }: { ligen: { id: string; name: string; land: string }[]; wert: string; onWahl: (id: string) => void }) {
-  if (ligen.length < 2) return null; const laender = [...new Set(ligen.map(l => l.land))];
-  return <select className="ligawahl" aria-label="Liga" value={wert} onChange={e => onWahl(e.target.value)}>{laender.map(x => <optgroup key={x} label={LAND[x] ?? x}>{ligen.filter(l => l.land === x).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>)}</select>;
+  if (ligen.length < 2) return null; const land = ligen.find(l => l.id === wert)?.land ?? ligen[0].land, hier = ligen.filter(l => l.land === land), name = (x: string) => LAND[x] ?? x;
+  // Pokale stehen als eigene Gruppen vorn, danach folgen die Länder nach dem Alphabet.
+  const alle = [...new Set(ligen.map(l => l.land))], gruppen = alle.filter(x => x.endsWith('okale')), laender = alle.filter(x => !gruppen.includes(x)).sort((a, b) => name(a).localeCompare(name(b), 'de'));
+  return <div className="ligawahl">{alle.length > 1 && <select aria-label="Land" value={land} onChange={e => onWahl(ligen.find(l => l.land === e.target.value)!.id)}>{[...gruppen, ...laender].map(x => <option key={x} value={x}>{FLAGGE[x] ? `${FLAGGE[x]} ` : ''}{name(x)}</option>)}</select>}
+    {(hier.length > 1 || alle.length === 1) && <select aria-label="Liga" value={wert} onChange={e => onWahl(e.target.value)}>{hier.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}</div>;
 }
 export function Wahl<T extends string | number>({ name, wert, optionen, onWahl, aus }: { name: string; wert: T; optionen: [T, string][]; onWahl: (x: T) => void; aus?: boolean }) {
   return <div className="wahl" role="group" aria-label={name}>{optionen.map(([w, t]) => <button key={w} disabled={aus} aria-pressed={w === wert} onClick={() => w !== wert && onWahl(w)}>{t}</button>)}</div>;

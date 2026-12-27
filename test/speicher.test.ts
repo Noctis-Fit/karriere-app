@@ -56,3 +56,12 @@ test('falsche Kaderdateien werden abgelehnt', async () => {
   const { s } = await neu(); await expect(s.ladeDaten('x')).rejects.toThrow('lesen'); await expect(s.ladeDaten('{}')).rejects.toThrow('gültige');
   const d = testdaten(); d.spieler[0].verein = 'weg'; await expect(s.ladeDaten(JSON.stringify(d))).rejects.toThrow('unbekannten Verein');
 });
+test('der Startbildschirm kennt die Lage der zuletzt gespielten Karriere, auch bei alten Ständen', async () => {
+  const { a, s } = await neu(); expect((await s.start()).zuletzt).toBeNull();
+  await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); await new Promise(r => setTimeout(r, 5)); await s.neu({ platz: 'sportdirektor-2', verein: 'v2', nutzer: 'Ich' }); await s.weiter('spiel');
+  let x = await s.start(); expect(x.zuletzt).toBe('sportdirektor-2'); let l = x.plaetze.find(p => p.platz === x.zuletzt)!.stand!.lage!; expect(l).toMatchObject({ liga: 'Testliga', land: 'GER', platz: null, punkte: 0 }); expect(l.naechstes).not.toBeNull(); expect(l.news!.titel).toBeTruthy();
+  await s.sofort(); x = await s.start(); l = x.plaetze.find(p => p.platz === x.zuletzt)!.stand!.lage!; const t = (await s.zeige('liga')).tabelle.find(z => z.ich)!; expect([l.platz, l.punkte]).toEqual([t.platz, t.punkte]);
+  // Stand aus einer älteren Fassung der App: ohne Kurzfassung
+  const o = ((a as any).db as IDBDatabase).transaction('meta', 'readwrite').objectStore('meta'), m = await new Promise<any>(r => { const q = o.get('sportdirektor-2'); q.onsuccess = () => r(q.result); }); delete m.lage; o.put(m, 'sportdirektor-2'); await new Promise(r => { o.transaction.oncomplete = r; });
+  expect((await s.start()).plaetze.find(p => p.platz === 'sportdirektor-2')!.stand!.lage).toEqual(l);
+});
