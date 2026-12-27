@@ -65,3 +65,12 @@ test('der Startbildschirm kennt die Lage der zuletzt gespielten Karriere, auch b
   const o = ((a as any).db as IDBDatabase).transaction('meta', 'readwrite').objectStore('meta'), m = await new Promise<any>(r => { const q = o.get('sportdirektor-2'); q.onsuccess = () => r(q.result); }); delete m.lage; o.put(m, 'sportdirektor-2'); await new Promise(r => { o.transaction.oncomplete = r; });
   expect((await s.start()).plaetze.find(p => p.platz === 'sportdirektor-2')!.stand!.lage).toEqual(l);
 });
+test('Schnelle Stufen: Szenen kommen lückenlos im Ticker an und enden an Pausen', async () => {
+  for (const ab of [0, 2, 4]) {
+    const { s } = await neu(); await s.neu({ platz: 'trainer-1', verein: 'v0', nutzer: 'Ich' }); while ((await s.weiter('spiel')) !== 'spiel');
+    let b = await s.liveStart(), n = b.anzahl, bilder = 0, gezeigt = 0; const texte = b.ereignisse.map(e => e.min + e.text);
+    while (!b.fertig) { const l = await s.liveSzene(ab, n); for (const x of l) { texte.push(...x.ereignisse.map(e => e.min + e.text)); n = x.anzahl; bilder++; if (!x.raffer) gezeigt++; expect(x.schritt).toBeGreaterThan(b.schritt); b = x; } }
+    expect(texte.length).toBe(b.anzahl); const id = await s.liveAbschluss(), bericht = await s.zeige('bericht', id); expect(bericht.ereignisse.map(e => e.min + e.text)).toEqual(texte);
+    if (ab === 0) expect(gezeigt).toBe(bilder); else expect(gezeigt).toBeLessThan(ab === 4 ? 40 : 110);
+  }
+});

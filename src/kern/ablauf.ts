@@ -6,7 +6,9 @@ export interface Ablauf {
   verlaengerung: boolean; elfmeter: boolean; var: boolean;
 }
 /** Unterste Liga eines Landes mit Video-Assistent, Saison 2026/27. Länder ohne Eintrag spielen ohne VAR. */
-const VAR_LIGA: Record<string, number> = { GER: 2, ENG: 1, ESP: 2, ITA: 2, FRA: 1, NED: 1, POR: 1, BEL: 1, AUT: 1, SUI: 1, GRE: 1, KSA: 1 };
+const VAR_LIGA: Record<string, number> = { GER: 2, ENG: 1, ESP: 2, ITA: 2, FRA: 1, NED: 1, POR: 1, BEL: 1, AUT: 1, SUI: 1, GRE: 1, KSA: 1,
+  // Nach allgemeinem Kenntnisstand, nicht einzeln für 2026/27 belegt. Schweden und Irland spielen ohne VAR.
+  TUR: 1, POL: 1, CZE: 1, CRO: 1, SRB: 1, ROU: 1, RUS: 1, UKR: 1, DEN: 1, NOR: 1, ISR: 1, CYP: 1, HUN: 1, BUL: 1, SVK: 1, SVN: 1, SCO: 1 };
 /**
  * Ab so vielen verbliebenen Vereinen gibt es im Landespokal den VAR. Belegt für 2026/27 oder die Vorsaison: Deutschland (2. Runde),
  * England (5. Runde), Spanien, Niederlande, Belgien und Portugal (Achtelfinale), Italien (von Beginn an), Frankreich (Viertelfinale).
