@@ -64,6 +64,8 @@ export interface Verein {
   niveau: number;
   /** Verfügbares Geld für Transfers, jährliche Einnahmen und höchste Gehaltssumme in Euro */
   konto: number; einnahmen: number; lohnrahmen: number;
+  /** Lage des Heimatorts (Breite, Länge), für die Einteilung in regionale Staffeln */
+  ort?: [number, number];
   finanzen?: Finanzen;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
@@ -82,7 +84,7 @@ export interface Finanzen {
   /** Interessenten je Ligaspiel und erwartete Zuschauer zu Beginn */ nachfrage: number; basis: number;
   stufen: Record<Anlage, number>; start: Record<Anlage, number>; plaetze: number; bau: Projekt[]; buch: Buch; vorjahr: Buch | null;
 }
-export interface Liga { id: string; name: string; land: string; stufe: number; vereine: string[] }
+export interface Liga { id: string; name: string; land: string; stufe: number; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik';
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
@@ -145,10 +147,10 @@ export interface Welt {
 /** Format der importierten Startdaten (erzeugt vom Import-Werkzeug im Daten-Repository). */
 export interface Startdaten {
   format: 1; stand: string; status: string;
-  wettbewerbe: { id: string; name: string; land: string; stufe: number; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
+  wettbewerbe: { id: string; name: string; land: string; stufe: number; ueber?: string[]; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
   /** Echte Ansetzungen: erste Runde des DFB-Pokals und Ligaphasen der Europapokale */
   pokale?: { id: string; spiele: { tag: number; datum: string; h: string; a: string }[] }[];
-  vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; quelle: Verein['quelle'] }[];
+  vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];
   spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
     stil?: string; profil?: Record<string, number> }[];
