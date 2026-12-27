@@ -4,7 +4,7 @@
  */
 import { kader } from './aufstellung.ts';
 import { plusTage, zeige } from './datum.ts';
-import { alleSpieltage, teilung } from './regeln.ts';
+import { durchgaenge, teilung } from './regeln.ts';
 import { sponsorfaktor } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import { staerke } from './staerke.ts';
@@ -31,7 +31,7 @@ const staerkeVon = (w: Welt, id: string) => { const l = kader(w, id).map(staerke
 const anhang = (n: number) => 9_000 * Math.exp((n - 64) * 0.095);
 
 /** Wie voll die Stadien in einem Land üblicherweise sind (grobe Schätzung) */
-const ANDRANG: Record<string, number> = { GER: 1.25, ENG: 1.2, NED: 1.1, ITA: 1, ESP: 1, FRA: 0.95, POR: 0.7, GRE: 0.7, KSA: 0.55 };
+const ANDRANG: Record<string, number> = { GER: 1.25, ENG: 1.2, NED: 1.1, ITA: 1, ESP: 1, FRA: 0.95, POR: 0.7, GRE: 0.7, KSA: 0.55, SCO: 1.3, POL: 1.05, SWE: 1.1, NOR: 0.95, DEN: 1, TUR: 0.7, CZE: 0.75, CRO: 0.6, SRB: 0.45, ROU: 0.6, HUN: 0.6, UKR: 0.4, RUS: 0.75, ISR: 0.9, CYP: 0.6, BUL: 0.45, SVK: 0.5, SVN: 0.45, IRL: 1, BLR: 0.35, KAZ: 0.5, ALB: 0.4, KVX: 0.4, BIH: 0.45, MNE: 0.25, MKD: 0.3, MDA: 0.25, ARM: 0.25, AZE: 0.35, GEO: 0.3, EST: 0.3, LVA: 0.25, LTU: 0.3, FIN: 0.6, ISL: 0.5, FRO: 0.3, NIR: 0.5, WAL: 0.35, MLT: 0.3, LUX: 0.35, GIB: 0.15, AND: 0.2, SMR: 0.15 };
 
 /** Ergänzt die Finanzen bei neuen Karrieren und bei Spielständen aus früheren Versionen. */
 export function ergaenzeFinanzen(w: Welt) {
@@ -47,7 +47,7 @@ export function ergaenzeFinanzen(w: Welt) {
 const f = (v: Verein) => v.finanzen!;
 /** Bucht einen Betrag auf das Transferbudget (oder die Rücklage) und in die Jahresübersicht. */
 export function buche(v: Verein, posten: Posten, betrag: number, topf: 'konto' | 'ruecklage' = 'konto') { const n = Math.round(betrag); if (topf === 'konto') v.konto += n; else f(v).ruecklage += n; if (v.finanzen) v.finanzen.buch[posten] += n; }
-const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; const t = teilung(l); return t ? alleSpieltage(t) / 2 : l.vereine.length - 1; };
+const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; const n = l.vereine.length, t = teilung(l); return ((n - 1) * durchgaenge(l) + (t ? Math.max(...t.gruppen.map(g => (g.plaetze - 1) * g.durchgaenge)) : 0)) / 2; };
 /** Laufende Kosten einer Anlage im Jahr */
 export const unterhalt = (art: Anlage, stufe: number) => stufe <= 1 ? 0 : ANLAGEN[art].kosten.slice(0, stufe - 1).reduce((a, b) => a + b, 0) * MIO * 0.06;
 const PLATZKOSTEN = 45;
@@ -59,8 +59,17 @@ export const jahresgehalt = (w: Welt, id: string) => kader(w, id).reduce((s, x) 
 export const jeBesucher = (w: Welt, v: Verein) => v.einnahmen * f(v).anteil / Math.max(1, heimspiele(w, v) * f(v).basis) * (1 + (f(v).stufen.logen - f(v).start.logen) * 0.08) * f(v).preis;
 /** Verfügbare Plätze. Während eines Ausbaus ist ein Teil gesperrt. */
 export const plaetze = (v: Verein) => v.kapazitaet - (f(v).bau.find(b => b.art === 'stadion')?.gesperrt ?? 0);
+/** Ausgang der letzten fünf Ligaspiele je Verein (1, 0, -1), einmal am Tag für alle Vereine gezählt. */
+let formbuch: { spiele: Spiel[]; datum: string; je: Map<string, number[]> } | null = null;
+function formVon(w: Welt, id: string) {
+  if (formbuch?.spiele !== w.spiele || formbuch.datum !== w.datum) {
+    const je = new Map<string, number[]>(); formbuch = { spiele: w.spiele, datum: w.datum, je };
+    for (const x of w.spiele) { if (x.datum >= w.datum) break; if (!x.erg) continue; const d = Math.sign(x.erg[0] - x.erg[1]); for (const [v, n] of [[x.h, d], [x.a, -d]] as const) if (w.vereine[v]?.liga === x.liga) { const l = je.get(v); if (!l) je.set(v, [n]); else { l.push(n); if (l.length > 5) l.shift(); } } }
+  }
+  return (formbuch.je.get(id) ?? []).reduce((a, b) => a + b, 0);
+}
 export function interesse(w: Welt, s: Spiel): number {
-  const v = w.vereine[s.h], g = w.vereine[s.a], form = w.spiele.filter(x => x.erg && x.liga === v.liga && (x.h === v.id || x.a === v.id)).slice(-5).reduce((n, x) => n + Math.sign((x.erg![0] - x.erg![1]) * (x.h === v.id ? 1 : -1)), 0);
+  const v = w.vereine[s.h], g = w.vereine[s.a], form = formVon(w, v.id);
   const art = s.liga === v.liga ? 1 : s.liga.startsWith('rel-') ? 1.25 : /pokal-(cl|el|ecl)/.test(s.liga) ? 1.05 : /Viertel|Halb/.test(s.runde ?? '') ? 1.1 : 0.7;
   return Math.round(f(v).nachfrage * art * (1 + form * 0.018) * klemme(1 + (staerkeVon(w, g.id) - staerkeVon(w, v.id)) * 0.012, 0.88, 1.15) * (v.id === w.verein && w.medien ? 1 + (w.medien.stimmung - 60) / 800 : 1) / f(v).preis);
 }
