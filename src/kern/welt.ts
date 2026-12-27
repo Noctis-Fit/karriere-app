@@ -2,7 +2,7 @@
 import { besteElf, kader, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
-import { hauptrunde, saisonEnde, saisonStart, spieltage, teilung } from './regeln.ts';
+import { hauptrunde, saisonEnde, saisonStart, spieltage, teilung, untereLiga } from './regeln.ts';
 import { paarungen, spieltermine } from './spielplan.ts';
 import { GEWICHTE, rohwert } from './staerke.ts';
 import { ATTRIBUTE, type Liga, type Modus, type Pos, type Rolle, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
@@ -52,19 +52,22 @@ export function schaetzePotenzial(staerke: number, jahre: number, z: Zufall) {
 /**
  * Beschränkt die Startdaten auf die gewählten Länder, damit auch schwächere Geräte flüssig bleiben. Das Land des eigenen Vereins ist immer dabei.
  * Vereine anderer Länder, die 2026/27 im Europapokal antreten, bleiben als Gastvereine erhalten.
+ * Ohne `unten` spielen untere Ligen (ab der dritten Ebene, in Deutschland ab der Regionalliga) nur im Land des eigenen Vereins mit.
  */
-export function beschraenke(d: Startdaten, laender: string[], verein: string): Startdaten {
-  const eigene = d.vereine.find(v => v.id === verein)?.liga, land = new Map(d.wettbewerbe.map(l => [l.id, l.land])), da = new Set([...laender, land.get(eigene ?? '') ?? '']);
-  if (d.wettbewerbe.every(l => da.has(l.land))) return d;
+export function beschraenke(d: Startdaten, laender: string[], verein: string, unten = true): Startdaten {
+  const eigene = d.vereine.find(v => v.id === verein)?.liga, land = new Map(d.wettbewerbe.map(l => [l.id, l.land])), heim = land.get(eigene ?? '') ?? '', da = new Set(d.wettbewerbe.filter(l => l.land === heim || (laender.includes(l.land) && (unten || !untereLiga(l)))).map(l => l.id));
+  if (da.size === d.wettbewerbe.length) return d;
   const pokal = new Set((d.pokale ?? []).flatMap(p => p.spiele.flatMap(s => [s.h, s.a])));
-  const vereine = d.vereine.flatMap(v => v.liga === GAST || da.has(land.get(v.liga)!) ? [v] : pokal.has(v.id) ? [{ ...v, land: land.get(v.liga)!, liga: GAST }] : []), drin = new Set(vereine.map(v => v.id)), name = new Map(d.vereine.map(v => [v.id, v.name]));
+  const vereine = d.vereine.flatMap(v => v.liga === GAST || da.has(v.liga) ? [v] : pokal.has(v.id) ? [{ ...v, land: land.get(v.liga)!, liga: GAST }] : []), drin = new Set(vereine.map(v => v.id)), name = new Map(d.vereine.map(v => [v.id, v.name]));
   // Leihgeber aus nicht gewählten Ländern stehen nur noch mit ihrem Namen da, so wie andere Vereine außerhalb der Spielwelt.
   const spieler = d.spieler.filter(s => drin.has(s.verein)).map(s => s.leiheVon && !drin.has(s.leiheVon) && name.has(s.leiheVon) ? { ...s, leiheVon: name.get(s.leiheVon)! } : s);
-  const jugend = d.jugend && { ...d.jugend, meister: d.jugend.meister.map(([l, v]): [string, string] => [l, v.startsWith('~') || (drin.has(v) && da.has(l)) ? v : `~${name.get(v) ?? v}`]) };
-  return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.land)), vereine, spieler, ...(jugend && { jugend }) };
+  // Jugendteams von Vereinen, die nicht mitspielen, bleiben als Gegner mit ihrem Namen erhalten.
+  const team = (v: string) => v.startsWith('~') || drin.has(v) ? v : `~${name.get(v) ?? v}`, laenderDa = new Set(d.wettbewerbe.filter(l => da.has(l.id)).map(l => l.land));
+  const jugend = d.jugend && { ...d.jugend, spieler: d.jugend.spieler.filter(s => drin.has(s[0])), gruppen: Object.fromEntries(Object.entries(d.jugend.gruppen).map(([id, g]) => [id, g.map(l => l.map(team))])), meister: d.jugend.meister.map(([l, v]): [string, string] => [l, laenderDa.has(l) ? team(v) : `~${name.get(v) ?? v.replace(/^~/, '')}`]) };
+  return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.id)), vereine, spieler, ...(jugend && { jugend }) };
 }
-export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number; laender?: string[] }): Welt {
-  const d = o.laender ? beschraenke(alles, o.laender, o.verein) : alles;
+export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number; laender?: string[]; unten?: boolean }): Welt {
+  const d = o.laender ? beschraenke(alles, o.laender, o.verein, o.unten) : alles;
   const datum = saisonStart(ERSTE_SAISON), kennungen = new Set(d.vereine.map(v => v.id));
   if (!kennungen.has(o.verein)) throw new Error('Unbekannter Verein');
   const w: Welt = {

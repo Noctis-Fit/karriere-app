@@ -60,4 +60,4 @@ test('Echte Minderjährige kommen nicht in Gerüchte oder Kritik', () => {
   const w = testwelt('trainer', 7, mitEcht()), s = ziehHoch(w, w.jugend!.kader.find(x => x.name === 'Echter Junge')!.id); expect(geschuetzt(w, s)).toBe(true); s.zufrieden = 5; expect(themen(w).find(t => t.id === 'kritik')!.spieler.some(x => x.id === s.id)).toBe(false);
   bis(w, '2026-12-01'); expect((w.medien!.geruechte ?? []).some(g => g.spieler === s.id)).toBe(false); expect(w.medien!.fragen.some(f => f.spieler === s.id)).toBe(false);
 });
-test('Ältere Spielstände ohne Jugend werden ergänzt', () => { const w = testwelt('trainer'); delete w.jugend; bis(w, '2026-07-10'); expect(w.jugend).toBeUndefined(); expect(ansichten.jugend(w, {})).toBeNull(); expect(jugendwechsel(w)('v0', null)).toBeNull(); });
+test('Ältere Spielstände ohne Jugend werden ergänzt', () => { const w = testwelt('trainer'); delete w.jugend; bis(w, '2026-07-10'); expect(w.jugend).toBeUndefined(); expect(ansichten.jugend(w, {})).toBeNull(); expect(jugendwechsel(w).eigen('v0', null)).toBeNull(); });

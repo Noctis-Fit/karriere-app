@@ -12,6 +12,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/netz*.ts`, `src/ui/Netz*.tsx`, `src/ui/Trak.tsx`: die simulierten Netzwerke geWITTER, SinsterBoom und Tik Trak, ohne Verbindung nach außen
 - `src/kern/medienhaeuser.ts`, `geruechte.ts`, `meldungen.ts`: erfundene Medienhäuser, Gerüchte mit Klärung, tägliche Beiträge aller Beteiligten
 - `src/kern/fehden.ts`, `fehdentexte.ts`: Beef zwischen zwei Parteien, in den sich der Nutzer einmischen kann
+- `src/kern/u21.ts`: U21-Liga (Premier League 2) mit Teilrunde, Play-offs und Altersgrenze, dazu die Vermittlung von Spielern nach der U19
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
 - `src/kern/schutz.ts`: Echte Minderjährige kommen nicht in Gerüchten, Kritik oder Streit vor
 - `src/ui/szenen.ts`, `src/ui/klang.ts`: gezeichnete Bilder und Videos, erzeugte Klänge

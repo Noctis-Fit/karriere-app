@@ -35,7 +35,7 @@ export function teilrunde(vereine: string[], spiele: number, z: Zufall): [string
 export const u21Plan = (l: Liga, z: Zufall) => teilrunde(l.vereine, U21_SPIELE, z);
 
 const ligaVon = (w: Welt, verein: string | null | undefined) => { const id = verein ? w.vereine[verein]?.liga : undefined; return id ? w.ligen.find(l => l.id === id) : undefined; };
-export const istU21 = (w: Welt, verein: string | null | undefined) => !!verein && !!w.vereine[verein]?.hauptverein && ligaVon(w, verein)?.art === 'u21';
+export const istU21 = (w: Welt, verein: string | null | undefined) => !!verein && ligaVon(w, verein)?.art === 'u21';
 /** In der U21 darf spielen, wer im Jahr des Saisonstarts höchstens 21 wird. */
 export const zuAltFuerU21 = (w: Welt, s: Spieler) => +s.geb.slice(0, 4) < w.saison - 21;
 

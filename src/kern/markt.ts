@@ -263,10 +263,12 @@ function verlaengere(w: Welt, v: Verein, z: Zufall) {
 type Auswahl = Partial<Record<Pos, { s: Spieler; n: number }[]>>;
 function nachPosition(w: Welt): Auswahl { const r: Auswahl = {}; for (const s of Object.values(w.spieler)) (r[s.pos] ??= []).push({ s, n: staerke(s) }); for (const l of Object.values(r)) l.sort((a, b) => a.n - b.n); return r; }
 function ausschnitt(l: { s: Spieler; n: number }[], von: number, bis: number) { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m].n < von) a = m + 1; else b = m; } const r: Spieler[] = []; for (; a < l.length && l[a].n <= bis; a++) r.push(l[a].s); return r; }
+/** Kein Verein kennt den ganzen Markt. Bei sehr vielen Kandidaten sieht er eine gleichmäßig verteilte Auswahl an, das hält die Rechenzeit auch mit 2.800 Vereinen klein. */
+const stichprobe = <T>(l: T[], n: number, z: Zufall) => { if (l.length <= n) return l; const schritt = l.length / n, ab = z.next() * schritt; return Array.from({ length: n }, (_, i) => l[Math.floor(ab + i * schritt)]); };
 function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
   const zahl = kuenftig(w, v.id); if (zahl >= MAX_KADER - 3) return;
-  const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), alle = ausschnitt(markt[ziel.pos] ?? [], ziel.stark + 1, n + 9), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
-  const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || (staerke(s) >= ziel.stark + 1 && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
+  const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), sicht = ausschnitt(markt[ziel.pos] ?? [], ziel.stark - 5, n + 9), alle = stichprobe(sicht.filter(s => staerke(s) >= ziel.stark + 1), 250, z).concat(sicht.filter(auffaellig)), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
+  const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || ((staerke(s) >= ziel.stark + 1 || auffaellig(s)) && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
   const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && staerke(s) <= n + 9 && (abloesefrei(w, s) || marktwert(s, w.datum) < v.konto) && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).filter(zuHaben(w, v, 8)).sort(() => z.next() - 0.5)];
   for (const s of l.slice(0, 5)) {
     const f = forderung(w, s, v.id), frei = abloesefrei(w, s), p = frei ? 0 : preis(w, s);
@@ -283,7 +285,9 @@ function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
 }
 /** Lässt die ersten `n` Spieler durch, die ihr Verein abgibt, die bezahlbar sind und die kommen wollen. */
 const zuHaben = (w: Welt, v: Verein, n: number) => (s: Spieler) => { if (n <= 0 || (!abloesefrei(w, s) && (preis(w, s) ?? Infinity) > v.konto) || forderung(w, s, v.id).absage) return false; n--; return true; };
-const punkte = (w: Welt, s: Spieler) => staerke(s) + Math.max(0, 26 - alter(s.geb, w.datum)) * 0.5 + (s.verein ? 0 : 1);
+/** Spätstarter sprechen sich herum: Scouts kennen sie, auch wenn sie noch keine Verstärkung sind. */
+const auffaellig = (s: Spieler) => !!s.durchbruch && s.pot - staerke(s) > 4;
+const punkte = (w: Welt, s: Spieler) => staerke(s) + (auffaellig(s) ? 8 : 0) + Math.max(0, 26 - alter(s.geb, w.datum)) * 0.5 + (s.verein ? 0 : 1);
 function angebot(w: Welt, s: Spieler, v: Verein, p: number, z: Zufall, leihe = false) {
   const grenze = runde(Math.min(v.konto, p * (0.95 + z.next() * 0.3))), a: Angebot = { id: w.zaehler++, spieler: s.id, von: v.id, abloese: runde(grenze * (0.75 + z.next() * 0.2)), grenze, frist: plusTage(w.datum, 14), leihe };
   w.angebote.unshift(a); nachricht(w, `Angebot für ${s.name}`, `${v.name} bietet ${geld(a.abloese)}${leihe ? ' Leihgebühr' : ''}. Das Angebot gilt bis ${zeige(a.frist)}.`, true, v.name);

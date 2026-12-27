@@ -3,7 +3,7 @@ import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/t
 import { einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, plusTage, tageZwischen } from './kern/datum.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
-import { aufstiegsregel, aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
+import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilVon } from './kern/stile.ts';
@@ -38,13 +38,15 @@ const laendername = (w: Welt, id: string) => ({ id, name: w.nationen?.[id]?.name
 const ligaTabelle = (w: Welt, id: string) => { return ligatabelle(w.ligen.find(x => x.id === id)!, w.spiele); };
 /** Bedeutung der Tabellenplätze: Aufstieg, Relegation oder Abstieg. */
 function zonen(w: Welt, id: string, t: { verein: string }[]) {
-  const l = w.ligen.find(x => x.id === id)!, z: Record<string, 'auf' | 'relauf' | 'relab' | 'ab'> = {}, hoch = darueber(w.ligen, l)[0], tief = darunter(w.ligen, l);
-  if (hoch) {
-    // Bei mehreren Staffeln entscheidet der Platz über alle Staffeln hinweg, so wie beim Aufstieg am Saisonende.
-    const staffeln = darunter(w.ligen, hoch), r = aufstiegsregel(hoch, staffeln.length), plaetze = spielplaetze(r), hier = new Set(t.map(x => x.verein));
-    aufstiegsreihe(w.ligen, hoch, Object.fromEntries(staffeln.map(s => [s.id, s.id === id ? t as TabellenZeile[] : ligaTabelle(w, s.id)])), w.vereine, w.saison).forEach((v, i) => { if (hier.has(v)) { if (i < r.direkt) z[v] = 'auf'; else if (plaetze.includes(i + 1)) z[v] = 'relauf'; } });
+  const l = w.ligen.find(x => x.id === id)!, z: Record<string, 'auf' | 'relauf' | 'relab' | 'ab'> = {}, hoch = darueber(w.ligen, l), tief = darunter(w.ligen, l);
+  if (l.art === 'u21') { for (const x of t.slice(0, 16)) z[x.verein] = 'relauf'; return z; }
+  // Bei mehreren Staffeln entscheidet der Platz über alle Staffeln hinweg, so wie beim Aufstieg am Saisonende. Führen sie in mehrere höhere Ligen, bedienen sich diese nacheinander.
+  const hier = new Set(t.map(x => x.verein)), weg = new Set<string>();
+  for (const oben of hoch) {
+    const r = regelFuer(w.ligen, oben), plaetze = spielplaetze(r), tabellen = Object.fromEntries(darunter(w.ligen, oben).map(s => [s.id, s.id === id ? t as TabellenZeile[] : ligaTabelle(w, s.id)]));
+    aufstiegsreihe(w.ligen, oben, tabellen, w.vereine, w.saison).filter(v => !weg.has(v)).forEach((v, i) => { if (i < r.direkt) { weg.add(v); if (hier.has(v)) z[v] = 'auf'; } else if (hier.has(v) && plaetze.includes(i + 1)) z[v] = 'relauf'; });
   }
-  if (tief.length) { const r = aufstiegsregel(l, tief.length), oben = mitOberem(r); t.slice(-r.direkt - (r.runden.length ? 1 : 0)).forEach((x, i) => { z[x.verein] = oben && i === 0 ? 'relab' : 'ab'; }); }
+  if (tief.length) { const r = regelFuer(w.ligen, l), oben = mitOberem(r); t.slice(-r.direkt - (r.runden.length ? 1 : 0)).forEach((x, i) => { z[x.verein] = oben && i === 0 ? 'relab' : 'ab'; }); }
   return z;
 }
 const form = (w: Welt, v: string) => w.spiele.filter(s => s.erg && (s.h === v || s.a === v)).slice(-5).map(s => { const d = (s.erg![0] - s.erg![1]) * (s.h === v ? 1 : -1); return d > 0 ? 'S' : d < 0 ? 'N' : 'U'; });
@@ -119,7 +121,7 @@ export const ansichten = {
   spieler(w: Welt, id: string) {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
     const v = vereinbarung(w, s.id), andere = s.verein && partner(w, s.verein), unsere = !!andere && (s.verein === w.verein || andere === w.verein), k = kenntnis(w, s), ca = (x: number, name: string) => { const e = schaetze(w, s, x, name, k, 12); return { name, wert: e.wert, u: e.u }; };
-    return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
+    return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, ausbildung: s.ausbildung ? w.vereine[s.ausbildung]?.name ?? null : null, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
       kenntnis: Math.round(k), pot: schaetzePotenzial(w, s, k), gutachten: gutachten(w, s), beobachtet: w.scouting?.liste.includes(s.id) ?? false, scout: w.scouting?.scouts.find(c => c.auftrag?.art === 'spieler' && c.auftrag.ziel === s.id)?.name ?? null,
       gruppen: GRUPPEN.filter(g => (g.name === 'Torhüter') === (s.pos === 'TW') || (g.name !== 'Torhüter' && g.name !== 'Technik') || s.pos !== 'TW').filter(g => g.name !== 'Torhüter' || s.pos === 'TW').map(g => ({ name: g.name, werte: ATTRIBUTE.slice(g.von, g.bis).map((n, i) => ca(s.attr[g.von + i], n)) })),
       andere: POS_REIHE.filter(p => p !== s.pos).map(p => ({ pos: p, wert: Math.round(staerkeAuf(s, p)) + schaetzeStaerke(w, s, k).wert - staerke(s) })).filter(x => x.wert >= schaetzeStaerke(w, s, k).wert - 9).sort((a, b) => b.wert - a.wert),
@@ -135,7 +137,7 @@ export const ansichten = {
     const id = p.liga ?? meineLiga(w).id, l = w.ligen.find(x => x.id === id)!, alle = w.spiele.filter(s => s.liga === id), tage = Math.max(...alle.map(s => s.tag));
     const offen = alle.find(s => !s.erg), tag = p.tag ?? (offen ? Math.max(1, alle.some(s => s.tag === offen.tag && s.erg) ? offen.tag : offen.tag - (alle.some(s => s.erg) ? 1 : 0)) : tage);
     const t = ligaTabelle(w, id), zone = zonen(w, id, t), g = teilung(l), geteilt = g && tage > hauptrunde(g) ? g.gruppen : null, gruppe = (i: number) => { let ab = 0; for (const x of geteilt ?? []) { if (i === ab) return x.name; ab += x.plaetze; } return null; };
-    return { id, name: l.name, saison: saisonName(w.saison), ligen: wettbewerbe(w), tag, tage, spieltag: alle.find(s => s.tag === tag)?.runde?.includes(',') ? `${tag}. Spieltag (Gruppenphase)` : `${tag}. Spieltag`, relegationName: aufstiegsregel(l, darunter(w.ligen, l).length).runden.length > 1 ? 'Aufstiegsspiele' : 'Relegation', relegation: w.spiele.filter(s => s.liga === `rel-${id}` || darueber(w.ligen, l).some(x => s.liga === `rel-${x.id}`)).map(s => spielZeile(w, s)),
+    return { id, name: l.name, saison: saisonName(w.saison), ligen: wettbewerbe(w), tag, tage, spieltag: alle.find(s => s.tag === tag)?.runde?.includes(',') ? `${tag}. Spieltag (Gruppenphase)` : `${tag}. Spieltag`, relegationName: l.art === 'u21' ? 'Play-offs um die Meisterschaft' : regelFuer(w.ligen, l).runden.length > 1 ? 'Aufstiegsspiele' : 'Relegation', relegation: w.spiele.filter(s => s.liga === `rel-${id}` || darueber(w.ligen, l).some(x => s.liga === `rel-${x.id}`)).map(s => spielZeile(w, s)),
       tabelle: t.map((z, i) => ({ ...z, zone: zone[z.verein] ?? null, gruppe: gruppe(i), platz: i + 1, v: vk(w, z.verein), form: form(w, z.verein), ich: z.verein === w.verein })),
       spiele: alle.filter(s => s.tag === tag).map(s => spielZeile(w, s)),
       jaeger: Object.values(w.spieler).filter(s => s.stat.tore && s.verein && w.vereine[s.verein]?.liga === id).sort((a, b) => b.stat.tore - a.stat.tore || b.stat.vor - a.stat.vor).slice(0, 15).map(s => ({ id: s.id, name: s.name, v: vk(w, s.verein!), tore: s.stat.tore, vor: s.stat.vor, sp: s.stat.sp })) };
