@@ -64,13 +64,13 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   if (!kennungen.has(o.verein)) throw new Error('Unbekannter Verein');
   const w: Welt = {
     version: VERSION, id: o.id, name: o.name, nutzer: o.nutzer, saat: o.saat, zufall: o.saat, datum, saison: ERSTE_SAISON, modus: o.modus, verein: o.verein,
-    datenstand: `${d.stand} (${d.status})`, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, vereine: d.vereine.filter(v => v.liga === l.id).map(v => v.id) })),
+    datenstand: `${d.stand} (${d.status})`, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, ...(l.ueber && { ueber: l.ueber }), vereine: d.vereine.filter(v => v.liga === l.id).map(v => v.id) })),
     vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1, wechsel: [], angebote: [], wuensche: [], gespraeche: {},
   };
   for (const v of d.vereine) {
     if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
     w.vereine[v.id] = {
-      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.land && { land: v.land }), ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
+      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.land && { land: v.land }), ...(v.ort && { ort: v.ort }), ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
       trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
       taktik: { formation: v.formation, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
     };

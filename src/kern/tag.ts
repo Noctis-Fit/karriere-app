@@ -8,6 +8,9 @@ import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
 import { medienspiel, medientag, medienwoche } from './medien.ts';
+import { netztag, netzwoche } from './netz.ts';
+import { geruechtetag } from './geruechte.ts';
+import { meldungstag } from './meldungen.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
@@ -115,8 +118,8 @@ function naechsterTag(w: Welt) {
   }
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
-    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); }
-    vorbericht(w); medientag(w);
+    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
+    vorbericht(w); medientag(w); geruechtetag(w); meldungstag(w); netztag(w);
   });
   w.zufall = z.s;
 }
@@ -127,7 +130,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +(platz === 1) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
-  const tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger);
+  const tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger, alt);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
   saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));
   for (const x of tausch) { for (const v of x.auf) ligawechsel(w, v, true); for (const v of x.ab) ligawechsel(w, v, false); }

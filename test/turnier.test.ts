@@ -4,24 +4,11 @@ import { plusTage } from '../src/kern/datum.ts';
 import { ansichten } from '../src/ansichten.ts';
 import { altereNationen, ergaenzeNationen, gruppentabelle, rufeZurueck, spieleTurniere, turnierkalender, verteileDritte } from '../src/kern/turnier.ts';
 import { ausgaben, WETTKAMPF, WM26, WM_PLAETZE } from '../src/kern/turnierdaten.ts';
-import type { Konf, Startdaten, Turnierart, Welt } from '../src/kern/typen.ts';
+import type { Konf, Turnierart, Welt } from '../src/kern/typen.ts';
 import { Zufall } from '../src/kern/zufall.ts';
-import { testdaten, testwelt } from './hilfe.ts';
+import { LAENDER, nationendaten, testwelt } from './hilfe.ts';
 
-const LAENDER: Record<Konf, string> = {
-  UEFA: 'ESP FRA ENG POR BEL NED GER SUI ITA CRO NOR DEN AUT TUR SWE UKR HUN POL GRE WAL SCO SRB SVK SVN CZE IRL BIH ROU RUS', CONMEBOL: 'ARG BRA COL URU ECU PAR VEN CHI PER BOL',
-  CAF: 'MAR SEN EGY CIV NGA ALG COD CMR MLI RSA BFA TUN GHA CPV GUI ANG BEN GAB UGA ZAM MOZ COM LBY GAM EQG MAD TAN TOG NIG KEN GNB SDN RWA ZIM NAM MWI SLE CGO BDI BOT LBR ETH LES SSD SOM ERI',
-  AFC: 'JPN IRN AUS KOR KSA UZB QAT IRQ UAE JOR OMA SYR THA PLE CHN BHR VIE TJK KGZ IDN PRK KUW YEM SGP', CONCACAF: 'MEX USA CAN PAN CRC JAM HON CUW HAI GUA SLV TRI SUR NCA DOM GUY PUR CUB LCA VIN GUF ARU', OFC: 'NZL FIJ',
-};
-const POS = ['TW', 'TW', 'TW', 'IV', 'IV', 'IV', 'IV', 'LV', 'LV', 'RV', 'RV', 'DM', 'DM', 'ZM', 'ZM', 'ZM', 'OM', 'OM', 'LA', 'LA', 'RA', 'RA', 'ST', 'ST', 'ST', 'ST'] as const;
-/** Alle Nationen mit je 26 erfundenen Spielern. Deutschland stellt nur Spieler der Testliga. */
-function daten(): Startdaten {
-  const d = testdaten();
-  d.nationen = (Object.entries(LAENDER) as [Konf, string][]).flatMap(([konf, l]) => l.split(' ').map((id, i) => ({ id, name: `Land ${id}`, konf, punkte: 1800 - i * 14, kader: id === 'GER'
-    ? d.spieler.slice(0, 26).map(s => ({ name: s.name, pos: s.pos, geb: s.geb, caps: 10, wm: true })) : POS.map((pos, n) => ({ name: `Vor${n} ${id}${n}`, pos, geb: `${1996 + n % 8}-01-01`, caps: n, wm: true })) })));
-  return d;
-}
-const D = daten(), welt = () => testwelt('sportdirektor', 7, D);
+const D = nationendaten(), welt = () => testwelt('sportdirektor', 7, D);
 /** Lässt nur den Turnierkalender laufen, ohne Vereinsspiele. */
 function laufe(w: Welt, von: string, bis: string) { w.datum = von; while (w.datum < bis) { spieleTurniere(w); w.datum = plusTage(w.datum, 1); turnierkalender(w); } }
 const turnier = (w: Welt, id: string) => w.turniere!.find(t => t.id === id)!;

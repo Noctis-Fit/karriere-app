@@ -2,6 +2,9 @@
 # Baut die App und legt sie auf den Zweig gh-pages, von dem GitHub Pages sie ausliefert. Aufruf: werkzeug/veroeffentliche.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Nur den gemeinsamen Stand ausliefern, sonst verschwinden Funktionen aus anderen Arbeiten wieder von der Seite.
+git fetch -q origin main
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then echo 'Abbruch: Erst origin/main einarbeiten und hochladen.' >&2; exit 1; fi
 npm run build
 # Echte Kader dürfen nie veröffentlicht werden.
 if find dist -name '*startdaten*' | grep -q .; then echo 'Abbruch: Kaderdatei im Ausgabeordner.' >&2; exit 1; fi

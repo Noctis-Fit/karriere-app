@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { aufUndAbstieg, naechsterWechseltermin, vorvertragErlaubt } from '../src/kern/regeln.ts';
-import type { TabellenZeile } from '../src/kern/typen.ts';
+import type { Liga, TabellenZeile } from '../src/kern/typen.ts';
 
 test('Wechsel werden nur am 1. Januar und 1. Juli wirksam', () => {
   expect(naechsterWechseltermin('2026-07-01')).toBe('2026-07-01');
@@ -20,4 +20,18 @@ test('Zweitvertretungen steigen nicht auf und aus der untersten Liga steigt niem
   const vereine = Object.fromEntries(ligen.flatMap(l => l.vereine).map(v => [v, v === 'i2' ? { hauptverein: 'a' } : {}]));
   aufUndAbstieg(ligen, t, vereine);
   expect(ligen.map(l => [...l.vereine].sort())).toEqual([['a', 'b', 'e', 'f'], ['c', 'd', 'j', 'k'], ['g', 'h', 'i2', 'l']]);
+});
+
+test('Mehrere Staffeln: Regionalliga mit fünf Meistern, Aufstiegsspiel und Verteilung der Absteiger nach Heimat', () => {
+  const zeilen = (vs: string[]) => vs.map((v, i) => ({ verein: v, sp: 34, s: 0, u: 0, n: 0, tore: 0, gegen: 0, punkte: 80 - i * 2 })), je = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}`);
+  const gebiet: Record<string, [number, number]> = { n: [53.5, 10], no: [52, 13], w: [51.4, 7], sw: [49.5, 8.5], b: [48.5, 11.8] };
+  const ligen: Liga[] = [{ id: 'de3', name: '3', land: 'GER', stufe: 3, vereine: je('d', 20) }, ...Object.keys(gebiet).map(k => ({ id: `de4${k}`, name: k, land: 'GER', stufe: 4, vereine: je(k, 18) })),
+    { id: 'de5bn', name: 'Bayern Nord', land: 'GER', stufe: 5, ueber: ['de4b'], vereine: je('bn', 17) }, { id: 'de5bs', name: 'Bayern Süd', land: 'GER', stufe: 5, ueber: ['de4b'], vereine: je('bs', 17) }];
+  const vereine: Record<string, any> = Object.fromEntries(ligen.flatMap(l => l.vereine.map(v => [v, { liga: l.id, ort: gebiet[l.id.slice(3).replace(/^b[ns]$/, 'b')] ?? gebiet.w }])));
+  vereine.w0.hauptverein = 'd5'; for (const v of ['d16', 'd17', 'd18', 'd19']) vereine[v].ort = gebiet.b;
+  const t = Object.fromEntries(ligen.map(l => [l.id, zeilen(l.vereine)])), tausch = aufUndAbstieg(ligen, t, vereine, { de3: 'n0' });
+  // Die zweite Mannschaft w0 darf nicht in die Liga ihrer ersten, w1 rückt nach. Direkt steigen West, Südwest und Nordost auf.
+  expect(tausch[0].auf.sort()).toEqual(['n0', 'no0', 'sw0', 'w1']); expect(tausch[0].ab.sort()).toEqual(['d16', 'd17', 'd18', 'd19']);
+  const bayern = ligen.find(l => l.id === 'de4b')!; expect(bayern.vereine.filter(v => v.startsWith('d')).length).toBeGreaterThanOrEqual(1); expect(bayern.vereine).toEqual(expect.arrayContaining(['bn0', 'bs0'])); expect(tausch.find(x => x.liga === 'de4w')).toBeUndefined();
+  for (const l of ligen) { expect(l.vereine.length).toBeGreaterThanOrEqual(16); expect(l.vereine.length).toBeLessThanOrEqual(21); } expect(new Set(ligen.flatMap(l => l.vereine)).size).toBe(20 + 90 + 34);
 });

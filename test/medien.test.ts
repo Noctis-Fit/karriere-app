@@ -25,7 +25,7 @@ test('Beiträge richten sich nach dem Ergebnis, alle Texte sind vollständig gef
 });
 test('eine ganze Saison: Beiträge im Rahmen, keine offenen Platzhalter, gleicher Startwert ergibt dasselbe', () => {
   const lauf = () => { const w = testwelt('sportdirektor', 3), alle = new Map<number, string>(); let fragen = 0; for (let i = 0; i < 48; i++) { weiter(w, 'woche'); if (eigenesSpielHeute(w)) { spieleDesTages(w); weiter(w, 'woche'); } for (const b of w.medien!.beitraege) alle.set(b.id, `${b.name}: ${b.text} ${b.kommentare.map(k => k.text).join(' ')}`); fragen = Math.max(fragen, w.medien!.fragen[0]?.id ?? 0); } return { w, alle: [...alle.values()] }; };
-  const a = lauf(); expect(a.alle.length).toBeGreaterThan(60); expect(a.w.medien!.beitraege.length).toBeLessThanOrEqual(120); expect(a.alle.filter(t => /[{}]|undefined|null|NaN/.test(t))).toEqual([]); expect(lauf().alle).toEqual(a.alle);
+  const a = lauf(); expect(a.alle.length).toBeGreaterThan(60); expect(a.w.medien!.beitraege.filter(b => !b.netz).length).toBeLessThanOrEqual(120); expect(a.alle.filter(t => /[{}]|undefined|null|NaN/.test(t))).toEqual([]); expect(lauf().alle).toEqual(a.alle);
 });
 test('nicht jede Woche bringt einen Aufreger: ohne Anlass gibt es keine Debatte und keinen Streit', () => {
   const w = testwelt(); spiele(w, 8); ergebnis(w, 8, 2, 0); for (const s of kader(w, w.verein)) s.zufrieden = 75; const m = w.medien!; m.beitraege = []; m.fragen = [];
@@ -33,7 +33,7 @@ test('nicht jede Woche bringt einen Aufreger: ohne Anlass gibt es keine Debatte 
 });
 test('Niederlagenserie führt zur Trainerfrage, eine Zusage bindet und ein Bruch kostet Glaubwürdigkeit', () => {
   const w = testwelt(); spiele(w, 8); ergebnis(w, 8, 0, 2); expect(serie(w).niederlagen).toBeGreaterThan(5); const m = w.medien!; m.fragen = []; m.zuletzt = {};
-  for (let i = 0; i < 12 && !m.fragen.some(f => f.art === 'trainer'); i++) { w.datum = plusTage(w.datum, 7); medienwoche(w); } const f = m.fragen.find(f => f.art === 'trainer')!; expect(f).toBeTruthy();
+  for (let i = 0; i < 12 && !m.fragen.some(f => f.art === 'trainer'); i++) { m.fragen = []; w.datum = plusTage(w.datum, 7); medienwoche(w); } const f = m.fragen.find(f => f.art === 'trainer')!; expect(f).toBeTruthy();
   medientag(w); expect(beantworteFrage(w, f.id, 0)).toContain('Glaubwürdigkeit'); expect(() => beantworteFrage(w, f.id, 1)).toThrow('schon beantwortet'); const vorher = m.glaube; w.vereine[w.verein].trainer = INTERIM; w.datum = plusTage(w.datum, 1); medientag(w); expect(m.glaube).toBeLessThan(vorher - 10); expect(w.post[0].titel).toBe('Deine Glaubwürdigkeit leidet');
 });
 test('jede Antwort auf jede Frage hat eine Folge', () => {
