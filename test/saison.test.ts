@@ -28,8 +28,9 @@ test('Spielstandversionen: alte werden umgestellt, neuere abgelehnt', () => {
   expect(stelleUm(alt, 2, { 1: w => { w.archiv = []; } }).archiv).toEqual([]);
   expect(() => stelleUm({ ...testwelt(), version: 99 })).toThrow('neueren App-Version'); expect(() => stelleUm({ foo: 1 })).toThrow('kein gültiger');
 });
-test('30 Saisons: Kader, Alter und Niveau bleiben stabil', () => {
-  const w = testwelt(), start = mittel(w); for (let i = 0; i < 30; i++) spieleSaison(w);
+test('30 Saisons: Kader, Alter und Niveau bleiben stabil', async () => {
+  // Nach jeder Saison kurz abgeben, sonst meldet der Testläufer eine Zeitüberschreitung.
+  const w = testwelt(), start = mittel(w); for (let i = 0; i < 30; i++) { spieleSaison(w); await new Promise(r => setTimeout(r)); }
   for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(22); expect(k.length).toBeLessThanOrEqual(36); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
   const ende = mittel(w); console.log('Niveau Start/Ende', start, ende, 'Größe MB', JSON.stringify(w).length / 1e6);
   expect(Math.abs(ende.st - start.st)).toBeLessThan(5); expect(ende.alter).toBeGreaterThan(20); expect(ende.alter).toBeLessThan(29);
