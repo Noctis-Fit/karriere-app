@@ -2,7 +2,7 @@
 import { besteElf, kader, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
-import { alleSpieltage, hauptrunde, saisonEnde, saisonStart, teilung } from './regeln.ts';
+import { hauptrunde, saisonEnde, saisonStart, spieltage, teilung } from './regeln.ts';
 import { paarungen, spieltermine } from './spielplan.ts';
 import { GEWICHTE, rohwert } from './staerke.ts';
 import { ATTRIBUTE, type Liga, type Modus, type Pos, type Rolle, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
@@ -37,13 +37,27 @@ export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufal
 }
 function schaetzeStaerke(niveau: number, nr: number, jahre: number, verliehen: boolean, z: Zufall) {
   const rolle = verliehen ? -9 : nr === 0 ? -11 : nr <= 11 ? -3 : nr <= 24 ? -5 : nr <= 33 ? -8 : -12;
-  return Math.max(42, Math.min(80, niveau + rolle + (jahre < 21 ? (jahre - 21) * 1.6 : 0) + z.normal() * 1.8));
+  return Math.max(Math.min(42, niveau - 8), Math.min(80, niveau + rolle + (jahre < 21 ? (jahre - 21) * 1.6 : 0) + z.normal() * 1.8));
 }
 export function schaetzePotenzial(staerke: number, jahre: number, z: Zufall) {
   return Math.min(97, staerke + Math.max(0, 27 - jahre) * Math.max(0, 0.75 + z.normal() * 0.65));
 }
 
-export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number }): Welt {
+/**
+ * Beschränkt die Startdaten auf die gewählten Länder, damit auch schwächere Geräte flüssig bleiben. Das Land des eigenen Vereins ist immer dabei.
+ * Vereine anderer Länder, die 2026/27 im Europapokal antreten, bleiben als Gastvereine erhalten.
+ */
+export function beschraenke(d: Startdaten, laender: string[], verein: string): Startdaten {
+  const eigene = d.vereine.find(v => v.id === verein)?.liga, land = new Map(d.wettbewerbe.map(l => [l.id, l.land])), da = new Set([...laender, land.get(eigene ?? '') ?? '']);
+  if (d.wettbewerbe.every(l => da.has(l.land))) return d;
+  const pokal = new Set((d.pokale ?? []).flatMap(p => p.spiele.flatMap(s => [s.h, s.a])));
+  const vereine = d.vereine.flatMap(v => v.liga === GAST || da.has(land.get(v.liga)!) ? [v] : pokal.has(v.id) ? [{ ...v, land: land.get(v.liga)!, liga: GAST }] : []), drin = new Set(vereine.map(v => v.id)), name = new Map(d.vereine.map(v => [v.id, v.name]));
+  // Leihgeber aus nicht gewählten Ländern stehen nur noch mit ihrem Namen da, so wie andere Vereine außerhalb der Spielwelt.
+  const spieler = d.spieler.filter(s => drin.has(s.verein)).map(s => s.leiheVon && !drin.has(s.leiheVon) && name.has(s.leiheVon) ? { ...s, leiheVon: name.get(s.leiheVon)! } : s);
+  return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.land)), vereine, spieler };
+}
+export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number; laender?: string[] }): Welt {
+  const d = o.laender ? beschraenke(alles, o.laender, o.verein) : alles;
   const datum = saisonStart(ERSTE_SAISON), kennungen = new Set(d.vereine.map(v => v.id));
   if (!kennungen.has(o.verein)) throw new Error('Unbekannter Verein');
   const w: Welt = {
@@ -70,7 +84,8 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
       herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
     };
   }
-  for (const v of d.vereine) if (v.liga === GAST) fuelleKader(w, v.id);
+  const da = new Map<string, number>(), tw = new Map<string, number>(); for (const s of d.spieler) if (!s.leiheAn) { da.set(s.verein, (da.get(s.verein) ?? 0) + 1); if (s.pos === 'TW') tw.set(s.verein, (tw.get(s.verein) ?? 0) + 1); }
+  const namen = namenslisten(d); for (const v of d.vereine) if (v.liga === GAST || (da.get(v.id) ?? 0) < 20 || (tw.get(v.id) ?? 0) < 2) fuelleKader(w, v.id, v.land ?? w.ligen.find(l => l.id === v.liga)!.land, namen);
   for (const l of d.wettbewerbe) {
     if (l.spielplan) w.spiele.push(...l.spielplan.map((p, i): Spiel => ({ id: `${l.id}-${i}`, liga: l.id, tag: p.tag, datum: p.datum, h: p.h, a: p.a, erg: null })));
     else w.spiele.push(...neuerSpielplan(w, w.ligen.find(x => x.id === l.id)!));
@@ -86,13 +101,18 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];
-/** Von manchen Gastvereinen gibt es keinen freien Kader. Fehlende Spieler werden erfunden und als erzeugt gekennzeichnet. */
-function fuelleKader(w: Welt, verein: string) {
-  const v = w.vereine[verein], da = kader(w, verein), z = new Zufall(streuwert('gast/' + verein)), alle = Object.values(w.spieler).filter(s => s.name.includes(' ')), land = alle.filter(s => s.nat === v.land), namen = (land.length > 30 ? land : alle).map(s => s.name.split(' '));
-  for (const [pos, n] of GRUNDKADER) for (let i = da.filter(s => s.pos === pos).length; i < n && kader(w, verein).length < 23; i++) {
-    const jahre = z.zahl(19, 32), st = Math.max(42, v.niveau - 4 + z.normal() * 2), id = `s${w.zaehler++}`;
-    w.spieler[id] = { id, name: `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}`, nr: 40 + kader(w, verein).length, nat: v.land!, geb: `${ERSTE_SAISON - jahre}-0${z.zahl(1, 6)}-${z.zahl(10, 28)}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot: schaetzePotenzial(st, jahre, z), verein, leiheVon: null, leiheAn: null, vertragBis: saisonEnde(ERSTE_SAISON + z.zahl(0, 3)), gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [], herkunft: { geb: 'erzeugt', pos: 'erzeugt', staerke: 'erzeugt', vertrag: 'erzeugt' } };
-  }
+/** Kleine Länder mit wenigen bekannten Spielern leihen sich die Namen beim Nachbarn. */
+const NACHBAR: Record<string, string> = { SMR: 'ITA', AND: 'ESP', GIB: 'ENG', LIE: 'SUI', MLT: 'ITA', LUX: 'FRA', FRO: 'DEN', NIR: 'ENG', WAL: 'ENG', KVX: 'ALB', CYP: 'GRE', MDA: 'ROU', BLR: 'RUS', KAZ: 'RUS' };
+type Namen = Map<string, string[][]>;
+function namenslisten(d: Startdaten): Namen { const n: Namen = new Map([['', []]]); for (const s of d.spieler) { const t = s.name.split(' '); if (t.length < 2) continue; n.get('')!.push(t); const l = n.get(s.nat); if (l) l.push(t); else n.set(s.nat, [t]); } return n; }
+/** Von manchen Vereinen gibt es keinen vollständigen freien Kader. Fehlende Spieler werden erfunden und als erzeugt gekennzeichnet. */
+function fuelleKader(w: Welt, verein: string, land: string, listen: Namen) {
+  const v = w.vereine[verein], da = kader(w, verein), z = new Zufall(streuwert('gast/' + verein)), eigene = listen.get(land) ?? [], nachbar = listen.get(NACHBAR[land] ?? '') ?? [], namen = eigene.length > 30 ? eigene : nachbar.length > 30 ? nachbar : listen.get('')!; let zahl = da.length;
+  const fuege = (pos: Pos) => {
+    const jahre = z.zahl(19, 32), st = Math.max(35, v.niveau - 4 + z.normal() * 2), id = `s${w.zaehler++}`;
+    w.spieler[id] = { id, name: `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}`, nr: 40 + zahl++, nat: land, geb: `${ERSTE_SAISON - jahre}-0${z.zahl(1, 6)}-${z.zahl(10, 28)}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot: schaetzePotenzial(st, jahre, z), verein, leiheVon: null, leiheAn: null, vertragBis: saisonEnde(ERSTE_SAISON + z.zahl(0, 3)), gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [], herkunft: { geb: 'erzeugt', pos: 'erzeugt', staerke: 'erzeugt', vertrag: 'erzeugt' } };
+  };
+  for (const [pos, n] of GRUNDKADER) for (let i = da.filter(s => s.pos === pos).length; i < n && (zahl < 23 || pos === 'TW'); i++) fuege(pos);
 }
 /** Übernimmt Spielstile einer neueren Kaderdatei in eine laufende Karriere. Die Gesamtstärke bleibt gleich. */
 export function uebernimmStile(w: Welt, d: Startdaten): number {
@@ -104,11 +124,20 @@ export function uebernimmStile(w: Welt, d: Startdaten): number {
   return n;
 }
 /** Üblicher Saisonstart, wenn kein echter Spielplan vorliegt. */
-const BEGINN: Record<string, string> = { SUI: '07-25', AUT: '08-01', BEL: '07-25', NED: '08-07', POR: '08-07', ENG: '08-14', ESP: '08-14', KSA: '08-13', GER2: '08-05', GER3: '08-05', ENG2: '08-08' };
+const BEGINN: Record<string, string> = { SUI: '07-25', AUT: '08-01', BEL: '07-25', NED: '08-07', POR: '08-07', ENG: '08-14', ESP: '08-14', KSA: '08-13', GER2: '08-05', GER3: '08-05', ENG2: '08-08', TUR: '08-14', CYP: '08-21', ISR: '08-21', GIB: '08-15', MLT: '08-08', AND: '09-12', SMR: '08-29', ALB: '08-21', LUX: '08-01', SCO: '08-01', NIR: '08-08', WAL: '08-08' };
+/**
+ * Lange Winterpause. `kalt` sind Länder, deren echte Saison dem Kalenderjahr folgt: Im Spiel beginnt auch dort alles am 1. Juli,
+ * gespielt wird von Juli bis November und von März bis Juni. `mittel` sind Länder mit Pause von Mitte Dezember bis Anfang Februar.
+ */
+const KALT = new Set(['NOR', 'SWE', 'FIN', 'EST', 'LVA', 'LTU', 'FRO', 'ISL', 'IRL', 'GEO', 'KAZ', 'BLR']), MITTEL = new Set(['DEN', 'POL', 'CZE', 'SVK', 'HUN', 'ROU', 'BUL', 'SRB', 'CRO', 'SVN', 'BIH', 'MNE', 'MKD', 'KVX', 'UKR', 'RUS', 'MDA', 'ARM', 'AZE']);
 /** Spieltage der ganzen Saison, bei Ligen mit Teilung einschließlich der Gruppenphase. */
-export function ligatermine(w: Welt, l: Liga): string[] { const t = teilung(l); return spieltermine(w.saison, t ? alleSpieltage(t) : (l.vereine.length - 1) * 2, BEGINN[l.land + (l.stufe > 1 ? l.stufe : '')] ?? BEGINN[l.land]); }
+export function ligatermine(w: Welt, l: Liga): string[] {
+  if (KALT.has(l.land)) return spieltermine(w.saison, spieltage(l), '07-11', ['11-20', '03-05'], '06-14');
+  const ab = BEGINN[l.land + (l.stufe > 1 ? l.stufe : '')] ?? BEGINN[l.land];
+  return MITTEL.has(l.land) ? spieltermine(w.saison, spieltage(l), ab ?? '07-24', ['12-14', '02-08']) : spieltermine(w.saison, spieltage(l), ab);
+}
 export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
-  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), doppelt = paarungen(l.vereine, z), g = teilung(l), r = g ? Array.from({ length: hauptrunde(g) }, (_, i) => doppelt[i % doppelt.length]) : doppelt, t = ligatermine(w, l);
+  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), doppelt = paarungen(l.vereine, z), g = teilung(l), r = Array.from({ length: g ? hauptrunde(g) : spieltage(l) }, (_, i) => doppelt[i % doppelt.length]), t = ligatermine(w, l);
   return r.flatMap((tag, i) => tag.map(([h, a], j): Spiel => {
     const samstag = new Date(t[i] + 'T00:00:00Z').getUTCDay() === 6;
     return { id: `${l.id}-${w.saison}-${i}-${j}`, liga: l.id, tag: i + 1, datum: samstag && i < r.length - 2 ? plusTage(t[i], j === 0 ? -1 : j > 6 ? 1 : 0) : t[i], h, a, erg: null };

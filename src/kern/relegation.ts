@@ -1,6 +1,6 @@
 /** Entscheidungsspiele nach der Saison: Relegation, Aufstiegsspiele und die Teilung einer Liga in Gruppen. */
 import { plusTage, zeige } from './datum.ts';
-import { alleSpieltage, aufstiegsplaetze, aufstiegsregel, hauptrunde, mitOberem, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
+import { alleSpieltage, aufstiegsplaetze, aufstiegsregel, gruppentage, hauptrunde, mitOberem, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
 import { paarungen } from './spielplan.ts';
 import { hinspielTore } from './spiel.ts';
 import { staerke } from './staerke.ts';
@@ -24,7 +24,7 @@ export function planeGruppen(w: Welt) {
     const termine = ligatermine(w, l).slice(n), tab = ligatabelle(l, w.spiele); let ab = 0;
     for (const g of t.gruppen) {
       const v = tab.slice(ab, ab + g.plaetze).map(z => z.verein), z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}/${g.name}`)); ab += g.plaetze;
-      paarungen(v, z).slice(0, (g.plaetze - 1) * g.durchgaenge).forEach((tag, i) => tag.forEach(([h, a], j) => w.spiele.push({ id: `${l.id}-${w.saison}-${g.name}-${i}-${j}`, liga: l.id, tag: n + i + 1, runde: `${g.name}, ${i + 1}. Spieltag`, datum: termine[i], h, a, erg: null })));
+      paarungen(v, z).slice(0, gruppentage(g)).forEach((tag, i) => tag.forEach(([h, a], j) => w.spiele.push({ id: `${l.id}-${w.saison}-${g.name}-${i}-${j}`, liga: l.id, tag: n + i + 1, runde: `${g.name}, ${i + 1}. Spieltag`, datum: termine[i], h, a, erg: null })));
       if (v.includes(w.verein)) nachricht(w, `Wir spielen in der ${g.name}`, `Die Hauptrunde der ${l.name} ist beendet. Es geht mit allen Punkten weiter gegen ${v.filter(x => x !== w.verein).map(x => vereinsName(w, x)).join(', ')}.`, true, 'Vorstand');
     }
     neu = true;

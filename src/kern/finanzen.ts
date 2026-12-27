@@ -4,7 +4,7 @@
  */
 import { kader } from './aufstellung.ts';
 import { plusTage, zeige } from './datum.ts';
-import { alleSpieltage, teilung } from './regeln.ts';
+import { durchgaenge, teilung } from './regeln.ts';
 import { sponsorfaktor } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import { staerke } from './staerke.ts';
@@ -31,7 +31,7 @@ const staerkeVon = (w: Welt, id: string) => { const l = kader(w, id).map(staerke
 const anhang = (n: number) => 9_000 * Math.exp((n - 64) * 0.095);
 
 /** Wie voll die Stadien in einem Land üblicherweise sind (grobe Schätzung) */
-const ANDRANG: Record<string, number> = { GER: 1.25, ENG: 1.2, NED: 1.1, ITA: 1, ESP: 1, FRA: 0.95, POR: 0.7, GRE: 0.7, KSA: 0.55 };
+const ANDRANG: Record<string, number> = { GER: 1.25, ENG: 1.2, NED: 1.1, ITA: 1, ESP: 1, FRA: 0.95, POR: 0.7, GRE: 0.7, KSA: 0.55, SCO: 1.3, POL: 1.05, SWE: 1.1, NOR: 0.95, DEN: 1, TUR: 0.7, CZE: 0.75, CRO: 0.6, SRB: 0.45, ROU: 0.6, HUN: 0.6, UKR: 0.4, RUS: 0.75, ISR: 0.9, CYP: 0.6, BUL: 0.45, SVK: 0.5, SVN: 0.45, IRL: 1, BLR: 0.35, KAZ: 0.5, ALB: 0.4, KVX: 0.4, BIH: 0.45, MNE: 0.25, MKD: 0.3, MDA: 0.25, ARM: 0.25, AZE: 0.35, GEO: 0.3, EST: 0.3, LVA: 0.25, LTU: 0.3, FIN: 0.6, ISL: 0.5, FRO: 0.3, NIR: 0.5, WAL: 0.35, MLT: 0.3, LUX: 0.35, GIB: 0.15, AND: 0.2, SMR: 0.15 };
 
 /** Ergänzt die Finanzen bei neuen Karrieren und bei Spielständen aus früheren Versionen. */
 export function ergaenzeFinanzen(w: Welt) {
@@ -47,7 +47,7 @@ export function ergaenzeFinanzen(w: Welt) {
 const f = (v: Verein) => v.finanzen!;
 /** Bucht einen Betrag auf das Transferbudget (oder die Rücklage) und in die Jahresübersicht. */
 export function buche(v: Verein, posten: Posten, betrag: number, topf: 'konto' | 'ruecklage' = 'konto') { const n = Math.round(betrag); if (topf === 'konto') v.konto += n; else f(v).ruecklage += n; if (v.finanzen) v.finanzen.buch[posten] += n; }
-const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; const t = teilung(l); return t ? alleSpieltage(t) / 2 : l.vereine.length - 1; };
+const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; const n = l.vereine.length, t = teilung(l); return ((n - 1) * durchgaenge(l) + (t ? Math.max(...t.gruppen.map(g => (g.plaetze - 1) * g.durchgaenge)) : 0)) / 2; };
 /** Laufende Kosten einer Anlage im Jahr */
 export const unterhalt = (art: Anlage, stufe: number) => stufe <= 1 ? 0 : ANLAGEN[art].kosten.slice(0, stufe - 1).reduce((a, b) => a + b, 0) * MIO * 0.06;
 const PLATZKOSTEN = 45;
