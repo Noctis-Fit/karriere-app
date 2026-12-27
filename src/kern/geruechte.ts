@@ -9,6 +9,7 @@ import { einigung, marktwert, niveau, offen, vereinbarung, zeigeGeld } from './m
 import { faellig, fans, frage, interessent, poste, ruhe, wuerfel } from './medien.ts';
 import { HAEUSER, HAUSLISTE, landVon, sprecher } from './medienhaeuser.ts';
 import { AUSGANG, GERUECHTE, HAUSECHO, HAUSTON, NUTZERECHO } from './meldungstexte.ts';
+import { geschuetzt } from './schutz.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
 import type { Geruecht, Geruechteart, Haus, Spieler, Welt } from './typen.ts';
@@ -44,7 +45,7 @@ function bekannte(w: Welt, z: Zufall): Spieler | null {
 /** Sucht einen passenden Fall: eine Tatsache, wenn die Meldung stimmen soll, sonst eine Erfindung. */
 function suche(w: Welt, z: Zufall, art: Geruechteart, wahr: boolean): Fall | null {
   // Wer gerade erst Thema war, bekommt eine Pause.
-  const m = w.medien!, belegt = new Set([...(m.geruechte ?? []).filter(g => !g.ausgang || tageZwischen(g.datum, w.datum) < 45).map(g => g.spieler), ...m.beitraege.slice(0, 60).filter(b => b.art !== 'spieler' && b.verein !== w.verein).map(b => b.spieler)]), frei = (id?: string) => !!id && !!w.spieler[id] && !belegt.has(id), k = w.verein ? kader(w, w.verein).filter(s => !s.leiheVon && !vereinbarung(w, s.id) && frei(s.id)) : [];
+  const m = w.medien!, belegt = new Set([...(m.geruechte ?? []).filter(g => !g.ausgang || tageZwischen(g.datum, w.datum) < 45).map(g => g.spieler), ...m.beitraege.slice(0, 60).filter(b => b.art !== 'spieler' && b.verein !== w.verein).map(b => b.spieler)]), frei = (id?: string) => !!id && !!w.spieler[id] && !belegt.has(id) && !geschuetzt(w, w.spieler[id]), k = w.verein ? kader(w, w.verein).filter(s => !s.leiheVon && !vereinbarung(w, s.id) && frei(s.id)) : [];
   switch (art) {
     case 'einigung': {
       if (!wahr) { const s = bekannte(w, z), ziel = s && frei(s.id) && interessent(w, z, s); return ziel && ziel !== w.verein ? { art, spieler: s.id, verein: s.verein!, ziel } : null; }

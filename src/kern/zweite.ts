@@ -6,6 +6,7 @@ import { kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter } from './datum.ts';
 import { staerke } from './staerke.ts';
 import type { Spieler, Welt } from './typen.ts';
+import { istU21, zuAltFuerU21 } from './u21.ts';
 import { nachricht, vereinsName } from './welt.ts';
 
 const KLEINSTER = 18, GROESSTER = 36;
@@ -20,6 +21,7 @@ const paare = new WeakMap<object, Map<string, string>>();
 /** Warum der Nutzer diesen Spieler nicht zwischen den Mannschaften verschieben kann. null heißt erlaubt. */
 export function verschiebeGrund(w: Welt, s: Spieler): string | null {
   const nach = s.verein && partner(w, s.verein); if (!nach || (s.verein !== w.verein && nach !== w.verein)) return 'Dieser Spieler gehört zu keiner deiner Mannschaften.';
+  if (istU21(w, nach) && zuAltFuerU21(w, s)) return `${s.name} ist für die U21 zu alt.`;
   if (s.leiheAn) return `${s.name} ist derzeit verliehen.`;
   const k = kader(w, s.verein!);
   if (k.length <= KLEINSTER) return `${vereinsName(w, s.verein!)} braucht mindestens ${KLEINSTER} Spieler.`;
@@ -44,7 +46,7 @@ export function betreueZweite(w: Welt) { mitKaderspeicher(() => betreue(w)); }
 function betreue(w: Welt) {
   for (const z of Object.values(w.vereine)) {
     const erste = z.hauptverein; if (!erste || !w.vereine[erste] || erste === w.verein) continue;
-    const eins = () => kader(w, erste).sort((a, b) => staerke(b) - staerke(a)), zwei = () => kader(w, z.id).sort((a, b) => staerke(b) - staerke(a));
+    const u21 = istU21(w, z.id), eins = () => kader(w, erste).sort((a, b) => staerke(b) - staerke(a)), zwei = () => kader(w, z.id).sort((a, b) => staerke(b) - staerke(a));
     const bewege = (s: Spieler, hoch: boolean) => { verschiebe(w, s); if (z.id === w.verein) nachricht(w, hoch ? `${s.name} rückt auf` : `${s.name} kommt zu uns`, hoch ? `${vereinsName(w, erste)} holt ${s.name} in die erste Mannschaft.` : `${s.name} soll bei uns Spielpraxis sammeln.`, false, 'Sportliche Leitung'); };
     // Hoch: wer zu den besten 18 der ersten Mannschaft gehören würde, oder wenn dort Spieler fehlen.
     for (let i = 0; i < 3; i++) {
@@ -55,7 +57,7 @@ function betreue(w: Welt) {
     // Runter: junge Spieler ohne Aussicht auf Einsätze.
     for (let i = 0; i < 4; i++) {
       const e = eins(), l = zwei(), eng = l.length < 20; if (e.length <= 22 || l.length >= (eng ? 36 : 30) || (e.length <= 24 && !eng)) break;
-      const s = [...e].reverse().find(x => !x.leiheVon && alter(x.geb, w.datum) <= (eng ? 23 : 21) && rang(e, x) >= 20 && (x.pos !== 'TW' || e.filter(y => y.pos === 'TW').length > 3)); if (!s) break; bewege(s, false);
+      const s = [...e].reverse().find(x => !x.leiheVon && !(u21 && zuAltFuerU21(w, x)) && alter(x.geb, w.datum) <= (eng ? 23 : 21) && rang(e, x) >= 20 && (x.pos !== 'TW' || e.filter(y => y.pos === 'TW').length > 3)); if (!s) break; bewege(s, false);
     }
   }
 }

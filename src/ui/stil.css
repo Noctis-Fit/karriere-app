@@ -100,7 +100,7 @@ div.elfer { display: grid; gap: 6px; width: fit-content; margin: 10px auto 0; } 
   .live { padding-left: 12px; padding-right: 12px; } .nurklein { display: block; } .feld2d { aspect-ratio: 3 / 4; } .zeigt-feld .rechts, .zeigt-ticker .links { display: none; } .rechts .karte { max-height: none; } .schleier { padding: 0; align-items: end; } .fenster { border-radius: 14px 14px 0 0; max-height: 90dvh; } .stand { gap: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) { .meldung { animation: rein .2s ease-out; } @keyframes rein { from { opacity: 0; transform: translateY(8px); } } }
-.tab.gross .name .link { display: inline-block; max-width: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.tab.gross .name .link { display: inline-block; max-width: calc(100% - 60px); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .tab.umbruch .name .link { white-space: normal; text-align: left; padding: 6px 0; line-height: 1.2; }
 .spielzeile span { min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .oben { gap: 6px; } .datum b { font-size: 1.05rem; } .zeit { gap: 6px; } .oben button { padding: 8px 9px; font-size: .86rem; } }
@@ -147,3 +147,7 @@ h1 + .karte { margin-top: 14px; } .duell { align-items: start; } .duell > span {
 .flagge { font-style: normal; margin-right: 8px; } .spielzeile .heim .flagge { margin: 0 0 0 8px; } .laenderspiel summary { cursor: pointer; list-style: none; } .laenderspiel summary::-webkit-details-marker { display: none; }
 .laenderspiel[open] { background: var(--ich); } .laenderspiel p, .laenderspiel ul { margin: 0; padding: 0 16px 8px; font-size: .85rem; color: var(--matt); text-align: center; list-style: none; } .hinweis.innen { padding: 0 16px; }
 .karte > header select { min-height: 40px; padding: 4px 10px; max-width: 55%; }
+
+/* Jugend */
+.spielzeile + .jugendtore { margin: 0; padding: 0 16px 10px; text-align: center; } .jugend .name small { display: block; } .jugend .mehrzeile { height: auto; cursor: default; } .jugend .mehrzeile td { white-space: normal; padding: 4px 16px 14px; text-align: left; } .jugend .mehrzeile p { margin: 4px 0 10px; } .jugend .grund { display: block; color: var(--matt); margin-top: 8px; }
+select.gruppe { min-height: 44px; margin: 10px 0 14px; padding: 8px 12px; border: 1px solid var(--linie); border-radius: 8px; background: var(--hoch); color: var(--text); font: inherit; } h1 + .wahl { margin: 10px 0 14px; }

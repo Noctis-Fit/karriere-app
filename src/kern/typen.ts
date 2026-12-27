@@ -33,7 +33,7 @@ export interface Spieler {
   stil?: string;
   verein: string | null;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
-  leiheVon: string | null;
+  leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string;
   /** An einen Verein außerhalb des Spiels verliehen. */
   leiheAn: string | null;
   vertragBis: string;
@@ -86,7 +86,7 @@ export interface Finanzen {
   /** Interessenten je Ligaspiel und erwartete Zuschauer zu Beginn */ nachfrage: number; basis: number;
   stufen: Record<Anlage, number>; start: Record<Anlage, number>; plaetze: number; bau: Projekt[]; buch: Buch; vorjahr: Buch | null;
 }
-export interface Liga { id: string; name: string; land: string; stufe: number; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
+export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
   | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Schuss im Elfmeterschießen */ 'elfer';
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean }
@@ -131,7 +131,7 @@ export interface Turnierarchiv { name: string; jahr: number; ort: string; sieger
 export interface Nationaltrainer { land: string; seit: string; bis: string; gehalt: number; vertrauen: number; s: number; u: number; n: number; taktik: Taktik }
 export interface Verbandsstelle { land: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
 export interface Verbandsangebot { id: number; land: string; jahre: number; gehalt: number; frist: string }
-export interface SaisonArchiv { /** Verein des Nutzers am Saisonende */ verein?: string; pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
+export interface SaisonArchiv { /** Verein des Nutzers am Saisonende */ verein?: string; pokale?: { name: string; sieger: string }[]; /** Sieger der Play-offs in U21-Ligen, dort zählt nicht die Tabelle */ meister?: Record<string, string>; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
 export interface Suche { pos: Pos; art: 'sofort' | 'talent'; land: string | null; alter: number; wert: number | null }
 export interface Auftrag { art: 'spieler' | 'verein' | 'suche'; /** Spieler oder Verein */ ziel?: string; suche?: Suche; seit: string; wochen: number; funde: string[] }
 /** `urteil`: Blick für die heutige Stärke, `talent`: Blick für Talente, `land`: dort kennt sich der Scout besonders gut aus */
@@ -189,7 +189,21 @@ export interface Medien {
   fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus: richtig und falsch */ quoten?: Partial<Record<Haus, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }
+/** Verein (oder `~Name` für Vereine außerhalb des Spiels) je Gruppe, `st`: Stärke der Mannschaften in dieser Saison */
+export interface Jugendliga { id: string; land: string; alter: 'U19' | 'U17'; /** Auffangstaffel ohne reales Vorbild */ regional?: boolean; gruppen: string[][]; st: Record<string, number> }
+/** `schluessel`: Herkunft aus dem Nachwuchs. Fehlt er, kam der Spieler von den Profis zurück. */
+export interface Jugendspieler extends Spieler { team: 'U19' | 'U17'; schluessel?: string }
+/** Name, Nation, Geburtsdatum (bei Minderjährigen nur Jahr und Monat, mit ~ nur der geschätzte Jahrgang) und Position */
+export type Jugendangabe = [name: string, nat: string, geb: string, pos: Pos];
+export interface Jugend {
+  /** Verein, dessen Nachwuchs vollständig gespeichert ist, und seit wann */ verein: string; seit: string; kader: Jugendspieler[];
+  /** Echte Talente je Verein */ echt: Record<string, Jugendangabe[]>; /** Schlüssel der Talente, die schon bei den Profis sind */ weg: string[]; /** `Vorname|Nachname` je Land */ namen: Record<string, string[]>; stand?: string;
+  ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][] }>;
+  titel: { saison: number; meister: Record<string, string> }[]; /** Die Besten je Land am Saisonende, für die Youth League */ folge?: Record<string, string[]>;
+  yl?: { teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
+}
 export interface Welt {
+  jugend?: Jugend;
   medien?: Medien;
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
@@ -209,11 +223,13 @@ export interface Welt {
 /** Format der importierten Startdaten (erzeugt vom Import-Werkzeug im Daten-Repository). */
 export interface Startdaten {
   format: 1; stand: string; status: string;
-  wettbewerbe: { id: string; name: string; land: string; stufe: number; ueber?: string[]; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
+  wettbewerbe: { id: string; name: string; land: string; stufe: number; art?: 'u21'; ueber?: string[]; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
   /** Echte Superpokale der ersten Saison. Zwei Spiele sind Halbfinals, dann steht der Termin des Finales dabei. */
   superpokale?: { land: string; spiele: { datum: string; h: string; a: string; ort?: string }[]; finale?: string; ort?: string }[];
   /** Kader der Nationalteams (Quelle: Wikipedia). Wer nicht in der Spielwelt vorkommt, tritt nur für sein Land an. */
   nationen?: { id: string; name: string; konf: Konf; punkte: number | null; kader: Auswahlspieler[] }[];
+  /** Nachwuchs: echte Spieler `[Verein, Name, Nation, Geburt, Position]`, echte Gruppen je `Land-Alter`, Teilnehmer des Meisterwegs der Youth League `[Land, Verein]` */
+  jugend?: { stand: string; spieler: [verein: string, ...Jugendangabe][]; gruppen: Record<string, string[][]>; meister: [string, string][]; rang: string[] };
   /** Echte Ansetzungen: erste Runde des DFB-Pokals und Ligaphasen der Europapokale */
   pokale?: { id: string; spiele: { tag: number; datum: string; h: string; a: string }[] }[];
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];
