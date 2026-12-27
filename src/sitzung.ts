@@ -1,6 +1,6 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
 import { ansichten, spielbild, type Ansichten, type Spielbild } from './ansichten.ts';
-import { besteElf, kader, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
+import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
@@ -8,6 +8,7 @@ import type { Anweisung, Modus, Startdaten, Taktik, Welt } from './kern/typen.ts
 import { stelleUm } from './kern/version.ts';
 import { neueWelt, uebernimmStile } from './kern/welt.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
+import { baue, ergaenzeFinanzen, PREISE, schichteUm, tilge, type Plan } from './kern/finanzen.ts';
 import { bewirb, ergaenzeKarriere, lehneAb, nimmAn, tritZurueck } from './kern/karriere.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
@@ -31,7 +32,7 @@ export class Sitzung {
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, datum: w.datum, saison: w.saison }; }
   private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), JSON.stringify({ welt: this.welt, partie: this.p } satisfies Inhalt)); }
-  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); ergaenzeKarriere(welt); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
+  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
 
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
@@ -83,6 +84,11 @@ export class Sitzung {
   async bewerbe(verein: string) { bewirb(this.welt, verein); await this.sichere(); }
   async ruecktritt() { tritZurueck(this.ohneSpiel()); await this.sichere(); }
   async berater(b: Partial<NonNullable<Welt['berater']>>) { Object.assign(this.welt.berater!, b); await this.sichere(); }
+  private bauherr() { const w = this.ohneSpiel(); if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); return w; }
+  async baue(p: Plan, kredit = false) { const w = this.bauherr(); baue(w, w.vereine[w.verein], p, kredit && w.modus === 'sportdirektor'); await this.sichere(); }
+  async eintritt(preis: number) { const w = this.chef(); if (!PREISE.includes(preis)) throw new Error('Diesen Preis gibt es nicht.'); w.vereine[w.verein].finanzen!.preis = preis; await this.sichere(); }
+  async umschichten(betrag: number) { const w = this.chef(); schichteUm(w.vereine[w.verein], betrag); await this.sichere(); }
+  async tilge(betrag: number) { const w = this.chef(); tilge(w.vereine[w.verein], betrag); await this.sichere(); }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   private eigeneTaktik() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }

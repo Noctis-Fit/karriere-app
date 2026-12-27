@@ -4,6 +4,7 @@ import { alter, plusTage, wochentag, zeige } from './datum.ts';
 import { entwickle } from './entwicklung.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
+import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
 import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
@@ -53,7 +54,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.');
   if (!p.fertig) throw new Error('Das Spiel läuft noch.');
   const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
-  s.erg = [...p.tore]; s.hz = p.hz; if (p.ende3) s.verlaengert = true; entscheideRueckspiel(w, s, z);
+  s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true; entscheideRueckspiel(w, s, z);
   if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `Auch nach der Verlängerung gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
   if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
   for (const i of [0, 1] as const) {
@@ -75,7 +76,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
     if (e.art === 'rot') { stat(x).rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(2, 4); if (x.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `${e.text} Die Sperre gilt für ${x.sperre} ${x.sperre === 1 ? 'Spiel' : 'Spiele'}.`, false, 'Co-Trainer'); }
     if (e.art === 'verletzung') {
-      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, z.zahl(a, b)) };
+      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05)))) };
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
@@ -93,11 +94,11 @@ function naechsterTag(w: Welt) {
   w.datum = plusTage(w.datum, 1);
   const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
   if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) wechseltag(w);
-  planeGruppen(w); planeRelegation(w); planePokale(w);
+  planeGruppen(w); planeRelegation(w); planePokale(w); baufortschritt(w);
   for (const s of Object.values(w.spieler)) {
-    s.fit = Math.min(99, s.fit + 5 + s.attr[10] / 40);
+    s.fit = Math.min(99, s.fit + 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + s.attr[10] / 40);
     if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72; }
-    if (monat) entwickle(s, w.datum, z);
+    if (monat) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06);
   }
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
@@ -115,7 +116,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
   const tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
-  saisonpraemie(w, tabellen);
+  saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));
   for (const x of tausch) { for (const v of x.auf) ligawechsel(w, v, true); for (const v of x.ab) ligawechsel(w, v, false); }
   w.saison++; w.datum = saisonStart(w.saison);
   for (const s of Object.values(w.spieler)) {
@@ -149,13 +150,13 @@ function namensliste(w: Welt): Namen {
 /** Neue Jugendspieler. Namen werden aus Vor- und Nachnamen vorhandener Spieler desselben Landes neu kombiniert. */
 function jugend(w: Welt, verein: string, z: Zufall, liste: Namen) {
   const k = kader(w, verein), fehlt = SOLL.flatMap(([p, n]) => Array<Pos>(Math.max(0, n - k.filter(s => s.pos === p).length)).fill(p));
-  const neu = [...fehlt, ...Array.from({ length: 2 }, () => z.aus(SOLL)[0])];
+  const akademie = stufe(w, verein, 'jugend'), neu = [...fehlt, ...Array.from({ length: 2 }, () => z.aus(SOLL)[0])];
   const heim = w.vereine[verein].land ?? w.ligen.find(l => l.id === w.vereine[verein].liga)!.land, landsleute = liste.land.get(heim) ?? [], namen = landsleute.length > 30 ? landsleute : liste.alle, belegt = liste.belegt;
   for (const pos of neu) {
     let name = ''; for (let i = 0; i < 30 && (!name || belegt.has(name)); i++) name = `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}`;
     belegt.add(name);
-    const jahre = z.zahl(17, 19), st = Math.max(40, w.vereine[verein].niveau - 19 + z.normal() * 4), id = `s${w.zaehler++}`;
-    const talent = z.next(), pot = talent > 0.985 ? 86 + z.next() * 10 : talent > 0.9 ? 78 + z.next() * 8 : schaetzePotenzial(st, jahre, z) + 3;
+    const jahre = z.zahl(17, 19), st = Math.max(40, w.vereine[verein].niveau - 19 + (akademie - 3) * 0.8 + z.normal() * 4), id = `s${w.zaehler++}`;
+    const talent = z.next() + (akademie - 3) * 0.006, pot = talent > 0.985 ? 86 + z.next() * 10 : talent > 0.9 ? 78 + z.next() * 8 : schaetzePotenzial(st, jahre, z) + 3;
     w.spieler[id] = {
       id, name, nr: 0, nat: heim, geb: `${w.saison - jahre}-${String(z.zahl(1, 6)).padStart(2, '0')}-${String(z.zahl(1, 28)).padStart(2, '0')}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot,
       verein, leiheVon: null, leiheAn: null, vertragBis: saisonEnde(w.saison + 2), gehalt: 0, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],

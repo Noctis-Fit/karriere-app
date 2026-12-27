@@ -13,6 +13,7 @@ import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
 import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, niveau, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
 
+import { ANLAGEN, ARTEN, bauhindernis, jahresgehalt, jeBesucher, kosten, kreditrahmen, MAX_STUFE, plaetze, unterhalt, type Plan } from './kern/finanzen.ts';
 import { amt, chance, waehlbareLaender } from './kern/karriere.ts';
 import { partner, verschiebeGrund } from './kern/zweite.ts';
 
@@ -95,7 +96,7 @@ export const ansichten = {
   spielplan(w: Welt) { return w.spiele.filter(s => s.h === w.verein || s.a === w.verein).map(s => spielZeile(w, s)); },
   bericht(w: Welt, id: string) {
     const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
-    return { ...spielZeile(w, s), hz: s.hz ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, stadion: w.vereine[s.h].stadion, andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
+    return { ...spielZeile(w, s), hz: s.hz ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, zuschauer: s.zuschauer ?? null, stadion: w.vereine[s.h].stadion, andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
   },
   post(w: Welt) { return w.post.map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
   /** Spielersuche auf dem Transfermarkt. */
@@ -125,6 +126,15 @@ export const ansichten = {
       return { saison: saisonName(a.saison), verein: eigene ? vk(w, ich).name : null, liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[t[0].verein].name, platz: z ? t.indexOf(z) + 1 : null, punkte: z ? z.punkte : null, titel, jaeger: a.torjaeger[0] ?? null,
         pokale: (a.pokale ?? []).filter(p => ['Champions League', 'Europa League', 'Conference League'].includes(p.name) || p.name === w.pokale?.find(x => x.land === w.ligen.find(l => l.id === liga)!.land)?.name).map(p => ({ name: p.name, sieger: w.vereine[p.sieger]?.name ?? p.sieger })) };
     }).reverse();
+  },
+  /** Finanzen, Zuschauer, Stadion und Anlagen des eigenen Vereins. */
+  finanzen(w: Welt, plaetzeNeu = 2000) {
+    const v = w.vereine[w.verein], x = v?.finanzen; if (!v || !x) return null;
+    const heim = w.spiele.filter(s => s.h === v.id && s.erg && s.zuschauer && !s.neutral), plan = (p: Plan) => ({ ...kosten(v, p), hindernis: bauhindernis(w, v, p, false), mitKredit: bauhindernis(w, v, p, true) });
+    return { chef: w.modus === 'sportdirektor', konto: v.konto, ruecklage: x.ruecklage, schulden: x.schulden, kreditrahmen: kreditrahmen(v), lohn: jahresgehalt(w, v.id), lohnrahmen: v.lohnrahmen, buch: x.buch, vorjahr: x.vorjahr, preis: x.preis, jeBesucher: jeBesucher(w, v),
+      stadion: { name: v.stadion || 'Stadion', kapazitaet: v.kapazitaet, offen: plaetze(v), schnitt: heim.length ? Math.round(heim.reduce((n, s) => n + s.zuschauer!, 0) / heim.length) : null, interesse: Math.round(x.nachfrage / x.preis), ausbau: plan({ art: 'stadion', plaetze: plaetzeNeu }) },
+      anlagen: ARTEN.map(a => ({ art: a, name: ANLAGEN[a].name, wirkung: ANLAGEN[a].wirkung, stufe: x.stufen[a], max: MAX_STUFE, ausbau: x.stufen[a] < MAX_STUFE ? { ...plan({ art: a }), unterhalt: unterhalt(a, x.stufen[a] + 1) - unterhalt(a, x.stufen[a]) } : null })),
+      bau: x.bau.map(b => ({ ...b, name: b.art === 'stadion' ? `Stadionausbau um ${b.plaetze!.toLocaleString('de')} Plätze` : ANLAGEN[b.art].name })) };
   },
   /** Die eigene Laufbahn: Vertrauen, Vertrag, Berater, Angebote und freie Stellen. */
   karriere(w: Welt) {

@@ -5,6 +5,7 @@
  */
 import { kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
+import { buche, monatsbuchung } from './finanzen.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { naechsterWechseltermin, saisonEnde, vorvertragErlaubt } from './regeln.ts';
 import { staerke, staerkeAuf } from './staerke.ts';
@@ -13,6 +14,7 @@ import { nachricht, vereinsName } from './welt.ts';
 import { partner } from './zweite.ts';
 import { Zufall } from './zufall.ts';
 
+const STAMM = 17;
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
 const MIO = 1e6;
 
@@ -49,11 +51,12 @@ export const gehaltssumme = (w: Welt, v: string) => kader(w, v).reduce((s, x) =>
 export const geplanterLohn = (w: Welt, v: string) => gehaltssumme(w, v) + offen(w).reduce((s, x) => s + (x.nach === v ? x.gehalt : x.von === v && w.spieler[x.spieler] ? -w.spieler[x.spieler].gehalt : 0), 0);
 export const offen = (w: Welt) => w.wechsel.filter(x => !x.vollzogen);
 /** Verzeichnis der Wechsel je Spieler und Verein. Es wird neu gebaut, sobald ein Wechsel dazukommt oder vollzogen wird. */
-let verzeichnis: { liste: Wechsel[]; laenge: number; offen: Map<string, Wechsel>; kommt: Map<string, number>; letzter: Map<string, string> } | null = null;
+let verzeichnis: { liste: Wechsel[]; laenge: number; offen: Map<string, Wechsel>; kommt: Map<string, number>; letzter: Map<string, string>; stamm: Map<string, number>; saison: number } | null = null;
 function wechselListe(w: Welt) {
-  if (verzeichnis?.liste === w.wechsel && verzeichnis.laenge === w.wechsel.length) return verzeichnis;
-  const v = { liste: w.wechsel, laenge: w.wechsel.length, offen: new Map<string, Wechsel>(), kommt: new Map<string, number>(), letzter: new Map<string, string>() };
+  if (verzeichnis?.liste === w.wechsel && verzeichnis.laenge === w.wechsel.length && verzeichnis.saison === w.saison) return verzeichnis;
+  const v = { liste: w.wechsel, laenge: w.wechsel.length, offen: new Map<string, Wechsel>(), kommt: new Map<string, number>(), letzter: new Map<string, string>(), stamm: new Map<string, number>(), saison: w.saison };
   for (const x of w.wechsel) {
+    if (x.stamm && x.von && x.vereinbart >= `${w.saison}-07-01`) v.stamm.set(x.von, (v.stamm.get(x.von) ?? 0) + 1);
     if (!x.vollzogen) { if (!v.offen.has(x.spieler)) v.offen.set(x.spieler, x); v.kommt.set(x.nach, (v.kommt.get(x.nach) ?? 0) + 1); }
     else if (!x.leihe && x.termin > (v.letzter.get(x.spieler) ?? '')) v.letzter.set(x.spieler, x.termin);
   }
@@ -86,6 +89,8 @@ export const abloesefrei = (w: Welt, s: Spieler) => !s.verein || vorvertragErlau
 /** Was der abgebende Verein verlangt. null heißt unverkäuflich. */
 export function preis(w: Welt, s: Spieler): number | null {
   const v = s.verein!, k = kader(w, v), rang = k.filter(x => staerke(x) > staerke(s)).length;
+  // Kein Verein löst seine Stammelf in einer Saison auf: höchstens zwei der besten 17 gehen.
+  if (rang < STAMM && !s.liste && (wechselListe(w).stamm.get(v) ?? 0) >= 2) return null;
   if (kuenftig(w, v) <= MIN_KADER || (s.pos === 'TW' && k.filter(x => x.pos === 'TW').length <= 2)) return null;
   return runde(marktwert(s, w.datum) * (s.liste ? 0.85 : rang < 11 ? 1.4 : rang < 18 ? 1.12 : 0.92));
 }
@@ -138,7 +143,7 @@ export function bieteSpieler(w: Welt, id: string, a: Vertragsangebot): Antwort {
   if (a.gehalt * a.jahre + a.handgeld < (f.gehalt * a.jahre + f.handgeld) * 0.93 || a.gehalt < f.gehalt * 0.85) {
     return g.nein() ? nein(`Der Berater von ${s.name} bricht die Gespräche ab.`) : nein(`Der Berater von ${s.name} fordert ${geld(f.gehalt)} Gehalt im Jahr und ${geld(f.handgeld)} Handgeld.`);
   }
-  if (bleibt) { s.gehalt = a.gehalt; s.vertragBis = laufzeit(w.datum, a.jahre); s.herkunft.vertrag = 'erzeugt'; v.konto -= a.handgeld; g.fertig(); return { ok: true, text: `${s.name} verlängert bis ${zeige(s.vertragBis)}.` }; }
+  if (bleibt) { s.gehalt = a.gehalt; s.vertragBis = laufzeit(w.datum, a.jahre); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -a.handgeld); g.fertig(); return { ok: true, text: `${s.name} verlängert bis ${zeige(s.vertragBis)}.` }; }
   const x = vereinbare(w, s, v.id, { abloese, ...a, leihe }); g.fertig(); delete w.gespraeche[`einig/${id}`];
   return { ok: true, text: x.vollzogen ? `${s.name} ist da und sofort spielberechtigt.` : `${s.name} kommt am ${zeige(x.termin)}.` };
 }
@@ -149,8 +154,8 @@ const laufzeit = (ab: string, jahre: number) => saisonEnde(+ab.slice(0, 4) - (ab
 export function vereinbare(w: Welt, s: Spieler, nach: string, a: Vertragsangebot & { abloese: number; leihe?: boolean }): Wechsel {
   if (vereinbarung(w, s.id)) throw new Error('Für diesen Spieler gibt es schon eine Vereinbarung.');
   const frei = !!s.verein && !a.leihe && vorvertragErlaubt(w.datum, s.vertragBis), termin = frei ? plusTage(s.vertragBis, 1) : naechsterWechseltermin(w.datum), v = w.vereine[nach];
-  const x: Wechsel = { id: w.zaehler++, spieler: s.id, name: s.name, von: s.verein, nach, abloese: frei || !s.verein ? 0 : a.abloese, handgeld: a.handgeld, gehalt: a.gehalt, vertragBis: a.leihe ? saisonEnde(+termin.slice(0, 4) - (termin.slice(5) < '07-01' ? 1 : 0)) : laufzeit(termin, a.jahre), termin, leihe: !!a.leihe, vereinbart: w.datum, vollzogen: false };
-  v.konto -= x.abloese + x.handgeld; if (x.von) w.vereine[x.von].konto += x.abloese;
+  const x: Wechsel = { id: w.zaehler++, spieler: s.id, name: s.name, von: s.verein, nach, abloese: frei || !s.verein ? 0 : a.abloese, handgeld: a.handgeld, gehalt: a.gehalt, vertragBis: a.leihe ? saisonEnde(+termin.slice(0, 4) - (termin.slice(5) < '07-01' ? 1 : 0)) : laufzeit(termin, a.jahre), termin, leihe: !!a.leihe, vereinbart: w.datum, vollzogen: false, ...(s.verein && !frei && kader(w, s.verein).filter(k => staerke(k) > staerke(s)).length < STAMM && { stamm: true }) };
+  buche(v, 'kaeufe', -x.abloese); buche(v, 'handgeld', -x.handgeld); if (x.von) buche(w.vereine[x.von], 'verkaeufe', x.abloese);
   w.wechsel.unshift(x); w.angebote = w.angebote.filter(o => o.spieler !== s.id); w.wuensche = w.wuensche.filter(i => i !== s.id);
   if (x.von === w.verein || x.nach === w.verein) nachricht(w, x.nach === w.verein ? `${s.name} kommt` : `${s.name} geht`, `${s.name} wechselt ${termin === w.datum ? 'sofort' : `zum ${zeige(termin)}`} ${x.leihe ? 'auf Leihbasis ' : ''}von ${x.von ? vereinsName(w, x.von) : 'der Liste der Vereinslosen'} zu ${v.name}. ${x.abloese ? `${x.leihe ? 'Leihgebühr' : 'Ablöse'}: ${geld(x.abloese)}.` : 'Ablösefrei.'}`, x.nach !== w.verein || w.modus === 'trainer', w.modus === 'trainer' ? 'Sportdirektor' : 'Geschäftsstelle');
   if (termin === w.datum) vollziehe(w, x);
@@ -186,7 +191,7 @@ export function loeseAuf(w: Welt, id: string) {
   const s = w.spieler[id], v = w.vereine[w.verein], k = abfindung(w, s);
   if (s.verein !== v.id || s.leiheVon || s.leiheAn) throw new Error('Dieser Vertrag lässt sich nicht auflösen.'); if (vereinbarung(w, id)) throw new Error('Für diesen Spieler gibt es schon eine Vereinbarung.');
   if (kuenftig(w, v.id) <= MIN_KADER) throw new Error(`Du brauchst mindestens ${MIN_KADER} Spieler.`); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');
-  v.konto -= k; raeumePlatz(v, id); s.verein = null; s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
+  buche(v, 'gehaelter', -k); raeumePlatz(v, id); s.verein = null; s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
 }
 export const abfindung = (w: Welt, s: Spieler) => runde(s.gehalt * Math.max(0, tageZwischen(w.datum, s.vertragBis) / 365) * 0.5);
 
@@ -242,7 +247,7 @@ function verlaengere(w: Welt, v: Verein, z: Zufall) {
     if (s.leiheVon || tageZwischen(w.datum, s.vertragBis) > 420 || vereinbarung(w, s.id) || !z.chance(0.045)) continue;
     const a = alter(s.geb, w.datum), taugt = staerke(s) >= niveau(w, v.id) - (a < 23 ? 14 : a > 31 ? 5 : 9); if (!taugt || a > 36) continue;
     const f = forderung(w, s, v.id); if (f.absage || geplanterLohn(w, v.id) + f.gehalt - s.gehalt > v.lohnrahmen * 1.03) continue;
-    s.gehalt = f.gehalt; s.vertragBis = laufzeit(w.datum, a > 31 ? 2 : z.zahl(3, 4)); s.herkunft.vertrag = 'erzeugt'; v.konto = Math.max(0, v.konto - f.handgeld);
+    s.gehalt = f.gehalt; s.vertragBis = laufzeit(w.datum, a > 31 ? 2 : z.zahl(3, 4)); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -Math.min(Math.max(0, v.konto), f.handgeld));
     if (v.id === w.verein) nachricht(w, `${s.name} verlängert`, `Der Vertrag läuft jetzt bis ${zeige(s.vertragBis)}.`);
   }
 }
@@ -252,7 +257,7 @@ function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
   const zahl = kuenftig(w, v.id); if (zahl >= MAX_KADER - 3) return;
   const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], alle = markt[ziel.pos] ?? [], n = niveau(w, v.id), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
   const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || (staerke(s) >= ziel.stark + 1 && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
-  const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).slice(0, 8).sort(() => z.next() - 0.5)];
+  const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && staerke(s) <= n + 9 && (abloesefrei(w, s) || marktwert(s, w.datum) < v.konto) && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).slice(0, 8).sort(() => z.next() - 0.5)];
   for (const s of l.slice(0, 5)) {
     const f = forderung(w, s, v.id), frei = abloesefrei(w, s), p = frei ? 0 : preis(w, s);
     if (f.absage || p === null || p + f.handgeld > v.konto || geplanterLohn(w, v.id) + f.gehalt > v.lohnrahmen * 1.02) continue;
@@ -288,7 +293,7 @@ export function beraterAngebot(w: Welt, z: Zufall) {
 }
 /** Monatliche Buchung von Einnahmen und Gehältern. */
 export function monatsabschluss(w: Welt) {
-  for (const v of Object.values(w.vereine)) v.konto += Math.round((v.einnahmen - gehaltssumme(w, v.id)) / 12);
+  monatsbuchung(w);
   if (w.modus === 'sportdirektor') {
     const m = w.datum.slice(5, 7), l = kader(w, w.verein).filter(s => !s.leiheVon && !vereinbarung(w, s.id) && s.vertragBis <= saisonEnde(w.saison)).map(s => s.name);
     if (l.length && ['11', '01', '04'].includes(m)) nachricht(w, `${l.length} ${l.length === 1 ? 'Vertrag läuft' : 'Verträge laufen'} aus`, `Am ${zeige(saisonEnde(w.saison))} enden die Verträge von ${l.join(', ')}.${m !== '11' ? ' Andere Vereine dürfen jetzt mit ihnen verhandeln.' : ' Ab dem 1. Januar dürfen andere Vereine mit ihnen verhandeln.'}`, true, 'Geschäftsführung');
@@ -296,15 +301,15 @@ export function monatsabschluss(w: Welt) {
 }
 /** Prämien nach Tabellenplatz. Der Haushalt passt sich dem sportlichen Erfolg an. */
 export function saisonpraemie(w: Welt, tabellen: Record<string, { verein: string }[]>) {
-  for (const t of Object.values(tabellen)) t.forEach((x, i) => { const v = w.vereine[x.verein], q = 1 - i / (t.length - 1); v.konto += runde(v.einnahmen * 0.12 * q); v.einnahmen = Math.round(v.einnahmen * (0.985 + 0.03 * q)); v.lohnrahmen = Math.round(v.lohnrahmen * (0.985 + 0.03 * q));
+  for (const t of Object.values(tabellen)) t.forEach((x, i) => { const v = w.vereine[x.verein], q = 1 - i / (t.length - 1); buche(v, 'praemien', runde(v.einnahmen * 0.12 * q)); v.einnahmen = Math.round(v.einnahmen * (0.985 + 0.03 * q)); v.lohnrahmen = Math.round(v.lohnrahmen * (0.985 + 0.03 * q));
     // Sehr hohe Überschüsse gehen zum größten Teil in die Rücklagen des Vereins.
-    const grenze = v.einnahmen * 0.5; if (v.konto > grenze) { const rest = Math.round((v.konto - grenze) * 0.7); v.konto -= rest; if (v.id === w.verein) nachricht(w, 'Neues Transferbudget', `Die Geschäftsführung legt ${geld(rest)} in die Rücklagen. Für Transfers stehen dir ${geld(v.konto)} zur Verfügung.`, false, 'Geschäftsführung'); } });
+    const grenze = v.einnahmen * 0.5; if (v.konto > grenze) { const rest = Math.round((v.konto - grenze) * 0.7); v.konto -= rest; const platz = v.finanzen ? Math.max(0, Math.round(v.einnahmen * 0.6) - v.finanzen.ruecklage) : 0; if (v.finanzen) v.finanzen.ruecklage += Math.min(rest, platz); if (v.id === w.verein) nachricht(w, 'Neues Transferbudget', `${platz ? `Die Geschäftsführung legt ${geld(Math.min(rest, platz))} in die Rücklage für Bauprojekte.` : 'Die Rücklage für Bauprojekte ist gut gefüllt.'}${rest > platz ? ` ${geld(rest - platz)} gehen an Steuern und Gesellschafter.` : ''} Für Transfers stehen dir ${geld(v.konto)} zur Verfügung.`, false, 'Geschäftsführung'); } });
 }
 /** Nach Auf- oder Abstieg nähern sich Einnahmen und Gehaltsrahmen der neuen Liga an. Absteiger zahlen 20 % weniger Gehalt. */
 export function ligawechsel(w: Welt, id: string, hoch: boolean) {
   const v = w.vereine[id], vorher = v.einnahmen, mitte = (f: 'einnahmen' | 'lohnrahmen') => { const l = w.ligen.find(x => x.id === v.liga)!.vereine.filter(x => x !== id && !w.vereine[x].hauptverein).map(x => w.vereine[x][f]).sort((a, b) => a - b); return l[l.length >> 1] ?? v[f]; };
   for (const f of ['einnahmen', 'lohnrahmen'] as const) { const neu = Math.sqrt(v[f] * mitte(f)); v[f] = Math.round(hoch ? Math.max(v[f], neu) : Math.min(v[f], neu)); }
-  v.niveau += hoch ? 1.5 : -1.5; if (hoch) v.konto += Math.round((v.einnahmen - vorher) * 0.6);
+  v.niveau += hoch ? 1.5 : -1.5; if (hoch) buche(v, 'tv', (v.einnahmen - vorher) * 0.6);
   if (!hoch) for (const s of kader(w, id)) if (!s.leiheVon) s.gehalt = runde(s.gehalt * 0.8);
 }
 /** Aufsteiger nutzen den 1. Juli: Mit dem höheren Budget holt die KI sofort bis zu fünf Verstärkungen. */

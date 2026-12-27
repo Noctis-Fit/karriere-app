@@ -2,6 +2,7 @@
  * Pokalwettbewerbe: nationale Pokale im K.-o.-System und die drei Europapokale mit Ligaphase.
  * Ein Wettbewerb kennt nur seine Teilnehmer und die laufende Runde. Alles andere steht in den Spielen (`liga` = `pokal-<id>`).
  */
+import { buche } from './finanzen.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { paarungen } from './spielplan.ts';
 import { siegerVon } from './relegation.ts';
@@ -65,7 +66,7 @@ function setzeAn(w: Welt, p: Pokal, nr: number, name: string, paare: [string, st
     if (h === w.verein || a === w.verein) { const l = w.spiele.slice(-spiele); nachricht(w, `${p.name}: ${name}`, `Unser Gegner ist ${vereinsName(w, h === w.verein ? a : h)}. ${spiele === 1 ? `${neutral ? 'Gespielt wird auf neutralem Platz' : h === w.verein ? 'Wir spielen zu Hause' : 'Wir spielen auswärts'} am ${zeige(l[0].datum)}.` : `Hinspiel am ${zeige(l[0].datum)} ${l[0].h === w.verein ? 'zu Hause' : 'auswärts'}, Rückspiel am ${zeige(l[1].datum)}.`}`, false, 'Geschäftsstelle'); }
   });
 }
-const zahle = (w: Welt, v: string, betrag: number) => { w.vereine[v].konto += Math.round(betrag); };
+const zahle = (w: Welt, v: string, betrag: number) => { buche(w.vereine[v], 'praemien', betrag); };
 
 /** Nationale Pokale: Der unterklassige Verein hat Heimrecht, das Finale findet auf neutralem Platz statt. */
 function loseNational(w: Welt, p: Pokal, nr: number, vereine: string[], freilose: string[]) {

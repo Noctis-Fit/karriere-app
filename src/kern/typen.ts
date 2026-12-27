@@ -53,6 +53,7 @@ export interface Verein {
   niveau: number;
   /** Verfügbares Geld für Transfers, jährliche Einnahmen und höchste Gehaltssumme in Euro */
   konto: number; einnahmen: number; lohnrahmen: number;
+  finanzen?: Finanzen;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
   /** Land eines Gastvereins, der nur in Pokalen vorkommt (Liga `gast`) */
@@ -60,13 +61,23 @@ export interface Verein {
   taktik: Taktik;
   quelle: { seite: string; kaderStand: string | null; abruf: string } | null;
 }
+export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
+export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'betrieb' | 'zinsen' | 'bau';
+export type Buch = Record<Posten, number>;
+export interface Projekt { art: 'stadion' | Anlage; fertig: string; kosten: number; plaetze?: number; /** Während des Baus gesperrte Plätze */ gesperrt?: number }
+export interface Finanzen {
+  /** Geld für Bauprojekte, getrennt vom Transferbudget */ ruecklage: number; schulden: number; /** Kreditsumme, nach der sich die Tilgung richtet */ kredit?: number; notlage?: boolean;
+  /** Eintrittspreis im Verhältnis zum üblichen Preis */ preis: number; /** Geplanter Anteil des Spieltags an den Einnahmen */ anteil: number;
+  /** Interessenten je Ligaspiel und erwartete Zuschauer zu Beginn */ nachfrage: number; basis: number;
+  stufen: Record<Anlage, number>; start: Record<Anlage, number>; plaetze: number; bau: Projekt[]; buch: Buch; vorjahr: Buch | null;
+}
 export interface Liga { id: string; name: string; land: string; stufe: number; vereine: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik';
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
@@ -74,7 +85,7 @@ export interface Stelle { verein: string; amt: Modus; seit: string; bis: string;
 export interface Job { id: number; verein: string; jahre: number; gehalt: number; frist: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
 export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
-export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean }
+export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean }
 /** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
 export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
 export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
