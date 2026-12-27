@@ -17,9 +17,11 @@ import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from '.
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
+import { entpackeWelt, packeWelt } from './speicher/packen.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
 interface Inhalt { welt: Welt; partie: Partie | null }
+const schreibe = (i: Inhalt) => JSON.stringify({ ...i, welt: packeWelt(i.welt) });
 
 export function pruefeStartdaten(d: any): Startdaten {
   if (d?.format !== 1 || !Array.isArray(d.vereine) || !Array.isArray(d.spieler) || !Array.isArray(d.wettbewerbe)) throw new Error('Das ist keine gültige Kaderdatei.');
@@ -34,8 +36,8 @@ export class Sitzung {
   private get welt() { if (!this.w) throw new Error('Kein Spielstand geladen.'); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
-  private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), JSON.stringify({ welt: this.welt, partie: this.p } satisfies Inhalt)); }
-  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
+  private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), schreibe({ welt: this.welt, partie: this.p })); }
+  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(entpackeWelt(d.welt)); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
 
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
@@ -43,15 +45,15 @@ export class Sitzung {
     const zuletzt = [...m.values()].sort((a, b) => b.gespeichert.localeCompare(a.gespeichert))[0] as Meta | undefined;
     if (zuletzt && zuletzt.lage === undefined) try { zuletzt.lage = kurzlage(this.lies((await this.ablage.lade(zuletzt.platz)).text).welt); } catch { /* Beim Öffnen erscheint die Fehlermeldung. */ }
     return { zuletzt: zuletzt?.platz ?? null, plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
-      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
+      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
   }
   async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }
   /** `laender`: Diese Länder spielt die App vollständig mit. Ohne Angabe sind es alle. */
-  async neu(o: { platz: string; verein: string; nutzer: string; laender?: string[] }) {
+  async neu(o: { platz: string; verein: string; nutzer: string; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender }) }); this.p = null; this.platz = o.platz; await this.sichere();
+    this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.p = null; this.platz = o.platz; await this.sichere();
   }
   async lade(platz: string) {
     const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
@@ -66,7 +68,7 @@ export class Sitzung {
     const i = this.lies(await entpacke(b)), ort = PLAETZE.find(p => p.platz === platz)!;
     if ((await this.ablage.uebersicht()).some(m => m.platz === platz)) throw new Error('Dieser Speicherplatz ist belegt.');
     const beginn = i.welt.start ?? i.welt.modus; if (beginn !== ort.modus) throw new Error(`Diese Karriere gehört in den Modus ${beginn === 'trainer' ? 'Trainer' : 'Sportdirektor'}.`);
-    await this.ablage.speichere(this.meta(platz, i.welt), JSON.stringify(i));
+    await this.ablage.speichere(this.meta(platz, i.welt), schreibe(i));
   }
 
   async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(this.welt, ...a); }

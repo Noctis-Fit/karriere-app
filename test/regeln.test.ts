@@ -42,3 +42,10 @@ test('Steigt die erste Mannschaft in die Liga ihrer zweiten ab, muss die zweite 
   aufUndAbstieg(ligen, t, vereine);
   expect(ligen[1].vereine).toContain('d'); expect(ligen[1].vereine).not.toContain('d2'); expect(ligen[2].vereine).toContain('d2'); expect(ligen.map(l => l.vereine.length)).toEqual([4, 4, 4]);
 });
+test('Eine Staffel unter zwei höheren Ligen: Niemand steigt doppelt auf und jeder Verein bleibt genau einmal erhalten', () => {
+  const je = (p: string) => Array.from({ length: 20 }, (_, i) => `${p}${i}`), liga = (id: string, stufe: number, ueber?: string[]): Liga => ({ id, name: id, land: 'ENG', stufe, vereine: je(id), ...(ueber && { ueber }) });
+  const ligen = [liga('n', 6), liga('s', 6), liga('x', 7, ['n']), liga('y', 7, ['n', 's']), liga('z', 7, ['s'])], alle = ligen.flatMap(l => l.vereine).sort();
+  const t = Object.fromEntries(ligen.map(l => [l.id, l.vereine.map((v, i) => ({ verein: v, sp: 38, tore: 0, gegen: 0, punkte: 90 - i }) as TabellenZeile)]));
+  const tausch = aufUndAbstieg(ligen, t, Object.fromEntries(ligen.flatMap(l => l.vereine.map(v => [v, { liga: l.id }]))));
+  const auf = tausch.flatMap(x => x.auf); expect(new Set(auf).size).toBe(auf.length); expect(ligen.flatMap(l => l.vereine).sort()).toEqual(alle); expect(ligen[0].vereine.length).toBe(20); expect(ligen[1].vereine.length).toBe(20);
+});

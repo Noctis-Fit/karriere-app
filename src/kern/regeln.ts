@@ -68,6 +68,8 @@ const REGEL: Record<string, Aufstiegsregel> = {
 type Ligaart = Pick<Liga, 'land' | 'stufe'> & { vereine?: string[]; ueber?: string[] };
 /** Alle Staffeln der nächsttieferen Ebene, aus denen man in diese Liga aufsteigt. Regionalligen haben zum Beispiel nur die Oberligen ihres Gebiets. */
 export const darunter = <L extends Ligaart>(ligen: L[], oben: Ligaart & { id: string }): L[] => ligen.filter(l => l.land === oben.land && l.stufe === oben.stufe + 1 && (!l.ueber || l.ueber.includes(oben.id)));
+/** Untere Ligen spielen auf Wunsch nur im eigenen Land mit: ab der dritten Ebene, in Deutschland ab der Regionalliga */
+export const untereLiga = (l: { land: string; stufe: number }) => l.stufe > (l.land === 'GER' ? 3 : 2);
 /** Ligen, in die man aus dieser Liga aufsteigt */
 export const darueber = <L extends Ligaart & { id: string }>(ligen: L[], unten: Ligaart): L[] => ligen.filter(l => l.land === unten.land && l.stufe === unten.stufe - 1 && (!unten.ueber || unten.ueber.includes(l.id)));
 /** Regel für den Aufstieg in die angegebene Liga. Ohne eigenen Eintrag steigen je nach Größe ein bis drei Vereine auf, bei mehreren Staffeln alle Meister. */
@@ -131,17 +133,20 @@ function verteile(ab: string[], staffeln: string[][], vereine: Vereine) {
 /** Verschiebt Auf- und Absteiger. Aus der untersten enthaltenen Liga eines Landes steigt niemand ab. */
 export function aufUndAbstieg(ligen: Liga[], tabellen: Record<string, TabellenZeile[]>, vereine: Vereine, sieger: Record<string, string> = {}, saison = 2026): Ligatausch[] {
   const erg: Ligatausch[] = [], neu = new Map(ligen.map(l => [l.id, [...l.vereine]]));
+  // Manche Staffel führt in zwei höhere Ligen. Wer schon aufgestiegen ist, zählt für die zweite nicht mehr.
+  const oberhalb = new Set<string>();
   for (const oben of [...ligen].sort((a, b) => a.stufe - b.stufe)) {
     const unten = darunter(ligen, oben); if (!unten.length) continue;
     const r = aufstiegsregel(oben, unten.length), spieltHier = (v: string) => { const h = vereine[v].hauptverein; return !!h && neu.get(oben.id)!.includes(h); };
     // Steigt die erste Mannschaft in die Liga ihrer zweiten ab, muss die zweite weichen und darf dorthin auch nicht aufsteigen.
-    const reihe = aufstiegsreihe(ligen, oben, tabellen, vereine, saison).filter(v => !spieltHier(v)), auf = reihe.slice(0, r.direkt), letzte = [...tabellen[oben.id]].reverse().map(z => z.verein);
+    const reihe = aufstiegsreihe(ligen, oben, tabellen, vereine, saison).filter(v => !spieltHier(v) && !oberhalb.has(v)), auf = reihe.slice(0, r.direkt), letzte = [...tabellen[oben.id]].reverse().map(z => z.verein);
     const ab = [...letzte.filter(spieltHier), ...letzte.filter(v => !spieltHier(v))].slice(0, auf.length);
     if (r.runden.length) {
       // Ohne ausgespielten Sieger bleibt bei der Relegation der obere Verein drin, bei Aufstiegsspielen rückt der Nächste auf.
       const letzter = letzte.find(v => !ab.includes(v)), dritter = sieger[oben.id] ?? (mitOberem(r) ? letzter : reihe[r.direkt]);
       if (letzter && dritter && dritter !== letzter) { auf.push(dritter); ab.push(letzter); }
     }
+    for (const v of auf) oberhalb.add(v);
     neu.set(oben.id, neu.get(oben.id)!.filter(v => !ab.includes(v)).concat(auf)); for (const l of unten) neu.set(l.id, neu.get(l.id)!.filter(v => !auf.includes(v)));
     verteile(ab, unten.map(l => neu.get(l.id)!), vereine);
     erg.push({ liga: oben.id, auf, ab });

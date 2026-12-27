@@ -25,7 +25,7 @@ type Europa = (typeof EUROPA)[number];
 export const EUROPANAMEN: Record<Europa, string> = { cl: 'Champions League', el: 'Europa League', ecl: 'Conference League' };
 
 /** Termine der Saison 2026/27. Spätere Jahre übernehmen Woche und Wochentag. */
-const RUNDEN: [number, string, string][] = [[64, '1. Runde', '2026-08-22'], [32, '2. Runde', '2026-10-28'], [16, 'Achtelfinale', '2026-12-02'], [8, 'Viertelfinale', '2027-02-10'], [4, 'Halbfinale', '2027-04-21'], [2, 'Finale', '2027-05-29']];
+const RUNDEN: [number, string, string][] = [[128, '1. Runde', '2026-08-08'], [64, '1. Runde', '2026-08-22'], [32, '2. Runde', '2026-10-28'], [16, 'Achtelfinale', '2026-12-02'], [8, 'Viertelfinale', '2027-02-10'], [4, 'Halbfinale', '2027-04-21'], [2, 'Finale', '2027-05-29']];
 const LIGAPHASE: Record<Europa, string[]> = {
   cl: ['2026-09-08', '2026-10-13', '2026-10-20', '2026-11-03', '2026-11-24', '2026-12-08', '2027-01-19', '2027-01-27'],
   el: ['2026-09-16', '2026-10-15', '2026-10-22', '2026-11-05', '2026-11-26', '2026-12-10', '2027-01-21', '2027-01-28'],
@@ -141,12 +141,22 @@ function europarunde(w: Welt, p: Pokal, alle: Spiel[]) {
 }
 
 const erste = (w: Welt, liga: string, t?: TabellenZeile[]) => (t ? t.map(z => z.verein) : [...w.ligen.find(l => l.id === liga)!.vereine].sort((a, b) => w.vereine[b].niveau - w.vereine[a].niveau)).filter(v => !w.vereine[v].hauptverein);
+/** Mehr Vereine nimmt kein Landespokal auf, die Qualifikation der übrigen Amateure entfällt. Bei 84 Vereinen steigen die besten 44 erst in der Runde der letzten 64 ein, wie in England. */
+const POKALGROESSE = 84;
+/** Alle Vereine eines Landes für den Pokal, der Rang geht über die Ebenen. Staffeln derselben Ebene wechseln sich ab, damit keine bevorzugt wird. */
+function pokalfeld(w: Welt, land: string, tabellen: Record<string, TabellenZeile[]> | null): string[] {
+  const stufen = new Map<number, string[][]>(); for (const l of w.ligen) if (l.land === land) stufen.set(l.stufe, [...(stufen.get(l.stufe) ?? []), erste(w, l.id, tabellen?.[l.id])]);
+  const je = [...stufen].sort((a, b) => a[0] - b[0]).map(([stufe, ls]) => { const r: string[] = []; for (let i = 0; ls.some(l => l[i]); i++) for (const l of ls) if (l[i]) r.push(l[i]); return { stufe, r }; });
+  if (land !== 'GER' || je.length < 4) return je.flatMap(x => x.r).slice(0, POKALGROESSE);
+  // DFB-Pokal: die ersten beiden Ligen, die besten vier der 3. Liga und 24 Plätze für die Landesverbände, verteilt auf 3. Liga, Regionalliga und Oberliga.
+  const [a, b, c, d, e = { stufe: 5, r: [] }] = je, f = e.r.slice(0, 5), g = d.r.slice(0, 19 - f.length); return [...a.r, ...b.r, ...c.r.slice(0, 4), ...c.r.slice(4, 4 + 64 - a.r.length - b.r.length - 4 - g.length - f.length), ...g, ...f];
+}
 /** Legt die Pokale einer neuen Saison an. `tabellen` sind die Abschlusstabellen der Vorsaison. */
 export function neuePokale(w: Welt, tabellen: Record<string, TabellenZeile[]> | null, d?: Startdaten) {
   const alt = w.pokale ?? [], gaeste = Object.values(w.vereine).filter(v => v.liga === GAST); w.pokale = [];
   for (const land of new Set(w.ligen.map(l => l.land))) {
     const id = `nat${land}`, name = NAMEN[land]; if (!name) continue;
-    const vereine = w.ligen.filter(l => l.land === land).sort((a, b) => a.stufe - b.stufe).flatMap(l => erste(w, l.id, tabellen?.[l.id])), kommt = d?.pokale?.find(p => p.id === id);
+    const vereine = pokalfeld(w, land, tabellen), kommt = d?.pokale?.find(p => p.id === id);
     const p: Pokal = { id, name, art: 'ko', land, runde: 1, teilnehmer: vereine };
     if (kommt) {
       p.teilnehmer = [...new Set(kommt.spiele.flatMap(s => [s.h, s.a]))]; for (const v of p.teilnehmer) zahle(w, v, praemieKo(land, 64));

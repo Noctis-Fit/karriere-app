@@ -261,9 +261,11 @@ function verlaengere(w: Welt, v: Verein, z: Zufall) {
 type Auswahl = Partial<Record<Pos, { s: Spieler; n: number }[]>>;
 function nachPosition(w: Welt): Auswahl { const r: Auswahl = {}; for (const s of Object.values(w.spieler)) (r[s.pos] ??= []).push({ s, n: staerke(s) }); for (const l of Object.values(r)) l.sort((a, b) => a.n - b.n); return r; }
 function ausschnitt(l: { s: Spieler; n: number }[], von: number, bis: number) { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m].n < von) a = m + 1; else b = m; } const r: Spieler[] = []; for (; a < l.length && l[a].n <= bis; a++) r.push(l[a].s); return r; }
+/** Kein Verein kennt den ganzen Markt. Bei sehr vielen Kandidaten sieht er eine gleichmäßig verteilte Auswahl an, das hält die Rechenzeit auch mit 2.800 Vereinen klein. */
+const stichprobe = <T>(l: T[], n: number, z: Zufall) => { if (l.length <= n) return l; const schritt = l.length / n, ab = z.next() * schritt; return Array.from({ length: n }, (_, i) => l[Math.floor(ab + i * schritt)]); };
 function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
   const zahl = kuenftig(w, v.id); if (zahl >= MAX_KADER - 3) return;
-  const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), alle = ausschnitt(markt[ziel.pos] ?? [], ziel.stark + 1, n + 9), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
+  const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), alle = stichprobe(ausschnitt(markt[ziel.pos] ?? [], ziel.stark + 1, n + 9), 250, z), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
   const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || (staerke(s) >= ziel.stark + 1 && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
   const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && staerke(s) <= n + 9 && (abloesefrei(w, s) || marktwert(s, w.datum) < v.konto) && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).filter(zuHaben(w, v, 8)).sort(() => z.next() - 0.5)];
   for (const s of l.slice(0, 5)) {

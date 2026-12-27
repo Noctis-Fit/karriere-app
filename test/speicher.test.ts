@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
 import { expect, test } from 'vitest';
-import { eigenesSpielHeute } from '../src/kern/tag.ts';
+import { eigenesSpielHeute, weiter } from '../src/kern/tag.ts';
+import { entpackeWelt, packeWelt } from '../src/speicher/packen.ts';
 import { Sitzung } from '../src/sitzung.ts';
 import { Ablage, entpacke, verpacke } from '../src/speicher/ablage.ts';
-import { testdaten } from './hilfe.ts';
+import { testdaten, testwelt } from './hilfe.ts';
 
 let n = 0;
 async function neu() { const name = `t${n++}`, a = await Ablage.oeffne(name), s = new Sitzung(a, () => 5); await s.ladeDaten(JSON.stringify(testdaten())); return { a, s, name }; }
@@ -64,4 +65,10 @@ test('der Startbildschirm kennt die Lage der zuletzt gespielten Karriere, auch b
   // Stand aus einer älteren Fassung der App: ohne Kurzfassung
   const o = ((a as any).db as IDBDatabase).transaction('meta', 'readwrite').objectStore('meta'), m = await new Promise<any>(r => { const q = o.get('sportdirektor-2'); q.onsuccess = () => r(q.result); }); delete m.lage; o.put(m, 'sportdirektor-2'); await new Promise(r => { o.transaction.oncomplete = r; });
   expect((await s.start()).plaetze.find(p => p.platz === 'sportdirektor-2')!.stand!.lage).toEqual(l);
+});
+test('Gepackte Spielwelt ergibt beim Laden genau dieselbe, die lange Form älterer Stände bleibt lesbar', () => {
+  const w = testwelt(); for (let i = 0; i < 12; i++) weiter(w, 'woche'); const l = Object.values(w.spieler);
+  l[0].attr[0] = 50.123456; l[1].attr.fill(100); l[2].attr.fill(0); l[3].verletzt = { art: 'Zerrung', bis: '2026-12-01' }; l[4].leiheVon = 'v1';
+  const text = JSON.stringify(packeWelt(w)), alt = JSON.stringify(w); expect(entpackeWelt(JSON.parse(text))).toEqual(JSON.parse(alt)); expect(entpackeWelt(JSON.parse(alt))).toEqual(JSON.parse(alt));
+  expect(text.length).toBeLessThan(alt.length * 0.75);
 });
