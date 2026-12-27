@@ -44,3 +44,10 @@ test.each([['SUI', 12, 38, [6, 6]], ['AUT', 12, 32, [6, 6]], ['GRE', 14, 36, [4,
   for (const g of gruppen) { expect(nachher.slice(ab, ab + g).map(z => z.verein).sort()).toEqual(vorher.slice(ab, ab + g).sort()); for (const s of w.spiele.filter(s => s.tag > haupt)) { const v = vorher.slice(ab, ab + g); expect(v.includes(s.h)).toBe(v.includes(s.a)); } ab += g; }
   const a = ansichten.liga(w, {}); expect(a.tabelle.filter(z => z.gruppe).length).toBe(gruppen.length); expect(a.tabelle.some(z => z.zone)).toBe(false);
 });
+test.each([['ALB', 10], ['AND', 10], ['ARM', 12], ['BUL', 14], ['CYP', 14], ['CZE', 16], ['DEN', 12], ['EST', 10], ['FIN', 12], ['FRO', 10], ['GIB', 11], ['ISL', 12], ['KAZ', 16], ['MDA', 8], ['MLT', 12], ['POL', 18], ['ROU', 16], ['SCO', 12], ['TUR', 18], ['SMR', 15]] as const)('Saison in %s mit %i Vereinen geht auf', (l, n) => {
+  const w = welt(land(l, [n])), t = teilung(w.ligen[0]); schnell(w); expect(w.spiele.every(s => s.erg)).toBe(true); expect(w.spiele.at(-1)!.datum <= '2027-06-16').toBe(true);
+  const je = Object.fromEntries(w.ligen[0].vereine.map(v => [v, { h: 0, a: 0, tage: [] as string[] }])); for (const s of w.spiele) { je[s.h].h++; je[s.a].a++; je[s.h].tage.push(s.datum); je[s.a].tage.push(s.datum); }
+  for (const x of Object.values(je)) { expect(new Set(x.tage).size).toBe(x.tage.length); expect(Math.abs(x.h - x.a)).toBeLessThanOrEqual(7); }
+  const tab = alleTabellen(w)[`${l}1`], gruppen = t ? t.gruppen.map(g => g.plaetze) : [n]; let ab = 0; for (const g of gruppen) { expect(new Set(tab.slice(ab, ab + g).map(z => z.sp)).size).toBe(1); ab += g; }
+  if (['EST', 'FIN', 'FRO', 'ISL', 'KAZ'].includes(l)) expect(w.spiele.some(s => s.datum > '2026-11-25' && s.datum < '2027-03-01')).toBe(false);
+});

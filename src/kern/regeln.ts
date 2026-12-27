@@ -60,14 +60,27 @@ export const spielplaetze = (r: Aufstiegsregel) => r.runden.flat().flatMap(p => 
 
 /** Ligen, die nach der Hauptrunde in Gruppen geteilt werden. Alle Punkte bleiben erhalten. */
 export interface Teilung { anzahl: number; durchgaenge: number; gruppen: { name: string; plaetze: number; durchgaenge: number }[] }
+const halb = (anzahl: number, durchgaenge: number, oben: number, je: number, jeUnten = je): Teilung => ({ anzahl, durchgaenge, gruppen: [{ name: 'Meisterrunde', plaetze: oben, durchgaenge: je }, { name: 'Abstiegsrunde', plaetze: anzahl - oben, durchgaenge: jeUnten }] });
+/** Laut den Ligaartikeln der Saison 2026/27 (Kalenderjahr-Ligen: 2026). Halbierte Punkte und Endrunden im K.-o.-System sind vereinfacht. */
 const TEILUNG: Record<string, Teilung> = {
-  SUI: { anzahl: 12, durchgaenge: 3, gruppen: [{ name: 'Meisterrunde', plaetze: 6, durchgaenge: 1 }, { name: 'Abstiegsrunde', plaetze: 6, durchgaenge: 1 }] },
+  SUI: halb(12, 3, 6, 1), SCO: halb(12, 3, 6, 1), NIR: halb(12, 3, 6, 1), ALB: halb(10, 3, 4, 1), DEN: halb(12, 2, 6, 2), SVK: halb(12, 2, 6, 2), WAL: halb(16, 2, 6, 1), GIB: halb(11, 2, 6, 1), MLT: halb(12, 2, 6, 1),
+  FIN: halb(12, 2, 6, 1), ISL: halb(12, 2, 6, 1), ISR: halb(14, 2, 6, 2, 1), CYP: halb(14, 2, 6, 2, 1), ROU: halb(16, 2, 6, 2, 1),
   AUT: { anzahl: 12, durchgaenge: 2, gruppen: [{ name: 'Meistergruppe', plaetze: 6, durchgaenge: 2 }, { name: 'Qualifikationsgruppe', plaetze: 6, durchgaenge: 2 }] },
   GRE: { anzahl: 14, durchgaenge: 2, gruppen: [{ name: 'Meisterrunde', plaetze: 4, durchgaenge: 2 }, { name: 'Europarunde', plaetze: 4, durchgaenge: 2 }, { name: 'Abstiegsrunde', plaetze: 6, durchgaenge: 2 }] },
+  BUL: { anzahl: 14, durchgaenge: 2, gruppen: [{ name: 'Meisterrunde', plaetze: 4, durchgaenge: 2 }, { name: 'Europarunde', plaetze: 4, durchgaenge: 2 }, { name: 'Abstiegsrunde', plaetze: 6, durchgaenge: 1 }] },
+  CZE: { anzahl: 16, durchgaenge: 2, gruppen: [{ name: 'Meisterrunde', plaetze: 6, durchgaenge: 1 }, { name: 'Europarunde', plaetze: 4, durchgaenge: 1 }, { name: 'Abstiegsrunde', plaetze: 6, durchgaenge: 1 }] },
 };
 export const teilung = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>): Teilung | null => { const t = l.stufe === 1 ? TEILUNG[l.land] : undefined; return t && t.anzahl === l.vereine.length ? t : null; };
-export const hauptrunde = (t: Teilung) => (t.anzahl - 1) * t.durchgaenge;
-export const alleSpieltage = (t: Teilung) => hauptrunde(t) + Math.max(...t.gruppen.map(g => (g.plaetze - 1) * g.durchgaenge));
+/** Wie oft in kleinen Ligen ohne Teilung jeder gegen jeden spielt. Sonst zweimal. */
+const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AZE: 3, FRO: 3, HUN: 3, MDA: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4, SCO2: 4, SUI2: 4 };
+export const durchgaenge = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => teilung(l)?.durchgaenge ?? (l.vereine.length > 12 ? 2 : DURCHGAENGE[l.land + (l.stufe > 1 ? l.stufe : '')] ?? 2);
+/** Bei ungerader Vereinszahl hat an jedem Spieltag ein Verein frei. */
+const tageJe = (n: number) => n % 2 ? n : n - 1;
+export const hauptrunde = (t: Teilung) => tageJe(t.anzahl) * t.durchgaenge;
+export const alleSpieltage = (t: Teilung) => hauptrunde(t) + Math.max(...t.gruppen.map(g => gruppentage(g)));
+export const gruppentage = (g: Teilung['gruppen'][number]) => tageJe(g.plaetze) * g.durchgaenge;
+/** Zahl der Spieltage einer Liga in einer Saison */
+export const spieltage = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => { const t = teilung(l); return t ? alleSpieltage(t) : tageJe(l.vereine.length) * durchgaenge(l); };
 
 type Vereine = Record<string, Pick<Verein, 'hauptverein'>>;
 /** Aufstiegsberechtigte in Tabellenreihenfolge. Zweitvertretungen steigen nicht auf, der nächstbeste Verein rückt nach. */

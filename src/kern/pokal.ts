@@ -14,7 +14,12 @@ import { streuwert, Zufall } from './zufall.ts';
 export const GAST = 'gast';
 export const pokalLiga = (id: string) => `pokal-${id}`;
 export const istLigaspiel = (w: Welt, s: Spiel) => !s.liga.startsWith('pokal-') && !s.liga.startsWith('rel-');
-const NAMEN: Record<string, string> = { GER: 'DFB-Pokal', ENG: 'FA Cup', ESP: 'Copa del Rey', ITA: 'Coppa Italia', FRA: 'Coupe de France', NED: 'KNVB-Pokal', POR: 'Taça de Portugal', BEL: 'Belgischer Pokal', AUT: 'ÖFB-Cup', SUI: 'Schweizer Cup', GRE: 'Griechischer Pokal', KSA: 'Königspokal' };
+const NAMEN: Record<string, string> = { GER: 'DFB-Pokal', ENG: 'FA Cup', ESP: 'Copa del Rey', ITA: 'Coppa Italia', FRA: 'Coupe de France', NED: 'KNVB-Pokal', POR: 'Taça de Portugal', BEL: 'Belgischer Pokal', AUT: 'ÖFB-Cup', SUI: 'Schweizer Cup', GRE: 'Griechischer Pokal', KSA: 'Königspokal',
+  ALB: 'Albanischer Pokal', AND: 'Copa Constitució', ARM: 'Armenischer Pokal', AZE: 'Aserbaidschanischer Pokal', BLR: 'Belarussischer Pokal', BIH: 'Bosnischer Pokal', BUL: 'Bulgarischer Pokal', DEN: 'Dänischer Pokal', EST: 'Estnischer Pokal', FRO: 'Färöischer Pokal', FIN: 'Finnischer Pokal', GEO: 'Georgischer Pokal',
+  GIB: 'Rock Cup', ISL: 'Isländischer Pokal', ISR: 'Israelischer Pokal', KAZ: 'Kasachischer Pokal', KVX: 'Kosovarischer Pokal', CRO: 'Kroatischer Pokal', LVA: 'Lettischer Pokal', LTU: 'Litauischer Pokal', LUX: 'Coupe de Luxembourg', MLT: 'FA Trophy (Malta)', MDA: 'Moldauischer Pokal', MNE: 'Montenegrinischer Pokal', NIR: 'Irish Cup',
+  MKD: 'Nordmazedonischer Pokal', NOR: 'Norwegischer Pokal', POL: 'Polnischer Pokal', IRL: 'FAI Cup', ROU: 'Cupa României', RUS: 'Russischer Pokal', SMR: 'Coppa Titano', SCO: 'Scottish Cup', SWE: 'Schwedischer Pokal', SRB: 'Serbischer Pokal', SVK: 'Slowakischer Pokal', SVN: 'Slowenischer Pokal', CZE: 'Tschechischer Pokal', TUR: 'Türkischer Pokal', UKR: 'Ukrainischer Pokal', HUN: 'Magyar Kupa', WAL: 'Welsh Cup', CYP: 'Zyprischer Pokal' };
+/** Saudi-Arabien gehört nicht zur UEFA, russische Vereine sind dort seit 2022 ausgeschlossen. */
+const OHNE_EUROPA = new Set(['KSA', 'RUS']);
 const EUROPA = ['cl', 'el', 'ecl'] as const;
 type Europa = (typeof EUROPA)[number];
 export const EUROPANAMEN: Record<Europa, string> = { cl: 'Champions League', el: 'Europa League', ecl: 'Conference League' };
@@ -99,9 +104,9 @@ export const ligaphase = (w: Welt, p: Pokal): TabellenZeile[] => tabelle(p.teiln
 
 /** Prüft täglich, ob eine Runde beendet ist, und lost die nächste aus. */
 export function planePokale(w: Welt) {
-  let neu = false;
+  let neu = false; const je = new Map<string, Spiel[]>(); for (const s of w.spiele) if (s.liga.startsWith('pokal-')) { const l = je.get(s.liga); if (l) l.push(s); else je.set(s.liga, [s]); }
   for (const p of w.pokale ?? []) {
-    if (p.sieger) continue; const alle = spieleVon(w, p); if (alle.some(s => !s.erg)) continue;
+    if (p.sieger) continue; const alle = je.get(pokalLiga(p.id)) ?? []; if (alle.some(s => !s.erg)) continue;
     if (p.art === 'ko') {
       const runde = [...new Set(alle.filter(s => s.paar?.startsWith(`${p.runde}-`)).map(s => s.paar!))], sieger = runde.map(x => siegerVon(alle.filter(s => s.paar === x), 1)!);
       if (sieger.length === 1 && !p.frei?.length) kroene(w, p, sieger[0]); else { loseNational(w, p, p.runde + 1, [...sieger, ...(p.frei ?? [])], []); neu = true; }
@@ -164,7 +169,7 @@ export function neuePokale(w: Welt, tabellen: Record<string, TabellenZeile[]> | 
       melde(w, { id, name: EUROPANAMEN[id], art: 'europa', runde: 0, teilnehmer });
     }
   } else if (tabellen && w.ligen.length > 3) {
-    const weg = new Set<string>(), sieger = (id: string) => alt.find(p => p.id === id)?.sieger, feld: Record<Europa, string[]> = { cl: [], el: [], ecl: [] }, reihe = new Map(w.ligen.filter(l => l.stufe === 1 && l.land !== 'KSA').map(l => [l.land, erste(w, l.id, tabellen[l.id])]));
+    const weg = new Set<string>(), sieger = (id: string) => alt.find(p => p.id === id)?.sieger, feld: Record<Europa, string[]> = { cl: [], el: [], ecl: [] }, reihe = new Map(w.ligen.filter(l => l.stufe === 1 && !OHNE_EUROPA.has(l.land)).map(l => [l.land, erste(w, l.id, tabellen[l.id])]));
     const nimm = (id: Europa, v: string | undefined) => { if (v && !weg.has(v) && w.vereine[v]) { weg.add(v); feld[id].push(v); } };
     // Titelverteidiger und Sieger der Europa League spielen in der Champions League, der Sieger der Conference League in der Europa League.
     nimm('cl', sieger('cl')); nimm('cl', sieger('el'));

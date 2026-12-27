@@ -25,7 +25,6 @@ export function pruefeStartdaten(d: any): Startdaten {
   if (d?.format !== 1 || !Array.isArray(d.vereine) || !Array.isArray(d.spieler) || !Array.isArray(d.wettbewerbe)) throw new Error('Das ist keine gültige Kaderdatei.');
   const v = new Set(d.vereine.map((x: any) => x.id)), falsch = d.spieler.find((s: any) => !v.has(s.verein));
   if (falsch) throw new Error(`Kaderdatei fehlerhaft: ${falsch.name} gehört zu einem unbekannten Verein.`);
-  for (const x of d.vereine) if (x.liga !== 'gast' && d.spieler.filter((s: any) => s.verein === x.id && !s.leiheAn).length < 16) throw new Error(`Kaderdatei fehlerhaft: ${x.name} hat zu wenige Spieler.`);
   return d;
 }
 export class Sitzung {
@@ -47,11 +46,12 @@ export class Sitzung {
       daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
   }
   async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }
-  async neu(o: { platz: string; verein: string; nutzer: string }) {
+  /** `laender`: Diese Länder spielt die App vollständig mit. Ohne Angabe sind es alle. */
+  async neu(o: { platz: string; verein: string; nutzer: string; laender?: string[] }) {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat() }); this.p = null; this.platz = o.platz; await this.sichere();
+    this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender }) }); this.p = null; this.platz = o.platz; await this.sichere();
   }
   async lade(platz: string) {
     const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
