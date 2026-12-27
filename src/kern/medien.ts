@@ -6,7 +6,7 @@ import { kader } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { istDerby } from './derbys.ts';
 import { abloesefrei, marktwert, niveau, selbst, vereinbarung, zeigeGeld } from './markt.ts';
-import { hausFuer, kontoname, reporter } from './medienhaeuser.ts';
+import { hausFuer, kontoname, reporter, sprecher } from './medienhaeuser.ts';
 import { FANS, TALK, TEXTE } from './medientexte.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
@@ -201,7 +201,7 @@ function eigeneWoche(w: Welt, z: Zufall) {
   if (m.stimmung < 36 && w.modus === 'sportdirektor' && z.chance(0.4) && faellig(w, 'fuehrung', 35)) { poste(w, z, { thema: 'fuehrung', art: 'presse', mix: ['fan', 'fan', 'vorstand'] }); vertrauen(w, -1); }
   if (se.siege >= 3 && z.chance(0.35) && faellig(w, 'erfolg', 45)) frage(w, z, 'interview', `${se.siege} Siege in Folge und Platz ${platz}. Wohin führt der Weg?`);
   const naechstes = w.spiele.find(s => !s.erg && (s.h === w.verein || s.a === w.verein)), g = naechstes && (naechstes.h === w.verein ? naechstes.a : naechstes.h);
-  if (g && tageZwischen(w.datum, naechstes.datum) <= 7 && w.vereine[g].trainer !== INTERIM && (istDerby(w.verein, g) ? z.chance(0.7) : z.chance(0.06)) && faellig(w, 'provokation', 30)) { poste(w, z, { thema: 'provokation', art: 'trainer', name: `${w.vereine[g].trainer}, Trainer ${vereinsName(w, g)}`, verein: g, f: { v: name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'provokation', `Hast du die Worte von ${w.vereine[g].trainer} vor dem Spiel gegen ${vereinsName(w, g)} gehört?`); }
+  if (g && tageZwischen(w.datum, naechstes.datum) <= 7 && !!sprecher(w, g) && (istDerby(w.verein, g) ? z.chance(0.7) : z.chance(0.06)) && faellig(w, 'provokation', 30)) { poste(w, z, { thema: 'provokation', art: 'trainer', name: `${w.vereine[g].trainer}, Trainer ${vereinsName(w, g)}`, verein: g, f: { v: name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'provokation', `Hast du die Worte von ${w.vereine[g].trainer} vor dem Spiel gegen ${vereinsName(w, g)} gehört?`); }
 }
 /** Themen aus der übrigen Liga: Tabellenspitze, Tabellenende, Trainerdebatten, Überraschungen und Spieler in Form. */
 function ligawoche(w: Welt, z: Zufall) {
