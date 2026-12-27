@@ -176,20 +176,20 @@ export function schritt(w: Welt, p: Partie): boolean {
     const d = gegenspieler(w, p, z, bx, by), e = er.k.m[d], lang = z.chance(nummer(0.1 * (neigung.lang ?? 1) + er.pressing * 0.06, 0.02, 0.4));
     const an = waehleMann((pos, q, y) => ANSPIEL[lang ? 1 : 0][pos] * (lang ? hoch3(q.kopf) : 1) * (1.2 - Math.abs(y - by)), h);
     const duell = lang ? (k.pass + ich.k.m[an].kopf) / 2 - (e.kopf + e.stellung) / 2 + 2 : (k.pass + k.ruhe) / 2 - (e.zweikampf + e.tempo) / 2 * (er.pressing > 0 ? 1.03 : 1) - ABSTAND.aufbau;
-    const q = sig(1.05 + (ich.k.aufbau - er.k.mitte + heim * 1.8 + duell * 0.5) / 95 - er.pressing * 0.24 - (lang ? 0.45 : 0));
+    const q = sig(1.05 + (ich.k.aufbau - er.k.mitte + heim * 1.8 + duell * 0.5) / 125 - er.pressing * 0.24 - (lang ? 0.45 : 0));
     const x = (lang ? 0.64 : 0.47) + (z.next() - 0.5) * 0.14, y = yVon(an);
     if (z.chance(q)) { zug(lang ? 'lang' : 'pass', true, h, x, y, { an }); p.zone = 1; p.frei = 0; p.konter = er.pressing > 0 && z.chance(0.22) || lang && z.chance(0.3); bekommt(an); }
     else { zug(lang ? 'lang' : 'pass', false, h, lang ? x : 0.36 + z.next() * 0.1, y, { an, gegner: d }); verliere(er.pressing > 0 && z.chance(0.35) ? 2 : 1, er.pressing > 0, d); }
   } else if (p.zone === 1) {
     const art = z.gewichtet(['pass', 'steil', 'dribbling'] as const, a => a === 'pass' ? neigung.pass ?? 1 : a === 'steil' ? 0.3 * (neigung.steil ?? 1) * hoch3(k.pass) : 0.3 * (neigung.dribbling ?? 1) * hoch3(k.dribbling));
     // Angriffe laufen öfter über die Seite, auf der die Abwehr des Gegners schwächer ist.
-    p.seite = z.gewichtet([0, 1, 2] as const, c => (c === 1 ? 2 : 1) * Math.exp((ich.k.angriff[c] - er.k.abwehr[2 - c]) / 24)); const zy = [0.12, 0.5, 0.88][p.seite];
+    p.seite = z.gewichtet([0, 1, 2] as const, c => (c === 1 ? 2 : 1) * Math.exp((ich.k.angriff[c] - er.k.abwehr[2 - c]) / 15)); const zy = [0.12, 0.5, 0.88][p.seite];
     const an = art === 'dribbling' ? h : waehleMann((pos, q, y) => ANSPIEL[1][pos] * Math.max(0.08, 1 - Math.abs(y - zy) * 1.7) * (art === 'steil' ? hoch3(q.tempo) ** 1.5 * (STILE[q.stil].tiefe ?? 1) : 1), h);
     const y = art === 'dribbling' ? nummer(by + (z.next() - 0.5) * 0.25, 0.06, 0.94) : yVon(an), d = gegenspieler(w, p, z, art === 'steil' ? 0.75 : 0.62, y), e = er.k.m[d];
     if (art === 'dribbling') p.seite = y < 0.32 ? 0 : y > 0.68 ? 2 : 1;
     const duell = art === 'pass' ? k.pass - e.stellung - ABSTAND.pass : art === 'steil' ? k.pass * 0.45 + ich.k.m[an].tempo * 0.55 - e.tempo * 0.55 - e.stellung * 0.45 - ABSTAND.steil
       : k.dribbling * 0.55 + k.tempo * 0.45 - e.zweikampf * 0.55 - e.tempo * 0.45 - ABSTAND.dribbling;
-    const q = sig(-0.12 + (ich.k.mitte - er.k.mitte + heim * 1.9 + duell * (art === 'pass' ? 0.6 : 2)) / 88 + (p.konter ? 0.55 : 0) + (art === 'steil' ? -0.6 : art === 'dribbling' ? -0.1 : 0.05));
+    const q = sig(-0.12 + (ich.k.mitte - er.k.mitte + heim * 1.9 + duell * (art === 'pass' ? 0.6 : 2)) / 118 + (p.konter ? 0.55 : 0) + (art === 'steil' ? -0.6 : art === 'dribbling' ? -0.1 : 0.05));
     const x = (art === 'steil' ? 0.82 : 0.73) + (z.next() - 0.5) * 0.1;
     if (z.chance(q)) { zug(art, true, h, x, y, { an, gegner: d }); p.zone = 2; p.frei = art === 'steil' ? 2 : art === 'dribbling' ? 1 : 0; if (art !== 'dribbling') bekommt(an); }
     else if (z.chance(0.45)) {
@@ -205,8 +205,8 @@ export function schritt(w: Welt, p: Partie): boolean {
     const luft = art === 'flanke' ? er.k.m[gegenspieler(w, p, z, 0.93, 0.5)] : e;
     const duell = art === 'flanke' ? (k.flanke + ich.k.m[an].kopf) / 2 - (luft.kopf * 0.45 + luft.stellung * 0.2 + e.zweikampf * 0.35) - ABSTAND.flanke : art === 'pass' ? k.pass - (e.stellung + e.zweikampf) / 2 - ABSTAND.passVorn
       : art === 'dribbling' ? (k.dribbling + k.tempo) / 2 - (e.zweikampf + e.tempo) / 2 - ABSTAND.dribblingVorn : k.schuss - e.stellung - ABSTAND.fern;
-    const kraft = (ich.k.angriff[p.seite] - er.k.abwehr[2 - p.seite]) * (aussen ? 0.95 : 0.36) + heim * 1.1 + duell * (art === 'dribbling' || aussen ? 0.68 : 0.48);
-    if (z.chance(sig(-0.66 + kraft / 41 + (p.konter ? 0.4 : 0) + (frei === 2 ? 0.45 : frei ? 0.15 : 0)))) {
+    const kraft = (ich.k.angriff[p.seite] - er.k.abwehr[2 - p.seite]) * (aussen ? 1.4 : 0.4) + heim * 1.1 + duell * (art === 'dribbling' || aussen ? 0.68 : 0.48);
+    if (z.chance(sig(-0.66 + kraft / 43 + (p.konter ? 0.4 : 0) + (frei === 2 ? 0.45 : frei ? 0.15 : 0)))) {
       const y = 0.5 + (by - 0.5) * (art === 'fern' ? 0.6 : 0.3) + (z.next() - 0.5) * 0.16, x = art === 'fern' ? 0.79 : art === 'flanke' ? 0.93 : 0.89;
       if (art === 'pass' || art === 'flanke') { zug(art, true, h, x, y, { an }); bekommt(an); } else if (art === 'dribbling') zug('dribbling', true, h, x, y, { an: h, gegner: d }); else ort(x, y);
       abschluss(w, p, z, kraft, art, frei);
@@ -228,7 +228,7 @@ export function schritt(w: Welt, p: Partie): boolean {
 function abschluss(w: Welt, p: Partie, z: Zufall, kraft: number, art: 'pass' | 'dribbling' | 'flanke' | 'fern', frei: 0 | 1 | 2) {
   const b = p.besitz, g = (1 - b) as 0 | 1, ich = p.teams[b], er = p.teams[g], hoch = art === 'flanke', allein = frei === 2 && art === 'dribbling';
   const s = w.spieler[p.halter!], k = ich.k.m[s.id], v = p.vorher && p.vorher !== s.id && mann(ich, p.vorher) && z.chance(art === 'fern' ? 0.6 : 0.88) ? w.spieler[p.vorher] : null;
-  const xg = nummer(Math.exp(-2.29 + kraft / 130 + z.normal() * 0.68 + (p.konter ? 0.25 : 0) + (allein ? 0.45 : art === 'fern' ? -0.85 : hoch ? -0.12 : 0.08)), 0.02, 0.62);
+  const xg = nummer(Math.exp(-2.25 + kraft / 130 + z.normal() * 0.68 + (p.konter ? 0.25 : 0) + (allein ? 0.45 : art === 'fern' ? -0.85 : hoch ? -0.12 : 0.08)), 0.02, 0.62);
   // Abschlussstärke gegen den passenden Torwartwert.
   const tw = allein ? er.k.tw.eins : hoch ? er.k.tw.hoch : er.k.tw.schuss;
   const tor = xg * Math.exp(((hoch ? k.kopf : k.schuss) - 76) / 62 - (tw - 74) / 74);
