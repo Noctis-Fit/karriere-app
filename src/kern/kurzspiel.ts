@@ -50,7 +50,7 @@ export function berechneKurz(w: Welt, s: Spiel): Partie {
     abschnitt(von, bis); if (bis === 90) break;
     for (const i of [0, 1] as const) { const t = p.teams[i]; for (let n = bis === 60 ? 1 : 3; n > 0 && t.wechsel < 5; n--) { const m = t.elf.filter(x => pos(t, x) !== 'TW' && !x.seit).sort((a, b) => a.fit - b.fit)[0], neu = m && ersatz(t, m); if (m && neu && z.chance(0.92)) tausche(i, m, neu, bis); } }
   }
-  if (p.hin && !p.ohneVerlaengerung && p.tore[0] + p.hin[0] === p.tore[1] + p.hin[1]) { p.ende3 = p.ende2 + 90; abschnitt(90, 105); abschnitt(105, 120); }
+  if (p.hin && p.regel?.verlaengerung !== false && p.tore[0] + p.hin[0] === p.tore[1] + p.hin[1]) { p.ende3 = p.ende2 + 90; abschnitt(90, 105); abschnitt(105, 120); }
   p.schritt = p.ende3 ?? p.ende2; p.fertig = true;
   for (const i of [0, 1] as const) { const x = p.werte[i]; x.xg = erwartet[i]; x.schuesse = x.aufsTor + zahlAus(z, 8); x.aufsTor += zahlAus(z, 3); for (const m of p.teams[i].elf) m.note += z.normal() * 0.2 + 0.12; }
   p.ereignisse.sort((a, b) => +a.min - +b.min); p.zufall = z.s; return p;

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ansichten } from '../src/ansichten.ts';
 import { nimmAn, tritZurueck } from '../src/kern/karriere.ts';
 import { bewirbVerband, eigenesLaenderspiel, eigenesTurnier, erwarteteRunden, tauscheNominierten, uebernimmLand, verbandswoche } from '../src/kern/nationaltrainer.ts';
+import { elferstand, neuePartie, schritt } from '../src/kern/spiel.ts';
+import { landeswelt, werte } from '../src/kern/turnier.ts';
 import { weiter } from '../src/kern/tag.ts';
 import { Zufall } from '../src/kern/zufall.ts';
 import { neueWelt } from '../src/kern/welt.ts';
@@ -34,9 +36,17 @@ describe('Nationaltrainer', () => {
     const a = await s.zeige('taktik'); expect(a.darf).toBe(true); expect(a.plaetze.every(p => p.spieler)).toBe(true); await s.taktik({ formation: '4-3-3', pressing: 1 }); expect(w().nationaltrainer!.taktik.formation).toBe('4-3-3'); await s.setzeEin({ ort: 'elf', nr: 9 }, a.bank.find(x => x.pos !== 'TW')!.id);
     while (!eigenesLaenderspiel(w())) await s.weiter('spiel'); expect(w().datum >= '2027-06-17').toBe(true); expect(() => tauscheNominierten(w(), raus.name, raus.name)).toThrow('steht schon fest'); expect((await s.zeige('kopf')).spielHeute).not.toBeNull();
     const b = await s.liveStart(); expect(b.darf).toBe(true); expect(b.teams[b.mein].name).toBe('Land USA'); await s.liveSchritt(40); const raus2 = b.teams[b.mein].elf[10].id, rein = b.teams[b.mein].bank.find(x => x.pos !== 'TW')!.id; await s.liveWechsel(raus2, rein);
-    await s.lade('trainer-1'); const c = await s.liveStart(); expect(c.schritt).toBe(40); expect(c.teams[c.mein].elf.some(x => x.id === rein)).toBe(true); const id = await s.sofort(); expect((await s.zeige('bericht', id)).ereignisse.length).toBeGreaterThan(1); expect(w().nationaltrainer!.s + w().nationaltrainer!.u + w().nationaltrainer!.n).toBe(1);
+    await s.lade('trainer-1'); const c = await s.liveStart(); expect(c.schritt).toBe(40); expect(c.teams[c.mein].elf.some(x => x.id === rein)).toBe(true); const szene = await s.liveSzene(3, c.anzahl); expect(szene.at(-1)!.schritt).toBeGreaterThan(40); expect(szene.at(-1)!.teams[c.mein].name).toBe('Land USA'); const id = await s.sofort(); expect((await s.zeige('bericht', id)).ereignisse.length).toBeGreaterThan(1); expect(w().nationaltrainer!.s + w().nationaltrainer!.u + w().nationaltrainer!.n).toBe(1);
     for (let i = 0; i < 60 && w().datum < '2027-07-15'; i++) if (eigenesLaenderspiel(w())) await s.sofort(); else await s.weiter('woche');
     const e = w().turniere!.find(x => x.id === 'gold2027')!; expect(e.phase).toBe('fertig'); expect(e.spiele.filter(x => x.h === 'USA' || x.a === 'USA').every(x => x.werte)).toBe(true); expect(w().post.some(p => /Unser Turnier ist zu Ende|Du gewinnst|trennt sich/.test(p.titel))).toBe(true);
+  }, 30000);
+  it('übernimmt den Ausgang eines gespielten Elfmeterschießens', () => {
+    let gesehen = 0;
+    for (let i = 0; i < 80 && gesehen < 4; i++) {
+      const w = frei(), t = w.turniere![0], s = t.spiele.find(x => x.paar && !x.erg)!; s.id += `-${i}`; const klein = landeswelt(w, t, [s.h, s.a], s), p = neuePartie(klein, s); while (schritt(klein, p));
+      werte(w, t, s, klein, p); const stand = elferstand(p); if (!stand) { expect(s.elfer).toBeUndefined(); continue; } gesehen++; expect(s.elfer).toEqual(stand); expect(s.verlaengert).toBe(true); expect(s.erg).toEqual(p.tore);
+    }
+    expect(gesehen).toBeGreaterThan(0);
   }, 30000);
   it('erwartet von Favoriten mehr als von Außenseitern', () => { const w = frei(), t = w.turniere![0]; expect(erwarteteRunden(w, t, 'ESP')).toBeGreaterThanOrEqual(3); expect(erwarteteRunden(w, t, 'HAI')).toBeLessThan(2); });
   it('lässt die Zeit auch ohne Turnier weiterlaufen', () => { const w = frei(); nimm(w, 'ISL' in w.nationen! ? 'ISL' : 'ROU'); for (let i = 0; i < 12; i++) weiter(w, 'woche'); expect(w.nationaltrainer).toBeDefined(); expect(w.verein).toBe(''); });

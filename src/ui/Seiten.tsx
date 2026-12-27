@@ -106,8 +106,8 @@ export function Post() {
 export function Ticker({ e, h, a }: { e: Ereignis[]; h: { kurz: string; farbe: string }; a: { kurz: string; farbe: string } }) {
   return <ol className="ticker">{[...e].reverse().map((x, i) => <li key={e.length - i} className={x.art}><b>{x.min}′</b><span>{x.team !== null && <Wappen v={x.team ? a : h} />}{x.text}</span></li>)}</ol>;
 }
-export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }[] }) {
-  const b = w[0].besitz + w[1].besitz || 1, z: [string, number, number, string?][] = [['Ballbesitz', Math.round(w[0].besitz / b * 100), 100 - Math.round(w[0].besitz / b * 100), ' %'], ['Schüsse', w[0].schuesse, w[1].schuesse], ['Aufs Tor', w[0].aufsTor, w[1].aufsTor], ['Erwartete Tore', +w[0].xg.toFixed(1), +w[1].xg.toFixed(1)], ['Ecken', w[0].ecken, w[1].ecken], ['Fouls', w[0].fouls, w[1].fouls]];
+export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number }[] }) {
+  const b = w[0].besitz + w[1].besitz || 1, z: [string, number, number, string?][] = [['Ballbesitz', Math.round(w[0].besitz / b * 100), 100 - Math.round(w[0].besitz / b * 100), ' %'], ['Schüsse', w[0].schuesse, w[1].schuesse], ['Aufs Tor', w[0].aufsTor, w[1].aufsTor], ['Erwartete Tore', +w[0].xg.toFixed(1), +w[1].xg.toFixed(1)], ['Ecken', w[0].ecken, w[1].ecken], ['Fouls', w[0].fouls, w[1].fouls], ['Abseits', w[0].abseits ?? 0, w[1].abseits ?? 0]];
   return <table className="werte"><tbody>{z.map(([n, x, y, e = '']) => <tr key={n}><td>{x.toLocaleString('de')}{e}</td><th>{n}<i><b style={{ width: `${(x + y ? x / (x + y) : 0.5) * 100}%` }} /></i></th><td>{y.toLocaleString('de')}{e}</td></tr>)}</tbody></table>;
 }
 export function Bericht({ id }: { id: string }) {
