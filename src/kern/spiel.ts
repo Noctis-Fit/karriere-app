@@ -7,6 +7,7 @@
 import { FORMATIONEN } from './formationen.ts';
 import { abzug, staerke, staerkeAuf } from './staerke.ts';
 import { besteElf, kader } from './aufstellung.ts';
+import { trainerbonus } from './stab.ts';
 import { STILE, stilId } from './stile.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Spiel, Spieler, Taktik, TeamWerte, Verein, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -75,7 +76,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   p.ende2 = p.ende1 + 135 + z.zahl(8, 22);
   p.zufall = z.s;
   const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein)), ausgleich = (x - y) * AUSGLEICH / 2;
-  p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
+  p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.`);
   return p;
 }
@@ -197,8 +198,8 @@ export function schritt(w: Welt, p: Partie): boolean {
     const duell = lang ? (k.pass + ich.k.m[an].kopf) / 2 - (e.kopf + e.stellung) / 2 + 2 : (k.pass + k.ruhe) / 2 - (e.zweikampf + e.tempo) / 2 * (er.pressing > 0 ? 1.03 : 1) - ABSTAND.aufbau;
     const q = sig(1.05 + (ich.k.aufbau - er.k.mitte + heim * 1.8 + duell * 0.5) / 125 - er.pressing * 0.24 - (lang ? 0.45 : 0));
     const x = (lang ? 0.64 : 0.47) + (z.next() - 0.5) * 0.14, y = yVon(an);
-    if (z.chance(q)) { zug(lang ? 'lang' : 'pass', true, h, x, y, { an }); p.zone = 1; p.frei = 0; p.konter = er.pressing > 0 && z.chance(0.22) || lang && z.chance(0.3); bekommt(an); }
-    else { zug(lang ? 'lang' : 'pass', false, h, lang ? x : 0.36 + z.next() * 0.1, y, { an, gegner: d }); verliere(er.pressing > 0 && z.chance(0.35) ? 2 : 1, er.pressing > 0, d); }
+    if (z.chance(q)) { zug(lang ? 'lang' : 'pass', true, h, x, y, { an }); p.zone = 1; p.frei = 0; p.konter = er.pressing > 0 && z.chance(0.08) || lang && z.chance(0.3); bekommt(an); }
+    else { zug(lang ? 'lang' : 'pass', false, h, lang ? x : 0.36 + z.next() * 0.1, y, { an, gegner: d }); verliere(er.pressing > 0 && z.chance(0.14) ? 2 : 1, er.pressing > 0, d); }
   } else if (p.zone === 1) {
     const art = z.gewichtet(['pass', 'steil', 'dribbling'] as const, a => a === 'pass' ? neigung.pass ?? 1 : a === 'steil' ? 0.3 * (neigung.steil ?? 1) * hoch3(k.pass) : 0.3 * (neigung.dribbling ?? 1) * hoch3(k.dribbling));
     // Angriffe laufen öfter über die Seite, auf der die Abwehr des Gegners schwächer ist.
@@ -251,7 +252,7 @@ export function schritt(w: Welt, p: Partie): boolean {
 function abschluss(w: Welt, p: Partie, z: Zufall, kraft: number, art: 'pass' | 'dribbling' | 'flanke' | 'fern', frei: 0 | 1 | 2) {
   const b = p.besitz, g = (1 - b) as 0 | 1, ich = p.teams[b], er = p.teams[g], hoch = art === 'flanke', allein = frei === 2 && art === 'dribbling';
   const s = w.spieler[p.halter!], k = ich.k.m[s.id], v = p.vorher && p.vorher !== s.id && mann(ich, p.vorher) && z.chance(art === 'fern' ? 0.6 : 0.88) ? w.spieler[p.vorher] : null;
-  const xg = nummer(Math.exp(-2.25 + kraft / 130 + z.normal() * 0.68 + (p.konter ? 0.25 : 0) + (allein ? 0.45 : art === 'fern' ? -0.85 : hoch ? -0.12 : 0.08)), 0.02, 0.62);
+  const xg = nummer(Math.exp(-2.285 + kraft / 130 + z.normal() * 0.68 + (p.konter ? 0.25 : 0) + (allein ? 0.45 : art === 'fern' ? -0.85 : hoch ? -0.12 : 0.08)), 0.02, 0.62);
   // Abschlussstärke gegen den passenden Torwartwert.
   const tw = allein ? er.k.tw.eins : hoch ? er.k.tw.hoch : er.k.tw.schuss;
   const tor = xg * Math.exp(((hoch ? k.kopf : k.schuss) - 76) / 62 - (tw - 74) / 74);

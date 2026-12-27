@@ -2,7 +2,7 @@
  * Spielstände auf dem Gerät (IndexedDB). Ein Stand besteht aus komprimiertem JSON mit Prüfsumme.
  * Je Speicherplatz bleiben die letzten drei Fassungen erhalten. Ist die neueste beschädigt, wird die vorige geladen.
  */
-export interface Meta { platz: string; name: string; verein: string; vereinName: string; farbe: string; modus: string; datum: string; saison: number; gespeichert: string; fassungen: number[]; groesse: number }
+export interface Meta { platz: string; name: string; verein: string; vereinName: string; farbe: string; modus: string; amt?: string; datum: string; saison: number; gespeichert: string; fassungen: number[]; groesse: number }
 export interface Geladen { text: string; fassung: number; beschaedigt: number }
 const FASSUNGEN = 3;
 

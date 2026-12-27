@@ -7,6 +7,8 @@ import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts'
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
+import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
+import { einfluss } from './stab.ts';
 import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
@@ -77,7 +79,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
     if (e.art === 'rot') { stat(x).rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(2, 4); if (x.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `${e.text} Die Sperre gilt für ${x.sperre} ${x.sperre === 1 ? 'Spiel' : 'Spiele'}.`, false, 'Co-Trainer'); }
     if (e.art === 'verletzung') {
-      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05)))) };
+      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05 - einfluss(w, x.verein, 'arzt') * 0.08)))) };
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
@@ -97,13 +99,13 @@ function naechsterTag(w: Welt) {
   if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) wechseltag(w);
   planeGruppen(w); planeRelegation(w); planePokale(w); baufortschritt(w);
   for (const s of Object.values(w.spieler)) {
-    s.fit = Math.min(99, s.fit + 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + s.attr[10] / 40);
-    if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72; }
-    if (monat) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06);
+    s.fit = Math.min(99, s.fit + 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + s.attr[10] / 40 + einfluss(w, s.verein, 'athletiktrainer') * 0.3);
+    if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72 + einfluss(w, s.verein, 'physio') * 6; }
+    if (monat) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }
   mitKaderspeicher(() => {
-    if (monat) { betreueZweite(w); monatsabschluss(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
-    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); }
+    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
+    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); }
     vorbericht(w);
   });
   w.zufall = z.s;
@@ -151,7 +153,7 @@ function namensliste(w: Welt): Namen {
 /** Neue Jugendspieler. Namen werden aus Vor- und Nachnamen vorhandener Spieler desselben Landes neu kombiniert. */
 function jugend(w: Welt, verein: string, z: Zufall, liste: Namen) {
   const k = kader(w, verein), fehlt = SOLL.flatMap(([p, n]) => Array<Pos>(Math.max(0, n - k.filter(s => s.pos === p).length)).fill(p));
-  const akademie = stufe(w, verein, 'jugend'), neu = [...fehlt, ...Array.from({ length: 2 }, () => z.aus(SOLL)[0])];
+  const akademie = stufe(w, verein, 'jugend') + einfluss(w, verein, 'jugendleiter') + (verein === w.verein ? einfluss(w, verein, 'sportvorstand') * 0.5 + (w.fuehrung?.strategie === 'jugend' ? 1 : 0) : 0), neu = [...fehlt, ...Array.from({ length: 2 }, () => z.aus(SOLL)[0])];
   const heim = w.vereine[verein].land ?? w.ligen.find(l => l.id === w.vereine[verein].liga)!.land, landsleute = liste.land.get(heim) ?? [], namen = landsleute.length > 30 ? landsleute : liste.alle, belegt = liste.belegt;
   for (const pos of neu) {
     let name = ''; for (let i = 0; i < 30 && (!name || belegt.has(name)); i++) name = `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}`;

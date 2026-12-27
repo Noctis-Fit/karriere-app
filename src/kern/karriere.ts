@@ -4,26 +4,29 @@
  */
 import { besteElf, kader } from './aufstellung.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
+import { aktuell, amtshindernis, AMTSNAME, AUFGABEN, bieteAmt, gesucht, gremium, setzeAmt, sponsorbonus } from './aemter.ts';
 import { niveau } from './markt.ts';
+import { amtRang, einfluss, ergaenzeStab, rueckeNach, setzeTrainer } from './stab.ts';
 import { saisonEnde } from './regeln.ts';
 import { ligatabelle } from './tabelle.ts';
-import type { Job, Spiel, Stelle, TabellenZeile, Welt } from './typen.ts';
+import { AEMTER, type Amt, type Job, type Spiel, type Stelle, type TabellenZeile, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { vorstandsziel } from './post.ts';
 import type { Zufall } from './zufall.ts';
 
 export const INTERIM = 'Interimstrainer', SCHONFRIST = 8, BEWAEHRUNG = 4;
-const BERATER = 'Dein Berater', VORSTAND = 'Vorstand';
+const BERATER = 'Dein Berater';
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-export const amt = (w: Welt) => w.modus === 'trainer' ? 'Cheftrainer' : 'Sportdirektor';
+export const amt = (w: Welt) => AMTSNAME[aktuell(w)];
 /** Geschätztes Jahresgehalt für das Amt. */
-const lohn = (w: Welt, n: number) => Math.max(40_000, Math.round(250_000 * Math.exp((n - 62) * 0.15) * (w.modus === 'trainer' ? 1 : 0.6) / 10_000) * 10_000);
+const ANTEIL: Record<Amt, number> = { trainer: 1, sportdirektor: 0.6, sportvorstand: 0.9, geschaeftsfuehrer: 1, praesident: 0.4 };
+const lohn = (w: Welt, n: number, a = aktuell(w)) => Math.max(40_000, Math.round(250_000 * Math.exp((n - 62) * 0.15) * ANTEIL[a] / 10_000) * 10_000);
 
 /** Ergänzt die Laufbahn bei neuen Karrieren und bei Spielständen aus früheren Versionen. */
 export function ergaenzeKarriere(w: Welt) {
   if (w.laufbahn) return;
   const n = niveau(w, w.verein);
-  w.laufbahn = [{ verein: w.verein, von: w.datum }]; w.ruf = n; w.berater = { auftrag: 'offen', land: null };
+  w.laufbahn = [{ verein: w.verein, amt: aktuell(w), von: w.datum }]; w.ruf = n; w.berater = { auftrag: 'offen', land: null };
   w.stellen = []; w.jobs = []; w.trainerfrei = []; w.vorstand = { vertrauen: 60, seit: w.datum }; w.vertrag = { bis: saisonEnde(w.saison + 1), gehalt: lohn(w, n) };
 }
 
@@ -36,10 +39,10 @@ export function nachSpiel(w: Welt, s: Spiel) {
   const v = w.vorstand; if (!v || !w.verein) return;
   const heim = s.h === w.verein, g = heim ? s.a : s.h, d = (s.erg![0] - s.erg![1]) * (heim ? 1 : -1) || (s.elfer ? (s.elfer[0] - s.elfer[1]) * (heim ? 1 : -1) : 0);
   const erwartet = 1 / (1 + 10 ** (-(niveau(w, w.verein) - niveau(w, g) + (s.neutral ? 0 : heim ? 2.5 : -2.5)) / 13));
-  v.vertrauen = klemme(v.vertrauen + ((d > 0 ? 1 : d === 0 ? 0.45 : 0) - erwartet) * (w.modus === 'trainer' ? 8 : 5), 0, 100);
+  v.vertrauen = klemme(v.vertrauen + ((d > 0 ? 1 : d === 0 ? 0.45 : 0) - erwartet) * (w.modus === 'trainer' ? 8 : amtRang(aktuell(w)) > 1 ? 3 : 5) * (d < 0 ? 1 - einfluss(w, w.verein, 'praesident') * 0.12 : 1), 0, 100);
   if (v.frist) {
     const l = ligaspiele(w, plusTage(v.frist.ab, 1)), p = punkte(w, l), rest = BEWAEHRUNG - l.length;
-    if (p >= v.frist.punkte) { delete v.frist; v.vertrauen = Math.max(v.vertrauen, 45); nachricht(w, 'Der Vorstand spricht dir das Vertrauen aus', `Du hast ${p} ${p === 1 ? 'Punkt' : 'Punkte'} geholt und die Vorgabe erfüllt. Wir machen gemeinsam weiter.`, true, VORSTAND); }
+    if (p >= v.frist.punkte) { delete v.frist; v.vertrauen = Math.max(v.vertrauen, 45); nachricht(w, 'Der Vorstand spricht dir das Vertrauen aus', `Du hast ${p} ${p === 1 ? 'Punkt' : 'Punkte'} geholt und die Vorgabe erfüllt. Wir machen gemeinsam weiter.`, true, gremium(w)); }
     else if (p + rest * 3 < v.frist.punkte) entlasse(w, `Du solltest in ${BEWAEHRUNG} Ligaspielen mindestens ${v.frist.punkte} Punkte holen. Das ist nicht mehr möglich.`);
     return;
   }
@@ -58,21 +61,21 @@ function pruefe(w: Welt) {
   if (v.vertrauen < 22) {
     const offen = w.spiele.filter(s => !s.erg && s.liga === meineLiga(w).id && (s.h === w.verein || s.a === w.verein)).length; if (offen < BEWAEHRUNG) return; // Dann zählt das Urteil am Saisonende.
     const l = meineLiga(w).vereine, q = rang(w, w.verein, l) / l.length, soll = q < 0.25 ? 7 : q < 0.6 ? 5 : 4; v.frist = { ab: w.datum, punkte: soll };
-    nachricht(w, 'Krisengespräch', `So kann es nicht weitergehen. Aus den nächsten ${BEWAEHRUNG} Ligaspielen erwarten wir mindestens ${soll} Punkte. Sonst müssen wir uns trennen.`, true, VORSTAND);
-  } else if (v.vertrauen < 38 && !v.gewarnt) { v.gewarnt = w.datum; nachricht(w, 'Deine Arbeit steht auf dem Prüfstand', 'Wir sind mit der Entwicklung nicht zufrieden. Wenn die Ergebnisse nicht besser werden, müssen wir über deine Zukunft sprechen.', true, VORSTAND); }
+    nachricht(w, 'Krisengespräch', `So kann es nicht weitergehen. Aus den nächsten ${BEWAEHRUNG} Ligaspielen erwarten wir mindestens ${soll} Punkte. Sonst müssen wir uns trennen.`, true, gremium(w));
+  } else if (v.vertrauen < 38 && !v.gewarnt) { v.gewarnt = w.datum; nachricht(w, 'Deine Arbeit steht auf dem Prüfstand', 'Wir sind mit der Entwicklung nicht zufrieden. Wenn die Ergebnisse nicht besser werden, müssen wir über deine Zukunft sprechen.', true, gremium(w)); }
 }
 
 /** Verlässt den Verein. Danach ist der Nutzer ohne Verein, bis er ein Angebot annimmt. */
 function verlasse(w: Welt, grund: string) {
   const v = w.vereine[w.verein], z = w.laufbahn!.at(-1)!; z.bis = w.datum; z.grund = grund; w.letzteLiga = v.liga;
   if (w.modus === 'trainer') { v.trainer = INTERIM; v.taktik.auto = true; v.taktik.anweisungen = {}; }
-  w.stellen = w.stellen!.filter(s => s.verein !== v.id); w.stellen.push({ verein: v.id, amt: w.modus, seit: w.datum, bis: plusTage(w.datum, 14) });
+  w.stellen = w.stellen!.filter(s => s.verein !== v.id); delete w.anfrage; delete w.sperre; if (w.fuehrung) w.fuehrung.freigaben = []; w.stellen.push({ verein: v.id, amt: aktuell(w), seit: w.datum, bis: plusTage(w.datum, 14) });
   w.wuensche = []; w.angebote = []; w.gespraeche = {}; for (const p of w.post) if (p.antworten && p.beantwortet === undefined) delete p.antworten;
-  delete w.vorstand!.frist; delete w.vorstand!.gewarnt; delete w.vertrag; delete w.ziel; w.verein = '';
+  w.jobs = w.jobs!.filter(j => j.verein !== v.id); delete w.vorstand!.frist; delete w.vorstand!.gewarnt; delete w.vertrag; delete w.ziel; w.verein = '';
 }
 export function entlasse(w: Welt, grund: string) {
   const name = vereinsName(w, w.verein); verlasse(w, 'Entlassen'); w.ruf = w.ruf! - 1.5;
-  nachricht(w, `${name} trennt sich von dir`, `${grund} Du bist ab sofort nicht mehr ${amt(w)}. Wir danken dir für deine Arbeit.`, true, VORSTAND);
+  nachricht(w, aktuell(w) === 'praesident' ? 'Du bist abgewählt' : `${name} trennt sich von dir`, `${grund} Du bist ab sofort nicht mehr ${amt(w)}. Wir danken dir für deine Arbeit.`, true, gremium(w));
   nachricht(w, 'Kopf hoch', 'Ich höre mich sofort bei anderen Vereinen um. Lass die Zeit weiterlaufen, ich melde mich, sobald es ein Angebot gibt. Unter „Karriere“ kannst du dich auch selbst bewerben.', false, BERATER);
 }
 export function tritZurueck(w: Welt) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); const name = vereinsName(w, w.verein); verlasse(w, 'Zurückgetreten'); w.ruf = w.ruf! - 0.5; nachricht(w, 'Dein Rücktritt', `Du bist als ${amt(w)} von ${name} zurückgetreten. Ich suche jetzt einen neuen Verein für dich.`, false, BERATER); }
@@ -80,20 +83,23 @@ export function tritZurueck(w: Welt) { if (!w.verein) throw new Error('Du bist z
 /** Am 1. Juli: Urteil über die abgelaufene Saison, danach das Ende des eigenen Vertrags. */
 export function saisonurteil(w: Welt, platz: number, abstieg: boolean, titel: number) {
   if (!w.verein || !w.vorstand) return;
+  sponsorbonus(w, platz <= (w.ziel ?? 0));
   const v = w.vorstand, ziel = w.ziel ?? platz, name = vereinsName(w, w.verein); delete v.frist; delete v.gewarnt;
   w.ruf = w.ruf! + klemme((ziel - platz) * 0.35, -2, 2.5) + titel * 1.2 + (niveau(w, w.verein) - w.ruf!) * 0.2;
   const kurz = tageZwischen(v.seit, w.datum) < 90;
   if (!kurz && ((abstieg && v.vertrauen < 50) || (platz > ziel + 4 && v.vertrauen < 35))) return entlasse(w, abstieg ? 'Nach dem Abstieg wollen wir einen Neuanfang.' : `Wir haben die Saison auf Platz ${platz} beendet. Das Ziel war Platz ${ziel}.`);
   if (w.vertrag && w.vertrag.bis < w.datum) { verlasse(w, 'Vertrag ausgelaufen'); nachricht(w, 'Dein Vertrag ist ausgelaufen', `Die Zeit bei ${name} ist vorbei. Ich suche jetzt einen neuen Verein für dich.`, true, BERATER); return; }
+  // Wer überzeugt, dem trägt der Verein von selbst das nächste Amt an.
+  const naechstes = AEMTER[amtRang(aktuell(w)) + 1]; if (v.vertrauen >= 78 && naechstes && naechstes !== 'praesident' && !amtshindernis(w, naechstes)) bieteAmt(w, naechstes, lohn(w, niveau(w, w.verein), naechstes), 'Wir sind sehr zufrieden mit dir und möchten dir mehr Verantwortung geben.');
   v.vertrauen = klemme(55 + (v.vertrauen - 50) * 0.4 + titel * 6, 35, 85);
 }
 /** Am 1. März des letzten Vertragsjahres bietet der Verein eine Verlängerung an, wenn der Vorstand zufrieden ist. */
 export function eigenerVertrag(w: Welt) {
   if (w.verein && w.datum.endsWith('-06-01') && w.vertrag?.bis === saisonEnde(w.saison) && w.post.some(p => p.beantwortet === undefined && p.antworten?.[0].art === 'verlaengern')) nachricht(w, 'Deine Antwort fehlt noch', `Der Verein wartet auf deine Entscheidung zur Verlängerung. Ohne Unterschrift endet dein Vertrag am ${zeige(w.vertrag.bis)}. Antworten kannst du unter „Nachrichten“.`, true, BERATER);
   if (!w.verein || !w.vertrag || !w.datum.endsWith('-03-01') || w.vertrag.bis !== saisonEnde(w.saison)) return;
-  if (w.vorstand!.vertrauen < 45) { nachricht(w, 'Dein Vertrag läuft aus', `Wir werden deinen Vertrag nach dem ${zeige(w.vertrag.bis)} nicht verlängern.`, true, VORSTAND); return; }
+  if (w.vorstand!.vertrauen < 45) { nachricht(w, 'Dein Vertrag läuft aus', `Wir werden deinen Vertrag nach dem ${zeige(w.vertrag.bis)} nicht verlängern.`, true, gremium(w)); return; }
   const gehalt = Math.max(w.vertrag.gehalt, Math.round(lohn(w, niveau(w, w.verein)) * 1.1 / 10_000) * 10_000);
-  nachricht(w, 'Wir möchten mit dir verlängern', `Dein Vertrag endet am ${zeige(w.vertrag.bis)}. Wir bieten dir zwei weitere Jahre und ${geld(gehalt)} im Jahr.`, true, VORSTAND);
+  nachricht(w, 'Wir möchten mit dir verlängern', `Dein Vertrag endet am ${zeige(w.vertrag.bis)}. Wir bieten dir zwei weitere Jahre und ${geld(gehalt)} im Jahr.`, true, gremium(w));
   w.post[0].antworten = [{ text: 'Ich unterschreibe.', art: 'verlaengern' }, { text: 'Ich möchte danach etwas Neues machen.', art: 'auslaufen' }]; w.post[0].gehalt = gehalt;
 }
 export function antworteVorstand(w: Welt, art: 'verlaengern' | 'auslaufen', gehalt: number): string {
@@ -111,15 +117,15 @@ export const chance = (w: Welt, verein: string) => { if (gesperrt(w, verein)) re
 const erfolg = (w: Welt, verein: string) => klemme(0.6 - abstand(w, verein) * 0.09, 0.03, 0.95);
 const landVon = (w: Welt, verein: string) => w.ligen.find(l => l.id === w.vereine[verein].liga)?.land ?? null;
 function biete(w: Welt, verein: string, z: Zufall, warum: string) {
-  const j: Job = { id: w.zaehler++, verein, jahre: z.zahl(2, 3), gehalt: lohn(w, niveau(w, verein)), frist: plusTage(w.datum, 14) }; w.jobs!.push(j);
-  nachricht(w, `${vereinsName(w, verein)} will dich`, `${warum} ${vereinsName(w, verein)} bietet dir einen Vertrag als ${amt(w)} über ${j.jahre} Jahre mit ${geld(j.gehalt)} im Jahr. Das Angebot gilt bis ${zeige(j.frist)}. Du findest es unter „Karriere“.`, true, BERATER);
+  const was = gesucht(w), j: Job = { id: w.zaehler++, verein, amt: was, jahre: z.zahl(2, 3), gehalt: lohn(w, niveau(w, verein), was), frist: plusTage(w.datum, 14) }; w.jobs!.push(j);
+  nachricht(w, `${vereinsName(w, verein)} will dich`, `${warum} ${vereinsName(w, verein)} bietet dir einen Vertrag als ${AMTSNAME[was]} über ${j.jahre} Jahre mit ${geld(j.gehalt)} im Jahr. Das Angebot gilt bis ${zeige(j.frist)}. Du findest es unter „Karriere“.`, true, BERATER);
 }
 /** Einmal pro Woche: Vorstand, Trainerwechsel bei anderen Vereinen, Bewerbungen und Angebote. */
 export function karrierewoche(w: Welt, z: Zufall) {
   if (!w.laufbahn) return;
   for (const j of w.jobs!) if (j.frist <= w.datum) nachricht(w, `Angebot von ${vereinsName(w, j.verein)} abgelaufen`, 'Der Verein hat sich anders entschieden.', false, BERATER);
   w.jobs = w.jobs!.filter(j => j.frist > w.datum);
-  vorstandswoche(w);
+  vorstandswoche(w); interneBewerbung(w, z);
   const tabellen = w.ligen.map(l => [l, ligatabelle(l, w.spiele)] as const);
   besetze(w, z, tabellen.map(x => x[1])); oeffne(w, z, tabellen);
   const frei = !w.verein, auftrag = frei ? 'aktiv' : w.berater!.auftrag; if (frei) w.ruf = Math.max(50, w.ruf! - 0.05);
@@ -131,15 +137,15 @@ export function karrierewoche(w: Welt, z: Zufall) {
   // Direkt nach dem Amtsantritt bleibt es ruhig.
   if (w.jobs.length >= 3 || (!frei && tageZwischen(w.laufbahn.at(-1)!.von, w.datum) < 120)) return;
   const passt = (id: string) => !gesperrt(w, id) && !w.jobs!.some(j => j.verein === id), a = (id: string) => abstand(w, id), wunsch = (id: string) => !w.berater!.land || landVon(w, id) === w.berater!.land;
-  const offen = w.stellen!.filter(s => s.amt === w.modus && !s.abgelehnt && !s.antwortAm && passt(s.verein) && a(s.verein) < 4 && a(s.verein) > (frei ? -16 : -5) && (frei || a(s.verein) > niveau(w, w.verein) - w.ruf! - 3));
+  const offen = w.stellen!.filter(s => s.amt === gesucht(w) && !s.abgelehnt && !s.antwortAm && passt(s.verein) && a(s.verein) < 4 && a(s.verein) > (frei ? -16 : -5) && (frei || a(s.verein) > niveau(w, w.verein) - w.ruf! - 3));
   const nah = offen.filter(s => wunsch(s.verein)), l = nah.length ? nah : auftrag === 'aktiv' ? offen : [];
   if (l.length && z.chance({ ruhig: 0.05, offen: 0.18, aktiv: 0.5 }[auftrag])) { biete(w, z.aus(l).verein, z, auftrag === 'aktiv' ? 'Ich habe mich umgehört und Erfolg gehabt.' : 'Ein Verein hat sich bei mir gemeldet.'); return; }
   // Wer lange ohne Verein ist, bekommt über den Berater auf jeden Fall wieder eine Chance.
   const seit = w.laufbahn.at(-1)!.bis; if (!frei || !seit || w.jobs.length || tageZwischen(seit, w.datum) < 42 || !z.chance(0.4)) return;
   const alle = w.ligen.flatMap(x => x.vereine).filter(id => passt(id) && a(id) < 0), nahe = alle.filter(wunsch), wahl = (nahe.length ? nahe : alle).sort((x, y) => a(y) - a(x)).slice(0, 12);
-  if (wahl.length) { const id = z.aus(wahl); macheFrei(w, id, w.modus); biete(w, id, z, 'Das hat gedauert, aber jetzt gibt es eine neue Aufgabe.'); }
+  if (wahl.length) { const id = z.aus(wahl); macheFrei(w, id, gesucht(w)); biete(w, id, z, 'Das hat gedauert, aber jetzt gibt es eine neue Aufgabe.'); }
 }
-function macheFrei(w: Welt, id: string, was: Stelle['amt'], tage = 21) {
+export function macheFrei(w: Welt, id: string, was: Stelle['amt'], tage = 21) {
   if (w.stellen!.some(s => s.verein === id && s.amt === was)) return;
   const v = w.vereine[id]; if (was === 'trainer') { if (v.trainer && v.trainer !== INTERIM && !w.trainerfrei!.includes(v.trainer)) w.trainerfrei!.push(v.trainer); v.trainer = INTERIM; }
   w.stellen!.push({ verein: id, amt: was, seit: w.datum, bis: plusTage(w.datum, tage) });
@@ -155,7 +161,7 @@ function oeffne(w: Welt, z: Zufall, tabellen: Tabellen) {
       if (z.chance(p) && !w.stellen!.some(s => s.verein === x.verein && s.amt === 'trainer')) {
         macheFrei(w, x.verein, 'trainer', z.zahl(12, 28)); if (l === meineLiga(w)) nachricht(w, `${vereinsName(w, x.verein)} entlässt ${name}`, `Der Verein steht auf Platz ${i + 1}. Bis ein Nachfolger gefunden ist, übernimmt ein Interimstrainer.`, false, 'Liga');
       }
-      if (w.modus === 'sportdirektor' && z.chance(p * 0.5)) macheFrei(w, x.verein, 'sportdirektor', 28);
+      if (gesucht(w) !== 'trainer' && z.chance(p * 0.5)) macheFrei(w, x.verein, gesucht(w), 28);
     });
   }
 }
@@ -165,35 +171,52 @@ function besetze(w: Welt, z: Zufall, tabellen: TabellenZeile[][]) {
     w.stellen = w.stellen!.filter(x => x !== s); if (s.amt !== 'trainer' || s.verein === w.verein && w.modus === 'trainer') continue;
     const v = w.vereine[s.verein], n = niveau(w, v.id), frei = w.trainerfrei!; let name = '', von = '';
     if (z.chance(0.4) || !frei.length) {
-      const l = tabellen.flatMap(t => t.slice(0, Math.ceil(t.length / 3))).map(x => x.verein).filter(id => id !== w.verein && id !== v.id && !w.vereine[id].hauptverein && w.vereine[id].trainer !== INTERIM && niveau(w, id) < n - 1 && niveau(w, id) > n - 9);
+      const l = tabellen.flatMap(t => t.slice(0, Math.ceil(t.length / 3))).map(x => x.verein).filter(id => (id !== w.verein || (w.modus === 'sportdirektor' && w.vorstand!.seit < plusTage(w.datum, -120))) && id !== v.id && !w.vereine[id].hauptverein && w.vereine[id].trainer !== INTERIM && niveau(w, id) < n - 1 && niveau(w, id) > n - 9);
       if (l.length) { von = z.aus(l); name = w.vereine[von].trainer; macheFrei(w, von, 'trainer', z.zahl(10, 24)); w.trainerfrei = w.trainerfrei!.filter(x => x !== name); }
     }
     if (!name && frei.length) { name = z.aus(frei.slice(-40)); w.trainerfrei = frei.filter(x => x !== name); }
     if (!name) { s.bis = plusTage(w.datum, 14); w.stellen.push(s); continue; }
-    v.trainer = name; w.jobs = w.modus === 'trainer' ? w.jobs!.filter(j => j.verein !== v.id) : w.jobs;
+    setzeTrainer(w, v, name); w.jobs = w.jobs!.filter(j => j.verein !== v.id || (j.amt ?? w.modus) !== 'trainer');
+    if (von === w.verein) nachricht(w, `${name} verlässt uns`, `${v.name} hat unseren Trainer abgeworben. Ein Interimstrainer übernimmt. Suche unter „Personal und Ämter“ einen Nachfolger, sonst entscheidet der Vorstand.`, true, 'Vorstand');
     if (v.liga === meineLiga(w).id || von === w.verein) nachricht(w, `${name} übernimmt ${v.name}`, von ? `Der Trainer kommt von ${vereinsName(w, von)}.` : 'Der Trainer war zuletzt ohne Verein.', false, 'Liga');
   }
 }
 
 export function bewirb(w: Welt, verein: string) {
-  const s = w.stellen!.find(x => x.verein === verein && x.amt === w.modus); if (!s) throw new Error('Diese Stelle ist nicht mehr frei.');
+  const s = w.stellen!.find(x => x.verein === verein && x.amt === gesucht(w)); if (!s) throw new Error('Diese Stelle ist nicht mehr frei.');
   if (gesperrt(w, verein)) throw new Error('Dieser Verein stellt dich zurzeit nicht ein.'); if (s.antwortAm) throw new Error('Du hast dich dort schon beworben.'); if (s.abgelehnt) throw new Error('Dieser Verein hat sich schon entschieden.');
   s.antwortAm = plusTage(w.datum, 3); if (s.bis < plusTage(w.datum, 12)) s.bis = plusTage(w.datum, 12);
 }
-export function lehneAb(w: Welt, id: number) { const j = w.jobs!.find(x => x.id === id); w.jobs = w.jobs!.filter(x => x !== j); const s = w.stellen!.find(x => x.verein === j?.verein && x.amt === w.modus); if (s) s.abgelehnt = true; }
+export function lehneAb(w: Welt, id: number) { const j = w.jobs!.find(x => x.id === id); w.jobs = w.jobs!.filter(x => x !== j); const s = w.stellen!.find(x => x.verein === j?.verein && x.amt === (j?.amt ?? w.modus)); if (s) s.abgelehnt = true; }
 /** Nimmt ein Angebot an und wechselt sofort den Verein. */
 export function nimmAn(w: Welt, id: number) {
   const j = w.jobs!.find(x => x.id === id); if (!j || j.frist < w.datum) throw new Error('Dieses Angebot gilt nicht mehr.');
   if (w.spiele.some(s => s.datum === w.datum && !s.erg && w.verein && (s.h === w.verein || s.a === w.verein))) throw new Error('Heute ist noch ein Spiel. Danach kannst du wechseln.');
-  if (w.verein) verlasse(w, 'Zu einem anderen Verein gewechselt');
-  const v = w.vereine[j.verein], alt = v.trainer; w.verein = v.id; w.jobs = []; w.stellen = w.stellen!.filter(s => !(s.verein === v.id && s.amt === w.modus));
+  if (j.verein === w.verein) return wechsleAmt(w, j);
+  if (w.verein) verlasse(w, 'Zu einem anderen Verein gewechselt'); setzeAmt(w, j.amt ?? w.modus);
+  const v = w.vereine[j.verein], alt = v.trainer; w.verein = v.id; w.jobs = []; w.stellen = w.stellen!.filter(s => !(s.verein === v.id && s.amt === aktuell(w)));
   for (const s of w.stellen) { delete s.antwortAm; delete s.abgelehnt; }
   if (w.modus === 'trainer') { if (alt && alt !== INTERIM && !w.trainerfrei!.includes(alt)) w.trainerfrei!.push(alt); v.trainer = w.nutzer; v.taktik.auto = false; }
   Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); w.wuensche = [];
-  w.laufbahn!.push({ verein: v.id, von: w.datum }); w.vorstand = { vertrauen: 60, seit: w.datum };
+  w.laufbahn!.push({ verein: v.id, amt: aktuell(w), von: w.datum }); ergaenzeStab(w); w.vorstand = { vertrauen: 60, seit: w.datum };
   // Zwischen dem 1. Januar und dem Saisonende beginnt die Laufzeit erst mit der nächsten Saison.
   w.vertrag = { bis: saisonEnde(w.saison + j.jahre - (w.datum.slice(5) < '07-01' ? 0 : 1)), gehalt: j.gehalt };
-  nachricht(w, `Willkommen bei ${v.name}`, w.modus === 'trainer' ? 'Du bist unser neuer Cheftrainer. Die Aufstellung ist ein Vorschlag deiner Co-Trainer, du kannst sie sofort ändern.' : `Du bist unser neuer Sportdirektor. Die Mannschaft betreut ${v.trainer === INTERIM ? 'zurzeit ein Interimstrainer' : `Trainer ${v.trainer}`}.`, false, VORSTAND);
+  nachricht(w, `Willkommen bei ${v.name}`, w.modus === 'trainer' ? 'Du bist unser neuer Cheftrainer. Die Aufstellung ist ein Vorschlag deiner Co-Trainer, du kannst sie sofort ändern.' : `Du bist jetzt ${amt(w)}. Die Mannschaft betreut ${v.trainer === INTERIM ? 'zurzeit ein Interimstrainer' : `Trainer ${v.trainer}`}.`, false, gremium(w));
   const t = ligatabelle(meineLiga(w), w.spiele), platz = t.findIndex(x => x.verein === v.id) + 1; vorstandsziel(w, t[0].sp > 5 ? Math.max(1, platz - 3) : 1);
 }
 export const waehlbareLaender = (w: Welt) => [...new Set(w.ligen.map(l => l.land))];
+/** Entscheidung über eine Bewerbung im eigenen Verein. Das Vertrauen gibt den Ausschlag. */
+function interneBewerbung(w: Welt, z: Zufall) {
+  const a = w.anfrage; if (!a || a.am > w.datum || !w.verein) return; delete w.anfrage; const wahl = a.amt === 'praesident';
+  if (z.chance(klemme((w.vorstand!.vertrauen - 40) / 45, 0.05, 0.95))) return bieteAmt(w, a.amt, lohn(w, niveau(w, w.verein), a.amt), wahl ? 'Die Mitglieder haben dich gewählt.' : 'Deine Bewerbung war erfolgreich.');
+  w.sperre = plusTage(w.datum, 180); nachricht(w, wahl ? 'Die Wahl ist verloren' : 'Deine Bewerbung ist abgelehnt', wahl ? 'Die Mehrheit der Mitglieder hat anders gestimmt. Du bleibst in deinem jetzigen Amt.' : 'Wir möchten, dass du in deinem jetzigen Amt weitermachst. In einem halben Jahr können wir neu sprechen.', true, 'Vorstand');
+}
+/** Neues Amt im selben Verein. Vertrauen und Verein bleiben, Aufgaben und Rechte ändern sich. */
+function wechsleAmt(w: Welt, j: Job) {
+  const alt = aktuell(w), neu = j.amt!, v = w.vereine[w.verein], l = w.laufbahn!.at(-1)!; l.bis = w.datum; l.grund = 'Neues Amt im Verein'; w.jobs = w.jobs!.filter(x => x.verein !== v.id);
+  if (alt === 'trainer') { v.taktik.auto = true; v.taktik.anweisungen = {}; v.trainer = INTERIM; w.wuensche = []; w.stellen!.push({ verein: v.id, amt: 'trainer', seit: w.datum, bis: plusTage(w.datum, 28) }); }
+  if (neu === 'trainer') { if (v.trainer !== INTERIM) w.trainerfrei!.push(v.trainer); v.trainer = w.nutzer; v.taktik.auto = false; w.stellen = w.stellen!.filter(s => s.verein !== v.id); w.angebote = []; }
+  setzeAmt(w, neu); rueckeNach(w, alt, neu); w.laufbahn!.push({ verein: v.id, amt: neu, von: w.datum }); w.ruf = w.ruf! + 0.5; w.vorstand = { vertrauen: Math.max(60, w.vorstand!.vertrauen - 5), seit: w.datum };
+  if (w.berater) delete w.berater.amt; w.vertrag = { bis: saisonEnde(w.saison + j.jahre - (w.datum.slice(5) < '07-01' ? 0 : 1)), gehalt: j.gehalt };
+  nachricht(w, `Du bist jetzt ${amt(w)}`, `${AUFGABEN[neu]}${alt === 'trainer' ? ' Als Erstes brauchen wir einen neuen Trainer. Solange übernimmt ein Interimstrainer.' : ''}`, false, gremium(w));
+}

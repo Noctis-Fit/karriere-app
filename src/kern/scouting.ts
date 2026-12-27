@@ -7,6 +7,7 @@ import { alter, plusTage, zeige } from './datum.ts';
 import { buche } from './finanzen.ts';
 import { abloesefrei, forderung, hindernis, marktwert, niveau, zeigeGeld } from './markt.ts';
 import { rohwert, GEWICHTE, staerke } from './staerke.ts';
+import { einfluss } from './stab.ts';
 import { stilVon } from './stile.ts';
 import { ATTRIBUTE, type Auftrag, type Pos, type Scout, type Spiel, type Spieler, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
@@ -114,6 +115,9 @@ export function nachBesuch(w: Welt, spiel: Spiel, eingesetzt: string[]) {
   const auf = l.filter(s => alter(s.geb, w.datum) <= 23).sort((a, b) => b.pot - a.pot)[0];
   nachricht(w, `Dein Spielbesuch: ${vereinsName(w, spiel.h)} gegen ${vereinsName(w, spiel.a)}`, `Du hast das ${spiel.erg![0]}:${spiel.erg![1]} im Stadion gesehen und kennst jetzt ${l.length} Spieler besser.${auf ? ` Aufgefallen ist dir ${auf.name} (${auf.pos}, ${alter(auf.geb, w.datum)}).` : ''}`, false, 'Dein Notizbuch'); if (auf) w.post[0].spieler = auf.id;
 }
+
+/** Der Spielanalyst lernt vor jedem Spiel den Gegner besser kennen. */
+export function lerneMannschaft(w: Welt, verein: string) { if (w.scouting) for (const s of kader(w, verein)) lerne(w, s, 6 + einfluss(w, w.verein, 'analyst') * 5); }
 
 /* ---------- Arbeit der Scouts ---------- */
 const landVon = (w: Welt, verein: string | null) => { const v = verein ? w.vereine[verein] : null; return v ? v.land ?? w.ligen.find(l => l.id === v.liga)?.land : undefined; };

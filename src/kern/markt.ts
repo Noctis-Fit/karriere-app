@@ -8,6 +8,8 @@ import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { buche, monatsbuchung } from './finanzen.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { naechsterWechseltermin, saisonEnde, vorvertragErlaubt } from './regeln.ts';
+import { brauchtFreigabe, legeVor } from './aemter.ts';
+import { einfluss } from './stab.ts';
 import { staerkeText } from './scouting.ts';
 import { staerke, staerkeAuf } from './staerke.ts';
 import type { Angebot, Pos, Spieler, Verein, Wechsel, Welt } from './typen.ts';
@@ -65,7 +67,7 @@ function wechselListe(w: Welt) {
 }
 export const vereinbarung = (w: Welt, id: string) => wechselListe(w).offen.get(id) ?? null;
 /** Führt der Nutzer die Verhandlungen selbst? Im Trainermodus übernimmt das der Sportdirektor. */
-export const selbst = (w: Welt, v: string) => w.modus === 'sportdirektor' && v === w.verein;
+export const selbst = (w: Welt, v: string) => w.modus === 'sportdirektor' && v === w.verein && !w.fuehrung?.delegiert;
 /** Vereinsniveau: Mittel der 14 stärksten Spieler. */
 export function niveau(w: Welt, v: string) { const l = kader(w, v).map(staerke).sort((a, b) => b - a).slice(0, 14); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 50; }
 const kuenftig = (w: Welt, v: string) => kader(w, v).filter(s => vereinbarung(w, s.id)?.von !== v).length + (wechselListe(w).kommt.get(v) ?? 0);
@@ -241,9 +243,9 @@ function woche(w: Welt, z: Zufall) {
     if (selbst(w, v.id)) continue;
     verlaengere(w, v, z);
     const wunsch = v.id === w.verein && w.wuensche.length > 0;
-    if (z.chance(REGE[monat] * (wunsch ? 1.8 : 1))) kaufe(w, v, spieler, z);
+    if (z.chance(REGE[monat] * (wunsch ? 1.8 : 1) * (v.id === w.verein ? (1 + einfluss(w, v.id, 'sportdirektor') * 0.25) * { ausgewogen: 1, jugend: 1, titel: 1.4, sparen: 0.5 }[w.fuehrung?.strategie ?? 'ausgewogen'] : 1))) kaufe(w, v, spieler, z);
   }
-  if (w.modus === 'sportdirektor') bieteFuerListe(w, z);
+  if (selbst(w, w.verein)) bieteFuerListe(w, z);
 }
 function verlaengere(w: Welt, v: Verein, z: Zufall) {
   for (const s of kader(w, v.id)) {
@@ -265,7 +267,8 @@ function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
     const f = forderung(w, s, v.id), frei = abloesefrei(w, s), p = frei ? 0 : preis(w, s);
     if (f.absage || p === null || p + f.handgeld > v.konto || geplanterLohn(w, v.id) + f.gehalt > v.lohnrahmen * 1.02) continue;
     if (s.verein && selbst(w, s.verein) && !frei) { if (!w.angebote.some(a => a.spieler === s.id)) angebot(w, s, v, p, z); return; }
-    vereinbare(w, s, v.id, { abloese: p, gehalt: f.gehalt, handgeld: f.handgeld, jahre: alter(s.geb, w.datum) > 29 ? 2 : z.zahl(3, 4) }); return;
+    const jahre = alter(s.geb, w.datum) > 29 ? 2 : z.zahl(3, 4); if (brauchtFreigabe(w, s, v.id, p)) { legeVor(w, s, { nach: v.id, abloese: p, gehalt: f.gehalt, handgeld: f.handgeld, jahre }); return; }
+    vereinbare(w, s, v.id, { abloese: p, gehalt: f.gehalt, handgeld: f.handgeld, jahre }); return;
   }
   // Zu wenig Geld: einen Ergänzungsspieler leihen.
   if (v.konto < 3 * MIO || z.chance(0.15)) {
@@ -292,14 +295,14 @@ function bieteFuerListe(w: Welt, z: Zufall) {
 }
 /** Berater bieten dem Sportdirektor einmal im Monat einen passenden Spieler an. */
 export function beraterAngebot(w: Welt, z: Zufall) {
-  if (w.modus !== 'sportdirektor' || !w.verein || !z.chance(0.6)) return;
+  if (!w.verein || !selbst(w, w.verein) || !z.chance(0.6)) return;
   const n = niveau(w, w.verein), l = Object.values(w.spieler).filter(s => s.verein !== w.verein && staerke(s) >= n - 5 && staerke(s) <= n + 6 && !hindernis(w, s, w.verein) && (abloesefrei(w, s) || s.liste || (s.verein && kader(w, s.verein).filter(x => staerke(x) > staerke(s)).length > 13 && (preis(w, s) ?? Infinity) <= w.vereine[w.verein].konto)));
   if (l.length) { const s = z.aus(l); nachricht(w, `Berater bietet ${s.name} an`, `${s.name} (${s.pos}, ${alter(s.geb, w.datum)}, Stärke ${staerkeText(w, s)}) sucht eine neue Aufgabe. ${abloesefrei(w, s) ? 'Er ist ablösefrei zu haben.' : `Derzeit spielt er bei ${vereinsName(w, s.verein!)}, der Marktwert liegt bei ${geld(marktwert(s, w.datum))}.`}`); w.post[0].spieler = s.id; w.post[0].von = `Berater von ${s.name}`; }
 }
 /** Monatliche Buchung von Einnahmen und Gehältern. */
 export function monatsabschluss(w: Welt) {
   monatsbuchung(w);
-  if (w.modus === 'sportdirektor') {
+  if (w.verein && selbst(w, w.verein)) {
     const m = w.datum.slice(5, 7), l = kader(w, w.verein).filter(s => !s.leiheVon && !vereinbarung(w, s.id) && s.vertragBis <= saisonEnde(w.saison)).map(s => s.name);
     if (l.length && ['11', '01', '04'].includes(m)) nachricht(w, `${l.length} ${l.length === 1 ? 'Vertrag läuft' : 'Verträge laufen'} aus`, `Am ${zeige(saisonEnde(w.saison))} enden die Verträge von ${l.join(', ')}.${m !== '11' ? ' Andere Vereine dürfen jetzt mit ihnen verhandeln.' : ' Ab dem 1. Januar dürfen andere Vereine mit ihnen verhandeln.'}`, true, 'Geschäftsführung');
   }

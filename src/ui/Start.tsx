@@ -35,7 +35,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null) =
     <div className="modi">{(['trainer', 'sportdirektor'] as const).map(m => <section key={m}>
       <h2>{MODI[m][0]}</h2><p>{MODI[m][1]}</p>
       {l.plaetze.filter(p => p.modus === m).map(p => p.stand
-        ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => setWeg(p.platz)}>Verwalten</button></div>
+        ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[m][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => setWeg(p.platz)}>Verwalten</button></div>
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => setNeu(p.platz)}><b>Neue Karriere</b><span>Platz {p.nr} ist frei</span></button></div>)}
     </section>)}</div>
     {l.daten && <footer><p>Kader: {l.daten.spieler} Spieler, Stand {zeige(l.daten.stand)}, {l.daten.status}</p><DateiKnopf text="Neue Kaderdatei laden" onDatei={daten} /></footer>}

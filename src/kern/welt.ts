@@ -5,13 +5,14 @@ import { FORMATIONEN } from './formationen.ts';
 import { alleSpieltage, hauptrunde, saisonEnde, saisonStart, teilung } from './regeln.ts';
 import { paarungen, spieltermine } from './spielplan.ts';
 import { GEWICHTE, rohwert } from './staerke.ts';
-import { ATTRIBUTE, type Liga, type Modus, type Pos, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
+import { ATTRIBUTE, type Liga, type Modus, type Pos, type Rolle, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 import { VERSION } from './version.ts';
 import { ergaenzeMarkt } from './markt.ts';
 import { ergaenzeFinanzen } from './finanzen.ts';
 import { ergaenzeKarriere } from './karriere.ts';
 import { ergaenzeScouting } from './scouting.ts';
+import { ergaenzeStab } from './stab.ts';
 import { vorstandsziel } from './post.ts';
 import { GAST, neuePokale } from './pokal.ts';
 import { praege, STILE, stileFuer } from './stile.ts';
@@ -80,7 +81,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); vorstandsziel(w); }); neuePokale(w, null, d);
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); vorstandsziel(w); }); neuePokale(w, null, d);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];
@@ -112,7 +113,10 @@ export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
     return { id: `${l.id}-${w.saison}-${i}-${j}`, liga: l.id, tag: i + 1, datum: samstag && i < r.length - 2 ? plusTage(t[i], j === 0 ? -1 : j > 6 ? 1 : 0) : t[i], h, a, erg: null };
   }));
 }
+/** Mitarbeiter schreiben unter ihrem Namen. */
+const ABSENDER: Record<string, Rolle> = { 'Co-Trainer': 'cotrainer', Torwarttrainer: 'torwarttrainer', Athletiktrainer: 'athletiktrainer', Spielanalyst: 'analyst', Mannschaftsarzt: 'arzt', Physiotherapeut: 'physio', Jugendleiter: 'jugendleiter', Sportdirektor: 'sportdirektor', 'Geschäftsführung': 'geschaeftsfuehrer' };
 export function nachricht(w: Welt, titel: string, text: string, wichtig = false, von = 'Geschäftsstelle') {
+  const p = ABSENDER[von] && w.stab?.verein === w.verein && w.stab.personen[ABSENDER[von]]; if (p) von = `${von === 'Geschäftsführung' ? 'Geschäftsführer' : von} ${p.name}`;
   w.post.unshift({ id: w.zaehler++, datum: w.datum, titel, text, wichtig, von, gelesen: false });
   if (w.post.length > 200) w.post.length = 200;
 }

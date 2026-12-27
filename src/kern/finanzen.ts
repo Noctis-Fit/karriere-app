@@ -5,6 +5,8 @@
 import { kader } from './aufstellung.ts';
 import { plusTage, zeige } from './datum.ts';
 import { alleSpieltage, teilung } from './regeln.ts';
+import { sponsorfaktor } from './aemter.ts';
+import { einfluss } from './stab.ts';
 import { staerke } from './staerke.ts';
 import type { Anlage, Buch, Posten, Projekt, Spiel, Verein, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
@@ -73,7 +75,7 @@ export function spieltag(w: Welt, s: Spiel) {
 export function monatsbuchung(w: Welt) {
   for (const v of Object.values(w.vereine)) {
     const x = f(v), fest = v.einnahmen * (1 - x.anteil) / 12, tv = v.liga === GAST ? 0.3 : 0.55;
-    buche(v, 'tv', fest * tv); buche(v, 'sponsoren', fest * (1 - tv) * (1 + (x.stufen.fanshop - x.start.fanshop) * 0.05));
+    buche(v, 'tv', fest * tv); buche(v, 'sponsoren', fest * (1 - tv) * (1 + (x.stufen.fanshop - x.start.fanshop) * 0.05) * (v.id === w.verein ? sponsorfaktor(w) * (1 + einfluss(w, v.id, 'geschaeftsfuehrer') * 0.03) : 1));
     buche(v, 'gehaelter', -jahresgehalt(w, v.id) / 12); buche(v, 'betrieb', -mehrkosten(v) / 12);
     if (x.schulden > 0) { const rate = Math.min(x.schulden, x.kredit! * TILGUNG / 12); buche(v, 'zinsen', -x.schulden * ZINS / 12); v.konto -= Math.round(rate); x.schulden = Math.max(0, Math.round(x.schulden - rate)); if (!x.schulden) delete x.kredit; }
     notlage(w, v);

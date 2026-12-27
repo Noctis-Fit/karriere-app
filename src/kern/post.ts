@@ -4,6 +4,9 @@
  */
 import { einsatzbereit, kader } from './aufstellung.ts';
 import { antworteVorstand } from './karriere.ts';
+import { zielwunsch } from './aemter.ts';
+import { lerneMannschaft } from './scouting.ts';
+import { stabmonat } from './stab.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './markt.ts';
 import { kraefte, type Team } from './spiel.ts';
@@ -72,7 +75,7 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
 
 /** Zwei Tage vor dem eigenen Spiel: Gegneranalyse des Co-Trainers und Hinweis der Physiotherapeuten. */
 export function vorbericht(w: Welt) {
-  const in2 = plusTage(w.datum, 2), s = w.spiele.find(x => !x.erg && x.datum === in2 && (x.h === w.verein || x.a === w.verein)); if (!s) return;
+  const in2 = plusTage(w.datum, 2), s = w.spiele.find(x => !x.erg && x.datum === in2 && (x.h === w.verein || x.a === w.verein)); if (!s) return; lerneMannschaft(w, s.h === w.verein ? s.a : s.h);
   const g = w.vereine[s.h === w.verein ? s.a : s.h], t = g.taktik, elf = t.elf.flatMap((id, platz) => id && w.spieler[id] ? [{ id, platz, fit: 95, seit: 0, gelb: false, note: 6 }] : []);
   if (elf.length < 11) return;
   const k = kraefte(w, { formation: t.formation, elf, ausrichtung: 0, anweisungen: {} } as unknown as Team), ab = k.abwehr, an = k.angriff, min = ab.indexOf(Math.min(...ab)), max = an.indexOf(Math.max(...an));
@@ -87,12 +90,12 @@ export function vorbericht(w: Welt) {
 /** Saisonziel des Vorstands: erwarteter Platz nach Kaderstärke, mit etwas Spielraum. */
 export function saisonziel(w: Welt) { const l = meineLiga(w).vereine, r = [...l].sort((a, b) => niveau(w, b) - niveau(w, a)).indexOf(w.verein) + 1; return Math.min(l.length, r === 1 ? 1 : r + 2); }
 export function vorstandsziel(w: Welt, mindestens = 1) {
-  if (!w.verein) return; w.ziel = Math.max(mindestens, saisonziel(w)); const { vereine: { length: l }, stufe, land } = meineLiga(w), abstieg = w.ligen.some(x => x.land === land && x.stufe === stufe + 1);
+  if (!w.verein) return; w.ziel = Math.max(mindestens, Math.min(meineLiga(w).vereine.length, saisonziel(w) + zielwunsch(w))); const { vereine: { length: l }, stufe, land } = meineLiga(w), abstieg = w.ligen.some(x => x.land === land && x.stufe === stufe + 1);
   nachricht(w, 'Unser Ziel für die Saison', w.ziel === 1 ? 'Wir erwarten die Meisterschaft.' : w.ziel <= 3 && stufe > 1 && !w.vereine[w.verein].hauptverein ? `Wir wollen aufsteigen. Dafür erwarten wir mindestens Platz ${w.ziel}.` : w.ziel >= l - 2 ? abstieg ? 'Wir wollen die Klasse sicher halten. Alles darüber hinaus ist ein Erfolg.' : 'Wir wollen uns weiterentwickeln und möglichst viele Punkte holen.' : `Wir erwarten mindestens Platz ${w.ziel}.`, false, 'Vorstand');
 }
 /** Am Monatsersten: Vorstand, Jugendleiter, Scouts und Trainer. */
 export function monatspost(w: Welt, z: Zufall) {
-  if (!w.verein) return;
+  if (!w.verein) return; stabmonat(w, z);
   const m = w.datum.slice(5, 7), v = w.vereine[w.verein], l = meineLiga(w), k = kader(w, v.id);
   if (['11', '02', '04'].includes(m)) {
     const t = ligatabelle(l, w.spiele), platz = t.findIndex(x => x.verein === v.id) + 1;

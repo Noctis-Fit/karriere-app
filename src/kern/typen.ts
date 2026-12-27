@@ -1,6 +1,17 @@
 export type Pos = 'TW' | 'RV' | 'IV' | 'LV' | 'DM' | 'ZM' | 'OM' | 'RA' | 'LA' | 'ST';
 export type Herkunft = 'bestätigt' | 'vorläufig' | 'geschätzt' | 'unbekannt' | 'erzeugt';
 export type Modus = 'trainer' | 'sportdirektor';
+/** Ämter des Nutzers, von unten nach oben */
+export const AEMTER = ['trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
+export type Amt = (typeof AEMTER)[number];
+export type Rolle = Exclude<Amt, 'trainer'> | 'cotrainer' | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
+export interface Person { name: string; koennen: number; gehalt: number }
+/** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
+export interface Stab { verein: string; norm: number; grundgehalt: number; personen: Partial<Record<Rolle, Person>> }
+export interface Trainerprofil { formation: string; pressing: -1 | 0 | 1; koennen: number; jugend: number }
+export type Strategie = 'ausgewogen' | 'jugend' | 'titel' | 'sparen';
+export interface Freigabe { id: number; spieler: string; nach: string; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string }
+export interface Fuehrung { strategie: Strategie; anspruch: -1 | 0 | 1; /** Der Sportdirektor führt die Transfers */ delegiert: boolean; freigaben: Freigabe[]; /** Saison der letzten Änderung am Gehaltsrahmen */ rahmen?: number; sponsor?: { name: string; faktor: number; bonus: number; bis: string }; /** Tag des letzten Einstiegs */ investor?: string }
 
 export const ATTRIBUTE = [
   'Ballkontrolle', 'Dribbling', 'Passspiel', 'Flanken', 'Abschluss', 'Kopfball', 'Technik unter Druck', 'Zweikampf',
@@ -81,8 +92,8 @@ export interface Spiel {
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
-export interface Stelle { verein: string; amt: Modus; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
-export interface Job { id: number; verein: string; jahre: number; gehalt: number; frist: string }
+export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
+export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
 export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
 export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean }
@@ -107,9 +118,10 @@ export interface Welt {
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
   /** Fehlt in Spielständen, die vor den Pokalen angelegt wurden, bis zur nächsten Saison. */ pokale?: Pokal[]; europa?: { plaetze: Record<string, Record<string, number>>; gaeste: Record<string, string[]> };
   /** Laufbahn des Nutzers (karriere.ts). `ruf` liegt auf derselben Skala wie das Vereinsniveau. */
-  laufbahn?: { verein: string; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
-  berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
-  scouting?: Scouting;
+  laufbahn?: { verein: string; amt?: Amt; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
+  berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null; /** Gesuchtes Amt */ amt?: Amt }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
+  scouting?: Scouting; stab?: Stab; /** Profile nach Namen */ trainer?: Record<string, Trainerprofil>;
+  /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Modus; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }
