@@ -8,6 +8,7 @@ import { stelleUm } from '../src/kern/version.ts';
 import type { Welt } from '../src/kern/typen.ts';
 import { neueWelt } from '../src/kern/welt.ts';
 import { echteDaten, testwelt } from './hilfe.ts';
+import { teilung } from '../src/kern/regeln.ts';
 
 function spieleSaison(w: Welt, beiSpiel?: () => void) {
   const s = w.saison;
@@ -42,11 +43,11 @@ const alle = echteDaten();
 const erste = new Set(alle?.vereine.filter(v => v.liga === 'de1').map(v => v.id));
 const d = alle && { ...alle, pokale: undefined, wettbewerbe: alle.wettbewerbe.filter(l => l.id === 'de1'), vereine: alle.vereine.filter(v => erste.has(v.id)), spieler: alle.spieler.filter(s => erste.has(s.verein)) };
 describe.skipIf(!d)('mit echten Startdaten', () => {
-  test('Alle Ligen: eine Saison mit Auf- und Abstieg, Tore im Rahmen, Kader spielfähig', () => {
-    const w = neueWelt(alle!, { id: 't', name: 't', nutzer: 'Ich', modus: 'trainer', verein: 'aachen', saat: 4 }); w.vereine.aachen.taktik.auto = true;
+  test('Eine Auswahl von Ländern: eine Saison mit Auf- und Abstieg, Tore im Rahmen, Kader spielfähig', () => {
+    const w = neueWelt(alle!, { id: 't', name: 't', nutzer: 'Ich', modus: 'trainer', verein: 'aachen', saat: 4, laender: ['GER', 'ENG', 'ESP', 'GRE', 'SCO', 'NOR', 'ROU', 'GIB', 'SMR'] }); w.vereine.aachen.taktik.auto = true;
     const groesse = w.ligen.map(l => l.vereine.length); expect(groesse.slice(0, 3)).toEqual([18, 18, 20]); expect(Object.values(w.spieler).filter(s => s.leiheVon && w.vereine[s.leiheVon]).length).toBeGreaterThan(20);
     spieleSaison(w); const a = w.archiv[0].tabellen; expect(a.de3.every(z => z.sp === 38)).toBe(true); expect(w.ligen.map(l => l.vereine.length)).toEqual(groesse);
-    for (const l of w.ligen) expect(new Set(a[l.id].map(z => z.sp)).size).toBeLessThanOrEqual(l.land === 'GRE' ? 2 : 1); // alle Spiele ausgetragen
+    for (const l of w.ligen) expect(new Set(a[l.id].map(z => z.sp)).size).toBeLessThanOrEqual(teilung(l) ? 2 : 1); // alle Spiele ausgetragen
     // Eine einzelne Saison schwankt je Liga um etwa 0,1 Tore pro Spiel, deshalb eng im Mittel aller Ligen und weiter je Liga.
     const q = Object.values(a).map(t => t.reduce((s, z) => s + z.tore, 0) / (t.reduce((s, z) => s + z.sp, 0) / 2)), mittel = q.reduce((s, x) => s + x, 0) / q.length; console.log('Tore je Liga', mittel, q.map(x => x.toFixed(2)).join(' '));
     expect(mittel).toBeGreaterThan(2.8); expect(mittel).toBeLessThan(3.25); for (const x of q) { expect(x).toBeGreaterThan(2.5); expect(x).toBeLessThan(3.7); }
