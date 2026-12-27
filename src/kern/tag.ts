@@ -12,6 +12,7 @@ import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
 import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
+import { nachBesuch, scoutwoche } from './scouting.ts';
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { attributeFuer, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
 import { Zufall } from './zufall.ts';
@@ -80,7 +81,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
-  if (eigenes) nachSpiel(w, s);
+  if (eigenes) nachSpiel(w, s); else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
 }
 /** Rechnet eine Minutenangabe wie "67" oder "45+2" in einen Spielschritt zurück. */
 function schrittAus(p: Partie, min?: string) {
@@ -102,7 +103,7 @@ function naechsterTag(w: Welt) {
   }
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
-    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); }
+    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); }
     vorbericht(w);
   });
   w.zufall = z.s;

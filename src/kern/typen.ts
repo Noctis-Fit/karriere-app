@@ -95,6 +95,12 @@ export interface Pokal {
   teilnehmer: string[]; /** Vereine mit Freilos in der laufenden Runde */ frei?: string[]; sieger?: string;
 }
 export interface SaisonArchiv { /** Verein des Nutzers am Saisonende */ verein?: string; pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
+export interface Suche { pos: Pos; art: 'sofort' | 'talent'; land: string | null; alter: number; wert: number | null }
+export interface Auftrag { art: 'spieler' | 'verein' | 'suche'; /** Spieler oder Verein */ ziel?: string; suche?: Suche; seit: string; wochen: number; funde: string[] }
+/** `urteil`: Blick für die heutige Stärke, `talent`: Blick für Talente, `land`: dort kennt sich der Scout besonders gut aus */
+export interface Scout { id: number; name: string; land: string; urteil: number; talent: number; gehalt: number; auftrag?: Auftrag }
+export interface Scoutbericht { id: number; datum: string; scout: string; art: Auftrag['art']; ziel?: string; suche?: Suche; funde: string[] }
+export interface Scouting { /** Verein, zu dem die Abteilung gehört */ verein: string; scouts: Scout[]; bewerber: Scout[]; /** Gehälter zu Beginn, im Haushalt schon enthalten */ grundgehalt: number; kenntnis: Record<string, number>; liste: string[]; berichte: Scoutbericht[]; /** Spiel, das der Nutzer selbst besucht */ reise?: string }
 export interface Welt {
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
@@ -103,6 +109,7 @@ export interface Welt {
   /** Laufbahn des Nutzers (karriere.ts). `ruf` liegt auf derselben Skala wie das Vereinsniveau. */
   laufbahn?: { verein: string; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
   berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
+  scouting?: Scouting;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }

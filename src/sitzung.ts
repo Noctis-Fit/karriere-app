@@ -10,6 +10,7 @@ import { neueWelt, uebernimmStile } from './kern/welt.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
 import { baue, ergaenzeFinanzen, PREISE, schichteUm, tilge, type Plan } from './kern/finanzen.ts';
 import { bewirb, ergaenzeKarriere, lehneAb, nimmAn, tritZurueck } from './kern/karriere.ts';
+import { beauftrage, beobachte, brichAb, entlasse, ergaenzeScouting, plane, stelleEin, type Bestellung } from './kern/scouting.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
@@ -32,7 +33,7 @@ export class Sitzung {
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, datum: w.datum, saison: w.saison }; }
   private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), JSON.stringify({ welt: this.welt, partie: this.p } satisfies Inhalt)); }
-  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
+  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
 
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
@@ -79,11 +80,17 @@ export class Sitzung {
     if (an) { if (w.wuensche.length >= MAX_WUENSCHE) throw new Error(`Du kannst höchstens ${MAX_WUENSCHE} Wunschspieler nennen.`); if (w.spieler[id]?.verein === w.verein) throw new Error('Dieser Spieler ist schon im Verein.'); w.wuensche.push(id); } await this.sichere();
   }
   private ohneSpiel() { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); return this.welt; }
-  async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); await this.sichere(); }
+  async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); ergaenzeScouting(this.welt); await this.sichere(); }
   async jobAblehnen(id: number) { lehneAb(this.welt, id); await this.sichere(); }
   async bewerbe(verein: string) { bewirb(this.welt, verein); await this.sichere(); }
   async ruecktritt() { tritZurueck(this.ohneSpiel()); await this.sichere(); }
   async berater(b: Partial<NonNullable<Welt['berater']>>) { Object.assign(this.welt.berater!, b); await this.sichere(); }
+  async scoutauftrag(scout: number, b: Bestellung | null) { if (b) beauftrage(this.welt, scout, b); else brichAb(this.welt, scout); await this.sichere(); }
+  async beobachte(id: string, an: boolean) { beobachte(this.welt, id, an); await this.sichere(); }
+  async spielbesuch(verein: string | null) { plane(this.welt, verein); await this.sichere(); }
+  private personal() { const w = this.ohneSpiel(); if (w.modus !== 'sportdirektor') throw new Error('Über das Personal entscheidet der Sportdirektor.'); return w; }
+  async scoutEinstellen(id: number) { stelleEin(this.personal(), id); await this.sichere(); }
+  async scoutEntlassen(id: number) { entlasse(this.personal(), id); await this.sichere(); }
   private bauherr() { const w = this.ohneSpiel(); if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); return w; }
   async baue(p: Plan, kredit = false) { const w = this.bauherr(); baue(w, w.vereine[w.verein], p, kredit && w.modus === 'sportdirektor'); await this.sichere(); }
   async eintritt(preis: number) { const w = this.chef(); if (!PREISE.includes(preis)) throw new Error('Diesen Preis gibt es nicht.'); w.vereine[w.verein].finanzen!.preis = preis; await this.sichere(); }

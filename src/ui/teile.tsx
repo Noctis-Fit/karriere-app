@@ -3,7 +3,7 @@ import { tageZwischen, zeige, zeigeMitTag } from '../kern/datum.ts';
 import type { Ansichten } from '../ansichten.ts';
 import { kern } from './kern.ts';
 
-export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' | 'finanzen' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
+export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' | 'finanzen' | 'scouting' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
 export interface Steuerung { gehe: (s: Seite) => void; zurueck: () => void; melde: (t: string) => void; tu: <T>(p: Promise<T>) => Promise<T | undefined>; stand: number; neu: () => void }
 export const Kontext = createContext<Steuerung>(null!);
 export const useApp = () => useContext(Kontext);
@@ -49,5 +49,6 @@ export function Betrag({ text, wert, setze }: { text: string; wert: number; setz
   return <label className="feld">{text}<span className="betrag"><input inputMode="decimal" value={t} onChange={e => { setT(e.target.value); const n = Number(e.target.value.replace(',', '.')); setze(e.target.value.trim() && isFinite(n) ? Math.round(n * 1e6) : NaN); }} /><i>Mio. €</i></span></label>;
 }
 export const staerkeKlasse = (n: number) => n >= 82 ? 'st5' : n >= 75 ? 'st4' : n >= 68 ? 'st3' : n >= 60 ? 'st2' : 'st1';
-export const Staerke = ({ n }: { n: number }) => <span className={`staerke ${staerkeKlasse(n)}`}>{n}</span>;
+/** `u`: mögliche Abweichung bei Spielern, die der Verein nur ungefähr kennt */
+export const Staerke = ({ n, u = 0 }: { n: number; u?: number }) => <span className={`staerke ${staerkeKlasse(n)}${u ? ' etwa' : ''}`}>{u ? `${n - u}–${Math.min(99, n + u)}` : n}</span>;
 export const Fit = ({ n }: { n: number }) => <span className={`fit ${n < 70 ? 'rot' : n < 82 ? 'gelb' : ''}`} title={`Fitness ${n} %`}><i style={{ width: `${n}%` }} /></span>;
