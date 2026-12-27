@@ -1,10 +1,11 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { bereiteVor, besteElf, kader, maengel } from '../src/kern/aufstellung.ts';
 import { FORMATIONEN } from '../src/kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, schritt, wechsle, type Partie } from '../src/kern/spiel.ts';
 import type { Spiel, Welt } from '../src/kern/typen.ts';
 import { testwelt } from './hilfe.ts';
 
+vi.setConfig({ testTimeout: 30000 });
 const paar = (i: number, h: string, a: string): Spiel => ({ id: `x${i}`, liga: 'de1', tag: 1, datum: '2026-08-28', h, a, erg: null });
 /** Spielt viele Partien und liefert Durchschnittswerte. */
 function serie(w: Welt, h: string, a: string, n = 500, vor?: (p: Partie) => void) {
@@ -39,11 +40,11 @@ test('hohes Pressing kostet Kraft', () => {
   const w = testwelt(), n = serie(w, 'v8', 'v9', 200), o = serie(w, 'v8', 'v9', 200, p => aendereTaktik(w, p, 0, { pressing: 1 }));
   expect(o.fit).toBeLessThan(n.fit - 1);
 });
-test('schwache Außenverteidiger werden über die Flügel bestraft', () => {
-  const w = testwelt(), n = serie(w, 'v8', 'v9', 1500);
+test('schwache Außenverteidiger werden über die Flügel bestraft', () => { // 6000 Spiele, weil der Zufallsfehler bei 1500 fast so groß ist wie der Spielraum bis zur Grenze
+  const w = testwelt(), n = serie(w, 'v8', 'v9', 6000);
   for (const s of kader(w, 'v9')) if (s.pos === 'LV' || s.pos === 'RV') s.attr = s.attr.map(x => x - 20);
-  expect(serie(w, 'v8', 'v9', 1500).th).toBeGreaterThan(n.th + 0.15);
-});
+  expect(serie(w, 'v8', 'v9', 6000).th).toBeGreaterThan(n.th + 0.15);
+}, 90000);
 test('Einzelanweisungen wirken', () => {
   const w = testwelt(); bereiteVor(w, w.vereine.v8); const elf = w.vereine.v8.taktik.elf as string[];
   const hart = serie(w, 'v8', 'v9', 400, p => aendereTaktik(w, p, 0, { anweisungen: Object.fromEntries(elf.map(i => [i, 'härter'])) })), n = serie(w, 'v8', 'v9', 400);

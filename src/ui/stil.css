@@ -96,5 +96,6 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; } dt { color
 .liste span small.weg { margin-left: 0; } .liste b { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; } .liste button:disabled { opacity: 1; }
 .filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; } .betrag { display: flex; align-items: center; gap: 8px; width: 100%; } .betrag i { white-space: nowrap; } .rolle h3 { margin-top: 22px; } .rolle .wahl { margin-bottom: 12px; }
 @media (max-width: 760px) { nav button { font-size: .68rem; } .tab { font-size: .92rem; } }
+.stil { color: var(--matt); margin-bottom: 12px; }
 .eineZeile { white-space: nowrap; }
 @media (max-width: 420px) { .wahl button { padding: 4px 10px; } }

@@ -17,6 +17,8 @@ export interface Statistik { sp: number; min: number; tore: number; vor: number;
 export interface Spieler {
   id: string; name: string; nr: number; nat: string; geb: string; cm: number | null; pos: Pos;
   attr: number[]; pot: number;
+  /** Hinterlegter Spielstil (Kennung aus stile.ts). Fehlt er, wird der Stil aus den Attributen abgeleitet. */
+  stil?: string;
   verein: string | null;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
   leiheVon: string | null;
@@ -84,5 +86,7 @@ export interface Startdaten {
   format: 1; stand: string; status: string;
   wettbewerbe: { id: string; name: string; land: string; stufe: number; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
   vereine: { id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; quelle: Verein['quelle'] }[];
-  spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null }[];
+  spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
+    /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
+    stil?: string; profil?: Record<string, number> }[];
 }

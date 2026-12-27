@@ -10,12 +10,13 @@ import { streuwert, Zufall } from './zufall.ts';
 import { VERSION } from './version.ts';
 import { ergaenzeMarkt } from './markt.ts';
 import { vorstandsziel } from './post.ts';
+import { praege, STILE, stileFuer } from './stile.ts';
 
 export const ERSTE_SAISON = 2026;
 export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0, gelb: 0, rot: 0, note: 0 });
 
-/** Verteilt eine Gesamtstärke auf einzelne Attribute, passend zur Position. */
-export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufall): number[] {
+/** Verteilt eine Gesamtstärke auf einzelne Attribute, passend zu Position und Spielstil. Ohne Vorgabe wird ein Stil ausgelost. */
+export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufall, stil?: string, profil?: Record<string, number>): number[] {
   const g = new Map(GEWICHTE[pos].map(([i, w]) => [i, w]));
   const a = ATTRIBUTE.map((_, i) => {
     if (i >= 23) return pos === 'TW' ? staerke + z.normal() * 4 : 8 + z.next() * 10;
@@ -26,7 +27,7 @@ export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufal
     return v;
   });
   const d = staerke - rohwert(a, pos);
-  return a.map((v, i) => Math.round(Math.max(5, Math.min(99, g.has(i) ? v + d : v)) * 10) / 10);
+  return praege(a.map((v, i) => Math.max(5, Math.min(99, g.has(i) ? v + d : v))), pos, stil ?? z.aus(stileFuer(pos)), profil);
 }
 function schaetzeStaerke(niveau: number, nr: number, jahre: number, verliehen: boolean, z: Zufall) {
   const rolle = verliehen ? -9 : nr === 0 ? -11 : nr <= 11 ? -3 : nr <= 24 ? -5 : nr <= 33 ? -8 : -12;
@@ -55,9 +56,9 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   for (const s of d.spieler) {
     // Schätzwerte hängen nur am Namen, damit ein Spieler in jedem Spielstand gleich startet.
     const z = new Zufall(streuwert(s.name + s.verein)), geb = s.geb ?? `${2026 - (s.nr > 33 || !s.nr ? z.zahl(18, 20) : z.zahl(21, 27))}-01-01`, jahre = alter(geb, datum);
-    const st = s.staerke ?? schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z), id = `s${w.zaehler++}`;
+    const st = s.staerke ?? schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z), id = `s${w.zaehler++}`, stil = s.stil && STILE[s.stil] ? s.stil : undefined;
     w.spieler[id] = {
-      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z), pot: schaetzePotenzial(st, jahre, z),
+      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }),
       verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),
       gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
       herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
@@ -77,6 +78,15 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
   vorstandsziel(w);
   return w;
+}
+/** Übernimmt Spielstile einer neueren Kaderdatei in eine laufende Karriere. Die Gesamtstärke bleibt gleich. */
+export function uebernimmStile(w: Welt, d: Startdaten): number {
+  const neu = new Map(d.spieler.filter(s => s.stil && STILE[s.stil]).map(s => [s.name, s])); let n = 0;
+  for (const s of Object.values(w.spieler)) {
+    const q = neu.get(s.name); if (!q || s.stil || s.herkunft.staerke === 'erzeugt' || (q.geb && q.geb !== s.geb)) continue;
+    s.attr = praege(s.attr, s.pos, q.stil!, q.profil); s.stil = q.stil; n++;
+  }
+  return n;
 }
 export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
   const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), r = paarungen(l.vereine, z), t = spieltermine(w.saison, r.length);
