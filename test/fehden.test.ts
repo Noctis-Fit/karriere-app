@@ -39,3 +39,7 @@ test('über eine Saison gibt es regelmäßig Beef aus verschiedenen Anlässen, h
   expect(arten.size).toBeGreaterThan(12); expect(new Set(arten.values()).size).toBeGreaterThanOrEqual(5); expect([...alle.values()].filter(b => b.text.length > 280 || /[{}]|undefined|null|NaN/.test(b.text + b.name + b.kommentare.map(k => k.text).join()))).toEqual([]); expect(w.medien!.fehden!.length).toBeLessThanOrEqual(14);
 });
 test('Streittexte nutzen nur bekannte Platzhalter', () => { for (const t of [...Object.values(DREHBUCH).flatMap(d => [d.auftakt, d.antwort, d.nachlegen, d.konter, d.friedenA, d.friedenB]), FEHDENECHO, VERPUFFT, REAKTIONSVIDEO, ...Object.values(EINMISCHUNG)].flat()) expect(t.replace(/\{[abvwenx]\}/g, '')).not.toMatch(/[{}]/); });
+test('echte Minderjährige geraten nie in einen Streit', () => {
+  const w = testwelt('sportdirektor', 4); for (let i = 0; i < 20; i++) { for (const s of Object.values(w.spieler)) { s.geb = '2010-08-01'; s.herkunft.staerke = 'geschätzt'; } weiter(w, 'woche'); if (eigenesSpielHeute(w)) spieleDesTages(w); }
+  expect(w.medien!.fehden!.length).toBeGreaterThan(2); expect(w.medien!.fehden!.flatMap(f => [f.a, f.b]).filter(p => p.spieler)).toEqual([]);
+});

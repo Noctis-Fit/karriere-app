@@ -188,7 +188,21 @@ export interface Medien {
   fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus: richtig und falsch */ quoten?: Partial<Record<Haus, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }
+/** Verein (oder `~Name` für Vereine außerhalb des Spiels) je Gruppe, `st`: Stärke der Mannschaften in dieser Saison */
+export interface Jugendliga { id: string; land: string; alter: 'U19' | 'U17'; /** Auffangstaffel ohne reales Vorbild */ regional?: boolean; gruppen: string[][]; st: Record<string, number> }
+/** `schluessel`: Herkunft aus dem Nachwuchs. Fehlt er, kam der Spieler von den Profis zurück. */
+export interface Jugendspieler extends Spieler { team: 'U19' | 'U17'; schluessel?: string }
+/** Name, Nation, Geburtsdatum (bei Minderjährigen nur Jahr und Monat, mit ~ nur der geschätzte Jahrgang) und Position */
+export type Jugendangabe = [name: string, nat: string, geb: string, pos: Pos];
+export interface Jugend {
+  /** Verein, dessen Nachwuchs vollständig gespeichert ist, und seit wann */ verein: string; seit: string; kader: Jugendspieler[];
+  /** Echte Talente je Verein */ echt: Record<string, Jugendangabe[]>; /** Schlüssel der Talente, die schon bei den Profis sind */ weg: string[]; /** `Vorname|Nachname` je Land */ namen: Record<string, string[]>; stand?: string;
+  ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][] }>;
+  titel: { saison: number; meister: Record<string, string> }[]; /** Die Besten je Land am Saisonende, für die Youth League */ folge?: Record<string, string[]>;
+  yl?: { teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
+}
 export interface Welt {
+  jugend?: Jugend;
   medien?: Medien;
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
@@ -213,6 +227,8 @@ export interface Startdaten {
   superpokale?: { land: string; spiele: { datum: string; h: string; a: string; ort?: string }[]; finale?: string; ort?: string }[];
   /** Kader der Nationalteams (Quelle: Wikipedia). Wer nicht in der Spielwelt vorkommt, tritt nur für sein Land an. */
   nationen?: { id: string; name: string; konf: Konf; punkte: number | null; kader: Auswahlspieler[] }[];
+  /** Nachwuchs: echte Spieler `[Verein, Name, Nation, Geburt, Position]`, echte Gruppen je `Land-Alter`, Teilnehmer des Meisterwegs der Youth League `[Land, Verein]` */
+  jugend?: { stand: string; spieler: [verein: string, ...Jugendangabe][]; gruppen: Record<string, string[][]>; meister: [string, string][]; rang: string[] };
   /** Echte Ansetzungen: erste Runde des DFB-Pokals und Ligaphasen der Europapokale */
   pokale?: { id: string; spiele: { tag: number; datum: string; h: string; a: string }[] }[];
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];

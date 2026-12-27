@@ -10,6 +10,7 @@ import { niveau } from './markt.ts';
 import { fanname, fans, klemme, laune, poste, team, vertrauen, wuerfel } from './medien.ts';
 import { HAEUSER, kontoname, sprecher } from './medienhaeuser.ts';
 import { kuerze, lege, melde } from './netzbasis.ts';
+import { geschuetzt } from './schutz.ts';
 import { ligatabelle } from './tabelle.ts';
 import type { Beitrag, Fehde, Fehdenart, Haus, Partei, Spiel, Spieler, Welt } from './typen.ts';
 import { meineLiga, vereinsName } from './welt.ts';
@@ -64,7 +65,7 @@ function weiter(w: Welt, z: Zufall, f: Fehde) {
 
 /* ---------- Anlässe ---------- */
 function anlass(w: Welt, z: Zufall): Fehde | null {
-  const l = meineLiga(w), ab = plusTage(w.datum, -2), wahl: [number, () => Fehde | null][] = [], neu = (f: () => [Fehdenart, Partei | null, Partei | null, string?]) => () => { const [art, a, b, e] = f(); return a && b && kurz(a) !== kurz(b) && !(w.medien!.fehden ?? []).some(x => (!x.ende || tageZwischen(x.datum, w.datum) < 40) && [x.a.name, x.b.name].some(n => n === a.name || (b.art !== 'presse' && n === b.name))) ? beginne(w, z, art, a, b, e) : null; };
+  const l = meineLiga(w), ab = plusTage(w.datum, -2), wahl: [number, () => Fehde | null][] = [], neu = (f: () => [Fehdenart, Partei | null, Partei | null, string?]) => () => { const [art, a, b, e] = f(); return a && b && kurz(a) !== kurz(b) && ![a, b].some(p => p.spieler && geschuetzt(w, w.spieler[p.spieler])) && !(w.medien!.fehden ?? []).some(x => (!x.ende || tageZwischen(x.datum, w.datum) < 40) && [x.a.name, x.b.name].some(n => n === a.name || (b.art !== 'presse' && n === b.name))) ? beginne(w, z, art, a, b, e) : null; };
   const erhitzt = (s: Spiel) => (istDerby(s.h, s.a) ? 5 : 0) + (Math.abs(s.erg![0] - s.erg![1]) >= 3 ? 1.5 : 0) + (s.h === w.verein || s.a === w.verein ? 2 : 0) + 0.4, spiele = w.spiele.filter(s => s.erg && s.datum >= ab && s.datum < w.datum && (s.liga === l.id || s.h === w.verein || s.a === w.verein));
   if (spiele.length) {
     const s = z.gewichtet(spiele, erhitzt), heim = s.erg![0] >= s.erg![1], sieger = heim ? s.h : s.a, verlierer = heim ? s.a : s.h, e = `${Math.max(...s.erg!)}:${Math.min(...s.erg!)}`, remis = s.erg![0] === s.erg![1], g = 1 + erhitzt(s);

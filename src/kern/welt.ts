@@ -15,6 +15,7 @@ import { ergaenzeScouting } from './scouting.ts';
 import { ergaenzeStab } from './stab.ts';
 import { ergaenzeMedien } from './medien.ts';
 import { vorstandsziel } from './post.ts';
+import { ergaenzeJugend } from './jugend.ts';
 import { GAST, neuePokale } from './pokal.ts';
 import { ersteSuperpokale } from './superpokal.ts';
 import { ergaenzeNationen } from './turnier.ts';
@@ -56,7 +57,8 @@ export function beschraenke(d: Startdaten, laender: string[], verein: string): S
   const vereine = d.vereine.flatMap(v => v.liga === GAST || da.has(land.get(v.liga)!) ? [v] : pokal.has(v.id) ? [{ ...v, land: land.get(v.liga)!, liga: GAST }] : []), drin = new Set(vereine.map(v => v.id)), name = new Map(d.vereine.map(v => [v.id, v.name]));
   // Leihgeber aus nicht gewählten Ländern stehen nur noch mit ihrem Namen da, so wie andere Vereine außerhalb der Spielwelt.
   const spieler = d.spieler.filter(s => drin.has(s.verein)).map(s => s.leiheVon && !drin.has(s.leiheVon) && name.has(s.leiheVon) ? { ...s, leiheVon: name.get(s.leiheVon)! } : s);
-  return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.land)), vereine, spieler };
+  const jugend = d.jugend && { ...d.jugend, meister: d.jugend.meister.map(([l, v]): [string, string] => [l, v.startsWith('~') || (drin.has(v) && da.has(l)) ? v : `~${name.get(v) ?? v}`]) };
+  return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.land)), vereine, spieler, ...(jugend && { jugend }) };
 }
 export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number; laender?: string[] }): Welt {
   const d = o.laender ? beschraenke(alles, o.laender, o.verein) : alles;
@@ -99,7 +101,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles);
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];

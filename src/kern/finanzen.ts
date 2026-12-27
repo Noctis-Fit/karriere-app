@@ -53,7 +53,7 @@ export const unterhalt = (art: Anlage, stufe: number) => stufe <= 1 ? 0 : ANLAGE
 const PLATZKOSTEN = 45;
 /** Mehrkosten gegenüber dem Saisonstart. Der Unterhalt der ursprünglichen Anlagen steckt schon in den geschätzten Einnahmen. */
 export const mehrkosten = (v: Verein) => ARTEN.reduce((s, a) => s + unterhalt(a, f(v).stufen[a]) - unterhalt(a, f(v).start[a]), 0) + Math.max(0, v.kapazitaet - f(v).plaetze) * PLATZKOSTEN;
-export const jahresgehalt = (w: Welt, id: string) => kader(w, id).reduce((s, x) => s + x.gehalt, 0);
+export const jahresgehalt = (w: Welt, id: string) => kader(w, id).reduce((s, x) => s + x.gehalt, 0) + (w.jugend?.verein === id ? w.jugend.kader.reduce((s, x) => s + x.gehalt, 0) : 0);
 
 /** Einnahme je Besucher. Sie folgt dem Haushalt des Vereins, den Logen und dem Eintrittspreis. */
 export const jeBesucher = (w: Welt, v: Verein) => v.einnahmen * f(v).anteil / Math.max(1, heimspiele(w, v) * f(v).basis) * (1 + (f(v).stufen.logen - f(v).start.logen) * 0.08) * f(v).preis;
