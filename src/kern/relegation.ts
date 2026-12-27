@@ -1,6 +1,6 @@
 /** Entscheidungsspiele nach der Saison: Relegation, Aufstiegsspiele und die Teilung einer Liga in Gruppen. */
 import { plusTage, zeige } from './datum.ts';
-import { alleSpieltage, aufstiegsregel, aufstiegsreihe, darunter, gruppentage, hauptrunde, mitOberem, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
+import { alleSpieltage, aufstiegsreihe, darunter, gruppentage, hauptrunde, mitOberem, regelFuer, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
 import { paarungen } from './spielplan.ts';
 import { hinspielTore } from './spiel.ts';
 import { staerke } from './staerke.ts';
@@ -47,7 +47,7 @@ function loeseAuf(w: Welt, liga: string, x: Teilnehmer, reihe: string[], oben: T
 export function planeRelegation(w: Welt) {
   const heute = w.datum.slice(5); if (heute < '05-01' || heute > '06-26') return; let neu = false;
   for (const oben of w.ligen) {
-    const unten = darunter(w.ligen, oben), r = aufstiegsregel(oben, unten.length); if (!unten.length || !r.runden.length) continue;
+    const unten = darunter(w.ligen, oben), r = regelFuer(w.ligen, oben); if (!unten.length || !r.runden.length) continue;
     const runde = r.runden.findIndex(x => x.some(p => !spieleVon(w, oben.id, p.id).length)); if (runde < 0) continue;
     if (runde && r.runden[runde - 1].some(p => !siegerVon(spieleVon(w, oben.id, p.id), p.spiele))) continue;
     if (!runde && (unten.some(l => !fertig(w, l)) || (mitOberem(r) && !fertig(w, oben)))) continue;
@@ -76,6 +76,6 @@ export function entscheideRueckspiel(w: Welt, s: Spiel, z: Zufall) {
 /** Sieger der letzten Runde je oberer Liga. */
 export function relegationssieger(w: Welt): Record<string, string> {
   const r: Record<string, string> = {};
-  for (const l of w.ligen) { const p = aufstiegsregel(l, darunter(w.ligen, l).length).runden.at(-1)?.[0], s = p && siegerVon(spieleVon(w, l.id, p.id), p.spiele); if (s) r[l.id] = s; }
+  for (const l of w.ligen) { const p = regelFuer(w.ligen, l).runden.at(-1)?.[0], s = p && siegerVon(spieleVon(w, l.id, p.id), p.spiele); if (s) r[l.id] = s; }
   return r;
 }

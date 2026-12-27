@@ -46,7 +46,7 @@ const relegation = (platz: number): Paarung[][] => [[zweimal('R', 'Relegation', 
 const REGEL: Record<string, Aufstiegsregel> = {
   GER3: { direkt: 3, runden: [[zweimal('R', 'Aufstiegsspiele zur 3. Liga', 4, 5)]] },
   ENG2: { direkt: 2, runden: vier(3, 2, { neutral: true }) }, ENG3: { direkt: 3, runden: vier(4, 2, { neutral: true }) }, ENG4: { direkt: 1, runden: vier(2, 1, { neutral: true }) }, ENG5: { direkt: 2, runden: vier(3, 1) },
-  ESP2: { direkt: 4, runden: [] }, ITA2: { direkt: 3, runden: vier(4) }, FRA2: { direkt: 2, runden: relegation(3) },
+  ESP2: { direkt: 4, runden: [] }, ESP3: { direkt: 5, runden: [] }, ITA2: { direkt: 3, runden: vier(4) }, FRA2: { direkt: 2, runden: relegation(3) },
   NED: { direkt: 2, runden: vier(3) }, POR: { direkt: 2, runden: relegation(3) }, BEL: { direkt: 1, runden: [] }, AUT: { direkt: 1, runden: [] }, SUI: { direkt: 1, runden: relegation(2) }, TUR: { direkt: 2, runden: vier(3) }, POL: { direkt: 2, runden: vier(3, 1) },
   SCO4: { direkt: 1, runden: [] }, POR2: { direkt: 2, runden: [] }, MDA: { direkt: 1, runden: [] }, HUN2: { direkt: 2, runden: [] }, ROU2: { direkt: 5, runden: [] }, GRE2: { direkt: 4, runden: [] },
   SCO: { direkt: 1, runden: relegation(2) }, DEN: { direkt: 2, runden: [] }, SWE: { direkt: 2, runden: relegation(3) }, NOR: { direkt: 2, runden: relegation(3) }, GRE: { direkt: 2, runden: [] },
@@ -78,6 +78,8 @@ export function aufstiegsregel(oben: Ligaart, staffeln = 1): Aufstiegsregel {
   const r = REGEL[oben.land + (oben.stufe > 1 ? oben.stufe : '')] ?? (oben.land === 'GER' && oben.stufe === 2 ? REGEL.GER : undefined); if (r) return r;
   const n = oben.vereine?.length ?? 18; return { direkt: staffeln > 1 ? staffeln : n >= 18 ? 3 : n >= 12 ? 2 : 1, runden: [] };
 }
+/** Regel für den Aufstieg in diese Liga. Führen dieselben Staffeln in mehrere höhere Ligen (Serie D in drei Gruppen der Serie C), teilen sich diese die Meister. */
+export const regelFuer = (ligen: Liga[], oben: Liga): Aufstiegsregel => aufstiegsregel(oben, Math.max(1, Math.ceil(darunter(ligen, oben).reduce((n, l) => n + 1 / darueber(ligen, l).length, 0) - 1e-9)));
 /** Spielt auch ein Verein der oberen Liga mit? Wenn nicht, steigt dessen Platz in jedem Fall ab. */
 export const mitOberem = (r: Aufstiegsregel) => r.runden.some(x => x.some(p => p.heim === 'oben' || p.gast === 'oben'));
 /** Tabellenplätze der unteren Liga, die an den Entscheidungsspielen teilnehmen. */
@@ -97,7 +99,7 @@ const TEILUNG: Record<string, Teilung> = {
 };
 export const teilung = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>): Teilung | null => { const t = l.stufe === 1 ? TEILUNG[l.land] : undefined; return t && t.anzahl === l.vereine.length ? t : null; };
 /** Wie oft in kleinen Ligen ohne Teilung jeder gegen jeden spielt. Sonst zweimal. */
-const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AND2: 4, AZE: 3, FRO: 3, HUN: 3, MDA: 4, MDA2: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4, SCO2: 4, SUI2: 4 };
+const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AND2: 4, AZE: 3, FRO: 3, HUN: 3, MDA: 4, MDA2: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4, SCO2: 4, SCO3: 4, SCO4: 4, SUI2: 4, IRL2: 4, EST2: 4, MNE2: 4, DEN2: 3, DEN3: 3, FIN2: 3, CRO2: 3, NIR2: 3 };
 export const durchgaenge = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => teilung(l)?.durchgaenge ?? (l.vereine.length > 12 ? 2 : DURCHGAENGE[l.land + (l.stufe > 1 ? l.stufe : '')] ?? 2);
 /** Bei ungerader Vereinszahl hat an jedem Spieltag ein Verein frei. */
 const tageJe = (n: number) => n % 2 ? n : n - 1;
@@ -138,7 +140,7 @@ export function aufUndAbstieg(ligen: Liga[], tabellen: Record<string, TabellenZe
   const oberhalb = new Set<string>();
   for (const oben of [...ligen].sort((a, b) => a.stufe - b.stufe)) {
     const unten = darunter(ligen, oben); if (!unten.length) continue;
-    const r = aufstiegsregel(oben, unten.length), spieltHier = (v: string) => { const h = vereine[v].hauptverein; return !!h && neu.get(oben.id)!.includes(h); };
+    const r = regelFuer(ligen, oben), spieltHier = (v: string) => { const h = vereine[v].hauptverein; return !!h && neu.get(oben.id)!.includes(h); };
     // Steigt die erste Mannschaft in die Liga ihrer zweiten ab, muss die zweite weichen und darf dorthin auch nicht aufsteigen.
     const reihe = aufstiegsreihe(ligen, oben, tabellen, vereine, saison).filter(v => !spieltHier(v) && !oberhalb.has(v)), auf = reihe.slice(0, r.direkt), letzte = [...tabellen[oben.id]].reverse().map(z => z.verein);
     const ab = [...letzte.filter(spieltHier), ...letzte.filter(v => !spieltHier(v))].slice(0, auf.length);
