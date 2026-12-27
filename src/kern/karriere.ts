@@ -89,6 +89,7 @@ export function saisonurteil(w: Welt, platz: number, abstieg: boolean, titel: nu
 }
 /** Am 1. März des letzten Vertragsjahres bietet der Verein eine Verlängerung an, wenn der Vorstand zufrieden ist. */
 export function eigenerVertrag(w: Welt) {
+  if (w.verein && w.datum.endsWith('-06-01') && w.vertrag?.bis === saisonEnde(w.saison) && w.post.some(p => p.beantwortet === undefined && p.antworten?.[0].art === 'verlaengern')) nachricht(w, 'Deine Antwort fehlt noch', `Der Verein wartet auf deine Entscheidung zur Verlängerung. Ohne Unterschrift endet dein Vertrag am ${zeige(w.vertrag.bis)}. Antworten kannst du unter „Nachrichten“.`, true, BERATER);
   if (!w.verein || !w.vertrag || !w.datum.endsWith('-03-01') || w.vertrag.bis !== saisonEnde(w.saison)) return;
   if (w.vorstand!.vertrauen < 45) { nachricht(w, 'Dein Vertrag läuft aus', `Wir werden deinen Vertrag nach dem ${zeige(w.vertrag.bis)} nicht verlängern.`, true, VORSTAND); return; }
   const gehalt = Math.max(w.vertrag.gehalt, Math.round(lohn(w, niveau(w, w.verein)) * 1.1 / 10_000) * 10_000);

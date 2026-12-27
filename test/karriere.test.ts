@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { ansichten } from '../src/ansichten.ts';
 import { plusTage } from '../src/kern/datum.ts';
-import { bewirb, ergaenzeKarriere, INTERIM, karrierewoche, nachSpiel, nimmAn, saisonurteil, tritZurueck } from '../src/kern/karriere.ts';
+import { bewirb, eigenerVertrag, ergaenzeKarriere, INTERIM, karrierewoche, nachSpiel, nimmAn, saisonurteil, tritZurueck } from '../src/kern/karriere.ts';
 import { beantwortePost } from '../src/kern/post.ts';
 import { berechneKomplett } from '../src/kern/spiel.ts';
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
@@ -41,7 +41,7 @@ test('Bewerbungen werden beantwortet und sind nur einmal möglich', () => {
 test('Eigener Vertrag: Verlängerung im März, sonst Abschied zum Saisonende', () => {
   const w = welt(); w.vertrag!.bis = '2027-06-30'; while (w.datum < '2027-03-02') { w.vorstand!.vertrauen = 70; tag(w); }
   const p = w.post.find(p => p.antworten?.[0].art === 'verlaengern')!; expect(p).toBeTruthy(); const alt = JSON.stringify(w); beantwortePost(w, p.id, 0); expect(w.vertrag!.bis).toBe('2029-06-30');
-  const x: Welt = JSON.parse(alt); beantwortePost(x, p.id, 1); x.datum = '2027-07-01'; saisonurteil(x, 5, false, 0); expect(x.verein).toBe(''); expect(x.laufbahn!.at(-1)!.grund).toBe('Vertrag ausgelaufen');
+  const x: Welt = JSON.parse(alt), y: Welt = JSON.parse(alt); y.datum = '2027-06-01'; eigenerVertrag(y); expect(y.post[0].titel).toBe('Deine Antwort fehlt noch'); beantwortePost(x, p.id, 1); x.datum = '2027-07-01'; saisonurteil(x, 5, false, 0); expect(x.verein).toBe(''); expect(x.laufbahn!.at(-1)!.grund).toBe('Vertrag ausgelaufen');
 });
 test('Andere Vereine entlassen Trainer, wenn sie weit unter ihren Möglichkeiten stehen, und besetzen neu', () => {
   const w = welt(), z = new Zufall(4), schlecht = ['v0', 'v1', 'v2']; for (const s of w.spiele) if (s.liga === 'de1' && s.datum < '2026-12-31') s.erg = schlecht.includes(s.h) ? [0, 3] : schlecht.includes(s.a) ? [3, 0] : [1, 1];
