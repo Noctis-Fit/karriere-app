@@ -28,6 +28,7 @@ export interface Statistik { sp: number; min: number; tore: number; vor: number;
 export interface Spieler {
   id: string; name: string; nr: number; nat: string; geb: string; cm: number | null; pos: Pos;
   attr: number[]; pot: number;
+  /** Spätstarter: Saison, in der ihm in einer unteren Liga der Durchbruch gelang. Er entwickelt sich dann bis 29 weiter. */ durchbruch?: number;
   /** Hinterlegter Spielstil (Kennung aus stile.ts). Fehlt er, wird der Stil aus den Attributen abgeleitet. */
   stil?: string;
   verein: string | null;

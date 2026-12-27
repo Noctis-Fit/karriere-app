@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
+import { untereLiga } from '../kern/regeln.ts';
 import { kern } from './kern.ts';
 import direktor from './bilder/direktor.webp';
 import tafel from './bilder/trainer.webp';
@@ -61,15 +62,16 @@ function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => 
   const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), [liga, setLiga] = useState(l.daten!.ligen[0].id), modus = platz.split('-')[0] as 'trainer' | 'sportdirektor';
   const [suche, setSuche] = useState(''), glatt = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), wort = glatt(suche.trim());
   const v = l.daten!.vereine.filter(x => wort ? glatt(x.name).includes(wort) : x.liga === liga).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  const [umfang, setUmfang] = useState<Umfang>('grosse'), [eigene, setEigene] = useState<string[]>(GROSSE), landVon = (x: string) => l.daten!.ligen.find(y => y.id === l.daten!.vereine.find(v => v.id === x)?.liga)?.land ?? '';
-  const laender = [...new Set(l.daten!.ligen.map(x => x.land))].sort((a, b) => (LAND[a] ?? a).localeCompare(LAND[b] ?? b, 'de')), heim = landVon(verein), dabei = laender.filter(x => umfang === 'alle' || x === heim || (umfang === 'eigene' ? eigene : GROSSE).includes(x)), zahl = l.daten!.vereine.filter(v => dabei.includes(landVon(v.id))).length;
-  const los = async () => { if (await tu(kern.neu({ platz, verein, nutzer: name.trim(), ...(dabei.length < laender.length && { laender: dabei }) }).then(() => true))) auf(); };
+  const [unten, setUnten] = useState<'heim' | 'alle'>('heim'), [umfang, setUmfang] = useState<Umfang>('grosse'), [eigene, setEigene] = useState<string[]>(GROSSE), landVon = (x: string) => l.daten!.ligen.find(y => y.id === l.daten!.vereine.find(v => v.id === x)?.liga)?.land ?? '';
+  const laender = [...new Set(l.daten!.ligen.map(x => x.land))].sort((a, b) => (LAND[a] ?? a).localeCompare(LAND[b] ?? b, 'de')), heim = landVon(verein), dabei = laender.filter(x => umfang === 'alle' || x === heim || (umfang === 'eigene' ? eigene : GROSSE).includes(x)), spielt = (x: { land: string; stufe: number }) => dabei.includes(x.land) && (x.land === heim || unten === 'alle' || !untereLiga(x)), mit = new Set(l.daten!.ligen.filter(spielt).map(x => x.id)), zahl = l.daten!.vereine.filter(v => mit.has(v.liga)).length, tief = l.daten!.ligen.some(untereLiga);
+  const los = async () => { if (await tu(kern.neu({ platz, verein, nutzer: name.trim(), ...(mit.size < l.daten!.ligen.length && { laender: dabei, unten: unten === 'alle' }) }).then(() => true))) auf(); };
   const datei = async (f: File) => { if (await tu(f.arrayBuffer().then(b => kern.importiere(platz, new Uint8Array(b))).then(() => true))) { melde('Spielstand geladen.'); zu(); frisch(); } };
   return <Fenster titel={`Neue Karriere als ${MODI[modus][0]}`} zu={zu}>
     <label className="feld">Dein Name<input value={name} maxLength={40} autoComplete="off" onChange={e => setName(e.target.value)} /></label>
     <h3>Verein</h3>{l.daten!.ligen.length > 1 && <div className="suche"><LigaWahl ligen={l.daten!.ligen} wert={liga} onWahl={x => { setLiga(x); setVerein(''); setSuche(''); }} /><input type="search" aria-label="Verein suchen" placeholder="Verein suchen" value={suche} onChange={e => { setSuche(e.target.value); setVerein(''); }} /></div>}{!v.length && <p className="leer">Kein Verein gefunden.</p>}<div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => setVerein(x.id)} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{suche ? l.daten!.ligen.find(y => y.id === x.liga)!.name : x.stadion}</small></button>)}</div>
     {laender.length > GROSSE.length && <><h3>Länder, die mitspielen</h3><Wahl name="Länder, die mitspielen" wert={umfang} optionen={[['grosse', 'Große Ligen'], ['alle', 'Alle Länder'], ['eigene', 'Eigene Auswahl']]} onWahl={setUmfang} />
-      <p className="unter">{dabei.length} Länder mit {zahl} Vereinen{heim ? ', das Land deines Vereins ist immer dabei' : ''}. Mehr Länder heißt mehr Vereine und Spieler, aber auch längere Rechenzeit. Später ändern lässt sich die Auswahl nicht. Aus den anderen Ländern spielen nur die Vereine im Europapokal mit.</p>
+      {tief && <><h3>Untere Ligen</h3><Wahl name="Untere Ligen" wert={unten} optionen={[['heim', 'Nur im eigenen Land'], ['alle', 'In allen Ländern']]} onWahl={setUnten} /></>}
+      <p className="unter">{dabei.length} Länder mit {zahl} Vereinen{heim ? ', das Land deines Vereins ist immer dabei' : ''}. {zahl > 1200 ? 'Bei so vielen Vereinen dauert jeder Spieltag auf dem iPhone deutlich länger.' : 'Mehr Vereine heißt auch längere Rechenzeit.'} Später ändern lässt sich die Auswahl nicht. Aus den anderen Ländern spielen nur die Vereine im Europapokal mit.</p>
       {umfang === 'eigene' && <div className="laenderwahl">{laender.map(x => <button key={x} aria-pressed={dabei.includes(x)} disabled={x === heim} onClick={() => setEigene(e => e.includes(x) ? e.filter(y => y !== x) : [...e, x])}>{FLAGGE[x] ? `${FLAGGE[x]} ` : ''}{LAND[x] ?? x}</button>)}</div>}</>}
     <div className="fuss"><button className="haupt" disabled={!verein || !name.trim()} onClick={los}>Am 1. Juli 2026 beginnen</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
   </Fenster>;
