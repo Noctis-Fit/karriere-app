@@ -1,6 +1,7 @@
 /** Was der Nutzer in den Netzwerken tun kann, und was sich dort Tag für Tag von selbst ergibt. */
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen } from './datum.ts';
+import { misch, type Einmischung } from './fehden.ts';
 import { buche } from './finanzen.ts';
 import { streue } from './geruechte.ts';
 import { abloesefrei, bedarf, vereinbarung, zeigeGeld } from './markt.ts';
@@ -26,7 +27,7 @@ export const liveBereit = (w: Welt) => !!w.verein && bereit(w, 'live', 7);
 export interface NeuerBeitrag { netz: Netzname; form: Form; thema: Thema; ton: Ton; spieler?: string; text?: string; motive?: Motiv[]; foto?: string; filter?: Filter; klang?: number; zitat?: number; duett?: boolean; umfrage?: { art?: Umfrageart; frage?: string; optionen?: string[] } }
 export type Aktion =
   | { art: 'mag' | 'merke' | 'teile' | 'hefte' | 'loesche' | 'highlight'; id: number } | { art: 'magKommentar'; id: number; nr: number } | { art: 'stimme'; id: number; nr: number } | { art: 'kommentiere'; id: number; wie: keyof typeof ANTWORTEN; text?: string; auf?: number } | { art: 'bearbeite'; id: number; text: string }
-  | { art: 'folge'; netz: Netzname; konto: string } | { art: 'stumm'; konto: string } | { art: 'gesehen'; ids: number[] } | { art: 'gelesen'; netz: Netzname; chat?: string } | { art: 'schreibe'; netz: Netzname; konto: string; absicht: Absicht; text?: string } | { art: 'koop'; ja: boolean } | { art: 'live'; antworten: number[] } | { art: 'profil'; handle: string; bio: string } | { art: 'poste'; b: NeuerBeitrag };
+  | { art: 'folge'; netz: Netzname; konto: string } | { art: 'stumm'; konto: string } | { art: 'gesehen'; ids: number[] } | { art: 'gelesen'; netz: Netzname; chat?: string } | { art: 'schreibe'; netz: Netzname; konto: string; absicht: Absicht; text?: string } | { art: 'fehde'; id: number; was: Einmischung } | { art: 'koop'; ja: boolean } | { art: 'live'; antworten: number[] } | { art: 'profil'; handle: string; bio: string } | { art: 'poste'; b: NeuerBeitrag };
 
 /** Führt eine Aktion aus und gibt einen Hinweis zurück, wenn sie eine Folge hat. */
 export function handle(w: Welt, a: Aktion): string | null {
@@ -47,6 +48,7 @@ export function handle(w: Welt, a: Aktion): string | null {
     case 'gesehen': for (const i of a.ids) if (!n.gesehen.includes(i)) n.gesehen.push(i); return null;
     case 'gelesen': if (a.chat) { const c = n.chats.find(c => c.netz === a.netz && c.konto === a.chat); if (c) delete c.neu; } else for (const h of n.hinweise) if (h.netz === a.netz) delete h.neu; return null;
     case 'schreibe': return schreibe(w, a);
+    case 'fehde': return misch(w, a.id, a.was);
     case 'koop': return kooperation(w, a.ja);
     case 'live': return live(w, a.antworten);
     case 'profil': { const h = a.handle.toLowerCase().replace(/[^a-z0-9_.äöüß]/g, '').slice(0, 24), bio = a.bio.trim().slice(0, 150); if (h.length < 3) throw new Error('Der Kontoname braucht mindestens drei Zeichen.'); n.handle = h; n.bio = bio; return 'Profil gespeichert.'; }

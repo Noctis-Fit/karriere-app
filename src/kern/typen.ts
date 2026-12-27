@@ -128,7 +128,7 @@ export interface Beitrag {
   id: number; datum: string; name: string; art: Stimme; verein?: string; spieler?: string; text: string; /** Endstand, die Ansicht lässt die Zahl über einige Tage wachsen */ likes: number; kommentare: Kommentar[];
   netz?: Netzname; form?: Form; motive?: Motiv[]; /** Eigenes Foto als JPEG in einer Daten-Adresse */ foto?: string; filter?: Filter; /** Nummer des Klangs */ klang?: number; tags?: string[]; umfrage?: Umfrage;
   /** Zitierter Beitrag oder Vorlage eines Duetts, als Auszug, damit er das Original überlebt */ zitat?: { id: number; name: string; text: string; motiv?: Motiv; farbe?: string }; duett?: boolean;
-  /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch';
+  /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch'; /** Nummer des Streits, zu dem der Beitrag gehört */ fehde?: number;
   werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;
 }
 /** Medienhäuser (medienhaeuser.ts) */
@@ -136,6 +136,11 @@ export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mor
 export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
 /** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
 export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; ausgang?: 'wahr' | 'falsch' }
+export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer';
+/** `wechsel`: Der Spieler zieht gerade zu diesem Verein um */
+export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
+/** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
+export interface Fehde { id: number; art: Fehdenart; a: Partei; b: Partei; datum: string; naechste: string; runde: number; runden: number; /** 0 bis 100 */ hitze: number; e?: string; letzter?: number; gewaehlt?: string; ende?: 'versöhnt' | 'verpufft' }
 export interface Chatzeile { datum: string; ich: boolean; text: string }
 export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** Unbeantwortete Absicht des Nutzers */ offen?: string; neu?: boolean }
 export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
@@ -158,7 +163,7 @@ export interface Medien {
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
   wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
   /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string; netz?: Netzname }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
-  geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus: richtig und falsch */ quoten?: Partial<Record<Haus, [number, number]>>;
+  fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus: richtig und falsch */ quoten?: Partial<Record<Haus, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }
 export interface Welt {
