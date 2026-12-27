@@ -68,7 +68,7 @@ const TEIL: Record<Pos, { aufbau: number; mitte: number; angriff: number; abwehr
 const NORM = { aufbau: 5.8, mitte: 4.35, angriff: 1.55, abwehr: 1.95 };
 
 export function wirksam(s: Spieler, pos: Pos, fit: number, anw?: Anweisung) {
-  return staerkeAuf(s, pos) * (0.72 + 0.28 * Math.min(1, fit / 90)) + s.form * 0.3 - (anw === 'schonen' ? 3 : 0);
+  return staerkeAuf(s, pos) * (0.72 + 0.28 * Math.min(1, fit / 90)) + s.form * 0.3 + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0);
 }
 export function kraefte(w: Welt, t: Team): Kraefte {
   const pl = FORMATIONEN[t.formation], su = { aufbau: 0, mitte: 0, aufbauG: 0, mitteG: 0 };

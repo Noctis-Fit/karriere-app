@@ -3,9 +3,12 @@
  * eine Umstellung ergänzt, damit ältere Spielstände weiter funktionieren.
  */
 import type { Welt } from './typen.ts';
-export const VERSION = 1;
+import { ergaenzeMarkt } from './markt.ts';
+export const VERSION = 2;
 /** UMSTELLUNGEN[n] macht aus Version n die Version n + 1. */
-export const UMSTELLUNGEN: Record<number, (w: any) => void> = {};
+export const UMSTELLUNGEN: Record<number, (w: any) => void> = {
+  1: w => ergaenzeMarkt(w), // Transfermarkt, Gehälter und Budgets
+};
 
 export function stelleUm(roh: any, ziel = VERSION, schritte = UMSTELLUNGEN): Welt {
   if (!roh || typeof roh.version !== 'number' || !roh.spieler || !roh.vereine) throw new Error('Das ist kein gültiger Spielstand.');

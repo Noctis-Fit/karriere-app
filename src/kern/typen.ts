@@ -23,6 +23,14 @@ export interface Spieler {
   /** An einen Verein außerhalb des Spiels verliehen. */
   leiheAn: string | null;
   vertragBis: string;
+  /** Jahresgehalt in Euro */
+  gehalt: number;
+  /** Steht zum Verkauf */
+  liste: boolean;
+  leiheEnde?: string;
+  /** 0 bis 100, Normalwert 70. Beeinflusst Leistung und Verhandlungen. */
+  zufrieden: number;
+  gemeldet?: string; versprochen?: { bis: string; sp: number };
   fit: number; form: number;
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
@@ -41,6 +49,8 @@ export interface Verein {
   id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string;
   /** Vereinsniveau für Jugend und Schätzwerte */
   niveau: number;
+  /** Verfügbares Geld für Transfers, jährliche Einnahmen und höchste Gehaltssumme in Euro */
+  konto: number; einnahmen: number; lohnrahmen: number;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
   taktik: Taktik;
@@ -54,7 +64,11 @@ export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
   erg: [number, number] | null; hz?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
-export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean }
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number }
+export interface Antwort { text: string; art: 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
+export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean }
+/** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
+export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
 export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
 export interface SaisonArchiv { saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
 export interface Welt {
@@ -62,6 +76,7 @@ export interface Welt {
   datum: string; saison: number; modus: Modus; verein: string; nutzer: string;
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
+  wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }
 
 /** Format der importierten Startdaten (erzeugt vom Import-Werkzeug im Daten-Repository). */

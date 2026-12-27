@@ -9,6 +9,7 @@ import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { tabelle } from './kern/tabelle.ts';
 import { ATTRIBUTE, GRUPPEN, type Pos, type Spiel, type Spieler, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
+import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
 
 export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 const vk = (w: Welt, id: string) => { const v = w.vereine[id]; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
@@ -18,7 +19,7 @@ const form = (w: Welt, v: string) => w.spiele.filter(s => s.erg && (s.h === v ||
 const status = (s: Spieler) => s.leiheAn ? `Verliehen an ${s.leiheAn}` : s.verletzt ? `${s.verletzt.art}` : s.sperre ? `Gesperrt (${s.sperre})` : '';
 const zeile = (w: Welt, s: Spieler) => ({
   id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: staerke(s), fit: Math.round(s.fit), form: Math.round(s.form),
-  status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
+  status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, wert: marktwert(s, w.datum), liste: s.liste, stimmung: s.zufrieden >= 60 ? 'zufrieden' : s.zufrieden >= 40 ? 'unruhig' : 'unzufrieden', leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
 });
 export type KaderZeile = ReturnType<typeof zeile>;
 const sortiert = (l: Spieler[]) => l.sort((a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos) || staerke(b) - staerke(a));
@@ -35,8 +36,8 @@ export const ansichten = {
       naechstes: n && { ...spielZeile(w, n), platzH: platz(n.h), platzA: platz(n.a), formH: form(w, n.h), formA: form(w, n.a), stadion: w.vereine[n.h].stadion, trainerH: w.vereine[n.h].trainer, trainerA: w.vereine[n.a].trainer },
       gestartet: t[ich].sp > 0, tabelle: t.slice(von, von + 5).map((z, i) => ({ ...z, platz: von + i + 1, v: vk(w, z.verein) })),
       letzte: w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein)).slice(-4).reverse().map(s => spielZeile(w, s)),
-      ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
-      post: w.post.slice(0, 5), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
+      ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), angebote: w.angebote.length, muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
+      post: w.post.slice(0, 5).map(p => ({ id: p.id, von: p.von, titel: p.titel, text: p.text, datum: p.datum, gelesen: p.gelesen, offen: !!p.antworten && p.beantwortet === undefined })), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
     };
   },
   kader(w: Welt, id: string = w.verein) {
@@ -46,7 +47,8 @@ export const ansichten = {
   },
   spieler(w: Welt, id: string) {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
-    return { ...zeile(w, s), geb: s.geb, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat,
+    const v = vereinbarung(w, s.id);
+    return { ...zeile(w, s), geb: s.geb, gehalt: s.gehalt, eigener: s.verein === w.verein, modus: w.modus, wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat,
       gruppen: GRUPPEN.filter(g => (g.name === 'Torhüter') === (s.pos === 'TW') || (g.name !== 'Torhüter' && g.name !== 'Technik') || s.pos !== 'TW').filter(g => g.name !== 'Torhüter' || s.pos === 'TW').map(g => ({ name: g.name, werte: ATTRIBUTE.slice(g.von, g.bis).map((n, i) => ({ name: n, wert: Math.round(s.attr[g.von + i]) })) })),
       andere: POS_REIHE.filter(p => p !== s.pos).map(p => ({ pos: p, wert: Math.round(staerkeAuf(s, p)) })).filter(x => x.wert >= staerke(s) - 9).sort((a, b) => b.wert - a.wert),
       hist: s.hist.map(h => ({ ...h, saisonName: saisonName(h.saison), vereinName: w.vereine[h.verein]?.name ?? h.verein })).reverse() };
@@ -71,7 +73,27 @@ export const ansichten = {
     const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
     return { ...spielZeile(w, s), hz: s.hz ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, stadion: w.vereine[s.h].stadion, andere: w.spiele.filter(x => x.liga === s.liga && x.tag === s.tag && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
   },
-  post(w: Welt) { return w.post; },
+  post(w: Welt) { return w.post.map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
+  /** Spielersuche auf dem Transfermarkt. */
+  markt(w: Welt, f: { pos?: string; art?: 'alle' | 'frei' | 'liste'; maxAlter?: number; maxWert?: number; name?: string } = {}) {
+    const n = (f.name ?? '').trim().toLocaleLowerCase('de');
+    const l = Object.values(w.spieler).filter(s => s.verein !== w.verein && !s.leiheAn && (!f.pos || s.pos === f.pos) && (!f.maxAlter || alter(s.geb, w.datum) <= f.maxAlter) && (!n || s.name.toLocaleLowerCase('de').includes(n))
+      && (f.art === 'frei' ? abloesefrei(w, s) : f.art === 'liste' ? s.liste : true) && (!f.maxWert || marktwert(s, w.datum) <= f.maxWert) && !vereinbarung(w, s.id)).sort((a, b) => staerke(b) - staerke(a));
+    return { anzahl: l.length, spieler: l.slice(0, 60).map(s => ({ ...zeile(w, s), v: s.verein ? vk(w, s.verein) : null, frei: abloesefrei(w, s) })) };
+  },
+  transfers(w: Welt) {
+    const v = w.vereine[w.verein], sp = (id: string) => zeile(w, w.spieler[id]), z = (x: Welt['wechsel'][0]) => ({ id: x.id, spieler: w.spieler[x.spieler] ? x.spieler : null, name: x.name, von: x.von ? vk(w, x.von) : null, nach: vk(w, x.nach), abloese: x.abloese, termin: x.termin, leihe: x.leihe, vereinbart: x.vereinbart });
+    return { modus: w.modus, konto: v.konto, lohn: geplanterLohn(w, v.id), lohnrahmen: v.lohnrahmen, trainer: v.trainer, einnahmen: v.einnahmen,
+      angebote: selbst(w, w.verein) ? w.angebote.map(a => ({ id: a.id, s: sp(a.spieler), von: vk(w, a.von), abloese: a.abloese, frist: a.frist, leihe: a.leihe })) : [],
+      eigene: offen(w).filter(x => x.von === v.id || x.nach === v.id).map(z), ticker: w.wechsel.slice(0, 40).map(z),
+      wuensche: w.wuensche.filter(i => w.spieler[i]).map(sp), vorschlaege: trainerwuensche(w).map(x => ({ pos: x.pos, spieler: x.spieler.map(s => zeile(w, s)) })) };
+  },
+  /** Alles, was für ein Verhandlungsfenster nötig ist. */
+  verhandlung(w: Welt, id: string) {
+    const s = w.spieler[id], eigener = s.verein === w.verein, e = einigung(w, id), frei = !eigener && abloesefrei(w, s), leihe = !!e?.leihe && !frei, v = w.vereine[w.verein], f = forderung(w, s, w.verein, leihe);
+    return { ...zeile(w, s), eigener, frei, einigung: e, leihe, verein: s.verein ? w.vereine[s.verein].name : null, forderung: f, gehalt: s.gehalt, konto: v.konto, lohnFrei: v.lohnrahmen - geplanterLohn(w, w.verein), abfindung: eigener ? abfindung(w, s) : 0,
+      hindernis: eigener ? (s.leiheVon ? `${s.name} ist nur ausgeliehen.` : vereinbarung(w, id) ? `${s.name} hat bereits bei einem anderen Verein unterschrieben.` : null) : hindernis(w, s, w.verein), vorschlag: marktwert(s, w.datum), text: zeigeGeld(s.gehalt) };
+  },
   archiv(w: Welt) { return w.archiv.map(a => { const [liga, t] = Object.entries(a.tabellen).find(([, t]) => t.some(z => z.verein === w.verein))!; return { saison: saisonName(a.saison), liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[t[0].verein].name, platz: t.findIndex(z => z.verein === w.verein) + 1, punkte: t.find(z => z.verein === w.verein)!.punkte, jaeger: a.torjaeger[0] ?? null }; }).reverse(); },
   datenlage(w: Welt) {
     const l = Object.values(w.spieler), z = (f: 'geb' | 'pos' | 'staerke' | 'vertrag') => { const r: Record<string, number> = {}; for (const s of l) r[s.herkunft[f]] = (r[s.herkunft[f]] ?? 0) + 1; return r; };

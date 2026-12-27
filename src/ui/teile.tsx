@@ -3,7 +3,7 @@ import { tageZwischen, zeige, zeigeMitTag } from '../kern/datum.ts';
 import type { Ansichten } from '../ansichten.ts';
 import { kern } from './kern.ts';
 
-export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
+export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
 export interface Steuerung { gehe: (s: Seite) => void; zurueck: () => void; melde: (t: string) => void; tu: <T>(p: Promise<T>) => Promise<T | undefined>; stand: number; neu: () => void }
 export const Kontext = createContext<Steuerung>(null!);
 export const useApp = () => useContext(Kontext);
@@ -35,6 +35,12 @@ export function Spielzeile({ s, tag }: { s: SZ; tag?: boolean }) {
   const innen = <>{tag && <span className="wann">{s.tag}. Spieltag<br />{zeigeMitTag(s.datum)}</span>}<span className="heim">{s.h.name}<Wappen v={s.h} /></span><b className="erg">{s.erg ? `${s.erg[0]}:${s.erg[1]}` : tag ? '–:–' : zeige(s.datum).slice(0, -4)}</b><span className="gast"><Wappen v={s.a} />{s.a.name}</span></>;
   const k = `spielzeile${tag ? ' mit' : ''}${s.eigenes && !tag ? ' ich' : ''}`;
   return s.erg ? <button className={k} onClick={() => gehe({ art: 'bericht', id: s.id })}>{innen}</button> : <div className={k}>{innen}</div>;
+}
+export const geld = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString('de', { maximumFractionDigits: n >= 1e7 ? 1 : 2 })} Mio. €` : `${Math.round(n / 1000).toLocaleString('de')} Tsd. €`;
+/** Betrag in Millionen Euro, Komma oder Punkt erlaubt. */
+export function Betrag({ text, wert, setze }: { text: string; wert: number; setze: (n: number) => void }) {
+  const [t, setT] = useState((wert / 1e6).toLocaleString('de', { maximumFractionDigits: 3, useGrouping: false }));
+  return <label className="feld">{text}<span className="betrag"><input inputMode="decimal" value={t} onChange={e => { setT(e.target.value); const n = Number(e.target.value.replace(',', '.')); setze(e.target.value.trim() && isFinite(n) ? Math.round(n * 1e6) : NaN); }} /><i>Mio. €</i></span></label>;
 }
 export const staerkeKlasse = (n: number) => n >= 82 ? 'st5' : n >= 75 ? 'st4' : n >= 68 ? 'st3' : n >= 60 ? 'st2' : 'st1';
 export const Staerke = ({ n }: { n: number }) => <span className={`staerke ${staerkeKlasse(n)}`}>{n}</span>;

@@ -7,6 +7,8 @@ import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type
 import type { Anweisung, Modus, Startdaten, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
 import { neueWelt } from './kern/welt.ts';
+import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
+import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
@@ -58,6 +60,18 @@ export class Sitzung {
   async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(this.welt, ...a); }
   async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
   async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
+
+  private chef() { const w = this.welt; if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Über Transfers und Verträge entscheidet der Sportdirektor.'); return w; }
+  async angebotVerein(id: string, betrag: number, leihe = false) { const r = bieteVerein(this.chef(), id, betrag, leihe); await this.sichere(); return r; }
+  async angebotSpieler(id: string, a: Vertragsangebot) { const r = bieteSpieler(this.chef(), id, a); await this.sichere(); return r; }
+  async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number) { const r = beantworte(this.chef(), id, wie); await this.sichere(); return r; }
+  async transferliste(id: string, an: boolean) { const s = this.chef().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); s.liste = an; await this.sichere(); }
+  async vertragAufloesen(id: string) { loeseAuf(this.chef(), id); await this.sichere(); }
+  async wunsch(id: string, an: boolean) {
+    const w = this.welt; if (w.modus !== 'trainer') throw new Error('Wunschspieler nennt der Trainer.'); w.wuensche = w.wuensche.filter(i => i !== id && w.spieler[i]);
+    if (an) { if (w.wuensche.length >= MAX_WUENSCHE) throw new Error(`Du kannst höchstens ${MAX_WUENSCHE} Wunschspieler nennen.`); if (w.spieler[id]?.verein === w.verein) throw new Error('Dieser Spieler ist schon im Verein.'); w.wuensche.push(id); } await this.sichere();
+  }
+  async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   private eigeneTaktik() { const w = this.welt; if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
   async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { setzeEin(this.welt, this.eigeneTaktik(), ziel, id); await this.sichere(); }

@@ -8,6 +8,8 @@ import { GEWICHTE, rohwert } from './staerke.ts';
 import { ATTRIBUTE, type Liga, type Modus, type Pos, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 import { VERSION } from './version.ts';
+import { ergaenzeMarkt } from './markt.ts';
+import { vorstandsziel } from './post.ts';
 
 export const ERSTE_SAISON = 2026;
 export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0, gelb: 0, rot: 0, note: 0 });
@@ -40,12 +42,12 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   const w: Welt = {
     version: VERSION, id: o.id, name: o.name, nutzer: o.nutzer, saat: o.saat, zufall: o.saat, datum, saison: ERSTE_SAISON, modus: o.modus, verein: o.verein,
     datenstand: `${d.stand} (${d.status})`, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, vereine: d.vereine.filter(v => v.liga === l.id).map(v => v.id) })),
-    vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1,
+    vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1, wechsel: [], angebote: [], wuensche: [], gespraeche: {},
   };
   for (const v of d.vereine) {
     if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
     w.vereine[v.id] = {
-      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle,
+      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
       trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
       taktik: { formation: v.formation, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
     };
@@ -57,7 +59,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
     w.spieler[id] = {
       id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z), pot: schaetzePotenzial(st, jahre, z),
       verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),
-      fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
+      gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
       herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
     };
   }
@@ -67,11 +69,13 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   }
   w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
   for (const v of Object.values(w.vereine)) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation));
+  ergaenzeMarkt(w);
   const mein = w.vereine[o.verein];
   mein.taktik.auto = o.modus !== 'trainer';
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest. Das erste Pflichtspiel ist am 1. Spieltag.`
-    : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf.`, true);
+    : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
+  vorstandsziel(w);
   return w;
 }
 export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
@@ -81,8 +85,8 @@ export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
     return { id: `${l.id}-${w.saison}-${i}-${j}`, liga: l.id, tag: i + 1, datum: samstag && i < r.length - 2 ? plusTage(t[i], j === 0 ? -1 : j > 6 ? 1 : 0) : t[i], h, a, erg: null };
   }));
 }
-export function nachricht(w: Welt, titel: string, text: string, wichtig = false) {
-  w.post.unshift({ id: w.zaehler++, datum: w.datum, titel, text, wichtig, gelesen: false });
+export function nachricht(w: Welt, titel: string, text: string, wichtig = false, von = 'Geschäftsstelle') {
+  w.post.unshift({ id: w.zaehler++, datum: w.datum, titel, text, wichtig, von, gelesen: false });
   if (w.post.length > 200) w.post.length = 200;
 }
 export const vereinsName = (w: Welt, id: string) => w.vereine[id]?.name ?? id;
