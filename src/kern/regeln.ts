@@ -133,10 +133,13 @@ export function aufUndAbstieg(ligen: Liga[], tabellen: Record<string, TabellenZe
   const erg: Ligatausch[] = [], neu = new Map(ligen.map(l => [l.id, [...l.vereine]]));
   for (const oben of [...ligen].sort((a, b) => a.stufe - b.stufe)) {
     const unten = darunter(ligen, oben); if (!unten.length) continue;
-    const r = aufstiegsregel(oben, unten.length), reihe = aufstiegsreihe(ligen, oben, tabellen, vereine, saison), auf = reihe.slice(0, r.direkt), ab = auf.length ? tabellen[oben.id].slice(-auf.length).map(z => z.verein) : [];
+    const r = aufstiegsregel(oben, unten.length), spieltHier = (v: string) => { const h = vereine[v].hauptverein; return !!h && neu.get(oben.id)!.includes(h); };
+    // Steigt die erste Mannschaft in die Liga ihrer zweiten ab, muss die zweite weichen und darf dorthin auch nicht aufsteigen.
+    const reihe = aufstiegsreihe(ligen, oben, tabellen, vereine, saison).filter(v => !spieltHier(v)), auf = reihe.slice(0, r.direkt), letzte = [...tabellen[oben.id]].reverse().map(z => z.verein);
+    const ab = [...letzte.filter(spieltHier), ...letzte.filter(v => !spieltHier(v))].slice(0, auf.length);
     if (r.runden.length) {
       // Ohne ausgespielten Sieger bleibt bei der Relegation der obere Verein drin, bei Aufstiegsspielen rückt der Nächste auf.
-      const letzter = tabellen[oben.id].at(-r.direkt - 1)?.verein, dritter = sieger[oben.id] ?? (mitOberem(r) ? letzter : reihe[r.direkt]);
+      const letzter = letzte.find(v => !ab.includes(v)), dritter = sieger[oben.id] ?? (mitOberem(r) ? letzter : reihe[r.direkt]);
       if (letzter && dritter && dritter !== letzter) { auf.push(dritter); ab.push(letzter); }
     }
     neu.set(oben.id, neu.get(oben.id)!.filter(v => !ab.includes(v)).concat(auf)); for (const l of unten) neu.set(l.id, neu.get(l.id)!.filter(v => !auf.includes(v)));

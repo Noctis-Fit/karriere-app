@@ -35,3 +35,10 @@ test('Mehrere Staffeln: Regionalliga mit fünf Meistern, Aufstiegsspiel und Vert
   const bayern = ligen.find(l => l.id === 'de4b')!; expect(bayern.vereine.filter(v => v.startsWith('d')).length).toBeGreaterThanOrEqual(1); expect(bayern.vereine).toEqual(expect.arrayContaining(['bn0', 'bs0'])); expect(tausch.find(x => x.liga === 'de4w')).toBeUndefined();
   for (const l of ligen) { expect(l.vereine.length).toBeGreaterThanOrEqual(16); expect(l.vereine.length).toBeLessThanOrEqual(21); } expect(new Set(ligen.flatMap(l => l.vereine)).size).toBe(20 + 90 + 34);
 });
+test('Steigt die erste Mannschaft in die Liga ihrer zweiten ab, muss die zweite weichen', () => {
+  const liga = (id: string, stufe: number, v: string[]) => ({ id, name: id, land: 'ESP', stufe, vereine: v });
+  const ligen = [liga('2', 2, ['a', 'b', 'c', 'd']), liga('3', 3, ['d2', 'f', 'g', 'h']), liga('4', 4, ['i', 'j', 'k', 'l'])];
+  const t = Object.fromEntries(ligen.map(l => [l.id, l.vereine.map(v => ({ verein: v, sp: 6, tore: 0, gegen: 0, punkte: 9 }) as TabellenZeile)])), vereine = Object.fromEntries(ligen.flatMap(l => l.vereine.map(v => [v, { liga: l.id, ...(v === 'd2' && { hauptverein: 'd' }) }])));
+  aufUndAbstieg(ligen, t, vereine);
+  expect(ligen[1].vereine).toContain('d'); expect(ligen[1].vereine).not.toContain('d2'); expect(ligen[2].vereine).toContain('d2'); expect(ligen.map(l => l.vereine.length)).toEqual([4, 4, 4]);
+});
