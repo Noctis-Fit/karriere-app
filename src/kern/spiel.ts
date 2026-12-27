@@ -31,7 +31,7 @@ export interface Zug {
 }
 export interface Partie {
   /** Auf neutralem Platz gibt es keinen Heimvorteil. */ neutral?: boolean;
-  /** Nur in Entscheidungsspielen: Tore beider Vereine aus dem Hinspiel. Bei Gleichstand gibt es Verlängerung. */ hin?: [number, number]; /** Letzter Schritt der Verlängerung */ ende3?: number;
+  /** Nur in Entscheidungsspielen: Tore beider Vereine aus dem Hinspiel. Bei Gleichstand gibt es Verlängerung. */ hin?: [number, number]; /** Bei Gleichstand folgt direkt das Elfmeterschießen. */ ohneVerlaengerung?: boolean; /** Letzter Schritt der Verlängerung */ ende3?: number;
   id: string; teams: [Team, Team]; schritt: number; ende1: number; ende2: number; pause: boolean; fertig: boolean;
   besitz: 0 | 1; zone: 0 | 1 | 2; seite: 0 | 1 | 2; halter: string | null; ballX: number; ballY: number; konter: boolean;
   /** Vorteil aus der letzten Aktion: 1 nach gewonnenem Dribbling, 2 nach Steilpass hinter die Abwehr */
@@ -69,7 +69,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   };
   const hin = hinspielTore(w, s);
   const p: Partie = {
-    id: s.id, ...(hin && { hin }), ...(s.neutral && { neutral: true }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 135 + z.zahl(2, 10), ende2: 0, pause: false, fertig: false,
+    id: s.id, ...(hin && { hin }), ...(s.ablauf?.verlaengerung === false && { ohneVerlaengerung: true }), ...(s.neutral && { neutral: true }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 135 + z.zahl(2, 10), ende2: 0, pause: false, fertig: false,
     besitz: z.chance(0.5) ? 0 : 1, zone: 0, seite: 1, halter: null, ballX: 0.5, ballY: 0.5, konter: false, frei: 0, vorher: null, zug: [],
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
@@ -240,7 +240,7 @@ export function schritt(w: Welt, p: Partie): boolean {
   }
   p.zufall = z.s;
   if (p.schritt === p.ende1) { p.pause = true; p.hz = [...p.tore]; melde(p, 'halbzeit', null, `Halbzeit. Es steht ${p.tore[0]}:${p.tore[1]}.`); for (const t of [0, 1] as const) if (p.teams[t].ki) kiWechsel(w, p, t, z); p.zufall = z.s; }
-  if (p.schritt === p.ende2 && p.hin && p.tore[0] + p.hin[0] === p.tore[1] + p.hin[1]) {
+  if (p.schritt === p.ende2 && p.hin && !p.ohneVerlaengerung && p.tore[0] + p.hin[0] === p.tore[1] + p.hin[1]) {
     melde(p, 'halbzeit', null, `Nach 90 Minuten steht es ${p.tore[0]}:${p.tore[1]}. Es gibt Verlängerung.`); p.ende3 = p.ende2 + 90 + z.zahl(1, 6); p.pause = true;
     for (const t of [0, 1] as const) if (p.teams[t].ki) kiWechsel(w, p, t, z);
     p.zufall = z.s;

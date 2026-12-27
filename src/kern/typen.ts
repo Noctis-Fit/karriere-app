@@ -44,6 +44,7 @@ export interface Spieler {
   /** 0 bis 100, Normalwert 70. Beeinflusst Leistung und Verhandlungen. */
   zufrieden: number;
   gemeldet?: string; versprochen?: { bis: string; sp: number };
+  /** Kennung des Turniers, für das der Spieler gerade abgestellt ist */ abgestellt?: string; /** Länderspiele und Tore für das Nationalteam */ laenderspiele?: number; laendertore?: number;
   fit: number; form: number;
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
@@ -88,7 +89,7 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; /** Abweichende Regeln: Sieger nötig, Verlängerung, Videobeweis */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; var?: boolean }; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
@@ -101,10 +102,28 @@ export interface Wechsel { id: number; spieler: string; name: string; von: strin
 export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
 export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
 export interface Pokal {
-  id: string; name: string; art: 'ko' | 'europa'; land?: string;
+  id: string; name: string; art: 'ko' | 'europa' | 'super'; land?: string; /** Termin und Ort des Finales bei Superpokalen */ finale?: string; ort?: string;
   /** Laufende K.-o.-Runde, 0 in der Ligaphase */ runde: number;
   teilnehmer: string[]; /** Vereine mit Freilos in der laufenden Runde */ frei?: string[]; sieger?: string;
 }
+export type Konf = 'UEFA' | 'CONMEBOL' | 'CAF' | 'AFC' | 'CONCACAF' | 'OFC';
+/** Nationalspieler der Kaderdatei. `wm`: stand im Kader der WM 2026, `reserve`: zuletzt nicht im aktuellen Aufgebot */
+export interface Auswahlspieler { name: string; pos: Pos; geb: string | null; cm?: number; caps: number; wm?: boolean; reserve?: boolean }
+/** Nationalspieler, dessen Verein nicht im Spiel vorkommt. Die Stärke ist geschätzt, bei `erzeugt` ist auch die Person erfunden. */
+export interface Externer { name: string; pos: Pos; geb: string; cm?: number; caps: number; st: number; wm?: boolean; erzeugt?: boolean }
+/** `punkte`: Weltranglistenpunkte, nach jedem Turnierspiel fortgeschrieben */
+export interface Nation { id: string; name: string; konf: Konf; punkte: number; extern: Externer[] }
+/** Mitglied eines Turnierkaders. `id` fehlt bei Spielern außerhalb der Spielwelt. */
+export interface Nominierter { id?: string; name: string; pos: Pos; geb: string; cm?: number; st: number; sp: number; tore: number; gelb: number; sperre: number }
+export type Turnierart = 'wm' | 'em' | 'afrika' | 'copa' | 'asien' | 'gold';
+/** Länderspiel. `tore` nennt Minute, Team und Schütze. */
+export interface Laenderspiel extends Spiel { nr: number; gruppe?: string; tore?: { min: string; team: 0 | 1; name: string }[] }
+export interface Turnier {
+  id: string; art: Turnierart; jahr: number; name: string; ort: string; gastgeber: string[]; beginn: string; ende: string; /** Termin oder Gastgeber sind noch nicht bestätigt */ offen?: boolean;
+  phase: 'nominiert' | 'gruppen' | 'ko' | 'fertig'; gruppen: string[][]; spiele: Laenderspiel[]; kader: Record<string, Nominierter[]>; raus: string[]; sieger?: string; zweiter?: string;
+  /** Endstand einer Gruppenphase, die vor Spielbeginn stattfand */ tabellen?: TabellenZeile[][];
+}
+export interface Turnierarchiv { name: string; jahr: number; ort: string; sieger: string; zweiter: string; ergebnis: string; jaeger?: { name: string; land: string; tore: number } }
 export interface SaisonArchiv { /** Verein des Nutzers am Saisonende */ verein?: string; pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
 export interface Suche { pos: Pos; art: 'sofort' | 'talent'; land: string | null; alter: number; wert: number | null }
 export interface Auftrag { art: 'spieler' | 'verein' | 'suche'; /** Spieler oder Verein */ ziel?: string; suche?: Suche; seit: string; wochen: number; funde: string[] }
@@ -139,6 +158,7 @@ export interface Welt {
   scouting?: Scouting; stab?: Stab; /** Profile nach Namen */ trainer?: Record<string, Trainerprofil>;
   /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Modus; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
+  /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }
 
@@ -146,6 +166,10 @@ export interface Welt {
 export interface Startdaten {
   format: 1; stand: string; status: string;
   wettbewerbe: { id: string; name: string; land: string; stufe: number; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
+  /** Echte Superpokale der ersten Saison. Zwei Spiele sind Halbfinals, dann steht der Termin des Finales dabei. */
+  superpokale?: { land: string; spiele: { datum: string; h: string; a: string; ort?: string }[]; finale?: string; ort?: string }[];
+  /** Kader der Nationalteams (Quelle: Wikipedia). Wer nicht in der Spielwelt vorkommt, tritt nur für sein Land an. */
+  nationen?: { id: string; name: string; konf: Konf; punkte: number | null; kader: Auswahlspieler[] }[];
   /** Echte Ansetzungen: erste Runde des DFB-Pokals und Ligaphasen der Europapokale */
   pokale?: { id: string; spiele: { tag: number; datum: string; h: string; a: string }[] }[];
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; quelle: Verein['quelle'] }[];

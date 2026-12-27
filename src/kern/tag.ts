@@ -16,6 +16,8 @@ import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie
 import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
 import { nachBesuch, scoutwoche } from './scouting.ts';
+import { neueSuperpokale, planeSuperpokale, superteilnehmer } from './superpokal.ts';
+import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './turnier.ts';
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
@@ -43,7 +45,7 @@ export function weiter(w: Welt, ziel: Ziel): Halt {
 }
 
 /** Vor dem eigenen Spiel: prüft die Aufstellung und stellt den Gegner auf. */
-export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) bereiteVor(w, w.vereine[v]); }
+export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { rufeZurueck(w, kader(w, v)); bereiteVor(w, w.vereine[v]); } }
 export const aufstellungsMaengel = (w: Welt) => !w.verein || w.vereine[w.verein].taktik.auto ? [] : maengel(w, w.vereine[w.verein]);
 
 export function spieleDesTages(w: Welt, ausser?: string) {
@@ -53,7 +55,7 @@ export function spieleDesTages(w: Welt, ausser?: string) {
   mitKaderspeicher(() => { for (const s of heute) { vorDemSpiel(w, s); uebernimm(w, s, genau(s) ? berechneKomplett(w, s) : berechneKurz(w, s)); } });
 }
 
-const VERLETZUNGEN: [string, number, number, number][] = [
+export const VERLETZUNGEN: [string, number, number, number][] = [
   ['Prellung', 3, 8, 30], ['Muskelverhärtung', 5, 12, 26], ['Muskelfaserriss', 14, 32, 18], ['Bänderdehnung', 12, 28, 14], ['Bänderriss im Sprunggelenk', 35, 70, 6], ['Mittelfußbruch', 60, 100, 3], ['Kreuzbandriss', 180, 270, 2],
 ];
 /** Schreibt Ergebnis, Statistik, Karten und Verletzungen eines beendeten Spiels in die Spielwelt. */
@@ -98,10 +100,11 @@ function schrittAus(p: Partie, min?: string) {
 }
 
 function naechsterTag(w: Welt) {
+  spieleTurniere(w);
   w.datum = plusTage(w.datum, 1);
   const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
   if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) wechseltag(w);
-  planeGruppen(w); planeRelegation(w); planePokale(w); baufortschritt(w);
+  planeGruppen(w); planeRelegation(w); planePokale(w); planeSuperpokale(w); turnierkalender(w); baufortschritt(w);
   const erholung = new Map<string | null, number>();
   for (const s of Object.values(w.spieler)) {
     let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3);
@@ -121,7 +124,7 @@ function naechsterTag(w: Welt) {
 function saisonwechsel(w: Welt, z: Zufall) {
   const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
-  const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +(platz === 1) + (w.pokale ?? []).filter(p => w.verein && p.sieger === w.verein).length;
+  const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +(platz === 1) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
   const tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
@@ -141,7 +144,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   mitKaderspeicher(() => { for (const v of Object.values(w.vereine)) { jugend(w, v.id, z, namen); if (!selbst(w, v.id)) verkleinere(w, v.id); if (v.taktik.auto) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); } });
   for (const x of tausch) for (const v of x.auf) verstaerkeAufsteiger(w, v, z);
   w.spiele = w.ligen.flatMap(x => neuerSpielplan(w, x)).sort((a, b) => a.datum.localeCompare(b.datum));
-  neuePokale(w, tabellen);
+  neuePokale(w, tabellen); neueSuperpokale(w, superfeld); altereNationen(w, z);
   nachricht(w, `Saison ${saisonName(alt)} beendet`, `${vereinsName(w, t[0].verein)} ist Meister der ${l.name}. ${w.verein ? `${vereinsName(w, w.verein)} beendet die Saison auf Platz ${platz}.` : ''}${jaeger[0] ? ` Bester Torschütze ist ${jaeger[0].name} mit ${jaeger[0].tore} Toren.` : ''}${tausch.filter(x => w.ligen.find(y => y.id === x.liga)!.land === l.land).map(x => ` Aufsteiger in die ${w.ligen.find(y => y.id === x.liga)!.name}: ${x.auf.map(v => vereinsName(w, v)).join(', ')}. Absteiger: ${x.ab.map(v => vereinsName(w, v)).join(', ')}.`).join('')}`, true);
   const hoch = tausch.some(x => x.auf.includes(w.verein)); if (hoch || tausch.some(x => x.ab.includes(w.verein))) nachricht(w, hoch ? 'Aufstieg geschafft' : 'Wir sind abgestiegen', `Wir spielen jetzt in der ${meineLiga(w).name}. ${hoch ? 'Einnahmen und Gehaltsrahmen steigen.' : 'Einnahmen und Gehaltsrahmen sinken, alle Gehälter werden um 20 % gekürzt.'}`, true, 'Vorstand');
   const neue = Object.values(w.spieler).filter(s => s.verein === w.verein && s.herkunft.staerke === 'erzeugt' && !s.stat.sp && !s.hist.length && s.geb >= `${w.saison - 19}-01-01`);

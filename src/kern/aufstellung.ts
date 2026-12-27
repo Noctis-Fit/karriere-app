@@ -18,7 +18,7 @@ export function kader(w: Welt, verein: string): Spieler[] {
   if (!speicher.size) for (const s of Object.values(w.spieler)) if (s.verein && !s.leiheAn) { const k = speicher.get(s.verein); if (k) k.push(s); else speicher.set(s.verein, [s]); }
   return (speicher.get(verein) ?? []).slice();
 }
-export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0;
+export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0 && !s.abgestellt;
 export const BANK = 9;
 
 const wert = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + s.form * 0.4;
@@ -51,7 +51,7 @@ export function maengel(w: Welt, v: Verein): string[] {
   const t = v.taktik, m: string[] = [];
   const namen = (l: (string | null)[]) => l.map(i => i && w.spieler[i]).filter((s): s is Spieler => !!s);
   if (namen(t.elf).filter(s => s.verein === v.id && !s.leiheAn).length < 11) m.push('Es sind nicht alle elf Plätze besetzt.');
-  for (const s of namen(t.elf)) if (s.verletzt) m.push(`${s.name} ist verletzt.`); else if (s.sperre) m.push(`${s.name} ist gesperrt.`);
+  for (const s of namen(t.elf)) if (s.verletzt) m.push(`${s.name} ist verletzt.`); else if (s.sperre) m.push(`${s.name} ist gesperrt.`); else if (s.abgestellt) m.push(`${s.name} ist beim Nationalteam.`);
   if (new Set(t.elf).size < 11) m.push('Ein Spieler ist doppelt aufgestellt.');
   return m;
 }
@@ -77,7 +77,7 @@ export function bereiteVor(w: Welt, v: Verein): Taktik {
 export function setzeEin(w: Welt, v: Verein, ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) {
   const t = v.taktik, s = w.spieler[id];
   if (!s || s.verein !== v.id || s.leiheAn) throw new Error('Dieser Spieler gehört nicht zum Kader.');
-  if (!einsatzbereit(s)) throw new Error(`${s.name} ist ${s.verletzt ? 'verletzt' : 'gesperrt'}.`);
+  if (!einsatzbereit(s)) throw new Error(`${s.name} ist ${s.verletzt ? 'verletzt' : s.sperre ? 'gesperrt' : 'beim Nationalteam'}.`);
   if (ziel.nr < 0 || ziel.nr >= (ziel.ort === 'elf' ? 11 : BANK)) throw new Error('Diesen Platz gibt es nicht.');
   const alt = (ziel.ort === 'elf' ? t.elf[ziel.nr] : t.bank[ziel.nr]) ?? null, e = t.elf.indexOf(id), b = t.bank.indexOf(id);
   if (alt === id) return;
@@ -87,6 +87,6 @@ export function setzeEin(w: Welt, v: Verein, ziel: { ort: 'elf' | 'bank'; nr: nu
 /** Neue Formation mit denselben elf Spielern, passend verteilt. */
 export function wechsleFormation(w: Welt, v: Verein, formation: string) {
   if (!FORMATIONEN[formation]) throw new Error('Unbekannte Formation.');
-  const t = v.taktik, elf = t.elf.flatMap(i => i && w.spieler[i] ? [{ ...w.spieler[i], fit: 100, form: 0, verletzt: null, sperre: 0 }] : []);
+  const t = v.taktik, elf = t.elf.flatMap(i => i && w.spieler[i] ? [{ ...w.spieler[i], fit: 100, form: 0, verletzt: null, sperre: 0, abgestellt: undefined }] : []);
   t.formation = formation; t.elf = besteElf(elf, formation).elf;
 }

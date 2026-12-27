@@ -30,7 +30,7 @@ export const LAND: Record<string, string> = { GER: 'Deutschland', ENG: 'England'
 export function LigaWahl({ ligen, wert, onWahl }: { ligen: { id: string; name: string; land: string }[]; wert: string; onWahl: (id: string) => void }) {
   if (ligen.length < 2) return null; const land = ligen.find(l => l.id === wert)?.land ?? ligen[0].land, hier = ligen.filter(l => l.land === land), name = (x: string) => LAND[x] ?? x;
   // Pokale stehen als eigene Gruppen vorn, danach folgen die Länder nach dem Alphabet.
-  const alle = [...new Set(ligen.map(l => l.land))], gruppen = alle.filter(x => x.endsWith('okale')), laender = alle.filter(x => !gruppen.includes(x)).sort((a, b) => name(a).localeCompare(name(b), 'de'));
+  const alle = [...new Set(ligen.map(l => l.land))], gruppen = alle.filter(x => x.endsWith('okale') || x === 'Nationalturniere'), laender = alle.filter(x => !gruppen.includes(x)).sort((a, b) => name(a).localeCompare(name(b), 'de'));
   return <div className="ligawahl">{alle.length > 1 && <select aria-label="Land" value={land} onChange={e => onWahl(ligen.find(l => l.land === e.target.value)!.id)}>{[...gruppen, ...laender].map(x => <option key={x} value={x}>{FLAGGE[x] ? `${FLAGGE[x]} ` : ''}{name(x)}</option>)}</select>}
     {(hier.length > 1 || alle.length === 1) && <select aria-label="Liga" value={wert} onChange={e => onWahl(e.target.value)}>{hier.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}</div>;
 }
