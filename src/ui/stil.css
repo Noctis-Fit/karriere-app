@@ -104,3 +104,19 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; } dt { color
 .jobs { list-style: none; padding: 0; } .jobs li { padding: 12px 16px; border-top: 1px solid var(--linie); } .jobs li:first-child { border-top: 0; } .jobs .link { min-height: 32px; } .jobs small { display: block; } .jobs .leiste { margin: 8px 0 0; } .wahl + p { margin: 10px 0; } .feld + .unter { margin-top: 10px; }
 .posten { display: contents; } .grund { display: block; margin-top: 6px; color: var(--matt); } .stufen { display: flex; gap: 4px; margin: 6px 0; } .stufen i { width: 28px; height: 8px; border-radius: 4px; background: var(--linie); } .stufen i.an { background: var(--akzent); } .jobs .grund { flex-basis: 100%; } .kennzahlen button { display: block; text-align: left; }
 .kenntnis { display: block; height: 4px; max-width: 160px; margin: 5px 0; border-radius: 2px; background: var(--linie); } .kenntnis i { display: block; height: 100%; border-radius: 2px; background: var(--akzent); } .staerke.etwa { white-space: nowrap; font-size: .8em; opacity: .9; } .innen { padding: 0 16px; }
+
+/* Medien */
+.stimmung { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 14px; }
+.stimmung i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #38443d; overflow: hidden; }
+.stimmung em { display: block; height: 100%; background: var(--akzent); }
+.feed { columns: 330px 2; column-gap: 16px; margin-top: 12px; }
+.feed .karte { break-inside: avoid; }
+.feed .ich { box-shadow: inset 0 3px var(--akzent); }
+.feed header { justify-content: flex-start; gap: 4px; }
+.feed header small { display: block; }
+.feed .karte > p { margin-bottom: 6px; overflow-wrap: anywhere; }
+.feed ul { list-style: none; padding: 0; margin-top: 10px; }
+.feed li { padding: 8px 0; border-top: 1px solid var(--linie); font-size: .92rem; overflow-wrap: anywhere; }
+.feed li p { color: var(--matt); }
+.schreiben textarea { width: 100%; font: inherit; color: inherit; background: var(--hoch); border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+.schreiben .feld { margin-top: 12px; }

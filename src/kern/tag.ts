@@ -7,6 +7,7 @@ import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts'
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
+import { medienspiel, medientag, medienwoche } from './medien.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
@@ -83,7 +84,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
-  if (eigenes) nachSpiel(w, s); else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
+  if (eigenes) { mitKaderspeicher(() => medienspiel(w, s)); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
 }
 /** Rechnet eine Minutenangabe wie "67" oder "45+2" in einen Spielschritt zurück. */
 function schrittAus(p: Partie, min?: string) {
@@ -105,8 +106,8 @@ function naechsterTag(w: Welt) {
   }
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
-    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); }
-    vorbericht(w);
+    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); }
+    vorbericht(w); medientag(w);
   });
   w.zufall = z.s;
 }

@@ -3,6 +3,7 @@
  * Alle Geldbeträge in Euro. Startwerte sind Schätzungen, weil es keine verlässlichen freien Daten gibt.
  * Wechsel werden nur zum 1. Januar und 1. Juli wirksam, vereinbart werden dürfen sie jederzeit vorher.
  */
+import { medienthema } from './medien.ts';
 import { kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { buche, monatsbuchung } from './finanzen.ts';
@@ -148,7 +149,7 @@ export function bieteSpieler(w: Welt, id: string, a: Vertragsangebot): Antwort {
   if (a.gehalt * a.jahre + a.handgeld < (f.gehalt * a.jahre + f.handgeld) * 0.93 || a.gehalt < f.gehalt * 0.85) {
     return g.nein() ? nein(`Der Berater von ${s.name} bricht die Gespräche ab.`) : nein(`Der Berater von ${s.name} fordert ${geld(f.gehalt)} Gehalt im Jahr und ${geld(f.handgeld)} Handgeld.`);
   }
-  if (bleibt) { s.gehalt = a.gehalt; s.vertragBis = laufzeit(w.datum, a.jahre); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -a.handgeld); g.fertig(); return { ok: true, text: `${s.name} verlängert bis ${zeige(s.vertragBis)}.` }; }
+  if (bleibt) { s.gehalt = a.gehalt; s.vertragBis = laufzeit(w.datum, a.jahre); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -a.handgeld); medienthema(w, 'vertrag', { s }); g.fertig(); return { ok: true, text: `${s.name} verlängert bis ${zeige(s.vertragBis)}.` }; }
   const x = vereinbare(w, s, v.id, { abloese, ...a, leihe }); g.fertig(); delete w.gespraeche[`einig/${id}`];
   return { ok: true, text: x.vollzogen ? `${s.name} ist da und sofort spielberechtigt.` : `${s.name} kommt am ${zeige(x.termin)}.` };
 }
@@ -252,7 +253,7 @@ function verlaengere(w: Welt, v: Verein, z: Zufall) {
     if (s.leiheVon || tageZwischen(w.datum, s.vertragBis) > 420 || vereinbarung(w, s.id) || !z.chance(0.045)) continue;
     const a = alter(s.geb, w.datum), taugt = staerke(s) >= niveau(w, v.id) - (a < 23 ? 14 : a > 31 ? 5 : 9); if (!taugt || a > 36) continue;
     const f = forderung(w, s, v.id); if (f.absage || geplanterLohn(w, v.id) + f.gehalt - s.gehalt > v.lohnrahmen * 1.03) continue;
-    s.gehalt = f.gehalt; s.vertragBis = laufzeit(w.datum, a > 31 ? 2 : z.zahl(3, 4)); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -Math.min(Math.max(0, v.konto), f.handgeld));
+    s.gehalt = f.gehalt; s.vertragBis = laufzeit(w.datum, a > 31 ? 2 : z.zahl(3, 4)); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -Math.min(Math.max(0, v.konto), f.handgeld)); if (v.id === w.verein) medienthema(w, 'vertrag', { s });
     if (v.id === w.verein) nachricht(w, `${s.name} verlängert`, `Der Vertrag läuft jetzt bis ${zeige(s.vertragBis)}.`);
   }
 }

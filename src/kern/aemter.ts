@@ -3,6 +3,7 @@
  * `modus` unterscheidet weiter nur Trainer und Vereinsführung, `amt` nennt das genaue Amt.
  */
 import { buche } from './finanzen.ts';
+import { medienthema } from './medien.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { geplanterLohn, hindernis, preis, abloesefrei, vereinbare, zeigeGeld } from './markt.ts';
 import { amtRang, hatPraesident } from './stab.ts';
@@ -71,13 +72,13 @@ export function sponsoren(w: Welt): Sponsorangebot[] {
 }
 export function unterschreibeSponsor(w: Welt, nr: number) {
   const f = fuehrung(w, 'geschaeftsfuehrer'), s = sponsoren(w)[nr]; if (!s) throw new Error('Dieses Angebot gibt es nicht.'); if (f.sponsor && f.sponsor.bis >= w.datum) throw new Error('Der laufende Vertrag gilt noch.');
-  f.sponsor = { name: s.name, faktor: s.faktor, bonus: s.bonus, bis: `${w.saison + s.jahre}-06-30` }; w.vorstand!.vertrauen = Math.max(0, w.vorstand!.vertrauen - s.unmut);
+  f.sponsor = { name: s.name, faktor: s.faktor, bonus: s.bonus, bis: `${w.saison + s.jahre}-06-30` }; w.vorstand!.vertrauen = Math.max(0, w.vorstand!.vertrauen - s.unmut); if (s.unmut) medienthema(w, 'sponsor');
 }
 export const investition = (v: Verein) => Math.round(v.einnahmen * 0.25 / 1e5) * 1e5;
 export const investorAb = (w: Welt) => w.fuehrung?.investor ? plusTage(w.fuehrung.investor, 1095) : null;
 export function holeInvestor(w: Welt) {
   const f = fuehrung(w, 'praesident'), ab = investorAb(w), v = w.vereine[w.verein]; if (ab && ab > w.datum) throw new Error(`Der nächste Investor ist erst ab ${zeige(ab)} möglich.`);
-  f.investor = w.datum; buche(v, 'sponsoren', investition(v), 'ruecklage'); w.vorstand!.vertrauen = Math.max(0, w.vorstand!.vertrauen - 15); nachricht(w, 'Ein Investor steigt ein', `${zeigeGeld(investition(v))} fließen in die Rücklage. Viele Mitglieder sehen das kritisch.`, false, 'Geschäftsführung');
+  f.investor = w.datum; buche(v, 'sponsoren', investition(v), 'ruecklage'); w.vorstand!.vertrauen = Math.max(0, w.vorstand!.vertrauen - 15); nachricht(w, 'Ein Investor steigt ein', `${zeigeGeld(investition(v))} fließen in die Rücklage. Viele Mitglieder sehen das kritisch.`, false, 'Geschäftsführung'); medienthema(w, 'investor');
 }
 /** Zu- oder Abschlag auf das Saisonziel */
 export const zielwunsch = (w: Welt) => !w.fuehrung ? 0 : { ausgewogen: 0, jugend: 1, titel: -1, sparen: 1 }[w.fuehrung.strategie] - w.fuehrung.anspruch * 2;

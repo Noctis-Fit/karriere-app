@@ -13,6 +13,7 @@ import { ergaenzeFinanzen } from './finanzen.ts';
 import { ergaenzeKarriere } from './karriere.ts';
 import { ergaenzeScouting } from './scouting.ts';
 import { ergaenzeStab } from './stab.ts';
+import { ergaenzeMedien } from './medien.ts';
 import { vorstandsziel } from './post.ts';
 import { GAST, neuePokale } from './pokal.ts';
 import { praege, STILE, stileFuer } from './stile.ts';
@@ -81,7 +82,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); vorstandsziel(w); }); neuePokale(w, null, d);
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];

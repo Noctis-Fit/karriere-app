@@ -112,7 +112,23 @@ export interface Auftrag { art: 'spieler' | 'verein' | 'suche'; /** Spieler oder
 export interface Scout { id: number; name: string; land: string; urteil: number; talent: number; gehalt: number; auftrag?: Auftrag }
 export interface Scoutbericht { id: number; datum: string; scout: string; art: Auftrag['art']; ziel?: string; suche?: Suche; funde: string[] }
 export interface Scouting { /** Verein, zu dem die Abteilung gehört */ verein: string; scouts: Scout[]; bewerber: Scout[]; /** Gehälter zu Beginn, im Haushalt schon enthalten */ grundgehalt: number; kenntnis: Record<string, number>; liste: string[]; berichte: Scoutbericht[]; /** Spiel, das der Nutzer selbst besucht */ reise?: string }
+export type Stimme = 'fan' | 'gegner' | 'presse' | 'talk' | 'spieler' | 'vorstand' | 'verein' | 'trainer' | 'ich';
+export interface Kommentar { name: string; art: Stimme; text: string }
+export interface Beitrag { id: number; datum: string; name: string; art: Stimme; verein?: string; spieler?: string; text: string; likes: number; kommentare: Kommentar[] }
+export type Fragenart = 'geruecht' | 'forderung' | 'krise' | 'trainer' | 'disziplin' | 'streit' | 'interview' | 'provokation';
+/** Offene Frage der Medien an den Nutzer. `gewaehlt` und `folge` stehen nach der Antwort darin. */
+export interface Medienfrage { id: number; art: Fragenart; datum: string; frist: string; name: string; text: string; spieler?: string; zweiter?: string; antworten: string[]; gewaehlt?: number; folge?: string }
+/** Zusage in der Öffentlichkeit: Ein Spieler oder der Trainer bleibt. */
+export interface Wort { art: 'spieler' | 'trainer'; wer: string; bis: string }
+export interface Medien {
+  /** Verein, auf den sich die Stimmung bezieht */ verein: string; nr: number; beitraege: Beitrag[]; fragen: Medienfrage[];
+  /** Stimmung der Fans und Glaubwürdigkeit des Nutzers, 0 bis 100 */ stimmung: number; glaube: number;
+  /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
+  wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
+  /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
+}
 export interface Welt {
+  medien?: Medien;
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;

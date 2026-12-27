@@ -55,7 +55,7 @@ test('Leihe endet am 30. Juni und der Spieler kehrt zurück', () => {
 test('eigener Vertrag: verlängern, sonst ist der Spieler am 1. Juli weg', () => {
   const w = testwelt(); reich(w); const [a, b] = kader(w, 'v0').filter(s => s.pos === 'IV'); a.vertragBis = b.vertragBis = '2027-06-30'; a.zufrieden = 70;
   const f = forderung(w, a, 'v0'); if (!f.absage) expect(bieteSpieler(w, a.id, { ...f, jahre: 3 }).ok).toBe(true); expect(a.vertragBis).toBe('2029-06-30');
-  bis(w, '2027-07-01'); expect(a.verein).toBe('v0'); expect(b.verein).not.toBe('v0');
+  bis(w, '2027-07-01', () => { w.vorstand!.vertrauen = 60; }); expect(w.verein).toBe('v0'); expect(a.verein).toBe('v0'); expect(b.verein).not.toBe('v0');
 }, 20000);
 test('Angebote: annehmen, mehr fordern, ablehnen, Mindestkader', () => {
   const w = testwelt(), s = kader(w, 'v0')[8], neu = (id: number, spieler = s.id) => w.angebote.push({ id, spieler, von: 'v1', abloese: 5e6, grenze: 6e6, frist: '2026-08-01', leihe: false }); w.vereine.v1.konto = 1e8;
