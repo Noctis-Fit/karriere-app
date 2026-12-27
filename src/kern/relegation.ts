@@ -2,6 +2,7 @@
 import { plusTage, zeige } from './datum.ts';
 import { alleSpieltage, aufstiegsplaetze, aufstiegsregel, hauptrunde, mitOberem, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
 import { paarungen } from './spielplan.ts';
+import { hinspielTore } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
 import type { Liga, Spiel, TabellenZeile, Welt } from './typen.ts';
@@ -32,7 +33,7 @@ export function planeGruppen(w: Welt) {
 }
 const spieleVon = (w: Welt, liga: string, paar: string) => w.spiele.filter(s => s.liga === kennung(liga) && (s.paar ?? 'R') === paar);
 /** Sieger einer Paarung, sobald alle Spiele beendet sind. */
-function siegerVon(l: Spiel[], spiele: number): string | null {
+export function siegerVon(l: Spiel[], spiele: number): string | null {
   if (l.length < spiele || l.some(s => !s.erg)) return null;
   const r = l.at(-1)!, hin = l.length > 1 ? l[0] : null, d = r.erg![0] - r.erg![1] + (hin ? hin.erg![1] - hin.erg![0] : 0) || (r.elfer ? r.elfer[0] - r.elfer[1] : r.vorteil === r.a ? -1 : 1);
   return d > 0 ? r.h : r.a;
@@ -65,8 +66,7 @@ export function planeRelegation(w: Welt) {
 }
 /** Steht es am Ende einer Paarung gleich, entscheidet direkt ein Elfmeterschießen (vereinfacht, ohne Verlängerung). */
 export function entscheideRueckspiel(w: Welt, s: Spiel, z: Zufall) {
-  if (!s.liga.startsWith('rel-') || s.tag !== 2 || s.vorteil) return;
-  const hin = w.spiele.find(x => x.liga === s.liga && x.paar === s.paar && x.tag === 1)?.erg ?? [0, 0]; if (s.erg![0] + hin[1] !== s.erg![1] + hin[0]) return;
+  const hin = hinspielTore(w, s); if (!hin || s.erg![0] + hin[0] !== s.erg![1] + hin[1]) return;
   const quote = (v: string, g: string) => { const e = w.vereine[v].taktik.elf.flatMap(i => i && w.spieler[i] ? [w.spieler[i]] : []), tw = w.vereine[g].taktik.elf.flatMap(i => i && w.spieler[i]?.pos === 'TW' ? [w.spieler[i]] : [])[0]; return 0.76 + ((e.length ? e.reduce((n, x) => n + x.attr[4] * 0.5 + x.attr[22] * 0.5, 0) / e.length : 60) - (tw ? staerke(tw) : 60)) * 0.003; };
   const q = [quote(s.h, s.a), quote(s.a, s.h)], tore: [number, number] = [0, 0];
   for (let i = 0; i < 5; i++) { for (const k of [0, 1] as const) { if (z.chance(q[k])) tore[k]++; const rest = [5 - i - 1, 5 - i - (k ? 1 : 0)]; if (tore[0] > tore[1] + rest[1] || tore[1] > tore[0] + rest[0]) { s.elfer = tore; return; } } }

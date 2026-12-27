@@ -36,7 +36,7 @@ export interface Spieler {
   fit: number; form: number;
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
-  stat: Statistik; hist: (Statistik & { saison: number; verein: string })[];
+  stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
   herkunft: { geb: Herkunft; pos: Herkunft; staerke: Herkunft; vertrag: Herkunft };
 }
 export type Anweisung = 'offensiver' | 'defensiver' | 'härter' | 'schonen';
@@ -55,6 +55,8 @@ export interface Verein {
   konto: number; einnahmen: number; lohnrahmen: number;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
+  /** Land eines Gastvereins, der nur in Pokalen vorkommt (Liga `gast`) */
+  land?: string;
   taktik: Taktik;
   quelle: { seite: string; kaderStand: string | null; abruf: string } | null;
 }
@@ -64,7 +66,7 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number }
 export interface Antwort { text: string; art: 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
@@ -72,11 +74,17 @@ export interface Wechsel { id: number; spieler: string; name: string; von: strin
 /** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
 export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
 export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
-export interface SaisonArchiv { saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
+export interface Pokal {
+  id: string; name: string; art: 'ko' | 'europa'; land?: string;
+  /** Laufende K.-o.-Runde, 0 in der Ligaphase */ runde: number;
+  teilnehmer: string[]; /** Vereine mit Freilos in der laufenden Runde */ frei?: string[]; sieger?: string;
+}
+export interface SaisonArchiv { pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
 export interface Welt {
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; verein: string; nutzer: string;
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
+  /** Fehlt in Spielständen, die vor den Pokalen angelegt wurden, bis zur nächsten Saison. */ pokale?: Pokal[]; europa?: { plaetze: Record<string, Record<string, number>>; gaeste: Record<string, string[]> };
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }
@@ -85,7 +93,9 @@ export interface Welt {
 export interface Startdaten {
   format: 1; stand: string; status: string;
   wettbewerbe: { id: string; name: string; land: string; stufe: number; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
-  vereine: { id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; quelle: Verein['quelle'] }[];
+  /** Echte Ansetzungen: erste Runde des DFB-Pokals und Ligaphasen der Europapokale */
+  pokale?: { id: string; spiele: { tag: number; datum: string; h: string; a: string }[] }[];
+  vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; quelle: Verein['quelle'] }[];
   spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
     stil?: string; profil?: Record<string, number> }[];

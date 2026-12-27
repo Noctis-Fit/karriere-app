@@ -17,7 +17,7 @@ test('Saison läuft vom 1. Juli bis 30. Juni, alle Spiele werden genau einmal ge
   const w = testwelt(); expect(w.datum).toBe('2026-07-01'); spieleSaison(w);
   expect(w.datum).toBe('2027-07-01'); const t = w.archiv[0].tabellen.de1;
   expect(t.every(z => z.sp === 34)).toBe(true); expect(t.reduce((s, z) => s + z.tore - z.gegen, 0)).toBe(0);
-  expect(w.spiele.length).toBe(306); expect(w.spiele.every(s => !s.erg)).toBe(true);
+  expect(w.spiele.filter(s => s.liga === 'de1').length).toBe(306); expect(new Set(w.spiele.map(s => s.id)).size).toBe(w.spiele.length); expect(w.spiele.every(s => !s.erg)).toBe(true);
 });
 test('Speichern und Laden mitten in der Saison ändert den Verlauf nicht', () => {
   const a = testwelt(); for (let i = 0; i < 12; i++) { const m = eigenesSpielHeute(a); if (m) { vorDemSpiel(a, m); uebernimm(a, m, berechneKomplett(a, m)); } weiter(a, 'spiel'); }
@@ -40,7 +40,7 @@ function mittel(w: Welt) { const e = Object.values(w.vereine).flatMap(v => v.tak
 const alle = echteDaten();
 /** Nur die Bundesliga, denn die Vergleichswerte stammen von dort und die Rechnung bleibt kurz. */
 const erste = new Set(alle?.vereine.filter(v => v.liga === 'de1').map(v => v.id));
-const d = alle && { ...alle, wettbewerbe: alle.wettbewerbe.filter(l => l.id === 'de1'), vereine: alle.vereine.filter(v => erste.has(v.id)), spieler: alle.spieler.filter(s => erste.has(s.verein)) };
+const d = alle && { ...alle, pokale: undefined, wettbewerbe: alle.wettbewerbe.filter(l => l.id === 'de1'), vereine: alle.vereine.filter(v => erste.has(v.id)), spieler: alle.spieler.filter(s => erste.has(s.verein)) };
 describe.skipIf(!d)('mit echten Startdaten', () => {
   test('Alle Ligen: eine Saison mit Auf- und Abstieg, Tore im Rahmen, Kader spielfähig', () => {
     const w = neueWelt(alle!, { id: 't', name: 't', nutzer: 'Ich', modus: 'trainer', verein: 'aachen', saat: 4 }); w.vereine.aachen.taktik.auto = true;
@@ -56,7 +56,7 @@ describe.skipIf(!d)('mit echten Startdaten', () => {
     const r = { n: 0, tore: 0, heim: 0, remis: 0 }, meister: Record<string, number> = {}, p1: number[] = [], pl: number[] = [], jaeger: number[] = []; let min = '';
     for (let saat = 1; saat <= 12; saat++) {
       const w = neueWelt(d!, { id: 't', name: 't', nutzer: 'Ich', modus: 'sportdirektor', verein: 'koeln', saat });
-      spieleSaison(w, () => { for (const s of w.spiele) if (s.datum === w.datum && s.erg) { r.n++; r.tore += s.erg[0] + s.erg[1]; r.heim += +(s.erg[0] > s.erg[1]); r.remis += +(s.erg[0] === s.erg[1]); } });
+      spieleSaison(w, () => { for (const s of w.spiele) if (s.liga === 'de1' && s.datum === w.datum && s.erg) { r.n++; r.tore += s.erg[0] + s.erg[1]; r.heim += +(s.erg[0] > s.erg[1]); r.remis += +(s.erg[0] === s.erg[1]); } });
       const t = w.archiv[0].tabellen.de1; meister[t[0].verein] = (meister[t[0].verein] ?? 0) + 1; p1.push(t[0].punkte); pl.push(t.at(-1)!.punkte); jaeger.push(w.archiv[0].torjaeger[0].tore);
       if (saat === 1) min = t.map((z, i) => `${i + 1} ${z.verein} ${z.punkte} ${z.tore}:${z.gegen}`).join('\n') + '\n' + w.archiv[0].torjaeger.slice(0, 5).map(x => `${x.name} ${x.tore}`).join(', ');
     }

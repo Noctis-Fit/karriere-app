@@ -1,5 +1,5 @@
 /** Erzeugt aus den Startdaten eine neue Spielwelt. Alle Schätzwerte entstehen hier und werden gekennzeichnet. */
-import { besteElf, kader } from './aufstellung.ts';
+import { besteElf, kader, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { alleSpieltage, hauptrunde, saisonEnde, saisonStart, teilung } from './regeln.ts';
@@ -10,6 +10,7 @@ import { streuwert, Zufall } from './zufall.ts';
 import { VERSION } from './version.ts';
 import { ergaenzeMarkt } from './markt.ts';
 import { vorstandsziel } from './post.ts';
+import { GAST, neuePokale } from './pokal.ts';
 import { praege, STILE, stileFuer } from './stile.ts';
 
 export const ERSTE_SAISON = 2026;
@@ -48,7 +49,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   for (const v of d.vereine) {
     if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
     w.vereine[v.id] = {
-      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
+      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.land && { land: v.land }), ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
       trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
       taktik: { formation: v.formation, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
     };
@@ -64,20 +65,29 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
       herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
     };
   }
+  for (const v of d.vereine) if (v.liga === GAST) fuelleKader(w, v.id);
   for (const l of d.wettbewerbe) {
     if (l.spielplan) w.spiele.push(...l.spielplan.map((p, i): Spiel => ({ id: `${l.id}-${i}`, liga: l.id, tag: p.tag, datum: p.datum, h: p.h, a: p.a, erg: null })));
     else w.spiele.push(...neuerSpielplan(w, w.ligen.find(x => x.id === l.id)!));
   }
   w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
-  for (const v of Object.values(w.vereine)) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation));
-  ergaenzeMarkt(w);
+  mitKaderspeicher(() => { for (const v of Object.values(w.vereine)) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); ergaenzeMarkt(w); });
   const mein = w.vereine[o.verein];
   mein.taktik.auto = o.modus !== 'trainer';
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
-    ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest. Das erste Pflichtspiel ist am 1. Spieltag.`
+    ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  vorstandsziel(w);
+  mitKaderspeicher(() => vorstandsziel(w)); neuePokale(w, null, d);
   return w;
+}
+const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];
+/** Von manchen Gastvereinen gibt es keinen freien Kader. Fehlende Spieler werden erfunden und als erzeugt gekennzeichnet. */
+function fuelleKader(w: Welt, verein: string) {
+  const v = w.vereine[verein], da = kader(w, verein), z = new Zufall(streuwert('gast/' + verein)), alle = Object.values(w.spieler).filter(s => s.name.includes(' ')), land = alle.filter(s => s.nat === v.land), namen = (land.length > 30 ? land : alle).map(s => s.name.split(' '));
+  for (const [pos, n] of GRUNDKADER) for (let i = da.filter(s => s.pos === pos).length; i < n && kader(w, verein).length < 23; i++) {
+    const jahre = z.zahl(19, 32), st = Math.max(42, v.niveau - 4 + z.normal() * 2), id = `s${w.zaehler++}`;
+    w.spieler[id] = { id, name: `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}`, nr: 40 + kader(w, verein).length, nat: v.land!, geb: `${ERSTE_SAISON - jahre}-0${z.zahl(1, 6)}-${z.zahl(10, 28)}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot: schaetzePotenzial(st, jahre, z), verein, leiheVon: null, leiheAn: null, vertragBis: saisonEnde(ERSTE_SAISON + z.zahl(0, 3)), gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [], herkunft: { geb: 'erzeugt', pos: 'erzeugt', staerke: 'erzeugt', vertrag: 'erzeugt' } };
+  }
 }
 /** Übernimmt Spielstile einer neueren Kaderdatei in eine laufende Karriere. Die Gesamtstärke bleibt gleich. */
 export function uebernimmStile(w: Welt, d: Startdaten): number {

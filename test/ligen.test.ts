@@ -17,7 +17,7 @@ function dreiLigen(): Startdaten {
   return { ...teile[0].d, wettbewerbe: teile.map(t => ({ id: `de${t.i + 1}`, name: `Liga ${t.i + 1}`, land: 'GER', stufe: t.i + 1 })), vereine: teile.flatMap(t => t.vereine), spieler: teile.flatMap(t => t.spieler) };
 }
 const welt = (verein = 'y3', modus: Modus = 'trainer', saat = 3) => neueWelt(dreiLigen(), { id: 't', name: 'T', nutzer: 'Ich', modus, verein, saat });
-function saison(w: Welt) { const s = w.saison; let rel: Welt['spiele'] = []; while (w.saison === s) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); } weiter(w, 'tag'); if (w.datum.endsWith('-06-20')) rel = w.spiele.filter(x => x.runde); } return rel; }
+function saison(w: Welt) { const s = w.saison; let rel: Welt['spiele'] = []; while (w.saison === s) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); } weiter(w, 'tag'); if (w.datum.endsWith('-06-20')) rel = w.spiele.filter(x => x.liga.startsWith('rel-')); } return rel; }
 
 test('Jeder Verein jeder Liga ist in beiden Modi spielbar', () => {
   const d = dreiLigen(); for (const v of d.vereine) for (const modus of ['trainer', 'sportdirektor'] as const) { const w = neueWelt(d, { id: 't', name: 'T', nutzer: 'Ich', modus, verein: v.id, saat: 1 }); expect(ansichten.kopf(w).liga).toBe(v.liga); expect(w.vereine[v.id].trainer === 'Ich').toBe(modus === 'trainer'); }
@@ -31,7 +31,7 @@ test('Drei Saisons mit Auf- und Abstieg, Relegation und gleich großen Ligen', (
     // Erste zwei steigen direkt auf, z0 als zweite Mannschaft nie.
     const berechtigt = a.tabellen.de3.map(z => z.verein).filter(v => v !== 'z0'), hoch = w.ligen[1].vereine.filter(v => vorher.de3.includes(v));
     expect(hoch).toEqual(expect.arrayContaining(berechtigt.slice(0, 2))); expect(hoch).not.toContain('z0'); expect(hoch.length === 2 || (hoch.length === 3 && hoch.includes(berechtigt[2]))).toBe(true);
-    expect(w.ligen[2].vereine).toContain('z0'); expect(w.spiele.length).toBe(3 * 56);
+    expect(w.ligen[2].vereine).toContain('z0'); expect(w.spiele.filter(s => !s.liga.startsWith('pokal-')).length).toBe(3 * 56);
   }
 }, 60000);
 test('Relegation: Summe aus beiden Spielen entscheidet, bei Gleichstand das Elfmeterschießen', () => {

@@ -30,6 +30,7 @@ export interface Zug {
 }
 export interface Partie {
   /** Auf neutralem Platz gibt es keinen Heimvorteil. */ neutral?: boolean;
+  /** Nur in Entscheidungsspielen: Tore beider Vereine aus dem Hinspiel. Bei Gleichstand gibt es Verlängerung. */ hin?: [number, number]; /** Letzter Schritt der Verlängerung */ ende3?: number;
   id: string; teams: [Team, Team]; schritt: number; ende1: number; ende2: number; pause: boolean; fertig: boolean;
   besitz: 0 | 1; zone: 0 | 1 | 2; seite: 0 | 1 | 2; halter: string | null; ballX: number; ballY: number; konter: boolean;
   /** Vorteil aus der letzten Aktion: 1 nach gewonnenem Dribbling, 2 nach Steilpass hinter die Abwehr */
@@ -37,6 +38,13 @@ export interface Partie {
   tore: [number, number]; hz: [number, number]; werte: [TeamWerte, TeamWerte]; ereignisse: Ereignis[]; zufall: number;
 }
 export const MAX_WECHSEL = 5;
+/** In der Verlängerung ist ein sechster Wechsel erlaubt. */
+export const maxWechsel = (p: Partie) => MAX_WECHSEL + (p.ende3 ? 1 : 0);
+/** Tore aus dem Hinspiel aus Sicht der Vereine dieses Spiels. Null, wenn das Spiel unentschieden enden darf. */
+export function hinspielTore(w: Welt, s: Spiel): [number, number] | null {
+  if ((!s.paar && !s.liga.startsWith('rel-')) || s.tag !== 2 || s.vorteil) return null;
+  const e = w.spiele.find(x => x.liga === s.liga && x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
+}
 const HEIMVORTEIL = 2.5;
 const leer = (): TeamWerte => ({ schuesse: 0, aufsTor: 0, xg: 0, besitz: 0, ecken: 0, fouls: 0 });
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
@@ -51,8 +59,9 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
       bank: [...t.bank], raus: [], wechsel: 0, k: null as unknown as Kraefte,
     };
   };
+  const hin = hinspielTore(w, s);
   const p: Partie = {
-    id: s.id, ...(s.neutral && { neutral: true }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 135 + z.zahl(2, 10), ende2: 0, pause: false, fertig: false,
+    id: s.id, ...(hin && { hin }), ...(s.neutral && { neutral: true }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 135 + z.zahl(2, 10), ende2: 0, pause: false, fertig: false,
     besitz: z.chance(0.5) ? 0 : 1, zone: 0, seite: 1, halter: null, ballX: 0.5, ballY: 0.5, konter: false, frei: 0, vorher: null, zug: [],
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
@@ -65,6 +74,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
 const istKi = (w: Welt, v: Verein) => w.modus !== 'trainer' || v.id !== w.verein;
 
 export function minute(p: Partie): string {
+  if (p.ende3 && p.schritt > p.ende2) { const n = Math.floor((p.schritt - p.ende2) / 3) + 1; return n > 30 ? `120+${n - 30}` : `${90 + n}`; }
   const erste = p.schritt <= p.ende1, m = Math.floor((erste ? p.schritt : p.schritt - p.ende1) / 3) + 1;
   return erste ? (m > 45 ? `45+${m - 45}` : `${m}`) : (m > 45 ? `90+${m - 45}` : `${m + 45}`);
 }
@@ -221,7 +231,11 @@ export function schritt(w: Welt, p: Partie): boolean {
   }
   p.zufall = z.s;
   if (p.schritt === p.ende1) { p.pause = true; p.hz = [...p.tore]; melde(p, 'halbzeit', null, `Halbzeit. Es steht ${p.tore[0]}:${p.tore[1]}.`); for (const t of [0, 1] as const) if (p.teams[t].ki) kiWechsel(w, p, t, z); p.zufall = z.s; }
-  if (p.schritt >= p.ende2) { p.fertig = true; melde(p, 'ende', null, `Abpfiff. Endstand ${p.tore[0]}:${p.tore[1]}.`); }
+  if (p.schritt === p.ende2 && p.hin && p.tore[0] + p.hin[0] === p.tore[1] + p.hin[1]) {
+    melde(p, 'halbzeit', null, `Nach 90 Minuten steht es ${p.tore[0]}:${p.tore[1]}. Es gibt Verlängerung.`); p.ende3 = p.ende2 + 90 + z.zahl(1, 6); p.pause = true;
+    for (const t of [0, 1] as const) if (p.teams[t].ki) kiWechsel(w, p, t, z);
+    p.zufall = z.s;
+  } else if (p.schritt >= (p.ende3 ?? p.ende2)) { p.fertig = true; melde(p, 'ende', null, `Abpfiff${p.ende3 ? ' nach Verlängerung' : ''}. Endstand ${p.tore[0]}:${p.tore[1]}.`); }
   return !p.fertig;
 }
 
@@ -293,11 +307,11 @@ function minuteVorbei(w: Welt, p: Partie, z: Zufall) {
       const m = z.gewichtet(t.elf, x => 1.6 - x.fit / 100), s = w.spieler[m.id];
       melde(p, 'verletzung', i, `${s.name} (${w.vereine[t.verein].name}) verletzt sich und kann nicht weiterspielen.`, s.id);
       const pos = FORMATIONEN[t.formation][m.platz].pos;
-      const neu = t.wechsel < MAX_WECHSEL && bester(t.bank.map(id => w.spieler[id]), pos);
+      const neu = t.wechsel < maxWechsel(p) && bester(t.bank.map(id => w.spieler[id]), pos);
       if (neu) wechsle(w, p, i, m.id, neu.id); else { entferne(t, m.id); t.k = kraefte(w, t); }
     }
     const min = p.schritt > p.ende1 ? 45 + (p.schritt - p.ende1) / 3 : 0;
-    if (t.ki && min >= 58 && min < 90 && Math.floor(min) % 8 === 2) kiWechsel(w, p, i, z);
+    if (t.ki && min >= 58 && (min < 90 || !!p.ende3) && Math.floor(min) % 8 === 2) kiWechsel(w, p, i, z);
   }
 }
 
@@ -307,7 +321,7 @@ export function wechsle(w: Welt, p: Partie, i: 0 | 1, raus: string, rein: string
   if (p.fertig) throw new Error('Das Spiel ist beendet.');
   if (!m) throw new Error('Dieser Spieler steht nicht auf dem Platz.');
   if (!t.bank.includes(rein)) throw new Error('Dieser Spieler sitzt nicht auf der Bank.');
-  if (t.wechsel >= MAX_WECHSEL) throw new Error(`Alle ${MAX_WECHSEL} Wechsel sind aufgebraucht.`);
+  if (t.wechsel >= maxWechsel(p)) throw new Error(`Alle ${maxWechsel(p)} Wechsel sind aufgebraucht.`);
   const platz = m.platz; entferne(t, raus); t.wechsel++; t.bank = t.bank.filter(x => x !== rein);
   t.elf.push({ id: rein, platz, fit: w.spieler[rein].fit, seit: p.schritt, gelb: false, note: 6.4 }); t.k = kraefte(w, t);
   melde(p, 'wechsel', i, `Wechsel bei ${w.vereine[t.verein].name}: ${w.spieler[rein].name} kommt für ${w.spieler[raus].name}.`, rein);
@@ -315,7 +329,7 @@ export function wechsle(w: Welt, p: Partie, i: 0 | 1, raus: string, rein: string
 function kiWechsel(w: Welt, p: Partie, i: 0 | 1, z: Zufall) {
   const t = p.teams[i], pl = FORMATIONEN[t.formation], diff = p.tore[i] - p.tore[1 - i], spaet = p.schritt > p.ende1 + 75;
   if (spaet) { const neu = diff < 0 ? 1 : diff > 0 && p.schritt > p.ende1 + 105 ? -1 : 0; if (neu !== t.ausrichtung) { t.ausrichtung = neu; t.k = kraefte(w, t); } }
-  if (t.wechsel >= MAX_WECHSEL || !t.bank.length) return;
+  if (t.wechsel >= maxWechsel(p) || !t.bank.length) return;
   const feld = t.bank.map(id => w.spieler[id]).filter(s => s.pos !== 'TW');
   const kandidaten = t.elf.filter(m => pl[m.platz].pos !== 'TW').map(m => {
     const pos = pl[m.platz].pos, neu = bester(feld, pos);
@@ -341,4 +355,4 @@ export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Partial<Pick<Ta
   t.k = kraefte(w, t);
 }
 export function berechneKomplett(w: Welt, s: Spiel): Partie { const p = neuePartie(w, s); while (schritt(w, p)); return p; }
-export const gespielteMinuten = (p: Partie, m: Mann, bis = p.schritt) => Math.min(90, Math.max(1, Math.round((bis - m.seit) / p.ende2 * 90)));
+export const gespielteMinuten = (p: Partie, m: Mann, bis = p.schritt) => { const ende = p.ende3 ?? p.ende2, voll = p.ende3 ? 120 : 90; return Math.min(voll, Math.max(1, Math.round((bis - m.seit) / ende * voll))); };

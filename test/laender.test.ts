@@ -12,7 +12,8 @@ function land(l: string, anzahl: number[]): Startdaten {
   const teile = anzahl.map((n, i) => { const d = testdaten(n), k = 'xy'[i], um = (id: string) => id.replace('v', k); return { i, vereine: d.vereine.map(v => ({ ...v, id: um(v.id), liga: `${l}${i + 1}` })), spieler: d.spieler.map(s => ({ ...s, name: s.name.replaceAll('v', k), verein: um(s.verein) })) }; });
   return { ...testdaten(2), wettbewerbe: teile.map(t => ({ id: `${l}${t.i + 1}`, name: `${l} ${t.i + 1}`, land: l, stufe: t.i + 1 })), vereine: teile.flatMap(t => t.vereine), spieler: teile.flatMap(t => t.spieler) };
 }
-const welt = (d: Startdaten) => neueWelt(d, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', verein: d.vereine[0].id, saat: 5 });
+/** Ohne Pokale, damit nur die Ligaspiele gezählt werden. */
+const welt = (d: Startdaten) => { const w = neueWelt(d, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', verein: d.vereine[0].id, saat: 5 }); w.spiele = w.spiele.filter(s => !s.liga.startsWith('pokal-')); w.pokale = []; return w; };
 /** Spielt eine Saison mit ausgelosten Ergebnissen, ohne die Spiele zu simulieren. */
 function schnell(w: Welt, saat = 1) {
   const z = new Zufall(saat);

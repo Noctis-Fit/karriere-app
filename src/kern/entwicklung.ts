@@ -8,7 +8,7 @@ const begrenze = (x: number) => Math.max(5, Math.min(99, x));
 export function entwickle(s: Spieler, datum: string, z: Zufall) {
   const a = alter(s.geb, datum), jetzt = rohwert(s.attr, s.pos), tw = s.pos === 'TW' ? 3 : 0;
   if (a < 27 + tw && jetzt < s.pot) {
-    const einsatz = Math.min(1, s.stat.min / 1500), tempo = a < 21 ? 0.034 : a < 24 ? 0.027 : 0.016;
+    const einsatz = Math.min(1, (s.stat.min + (s.pokal?.min ?? 0)) / 1500), tempo = a < 21 ? 0.034 : a < 24 ? 0.027 : 0.016;
     const plus = (s.pot - jetzt) * tempo * (0.35 + 0.9 * einsatz) * Math.max(-0.4, 1 + z.normal() * 0.7);
     for (let i = 0; i < s.attr.length; i++) if (s.attr[i] > 25) s.attr[i] = begrenze(s.attr[i] + plus * (0.7 + z.next() * 0.6));
   } else if (a >= 30 + tw) {

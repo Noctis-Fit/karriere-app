@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { bereiteVor, besteElf, kader, maengel } from '../src/kern/aufstellung.ts';
 import { FORMATIONEN } from '../src/kern/formationen.ts';
-import { aendereTaktik, berechneKomplett, neuePartie, schritt, wechsle, type Partie } from '../src/kern/spiel.ts';
+import { aendereTaktik, berechneKomplett, gespielteMinuten, neuePartie, schritt, wechsle, type Partie } from '../src/kern/spiel.ts';
 import type { Spiel, Welt } from '../src/kern/typen.ts';
 import { testwelt } from './hilfe.ts';
 
@@ -70,4 +70,15 @@ test('Umstellung im Spiel behält alle Spieler auf dem Feld, auch in Unterzahl',
 test('verletzte und gesperrte Spieler werden gemeldet und ersetzt', () => {
   const w = testwelt('trainer'), v = w.vereine.v0, id = v.taktik.elf[3]!; w.spieler[id].sperre = 1;
   expect(maengel(w, v)[0]).toContain('gesperrt'); bereiteVor(w, v); expect(v.taktik.elf).not.toContain(id); expect(maengel(w, v)).toEqual([]);
+});
+test('Entscheidungsspiele gehen bei Gleichstand in die Verlängerung, Ligaspiele nicht', () => {
+  const w = testwelt(), basis = paar(0, 'v0', 'v1'); let verlaengert = 0, entschieden = 0;
+  for (let i = 0; i < 300; i++) {
+    const hin: Spiel = { ...basis, id: `h${i}`, liga: 'pokal-x', paar: `${i}`, tag: 1, h: basis.a, a: basis.h, erg: [i % 3, 0] }, s: Spiel = { ...basis, id: `r${i}`, liga: 'pokal-x', paar: `${i}`, tag: 2, erg: null };
+    w.spiele.push(hin); const p = berechneKomplett(w, s), tore = p.ereignisse.filter(e => e.art === 'tor'), nach90 = [0, 1].map(t => tore.filter(e => e.team === t && parseInt(e.min) <= 90).length);
+    expect(!!p.ende3).toBe(nach90[0] === nach90[1] + i % 3);
+    if (p.ende3) { verlaengert++; expect(p.schritt).toBe(p.ende3); if (p.tore[0] !== p.tore[1] + i % 3) entschieden++; for (const t of p.teams) { expect(t.wechsel).toBeLessThanOrEqual(6); for (const m of t.elf) expect(gespielteMinuten(p, m)).toBeLessThanOrEqual(120); } }
+  }
+  expect(verlaengert).toBeGreaterThan(30); expect(entschieden / verlaengert).toBeGreaterThan(0.3); expect(entschieden / verlaengert).toBeLessThan(0.75);
+  for (let i = 0; i < 40; i++) expect(berechneKomplett(w, { ...basis, id: `l${i}` }).ende3).toBeUndefined();
 });

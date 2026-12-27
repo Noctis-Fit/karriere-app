@@ -19,7 +19,7 @@ export function pruefeStartdaten(d: any): Startdaten {
   if (d?.format !== 1 || !Array.isArray(d.vereine) || !Array.isArray(d.spieler) || !Array.isArray(d.wettbewerbe)) throw new Error('Das ist keine gültige Kaderdatei.');
   const v = new Set(d.vereine.map((x: any) => x.id)), falsch = d.spieler.find((s: any) => !v.has(s.verein));
   if (falsch) throw new Error(`Kaderdatei fehlerhaft: ${falsch.name} gehört zu einem unbekannten Verein.`);
-  for (const x of d.vereine) if (d.spieler.filter((s: any) => s.verein === x.id && !s.leiheAn).length < 16) throw new Error(`Kaderdatei fehlerhaft: ${x.name} hat zu wenige Spieler.`);
+  for (const x of d.vereine) if (x.liga !== 'gast' && d.spieler.filter((s: any) => s.verein === x.id && !s.leiheAn).length < 16) throw new Error(`Kaderdatei fehlerhaft: ${x.name} hat zu wenige Spieler.`);
   return d;
 }
 export class Sitzung {
@@ -35,7 +35,7 @@ export class Sitzung {
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
     return { plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
-      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land })), vereine: d.vereine.map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
+      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
   }
   async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }
   async neu(o: { platz: string; verein: string; nutzer: string }) {

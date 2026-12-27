@@ -18,8 +18,10 @@ const spielerPost = (w: Welt, s: Spieler, titel: string, text: string, antworten
   nachricht(w, titel, text, false, s.name); Object.assign(w.post[0], { spieler: s.id }, antworten && { antworten }); s.gemeldet = w.datum;
 };
 const lange = (w: Welt, s: Spieler, tage: number) => !s.gemeldet || tageZwischen(s.gemeldet, w.datum) >= tage;
+/** Einsätze und Minuten in allen Wettbewerben */
+const gesamt = (s: Spieler) => ({ sp: s.stat.sp + (s.pokal?.sp ?? 0), min: s.stat.min + (s.pokal?.min ?? 0) });
 /** Anteil der möglichen Minuten in dieser Saison und bisherige Ligaspiele des Vereins. */
-function einsatz(w: Welt, s: Spieler) { const n = w.spiele.filter(x => x.erg && (x.h === s.verein || x.a === s.verein)).length; return { n, anteil: n ? Math.max(s.stat.min / (n * 90), s.stat.sp / n * 0.5) : 0 }; }
+function einsatz(w: Welt, s: Spieler) { const n = w.spiele.filter(x => x.erg && (x.h === s.verein || x.a === s.verein)).length; return { n, anteil: n ? Math.max(gesamt(s).min / (n * 90), gesamt(s).sp / n * 0.5) : 0 }; }
 
 /** Einmal pro Woche: Stimmung anpassen und höchstens zwei Spieler sich melden lassen. */
 export function spielerwoche(w: Welt, z: Zufall) {
@@ -30,13 +32,13 @@ export function spielerwoche(w: Welt, z: Zufall) {
     s.zufrieden += (70 - s.zufrieden) * 0.02;
     if (n >= 4 && !s.verletzt) stimme(s, anteil < soll * 0.6 ? -2.2 : anteil >= soll ? 0.8 : -0.5);
     if (s.versprochen && s.versprochen.bis <= w.datum) {
-      const gehalten = s.stat.sp - s.versprochen.sp >= 3; delete s.versprochen; stimme(s, gehalten ? 14 : -22);
+      const gehalten = gesamt(s).sp - s.versprochen.sp >= 3; delete s.versprochen; stimme(s, gehalten ? 14 : -22);
       if (!gehalten) spielerPost(w, s, 'Du hast dein Wort nicht gehalten', 'Du hattest mir mehr Einsätze versprochen. Darauf habe ich mich verlassen. So kann es nicht weitergehen.', AUSREDE);
       continue;
     }
     if (briefe >= 2 || !lange(w, s, 70) || vereinbarung(w, s.id) || s.verletzt || s.versprochen) continue;
     if (s.zufrieden < 48 && n >= 5 && anteil < soll * 0.6 && z.chance(0.5)) {
-      briefe++; spielerPost(w, s, 'Ich möchte mehr spielen', `Ich stehe bei ${s.stat.sp} ${s.stat.sp === 1 ? 'Einsatz' : 'Einsätzen'} in ${n} Spielen. Das reicht mir nicht. Wie planst du mit mir?`, SPIELZEIT);
+      briefe++; spielerPost(w, s, 'Ich möchte mehr spielen', `Ich stehe bei ${gesamt(s).sp} ${gesamt(s).sp === 1 ? 'Einsatz' : 'Einsätzen'} in ${n} Spielen. Das reicht mir nicht. Wie planst du mit mir?`, SPIELZEIT);
     } else if (s.stat.sp >= 5 && s.form > 6 && z.chance(0.12)) {
       briefe++; spielerPost(w, s, 'Es läuft gerade richtig gut', `Danke für das Vertrauen. Ich fühle mich in Form und will das am Wochenende wieder zeigen.`); stimme(s, 2);
     } else if (selbst(w, w.verein) && !s.leiheVon && staerke(s) >= niveau(w, w.verein) - 2 && tageZwischen(w.datum, s.vertragBis) < 330 && z.chance(0.1)) {
@@ -56,7 +58,7 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
   if (!s || s.verein !== w.verein) { p.beantwortet = nr; p.gelesen = true; return 'Der Spieler ist nicht mehr im Verein.'; }
   p.beantwortet = nr; p.gelesen = true;
   switch (a.art) {
-    case 'versprechen': stimme(s, 16); s.versprochen = { bis: plusTage(w.datum, 56), sp: s.stat.sp }; return `${s.name} vertraut dir und erwartet in den nächsten acht Wochen mindestens drei Einsätze.`;
+    case 'versprechen': stimme(s, 16); s.versprochen = { bis: plusTage(w.datum, 56), sp: gesamt(s).sp }; return `${s.name} vertraut dir und erwartet in den nächsten acht Wochen mindestens drei Einsätze.`;
     case 'plan': stimme(s, 8); return `${s.name} freut sich auf die Gespräche.`;
     case 'entschuldigen': stimme(s, 9); return `${s.name} nimmt die Entschuldigung an.`;
     case 'hart': stimme(s, -8); return `${s.name} ist enttäuscht.`;

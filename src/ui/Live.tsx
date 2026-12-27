@@ -38,10 +38,10 @@ export function Live({ fertig }: { fertig: (id: string) => void }) {
   const eingriff = async (p: Promise<Spielbild>) => { const x = await tu(p); nimm(x); setHalt(n => n + 1); return !!x; };
   const torliste = (t: 0 | 1) => sichtbar.filter(e => e.art === 'tor' && e.team === t).map(e => `${nachname(b.teams[t].elf.find(m => m.id === e.spieler)?.name ?? e.text.slice(5).split(' (')[0])} ${e.min}′`).join(', ');
   return <div className="live">
-    <header><div className="stand"><span>{h.name}</span><b aria-live="polite">{j.tore[0]}:{j.tore[1]}</b><span>{a.name}</span></div><div className="schuetzen"><small>{torliste(0)}</small><em>{j.fertig ? 'Ende' : j.pause ? 'Halbzeit' : `${b.min}′`}</em><small>{torliste(1)}</small></div></header>
+    <header><div className="stand"><span>{h.name}</span><b aria-live="polite">{j.tore[0]}:{j.tore[1]}</b><span>{a.name}</span></div><div className="schuetzen"><small>{torliste(0)}</small><em>{j.fertig ? 'Ende' : j.pause ? (j.verlaengerung ? 'Verlängerung' : 'Halbzeit') : `${b.min}′`}</em><small>{torliste(1)}</small></div></header>
     <div className="steuer">
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
-        : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? 'Zweite Halbzeit' : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
+        : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? (b.verlaengerung ? 'Verlängerung' : 'Zweite Halbzeit') : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
           {b.darf && <button onClick={() => { setLaeuft(false); setBank(true); }}>Eingreifen</button>}<button className="leise" onClick={spring}>{Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
       <div className="nurklein"><Wahl name="Ansicht" wert={sicht} optionen={[['feld', '2D'], ['ticker', 'Ticker']]} onWahl={setSicht} /></div>
     </div>
