@@ -3,6 +3,7 @@ import type { Ziel } from '../kern/tag.ts';
 import { Finanzen } from './Finanzen.tsx';
 import { Karriere } from './Karriere.tsx';
 import { kern } from './kern.ts';
+import { Nationalteam } from './Nationalteam.tsx';
 import { Live } from './Live.tsx';
 import { Archiv, Bericht, Datenlage, Kader, Liga, Mehr, Post, Spieler, Spielplan, Vereine, Zentrale } from './Seiten.tsx';
 import { Medien } from './Medien.tsx';
@@ -28,7 +29,7 @@ export function App() {
     {meldung && <div className="meldung" role="status" onClick={() => setMeldung('')}>{meldung}</div>}
   </Kontext.Provider>;
 }
-const ZEICHEN: Record<string, Zeichenname> = { zentrale: 'home', liga: 'pokal', kader: 'team', transfers: 'transfers', mehr: 'mehr' };
+const ZEICHEN: Record<string, Zeichenname> = { zentrale: 'home', nationalteam: 'team', liga: 'pokal', kader: 'team', transfers: 'transfers', mehr: 'mehr' };
 function Rahmen({ seiten, live, zu }: { seiten: Seite[]; live: () => void; zu: () => void }) {
   const { gehe, zurueck, tu, neu } = useApp(), k = useAnsicht('kopf'), [rechnet, setRechnet] = useState(false), [menue, setMenue] = useState(false), s = seiten[seiten.length - 1], wurzel = seiten[0].art;
   useEffect(() => { document.title = k ? `${k.verein.name} · Karriere` : 'Karrieremodus Fußball'; }, [k]);
@@ -36,20 +37,20 @@ function Rahmen({ seiten, live, zu }: { seiten: Seite[]; live: () => void; zu: (
   const los = async (z: Ziel) => { setMenue(false); setRechnet(true); const h = await tu(kern.weiter(z)); setRechnet(false); neu(); if (h) gehe({ art: 'zentrale' }); };
   const sofort = async () => { setRechnet(true); const id = await tu(kern.sofort()); setRechnet(false); neu(); if (id) gehe({ art: 'bericht', id }); };
   const frei = !k.verein.id; // ohne Verein
-  const tabs = frei ? [['zentrale', 'Karriere'], ['liga', 'Wettbewerbe'], ['mehr', 'Mehr']] as const : [['zentrale', 'Home'], ['liga', 'Wettbewerbe'], ['kader', 'Team'], ['transfers', 'Transfers'], ['mehr', 'Mehr']] as const;
+  const tabs = frei ? [['zentrale', 'Karriere'], ['liga', 'Wettbewerbe'], ...(k.nation ? [['nationalteam', 'Team'] as const] : []), ['mehr', 'Mehr']] as const : [['zentrale', 'Home'], ['liga', 'Wettbewerbe'], ['kader', 'Team'], ['transfers', 'Transfers'], ['mehr', 'Mehr']] as const;
   const aktiv = wurzel === 'taktik' ? 'kader' : wurzel; // Kader und Aufstellung liegen gemeinsam unter Team
   return <div className="rahmen" style={{ '--verein': k.verein.farbe } as React.CSSProperties}>
-    <nav aria-label="Hauptmenü">{<div className="marke"><Wappen v={k.verein} gross /><div><b>{k.verein.name}</b><small>{frei ? '' : `${k.amt} `}{k.nutzer}</small></div></div>}
+    <nav aria-label="Hauptmenü">{<div className="marke"><Wappen v={k.verein} gross /><div><b>{k.verein.name}</b><small>{frei && !k.nation ? '' : `${k.amt} `}{k.nutzer}</small></div></div>}
       {tabs.map(([a, t]) => <button key={a} aria-current={aktiv === a ? 'page' : undefined} onClick={() => gehe({ art: a })}><Zeichen n={ZEICHEN[a]} /><span>{t}</span>{a === 'zentrale' && k.ungelesen > 0 && <em aria-label={`${k.ungelesen} ungelesene Nachrichten`}>{k.ungelesen}</em>}</button>)}</nav>
     <header className="oben">
       <div className="datum"><b>{zeigeMitTag(k.datum)}</b><small>Saison {k.saison}</small></div>
       {k.spielHeute ? <div className="zeit"><button disabled={rechnet} onClick={sofort}>Ergebnis berechnen</button><button className="haupt" disabled={rechnet} onClick={live}>Spiel live</button></div>
-        : <div className="zeit"><button disabled={rechnet} aria-expanded={menue} onClick={() => setMenue(!menue)}>Zeitraum</button><button className="haupt" disabled={rechnet} onClick={() => los('spiel')}>{rechnet ? 'Rechnet …' : frei ? 'Nächste Nachricht' : 'Nächstes Spiel'}</button>
+        : <div className="zeit"><button disabled={rechnet} aria-expanded={menue} onClick={() => setMenue(!menue)}>Zeitraum</button><button className="haupt" disabled={rechnet} onClick={() => los('spiel')}>{rechnet ? 'Rechnet …' : frei && !k.nation ? 'Nächste Nachricht' : 'Nächstes Spiel'}</button>
           {menue && <div className="menue"><button onClick={() => los('tag')}>Einen Tag weiter</button><button onClick={() => los('woche')}>Eine Woche weiter</button><button onClick={() => los('ereignis')}>Bis zum nächsten Ereignis</button></div>}</div>}
     </header>
     <main className={s.art === 'zentrale' && !frei ? 'heim' : s.art === 'netz' ? 'imnetz' : ''}>{seiten.length > 1 && <button className="zurueck" onClick={zurueck}>‹ Zurück</button>}
       {(s.art === 'kader' || s.art === 'taktik') && <div className="reiter"><Wahl name="Team" wert={s.art} optionen={[['kader', 'Kader'], ['taktik', k.modus === 'trainer' ? 'Taktik' : 'Aufstellung']]} onWahl={art => gehe({ art })} /></div>}
-      {s.art === 'netz' ? <Netz key={`${s.id}/${s.konto ?? ''}`} netz={s.id} start={s.konto} /> : s.art === 'medien' ? <Medien /> : s.art === 'personal' ? <Personal /> : s.art === 'scouting' ? <Scouting /> : s.art === 'finanzen' ? <Finanzen /> : s.art === 'karriere' || (s.art === 'zentrale' && frei) ? <Karriere /> : s.art === 'zentrale' ? <Zentrale /> : s.art === 'kader' ? <Kader /> : s.art === 'taktik' ? <Taktik /> : s.art === 'liga' ? <Liga /> : s.art === 'transfers' ? <Transfers /> : s.art === 'mehr' ? <Mehr zu={zu} frei={frei} /> : s.art === 'spielplan' ? <Spielplan /> : s.art === 'post' ? <Post /> : s.art === 'vereine' ? <Vereine /> : s.art === 'daten' ? <Datenlage /> : s.art === 'archiv' ? <Archiv /> : s.art === 'verein' ? <Kader id={s.id} /> : s.art === 'spieler' ? <Spieler id={s.id} /> : <Bericht id={(s as { id: string }).id} />}
+      {s.art === 'nationalteam' ? <Nationalteam /> : s.art === 'netz' ? <Netz key={`${s.id}/${s.konto ?? ''}`} netz={s.id} start={s.konto} /> : s.art === 'medien' ? <Medien /> : s.art === 'personal' ? <Personal /> : s.art === 'scouting' ? <Scouting /> : s.art === 'finanzen' ? <Finanzen /> : s.art === 'karriere' || (s.art === 'zentrale' && frei) ? <Karriere /> : s.art === 'zentrale' ? <Zentrale /> : s.art === 'kader' ? <Kader /> : s.art === 'taktik' ? <Taktik /> : s.art === 'liga' ? <Liga /> : s.art === 'transfers' ? <Transfers /> : s.art === 'mehr' ? <Mehr zu={zu} frei={frei} /> : s.art === 'spielplan' ? <Spielplan /> : s.art === 'post' ? <Post /> : s.art === 'vereine' ? <Vereine /> : s.art === 'daten' ? <Datenlage /> : s.art === 'archiv' ? <Archiv /> : s.art === 'verein' ? <Kader id={s.id} /> : s.art === 'spieler' ? <Spieler id={s.id} /> : <Bericht id={(s as { id: string }).id} />}
     </main>
   </div>;
 }
