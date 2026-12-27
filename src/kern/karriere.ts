@@ -6,6 +6,7 @@ import { besteElf, kader } from './aufstellung.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { aktuell, amtshindernis, AMTSNAME, AUFGABEN, bieteAmt, gesucht, gremium, setzeAmt, sponsorbonus } from './aemter.ts';
 import { niveau } from './markt.ts';
+import { legeNieder, oeffneVerbaende, verbandssaat, verbandswoche } from './nationaltrainer.ts';
 import { amtRang, einfluss, ergaenzeStab, rueckeNach, setzeTrainer } from './stab.ts';
 import { saisonEnde } from './regeln.ts';
 import { ligatabelle } from './tabelle.ts';
@@ -71,7 +72,7 @@ function verlasse(w: Welt, grund: string) {
   if (w.modus === 'trainer') { v.trainer = INTERIM; v.taktik.auto = true; v.taktik.anweisungen = {}; }
   w.stellen = w.stellen!.filter(s => s.verein !== v.id); delete w.anfrage; delete w.sperre; if (w.fuehrung) w.fuehrung.freigaben = []; w.stellen.push({ verein: v.id, amt: aktuell(w), seit: w.datum, bis: plusTage(w.datum, 14) });
   w.wuensche = []; w.angebote = []; w.gespraeche = {}; for (const p of w.post) if (p.antworten && p.beantwortet === undefined) delete p.antworten;
-  w.jobs = w.jobs!.filter(j => j.verein !== v.id); delete w.vorstand!.frist; delete w.vorstand!.gewarnt; delete w.vertrag; delete w.ziel; w.verein = '';
+  w.jobs = w.jobs!.filter(j => j.verein !== v.id); delete w.vorstand!.frist; delete w.vorstand!.gewarnt; delete w.vertrag; delete w.ziel; w.verein = ''; oeffneVerbaende(w, verbandssaat(w));
 }
 export function entlasse(w: Welt, grund: string) {
   const name = vereinsName(w, w.verein); verlasse(w, 'Entlassen'); w.ruf = w.ruf! - 1.5;
@@ -125,10 +126,10 @@ export function karrierewoche(w: Welt, z: Zufall) {
   if (!w.laufbahn) return;
   for (const j of w.jobs!) if (j.frist <= w.datum) nachricht(w, `Angebot von ${vereinsName(w, j.verein)} abgelaufen`, 'Der Verein hat sich anders entschieden.', false, BERATER);
   w.jobs = w.jobs!.filter(j => j.frist > w.datum);
-  vorstandswoche(w); interneBewerbung(w, z);
+  vorstandswoche(w); interneBewerbung(w, z); verbandswoche(w, z);
   const tabellen = w.ligen.map(l => [l, ligatabelle(l, w.spiele)] as const);
   besetze(w, z, tabellen.map(x => x[1])); oeffne(w, z, tabellen);
-  const frei = !w.verein, auftrag = frei ? 'aktiv' : w.berater!.auftrag; if (frei) w.ruf = Math.max(50, w.ruf! - 0.05);
+  const frei = !w.verein && !w.nationaltrainer, auftrag = frei ? 'aktiv' : w.berater!.auftrag; if (frei) w.ruf = Math.max(50, w.ruf! - 0.05);
   for (const s of w.stellen!) if (s.antwortAm && s.antwortAm <= w.datum) {
     delete s.antwortAm; s.abgelehnt = true; if (w.jobs.some(j => j.verein === s.verein)) continue;
     if (z.chance(erfolg(w, s.verein))) biete(w, s.verein, z, 'Deine Bewerbung war erfolgreich.');
@@ -137,7 +138,7 @@ export function karrierewoche(w: Welt, z: Zufall) {
   // Direkt nach dem Amtsantritt bleibt es ruhig.
   if (w.jobs.length >= 3 || (!frei && tageZwischen(w.laufbahn.at(-1)!.von, w.datum) < 120)) return;
   const passt = (id: string) => !gesperrt(w, id) && !w.jobs!.some(j => j.verein === id), a = (id: string) => abstand(w, id), wunsch = (id: string) => !w.berater!.land || landVon(w, id) === w.berater!.land;
-  const offen = w.stellen!.filter(s => s.amt === gesucht(w) && !s.abgelehnt && !s.antwortAm && passt(s.verein) && a(s.verein) < 4 && a(s.verein) > (frei ? -16 : -5) && (frei || a(s.verein) > niveau(w, w.verein) - w.ruf! - 3));
+  const offen = w.stellen!.filter(s => s.amt === gesucht(w) && !s.abgelehnt && !s.antwortAm && passt(s.verein) && a(s.verein) < 4 && a(s.verein) > (!w.verein ? -16 : -5) && (!w.verein || a(s.verein) > niveau(w, w.verein) - w.ruf! - 3));
   const nah = offen.filter(s => wunsch(s.verein)), l = nah.length ? nah : auftrag === 'aktiv' ? offen : [];
   if (l.length && z.chance({ ruhig: 0.05, offen: 0.18, aktiv: 0.5 }[auftrag])) { biete(w, z.aus(l).verein, z, auftrag === 'aktiv' ? 'Ich habe mich umgehört und Erfolg gehabt.' : 'Ein Verein hat sich bei mir gemeldet.'); return; }
   // Wer lange ohne Verein ist, bekommt über den Berater auf jeden Fall wieder eine Chance.
@@ -193,7 +194,8 @@ export function nimmAn(w: Welt, id: number) {
   const j = w.jobs!.find(x => x.id === id); if (!j || j.frist < w.datum) throw new Error('Dieses Angebot gilt nicht mehr.');
   if (w.spiele.some(s => s.datum === w.datum && !s.erg && w.verein && (s.h === w.verein || s.a === w.verein))) throw new Error('Heute ist noch ein Spiel. Danach kannst du wechseln.');
   if (j.verein === w.verein) return wechsleAmt(w, j);
-  if (w.verein) verlasse(w, 'Zu einem anderen Verein gewechselt'); setzeAmt(w, j.amt ?? w.modus);
+  if (w.nationaltrainer && w.turniere?.some(t => t.phase !== 'fertig' && t.kader[w.nationaltrainer!.land] && !t.raus.includes(w.nationaltrainer!.land))) throw new Error('Während eines Turniers kannst du den Verband nicht verlassen.');
+  legeNieder(w, 'Zu einem Verein gewechselt'); delete w.verband; if (w.verein) verlasse(w, 'Zu einem anderen Verein gewechselt'); setzeAmt(w, j.amt ?? w.modus);
   const v = w.vereine[j.verein], alt = v.trainer; w.verein = v.id; w.jobs = []; w.stellen = w.stellen!.filter(s => !(s.verein === v.id && s.amt === aktuell(w)));
   for (const s of w.stellen) { delete s.antwortAm; delete s.abgelehnt; }
   if (w.modus === 'trainer') { if (alt && alt !== INTERIM && !w.trainerfrei!.includes(alt)) w.trainerfrei!.push(alt); v.trainer = w.nutzer; v.taktik.auto = false; }

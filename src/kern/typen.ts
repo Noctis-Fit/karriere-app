@@ -124,6 +124,9 @@ export interface Turnier {
   /** Endstand einer Gruppenphase, die vor Spielbeginn stattfand */ tabellen?: TabellenZeile[][];
 }
 export interface Turnierarchiv { name: string; jahr: number; ort: string; sieger: string; zweiter: string; ergebnis: string; jaeger?: { name: string; land: string; tore: number } }
+export interface Nationaltrainer { land: string; seit: string; bis: string; gehalt: number; vertrauen: number; s: number; u: number; n: number; taktik: Taktik }
+export interface Verbandsstelle { land: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
+export interface Verbandsangebot { id: number; land: string; jahre: number; gehalt: number; frist: string }
 export interface SaisonArchiv { /** Verein des Nutzers am Saisonende */ verein?: string; pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
 export interface Suche { pos: Pos; art: 'sofort' | 'talent'; land: string | null; alter: number; wert: number | null }
 export interface Auftrag { art: 'spieler' | 'verein' | 'suche'; /** Spieler oder Verein */ ziel?: string; suche?: Suche; seit: string; wochen: number; funde: string[] }
@@ -153,11 +156,12 @@ export interface Welt {
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
   /** Fehlt in Spielständen, die vor den Pokalen angelegt wurden, bis zur nächsten Saison. */ pokale?: Pokal[]; europa?: { plaetze: Record<string, Record<string, number>>; gaeste: Record<string, string[]> };
   /** Laufbahn des Nutzers (karriere.ts). `ruf` liegt auf derselben Skala wie das Vereinsniveau. */
-  laufbahn?: { verein: string; amt?: Amt; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
+  laufbahn?: { verein: string; /** Amt als Nationaltrainer, `verein` ist dann leer */ land?: string; amt?: Amt; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
   berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null; /** Gesuchtes Amt */ amt?: Amt }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
   scouting?: Scouting; stab?: Stab; /** Profile nach Namen */ trainer?: Record<string, Trainerprofil>;
   /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Modus; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
+  /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }

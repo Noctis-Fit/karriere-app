@@ -6,23 +6,25 @@
  * kleinen eigenen Spielwelt mit nur zwei Mannschaften und denselben Regeln wie Vereinsspiele.
  * Die Qualifikation wird aus der Weltrangliste mit etwas Zufall abgeleitet und nicht ausgespielt.
  */
-import { besteElf } from './aufstellung.ts';
+import { bereiteVor, besteElf } from './aufstellung.ts';
 import { alter, plusTage, zeige } from './datum.ts';
 import { stufe } from './finanzen.ts';
 import { entscheideRueckspiel, siegerVon } from './relegation.ts';
-import { berechneKomplett, fertigeMaenner } from './spiel.ts';
+import { berechneKomplett, fertigeMaenner, type Partie } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { tabelle } from './tabelle.ts';
 import { VERLETZUNGEN } from './tag.ts';
+import { nachLaenderspiel, nachTurnier, trainerNominierung, verpasst } from './nationaltrainer.ts';
 import { ausgaben, gesperrt, WETTKAMPF, WM26, WM_PLAETZE, type Ausgabe } from './turnierdaten.ts';
-import type { Externer, Konf, Laenderspiel, Nation, Nominierter, Pos, Spieler, Startdaten, TabellenZeile, Turnier, Welt } from './typen.ts';
+import type { Externer, Konf, Laenderspiel, Nation, Nominierter, Pos, Spieler, Startdaten, TabellenZeile, Turnier, Verein, Welt } from './typen.ts';
 import { attributeFuer, leereStatistik, nachricht } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 export const BUCHSTABEN = 'ABCDEFGHIJKL';
 /** Tage vor Turnierbeginn: Auslosung, Bekanntgabe der Kader, Abreise */
-const AUSLOSUNG = 120, NOMINIERUNG = 14, ABREISE = 7;
-const KADER = 26, SOLL: [Pos, number][] = [['TW', 3], ['IV', 5], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 2], ['LA', 2], ['RA', 2], ['ST', 3]];
+export const AUSLOSUNG = 120, NOMINIERUNG = 14, ABREISE = 7;
+export const KADER = 26;
+const  SOLL: [Pos, number][] = [['TW', 3], ['IV', 5], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 2], ['LA', 2], ['RA', 2], ['ST', 3]];
 /** So viele einsatzbereite Spieler bleiben einem Verein mindestens, wenn er während des Turniers selbst spielt. */
 const REST = 15;
 
@@ -31,7 +33,7 @@ const KUERZEL: Record<string, string> = { KOS: 'KVX', DRC: 'COD', SER: 'SRB', SL
 export const landCode = (nat: string) => KUERZEL[nat] ?? nat;
 
 /** Übliche Stärke eines Nationalspielers nach Weltranglistenpunkten, geeicht an den Spielern der Kaderdatei. */
-const niveauVon = (punkte: number) => 72 + (punkte - 1500) * 0.033;
+export const niveauVon = (punkte: number) => 72 + (punkte - 1500) * 0.033;
 const externStaerke = (n: { punkte: number }, name: string, caps: number, reserve = false) => Math.round(Math.max(38, Math.min(84, niveauVon(n.punkte) - 3 + Math.min(4, caps / 15) - (reserve ? 2 : 0) + new Zufall(streuwert('nation/' + name)).normal() * 2)));
 
 /** Übernimmt die Nationalteams der Kaderdatei. Geht auch in laufenden Karrieren. Gibt zurück, ob etwas ergänzt wurde. */
@@ -55,7 +57,7 @@ export function ergaenzeNationen(w: Welt, d: Pick<Startdaten, 'nationen' | 'spie
 }
 const ausSpieler = (s: Spieler): Nominierter => ({ id: s.id, name: s.name, pos: s.pos, geb: s.geb, ...(s.cm && { cm: s.cm }), st: staerke(s), sp: 0, tore: 0, gelb: 0, sperre: 0 });
 const ausExtern = (e: Externer): Nominierter => ({ name: e.name, pos: e.pos, geb: e.geb, ...(e.cm && { cm: e.cm }), st: e.st, sp: 0, tore: 0, gelb: 0, sperre: 0 });
-const landname = (w: Welt, id: string) => w.nationen![id]?.name ?? id;
+export const landname = (w: Welt, id: string) => w.nationen![id]?.name ?? id;
 const leeresTurnier = (a: Ausgabe): Turnier => ({ id: `${a.art}${a.jahr}`, art: a.art, jahr: a.jahr, name: `${WETTKAMPF[a.art].name} ${a.jahr}`, ort: a.ort, gastgeber: a.gastgeber, beginn: a.beginn, ende: a.ende, ...(a.offen && { offen: true }), phase: 'gruppen', gruppen: [], spiele: [], kader: {}, raus: [] });
 const teilnehmer = (t: Turnier) => t.gruppen.flat();
 
@@ -121,7 +123,7 @@ function legeAn(w: Welt, a: Ausgabe) {
     t.spiele.push({ id: `${t.id}-${nr}`, liga: `turnier-${t.id}`, tag: m + 1, runde: `Gruppe ${BUCHSTABEN[i]}, ${m + 1}. Spieltag`, gruppe: BUCHSTABEN[i], nr, datum: plusTage(a.beginn, ab + versatz), h, a: b, erg: null, ablauf: { var: true }, ...(!a.gastgeber.includes(h) && { neutral: true }) });
   })));
   t.spiele.sort((x, y) => x.datum.localeCompare(y.datum) || x.nr - y.nr);
-  w.turniere = [...w.turniere!.filter(x => x.art !== t.art), t];
+  w.turniere = [...w.turniere!.filter(x => x.art !== t.art), t]; verpasst(w, t);
 }
 
 // ---------- Kader ----------
@@ -152,6 +154,15 @@ function erfinde(w: Welt, n: Nation, pos: Pos, z: Zufall, jahre = z.zahl(19, 29)
   for (let i = 0; i < 40 && (!name || belegt.has(name)); i++) name = namen.length > 5 ? `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}` : `${n.name} ${pos} ${i + 1}`;
   return { name, pos, geb: `${+w.datum.slice(0, 4) - jahre}-0${z.zahl(1, 9)}-${z.zahl(10, 28)}`, caps: 0, st: Math.round(Math.max(36, Math.min(80, niveauVon(n.punkte) - 7 + z.normal() * 2))), erzeugt: true };
 }
+/** Alle Spieler, die ein Land noch nachnominieren kann, die stärksten zuerst */
+export function kandidaten(w: Welt, t: Turnier, land: string): Nominierter[] {
+  const drin = new Set(t.kader[land]?.map(n => n.name)); return [...w.nationen![land].extern.map(ausExtern), ...(nationalspieler(w).get(land) ?? []).filter(s => !s.verletzt && alter(s.geb, w.datum) >= 17).map(ausSpieler)].filter(n => !drin.has(n.name)).sort((a, b) => b.st - a.st || a.name.localeCompare(b.name));
+}
+/** Gründe, warum ein Verein den Spieler nicht abstellt */
+export function abstellGrund(w: Welt, t: Turnier, n: Nominierter): string | null {
+  const s = n.id ? w.spieler[n.id] : undefined; if (!s?.verein || s.leiheAn || !vereineImEinsatz(w, plusTage(t.beginn, -ABREISE), t.ende).has(s.verein)) return null;
+  return kaderzahl(w).get(s.verein)! - unterwegs(w, s.verein) <= REST || (s.pos === 'TW' && torhueter(w, s.verein) < 2) ? 'Der Verein stellt keinen weiteren Spieler ab.' : null;
+}
 /** Listen über alle Spieler, einmal je Tag und Spielwelt aufgebaut */
 let stand: { w: Welt; datum: string; spieler: Map<string, Spieler[]>; zahl: Map<string, number>; tw: Map<string, number> } | null = null;
 function lies(w: Welt) {
@@ -171,7 +182,7 @@ function eigene(w: Welt, t: Turnier, land?: string): Eigener[] { return Object.e
 const liste = (w: Welt, l: Eigener[]) => l.map(x => `${x.s.name} (${landname(w, x.land)})`).join(', ');
 function nominiere(w: Welt, t: Turnier) {
   for (const l of teilnehmer(t)) t.kader[l] = stelleAuf(w, t, l);
-  const meine = eigene(w, t); if (!meine.length) return; for (const x of meine) x.s.zufrieden = Math.min(100, x.s.zufrieden + 3);
+  trainerNominierung(w, t); const meine = eigene(w, t); if (!meine.length) return; for (const x of meine) x.s.zufrieden = Math.min(100, x.s.zufrieden + 3);
   const fehlt = w.spiele.filter(s => (s.h === w.verein || s.a === w.verein) && s.datum >= plusTage(t.beginn, -ABREISE) && s.datum <= t.ende).length;
   nachricht(w, `${t.name}: ${meine.length === 1 ? 'ein Spieler' : `${meine.length} Spieler`} von uns dabei`, `Nominiert ${meine.length === 1 ? 'ist' : 'sind'} ${liste(w, meine)}. Die Abreise ist am ${zeige(plusTage(t.beginn, -ABREISE))}, das Turnier dauert vom ${zeige(t.beginn)} bis ${zeige(t.ende)}.${fehlt ? ' In dieser Zeit haben wir selbst Spiele. Die Nominierten fehlen, bis ihre Mannschaft ausscheidet.' : ''}`, !!fehlt, 'Geschäftsstelle');
 }
@@ -203,13 +214,13 @@ function loeseAuf(t: Turnier, x: string, d: Record<string, string>): string | nu
   if (x[0] === '3' && x.length > 2) return d[x] ?? null; const i = BUCHSTABEN.indexOf(x[1]); return gruppeFertig(t, i) ? gruppentabelle(t, i)[+x[0] - 1].verein : null;
 }
 /** Setzt alle K.-o.-Spiele an, deren Teilnehmer feststehen, und beendet das Turnier nach dem Finale. */
-function planeRunden(w: Welt, t: Turnier) {
+export function planeRunden(w: Welt, t: Turnier) {
   const f = WETTKAMPF[t.art].format, offen = t.gruppen.some((_, i) => !gruppeFertig(t, i)), d = dritte(t); let neu = false;
   for (const r of f.runden) for (const [nr, x, y, vorher] of r.spiele) { if (t.spiele.some(s => s.nr === nr)) continue; const h = loeseAuf(t, x, d), a = loeseAuf(t, y, d); if (h && a) { t.spiele.push(koSpiel(t, nr, h, a, vorher, r.name)); neu = true; } }
   if (neu) t.spiele.sort((a, b) => a.datum.localeCompare(b.datum) || a.nr - b.nr);
   if (t.phase === 'gruppen' && !offen) { t.phase = 'ko'; const dabei = new Set(t.spiele.filter(s => s.paar).flatMap(s => [s.h, s.a])); for (const l of teilnehmer(t)) if (!dabei.has(l)) scheideAus(w, t, l, 'in der Gruppenphase'); }
   const finale = t.spiele.find(s => s.nr === f.runden.at(-1)!.spiele[0][0]), sieger = finale && siegerVon([finale], 1); if (!sieger || t.spiele.some(s => !s.erg) || t.phase === 'fertig') return;
-  t.sieger = sieger; t.zweiter = sieger === finale.h ? finale.a : finale.h; const meine = eigene(w, t, sieger); for (const x of meine) x.s.zufrieden = Math.min(100, x.s.zufrieden + 8);
+  t.sieger = sieger; t.zweiter = sieger === finale.h ? finale.a : finale.h; const meine = eigene(w, t, sieger); for (const x of meine) x.s.zufrieden = Math.min(100, x.s.zufrieden + 8); if (w.nationaltrainer?.land === sieger) nachTurnier(w, t, null);
   for (const l of teilnehmer(t)) kehreHeim(w, t, l); t.phase = 'fertig';
   const [x, y] = sieger === finale.h ? finale.erg! : [finale.erg![1], finale.erg![0]], zusatz = finale.elfer ? `, ${Math.max(...finale.elfer)}:${Math.min(...finale.elfer)} im Elfmeterschießen` : finale.verlaengert ? ' nach Verlängerung' : '', j = schuetzen(t)[0];
   (w.turnierarchiv ??= []).push({ name: WETTKAMPF[t.art].name, jahr: t.jahr, ort: t.ort, sieger, zweiter: t.zweiter, ergebnis: `${x}:${y}${zusatz}`, ...(j && { jaeger: { name: j.name, land: j.land, tore: j.tore } }) });
@@ -219,7 +230,7 @@ function planeRunden(w: Welt, t: Turnier) {
 }
 export const schuetzen = (t: Turnier) => Object.entries(t.kader).flatMap(([land, k]) => k.filter(n => n.tore).map(n => ({ id: n.id, name: n.name, land, tore: n.tore, sp: n.sp }))).sort((a, b) => b.tore - a.tore || a.sp - b.sp || a.name.localeCompare(b.name));
 function scheideAus(w: Welt, t: Turnier, land: string, wann: string) {
-  if (t.raus.includes(land)) return; const meine = eigene(w, t, land); t.raus.push(land); kehreHeim(w, t, land);
+  if (t.raus.includes(land)) return; if (w.nationaltrainer?.land === land) nachTurnier(w, t, wann); const meine = eigene(w, t, land); t.raus.push(land); kehreHeim(w, t, land);
   if (meine.length) nachricht(w, `${landname(w, land)} ist ausgeschieden`, `Das Aus kam ${wann}. ${meine.map(x => x.s.name).join(', ')} ${meine.length === 1 ? 'steht' : 'stehen'} uns wieder zur Verfügung.`, false, 'Geschäftsstelle');
 }
 /** Zahlen für die Aufstellung eines Spielers, den es in der Spielwelt nicht (mehr) gibt */
@@ -228,21 +239,36 @@ function alsSpieler(n: Nominierter, land: string, id: string, datum: string): Sp
   return { id, name: n.name, nr: 0, nat: land, geb: n.geb, cm: n.cm ?? null, pos: n.pos, attr: attributeFuer(n.st, n.pos, jahre, z), pot: n.st, verein: land, leiheVon: null, leiheAn: null, vertragBis: datum, gehalt: 0, liste: false, zufrieden: 70, fit: 93, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [], herkunft: { geb: 'geschätzt', pos: 'geschätzt', staerke: 'geschätzt', vertrag: 'erzeugt' } };
 }
 const FORMATION: Record<string, string> = { GER: '4-2-3-1', ESP: '4-3-3', FRA: '4-2-3-1', ENG: '4-2-3-1', ITA: '3-5-2', ARG: '4-3-3', BRA: '4-2-3-1', NED: '4-3-3', POR: '4-3-3', BEL: '4-2-3-1' };
-function spiele(w: Welt, t: Turnier, s: Laenderspiel) {
-  const wer = new Map<string, { n: Nominierter; land: string }>(), spieler: Record<string, Spieler> = {}, vereine: Welt['vereine'] = {};
-  for (const land of [s.h, s.a]) {
-    const da: Spieler[] = [];
-    t.kader[land].forEach((n, i) => {
-      if (n.sperre > 0) { n.sperre--; return; } const echt = n.id ? w.spieler[n.id] : undefined; if (echt?.verletzt) return;
-      const id = echt?.id ?? `${land}/${i}`, x = echt ? { ...echt, verein: land, leiheAn: null, sperre: 0, gelb: 0 } : alsSpieler(n, land, id, w.datum); delete x.abgestellt; spieler[id] = x; wer.set(id, { n, land }); da.push(x);
-    });
-    // Fallen zu viele aus, werden Spieler nachnominiert.
-    const tw = da.some(x => x.pos === 'TW'); for (let i = da.length; i < 14 || (i === da.length && !tw); i++) { const e = erfinde(w, w.nationen![land], i === da.length && !tw ? 'TW' : 'ZM', new Zufall(streuwert(`${s.id}/${land}/${i}`))), n = ausExtern(e), id = `${land}/n${t.kader[land].length}`; t.kader[land].push(n); spieler[id] = alsSpieler(n, land, id, w.datum); wer.set(id, { n, land }); da.push(spieler[id]); if (i > 40) break; }
-    const formation = FORMATION[land] ?? ['4-2-3-1', '4-3-3', '4-2-3-1', '3-5-2'][Math.abs(streuwert(land)) % 4];
-    vereine[land] = { id: land, name: landname(w, land), kurz: land, farbe: '#888888', liga: '', stadion: s.ort ?? 'Stadion', kapazitaet: 0, niveau: niveauVon(w.nationen![land].punkte), quelle: null, konto: 0, einnahmen: 0, lohnrahmen: 0, trainer: '', taktik: { formation, ausrichtung: 0, pressing: 0, anweisungen: {}, auto: true, ...besteElf(da, formation) } };
-  }
-  const klein: Welt = { ...w, modus: 'sportdirektor', verein: '', vereine, spieler, spiele: [s], trainer: {}, stab: undefined, post: [] };
-  const p = berechneKomplett(klein, s), z = new Zufall(p.zufall); s.erg = [...p.tore]; s.hz = p.hz; if (p.ende3) s.verlaengert = true; if (s.paar) entscheideRueckspiel(klein, s, z);
+/** Kennung eines Kadermitglieds in der kleinen Spielwelt */
+const kennung = (land: string, n: Nominierter) => n.id ?? `${land}/${n.name}`;
+/** Die Mannschaft eines Landes als Verein der kleinen Spielwelt. Gesperrte und Verletzte fehlen. */
+function mannschaft(w: Welt, t: Turnier, land: string, saat: string, ort?: string) {
+  const da: Spieler[] = [], nimm = (n: Nominierter) => {
+    const echt = n.id ? w.spieler[n.id] : undefined; if (n.sperre > 0 || echt?.verletzt) return; const id = kennung(land, n);
+    const x = echt ? { ...echt, verein: land, leiheVon: null, leiheAn: null, sperre: 0, gelb: 0 } : alsSpieler(n, land, id, w.datum); delete x.abgestellt; da.push(x);
+  };
+  t.kader[land].forEach(nimm);
+  // Fallen zu viele aus, werden Spieler nachnominiert.
+  for (let i = 0; i < 40 && (da.length < 14 || !da.some(x => x.pos === 'TW')); i++) { const e = erfinde(w, w.nationen![land], da.some(x => x.pos === 'TW') ? 'ZM' : 'TW', new Zufall(streuwert(`${saat}/${land}/${i}`))), n = ausExtern(e); if (t.kader[land].some(x => x.name === n.name)) continue; t.kader[land].push(n); nimm(n); }
+  const n = w.nationaltrainer?.land === land ? w.nationaltrainer : null, formation = n?.taktik.formation ?? FORMATION[land] ?? ['4-2-3-1', '4-3-3', '4-2-3-1', '3-5-2'][Math.abs(streuwert(land)) % 4];
+  const verein: Verein = { id: land, name: landname(w, land), kurz: land, farbe: farbe(land), liga: '', stadion: ort ?? 'Stadion', kapazitaet: 0, niveau: niveauVon(w.nationen![land].punkte), quelle: null, konto: 0, einnahmen: 0, lohnrahmen: 0, trainer: n ? w.nutzer : '', taktik: n?.taktik ?? { formation, ausrichtung: 0, pressing: 0, anweisungen: {}, auto: true, ...besteElf(da, formation) } };
+  return { da, verein };
+}
+/** Kräftige, gut lesbare Farbe je Land */
+export const farbe = (land: string) => ['#b3262b', '#1d5fa8', '#1f7a43', '#8a5a00', '#5b3a8e', '#0f7480', '#a63d6f', '#4a5a6b'][Math.abs(streuwert(land)) % 8];
+/** Die eigene kleine Spielwelt eines Länderspiels. Sie lässt sich jederzeit gleich wieder aufbauen, auch nach dem Laden eines Spielstands. */
+export function landeswelt(w: Welt, t: Turnier, laender: string[], s?: Laenderspiel): Welt {
+  const vereine: Welt['vereine'] = {}, spieler: Welt['spieler'] = {}, n = w.nationaltrainer?.land;
+  for (const land of laender) { const m = mannschaft(w, t, land, s?.id ?? t.id, s?.ort); vereine[land] = m.verein; for (const x of m.da) spieler[x.id] = x; }
+  const ich = n && laender.includes(n) ? n : ''; return { ...w, modus: ich ? 'trainer' : 'sportdirektor', verein: ich, vereine, spieler, spiele: s ? [s] : [], trainer: {}, stab: undefined, scouting: undefined, zweite: undefined, post: [] } as Welt;
+}
+function spiele(w: Welt, t: Turnier, s: Laenderspiel) { const klein = landeswelt(w, t, [s.h, s.a], s); if (klein.verein) bereiteVor(klein, klein.vereine[klein.verein]); werte(w, t, s, klein, berechneKomplett(klein, s)); }
+/** Übernimmt ein beendetes Länderspiel aus der kleinen in die große Spielwelt. */
+export function werte(w: Welt, t: Turnier, s: Laenderspiel, klein: Welt, p: Partie) {
+  if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.'); if (!p.fertig) throw new Error('Das Spiel läuft noch.');
+  const wer = new Map([s.h, s.a].flatMap(land => t.kader[land].map(n => [kennung(land, n), { n, land }] as const))); for (const { n } of wer.values()) if (n.sperre > 0) n.sperre--;
+  if (klein.verein) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
+  const z = new Zufall(p.zufall); s.erg = [...p.tore]; s.hz = p.hz; if (p.ende3) s.verlaengert = true; if (s.paar) entscheideRueckspiel(klein, s, z);
   const name = (id: string) => wer.get(id)!.n.name; s.tore = p.ereignisse.filter(e => e.art === 'tor' && e.spieler).map(e => ({ min: e.min, team: e.team as 0 | 1, name: name(e.spieler!) }));
   for (const team of p.teams) for (const m of [...team.elf, ...fertigeMaenner(team)]) {
     const n = wer.get(m.id)!.n, x = w.spieler[m.id]; n.sp++; if (x) { x.fit = Math.round(m.fit); x.laenderspiele = (x.laenderspiele ?? 0) + 1; } else { const e = w.nationen![team.verein].extern.find(e => e.name === n.name); if (e) e.caps++; }
@@ -258,7 +284,7 @@ function spiele(w: Welt, t: Turnier, s: Laenderspiel) {
       if (x.verein === w.verein && !x.leiheAn) nachricht(w, `${x.name} verletzt sich beim Nationalteam`, `Im Spiel ${landname(w, s.h)} gegen ${landname(w, s.a)} hat sich ${x.name} verletzt. Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
-  punkte(w, t, s); if (s.runde === 'Viertelfinale') for (const l of [s.h, s.a]) for (const n of t.kader[l]) n.gelb = 0;
+  if (klein.verein) nachLaenderspiel(w, s); punkte(w, t, s); if (s.runde === 'Viertelfinale') for (const l of [s.h, s.a]) for (const n of t.kader[l]) n.gelb = 0;
   // Verlierer des Halbfinales bleiben, wenn es ein Spiel um Platz 3 gibt.
   if (s.paar && !(s.runde === 'Halbfinale' && WETTKAMPF[t.art].format.runden.some(r => r.name === 'Spiel um Platz 3'))) { const v = siegerVon([s], 1) === s.h ? s.a : s.h; if (s.runde === 'Spiel um Platz 3') { scheideAus(w, t, s.h, 'nach dem Spiel um Platz 3'); scheideAus(w, t, s.a, 'nach dem Spiel um Platz 3'); } else scheideAus(w, t, v, s.runde === 'Finale' ? 'erst im Finale' : `im ${s.runde}`); }
 }

@@ -8,6 +8,7 @@ import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt 
 import { stelleUm } from './kern/version.ts';
 import { neueWelt, uebernimmStile } from './kern/welt.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
+import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
 import { ANLAGEN, baue, ergaenzeFinanzen, PREISE, schichteUm, tilge, type Plan } from './kern/finanzen.ts';
 import { bewirb, ergaenzeKarriere, lehneAb, nimmAn, tritZurueck } from './kern/karriere.ts';
@@ -32,6 +33,9 @@ export class Sitzung {
   private w: Welt | null = null; private p: Partie | null = null; private platz = '';
   private ablage: Ablage; private saat: () => number;
   constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0) { this.ablage = ablage; this.saat = saat; }
+  /** Die Welt des laufenden Spiels: bei Länderspielen eine kleine Welt mit beiden Mannschaften, sonst der ganze Spielstand. */
+  private a: { id: string; welt: Welt } | null = null;
+  private get arena(): Welt { const w = this.welt, l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
   private get welt() { if (!this.w) throw new Error('Kein Spielstand geladen.'); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
@@ -70,7 +74,7 @@ export class Sitzung {
     await this.ablage.speichere(this.meta(platz, i.welt), JSON.stringify(i));
   }
 
-  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(this.welt, ...a); }
+  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(name === 'taktik' ? this.feld : this.welt, ...a); }
   async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
   async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
 
@@ -91,7 +95,11 @@ export class Sitzung {
   async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); ergaenzeScouting(this.welt); await this.sichere(); }
   async jobAblehnen(id: number) { lehneAb(this.welt, id); await this.sichere(); }
   async bewerbe(verein: string) { bewirb(this.welt, verein); await this.sichere(); }
-  async ruecktritt() { tritZurueck(this.ohneSpiel()); await this.sichere(); }
+  async verbandBewerben(land: string) { bewirbVerband(this.ohneSpiel(), land); await this.sichere(); }
+  async verbandAnnehmen(id: number) { uebernimmLand(this.ohneSpiel(), id); await this.sichere(); }
+  async verbandAblehnen(id: number) { lehneVerbandAb(this.welt, id); await this.sichere(); }
+  async nominiere(raus: string, rein: string) { tauscheNominierten(this.ohneSpiel(), raus, rein); await this.sichere(); }
+  async ruecktritt() { const w = this.ohneSpiel(); if (w.nationaltrainer) tritAlsNationaltrainerZurueck(w); else tritZurueck(w); await this.sichere(); }
   async berater(b: Partial<NonNullable<Welt['berater']>>) { Object.assign(this.welt.berater!, b); await this.sichere(); }
   async scoutauftrag(scout: number, b: Bestellung | null) { if (b) beauftrage(this.welt, scout, b); else brichAb(this.welt, scout); await this.sichere(); }
   async beobachte(id: string, an: boolean) { beobachte(this.welt, id, an); await this.sichere(); }
@@ -119,35 +127,38 @@ export class Sitzung {
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
-  private eigeneTaktik() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
-  async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { setzeEin(this.welt, this.eigeneTaktik(), ziel, id); await this.sichere(); }
-  async besteElf() { const v = this.eigeneTaktik(); Object.assign(v.taktik, besteElf(kader(this.welt, v.id), v.taktik.formation)); await this.sichere(); }
+  /** Als Nationaltrainer arbeitet die Aufstellung in der kleinen Welt des Turniers. Die Taktik selbst liegt im Spielstand. */
+  private get feld(): Welt { const w = this.welt; if (w.verein || !w.nationaltrainer) return w; const k = teamwelt(w); if (!k) throw new Error('Zurzeit steht kein Turnier an.'); return k; }
+  private eigeneTaktik(w = this.feld) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
+  async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { const w = this.feld; setzeEin(w, this.eigeneTaktik(w), ziel, id); await this.sichere(); }
+  async besteElf() { const w = this.feld, v = this.eigeneTaktik(w); Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); await this.sichere(); }
   async taktik(n: Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing'>>) {
-    const v = this.eigeneTaktik(); if (n.formation) wechsleFormation(this.welt, v, n.formation);
+    const w = this.feld, v = this.eigeneTaktik(w); if (n.formation) wechsleFormation(w, v, n.formation);
     if (n.ausrichtung !== undefined) v.taktik.ausrichtung = n.ausrichtung; if (n.pressing !== undefined) v.taktik.pressing = n.pressing; await this.sichere();
   }
   async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
 
   /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
   async liveStart(): Promise<Spielbild> {
-    const w = this.welt; if (this.p) return spielbild(w, this.p);
-    const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
+    if (this.p) return spielbild(this.arena, this.p); const w = this.arena;
+    const s = eigenesSpielHeute(w) ?? eigenesLaenderspiel(this.welt); if (!s) throw new Error('Heute ist kein Spiel.');
     vorDemSpiel(w, s); this.p = neuePartie(w, s); await this.sichere(); return spielbild(w, this.p);
   }
   async liveSchritt(n = 1, ab = 0): Promise<Spielbild> {
-    const p = this.partie; for (let i = 0; i < n && schritt(this.welt, p); i++) if (p.pause) break;
-    if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere(); return spielbild(this.welt, p, ab);
+    const p = this.partie, w = this.arena; for (let i = 0; i < n && schritt(w, p); i++) if (p.pause) break;
+    if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere(); return spielbild(w, p, ab);
   }
-  private meins() { const w = this.welt; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
-  async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.welt, this.partie, this.meins(), raus, rein); await this.sichere(); return spielbild(this.welt, this.partie, ab); }
+  private meins() { const w = this.arena; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
+  async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.arena, this.partie, this.meins(), raus, rein); await this.sichere(); return spielbild(this.arena, this.partie, ab); }
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
     if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.');
-    aendereTaktik(this.welt, this.partie, this.meins(), n); await this.sichere(); return spielbild(this.welt, this.partie, ab);
+    aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere(); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
-  async liveAbschluss() { const w = this.welt, p = this.partie, s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); await this.sichere(); return s.id; }
+  async liveAbschluss() { const w = this.welt, p = this.partie, l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; await this.sichere(); return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); await this.sichere(); return s.id; }
   async sofort() {
-    const w = this.welt; if (this.p) { while (schritt(w, this.p)); return this.liveAbschluss(); }
+    const w = this.welt, a = this.arena; if (this.p) { while (schritt(a, this.p)); return this.liveAbschluss(); }
+    const l = eigenesLaenderspiel(w); if (l) { vorDemSpiel(a, l); this.p = berechneKomplett(a, l); return this.liveAbschluss(); }
     const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
     vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); spieleDesTages(w); await this.sichere(); return s.id;
   }

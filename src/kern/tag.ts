@@ -15,6 +15,7 @@ import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
 import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
+import { eigenesLaenderspiel } from './nationaltrainer.ts';
 import { nachBesuch, scoutwoche } from './scouting.ts';
 import { neueSuperpokale, planeSuperpokale, superteilnehmer } from './superpokal.ts';
 import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './turnier.ts';
@@ -32,13 +33,13 @@ export const naechstesSpiel = (w: Welt, verein = w.verein) => w.spiele.find(s =>
 
 /** Lässt die Zeit laufen und hält vor eigenen Spielen und nach wichtigen Ereignissen an. */
 export function weiter(w: Welt, ziel: Ziel): Halt {
-  if (eigenesSpielHeute(w)) return 'spiel';
+  if (eigenesSpielHeute(w) || eigenesLaenderspiel(w)) return 'spiel';
   const bis = ziel === 'tag' ? 1 : ziel === 'woche' ? 7 : 400;
   for (let i = 0; i < bis; i++) {
     const vorher = w.zaehler;
     spieleDesTages(w);
     naechsterTag(w);
-    if (eigenesSpielHeute(w)) return 'spiel';
+    if (eigenesSpielHeute(w) || eigenesLaenderspiel(w)) return 'spiel';
     if (w.post.some(n => n.id >= vorher && n.wichtig)) return 'ereignis';
   }
   return 'ziel';
