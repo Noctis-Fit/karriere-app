@@ -115,8 +115,37 @@ export interface Scout { id: number; name: string; land: string; urteil: number;
 export interface Scoutbericht { id: number; datum: string; scout: string; art: Auftrag['art']; ziel?: string; suche?: Suche; funde: string[] }
 export interface Scouting { /** Verein, zu dem die Abteilung gehört */ verein: string; scouts: Scout[]; bewerber: Scout[]; /** Gehälter zu Beginn, im Haushalt schon enthalten */ grundgehalt: number; kenntnis: Record<string, number>; liste: string[]; berichte: Scoutbericht[]; /** Spiel, das der Nutzer selbst besucht */ reise?: string }
 export type Stimme = 'fan' | 'gegner' | 'presse' | 'talk' | 'spieler' | 'vorstand' | 'verein' | 'trainer' | 'ich';
-export interface Kommentar { name: string; art: Stimme; text: string }
-export interface Beitrag { id: number; datum: string; name: string; art: Stimme; verein?: string; spieler?: string; text: string; likes: number; kommentare: Kommentar[] }
+/** Die drei simulierten Netzwerke. Beiträge ohne Angabe gehören zu geWITTER. */
+export type Netzname = 'gewitter' | 'boom' | 'trak';
+export type Form = 'text' | 'foto' | 'karussell' | 'story' | 'video';
+export type Motiv = 'tafel' | 'jubel' | 'tor' | 'kurve' | 'stadion' | 'training' | 'trick' | 'kabine' | 'tanz' | 'trikot' | 'portrait' | 'taktik' | 'bus' | 'pokal' | 'torte' | 'reha' | 'bau';
+export type Filter = 'normal' | 'gold' | 'grau' | 'nacht';
+/** `auf`: Name, auf dessen Kommentar geantwortet wird */
+export interface Kommentar { name: string; art: Stimme; text: string; auf?: string; mag?: boolean }
+export interface Umfrage { frage?: string; optionen: string[]; /** Endstand in Prozent */ stimmen: number[]; meine?: number }
+export interface Beitrag {
+  id: number; datum: string; name: string; art: Stimme; verein?: string; spieler?: string; text: string; /** Endstand, die Ansicht lässt die Zahl über einige Tage wachsen */ likes: number; kommentare: Kommentar[];
+  netz?: Netzname; form?: Form; motive?: Motiv[]; /** Eigenes Foto als JPEG in einer Daten-Adresse */ foto?: string; filter?: Filter; /** Nummer des Klangs */ klang?: number; tags?: string[]; umfrage?: Umfrage;
+  /** Zitierter Beitrag oder Vorlage eines Duetts, als Auszug, damit er das Original überlebt */ zitat?: { id: number; name: string; text: string; motiv?: Motiv; farbe?: string }; duett?: boolean;
+  /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch';
+  werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;
+}
+/** Medienhäuser (medienhaeuser.ts) */
+export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mord1' | 'bambizimo';
+export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
+/** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
+export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; ausgang?: 'wahr' | 'falsch' }
+export interface Chatzeile { datum: string; ich: boolean; text: string }
+export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** Unbeantwortete Absicht des Nutzers */ offen?: string; neu?: boolean }
+export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
+/** Angebot für einen bezahlten Beitrag. Das Geld geht an den Verein. */
+export interface Kooperation { netz: Netzname; firma: string; ware: string; text: string; summe: number; frist: string }
+export interface Netz {
+  handle: string; bio: string; /** Follower des Nutzers und des eigenen Vereins */ ich: Record<Netzname, number>; verein: Record<Netzname, number>; vereinId: string; /** Zuwachs der letzten Woche */ plus: Record<Netzname, number>;
+  /** `netz/konto` */ folgt: string[]; stumm: string[]; mag: number[]; gemerkt: number[]; geteilt: number[]; gesehen: number[]; angeheftet: Partial<Record<Netzname, number>>;
+  hinweise: Hinweis[]; chats: Chat[]; koop?: Kooperation; /** Letzter Tag je Ereignisart, unabhängig vom Verein */ zuletzt: Record<string, string>;
+  /** Land, dessen Medienkonten der Nutzer zuletzt bekommen hat */ land?: string;
+}
 export type Fragenart = 'geruecht' | 'forderung' | 'krise' | 'trainer' | 'disziplin' | 'streit' | 'interview' | 'provokation';
 /** Offene Frage der Medien an den Nutzer. `gewaehlt` und `folge` stehen nach der Antwort darin. */
 export interface Medienfrage { id: number; art: Fragenart; datum: string; frist: string; name: string; text: string; spieler?: string; zweiter?: string; antworten: string[]; gewaehlt?: number; folge?: string }
@@ -127,7 +156,9 @@ export interface Medien {
   /** Stimmung der Fans und Glaubwürdigkeit des Nutzers, 0 bis 100 */ stimmung: number; glaube: number;
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
   wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
-  /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
+  /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string; netz?: Netzname }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
+  geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus: richtig und falsch */ quoten?: Partial<Record<Haus, [number, number]>>;
+  /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }
 export interface Welt {
   medien?: Medien;

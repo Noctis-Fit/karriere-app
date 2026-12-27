@@ -1,0 +1,46 @@
+/** Einen eigenen Beitrag für eines der drei Netzwerke verfassen. */
+import { useState } from 'react';
+import type { Netzbeitrag } from '../netzansichten.ts';
+import type { NeuerBeitrag } from '../kern/netz.ts';
+import type { Umfrageart } from '../kern/netztexte.ts';
+import type { Thema, Ton } from '../kern/medien.ts';
+import type { Filter, Form, Motiv, Netzname } from '../kern/typen.ts';
+import { spiele, stoppe } from './klang.ts';
+import { Bild, Foto, useMache } from './Netzteile.tsx';
+import { Fenster, useAnsicht, useApp, Wahl } from './teile.tsx';
+
+export interface Vorgabe { zitat?: Netzbeitrag; duett?: boolean }
+const FORMEN: Record<Netzname, [Form, string][]> = { gewitter: [['text', 'Nur Text'], ['foto', 'Mit Bild']], boom: [['foto', 'Foto'], ['karussell', 'Karussell'], ['story', 'Story']], trak: [['video', 'Video']] };
+/** Verkleinert ein Foto auf dem Gerät. Es verlässt den Spielstand nicht. */
+async function verkleinere(d: File): Promise<string> {
+  const url = URL.createObjectURL(d);
+  try { const b = new Image(); b.src = url; await b.decode(); const q = Math.min(1, 720 / Math.max(b.naturalWidth, b.naturalHeight)), k = document.createElement('canvas'); k.width = Math.round(b.naturalWidth * q); k.height = Math.round(b.naturalHeight * q); k.getContext('2d')!.drawImage(b, 0, 0, k.width, k.height); for (const guete of [0.75, 0.55, 0.35, 0.2]) { const t = k.toDataURL('image/jpeg', guete); if (t.length <= 160_000) return t; } throw new Error(); }
+  catch { throw new Error('Dieses Foto lässt sich nicht verwenden.'); } finally { URL.revokeObjectURL(url); }
+}
+export function Verfassen({ netz, vorgabe, zu, fertig }: { netz: Netzname; vorgabe: Vorgabe; zu: () => void; fertig: () => void }) {
+  const d = useAnsicht('beitragswahl'), n = useAnsicht('netzwahl', netz), mache = useMache(), { tu } = useApp(), [form, setForm] = useState<Form>(FORMEN[netz][0][0]), [motive, setMotive] = useState<Motiv[]>([]), [foto, setFoto] = useState<string | null>(null), [filter, setFilter] = useState<Filter>('normal'), [klang, setKlang] = useState(0), [hoert, setHoert] = useState(false), [laeuft, setLaeuft] = useState(false);
+  const [id, setId] = useState<Thema | null>(vorgabe.zitat ? 'frei' : null), [ton, setTon] = useState<Ton>('sachlich'), [spieler, setSpieler] = useState(''), [eigen, setEigen] = useState<string | null>(null), [umfrage, setUmfrage] = useState<'' | Umfrageart | 'eigene'>(''), [frage, setFrage] = useState(''), [wahl, setWahl] = useState(['', '', '', '']);
+  if (!d || !n || !d.themen.length) return null;
+  const t = d.themen.find(x => x.id === id) ?? d.themen[0], wer = t.spieler.find(s => s.id === spieler) ?? t.spieler[0], text = eigen ?? t.text[ton].replaceAll('{s}', wer?.name ?? ''), bild = form !== 'text', karussell = form === 'karussell';
+  const waehle = (m: Motiv) => { setFoto(null); setMotive(l => karussell ? l.includes(m) ? l.filter(x => x !== m) : [...l, m].slice(-4) : [m]); }, szene = (m: Motiv) => ({ motiv: m, farbe: n.farbe, saat: 21, schrift: n.ergebnis, filter }), genug = !bild || !!foto || motive.length >= (karussell ? 2 : 1), schliesse = () => { stoppe(); zu(); };
+  const los = async () => {
+    setLaeuft(true); const b: NeuerBeitrag = { netz, form, thema: t.id, ton, text, ...(t.braucht && { spieler: wer.id }), ...(bild && { motive, filter, ...(foto && { foto }) }), ...(netz === 'trak' && { klang }), ...(vorgabe.zitat && { zitat: vorgabe.zitat.id, duett: vorgabe.duett }), ...(umfrage && { umfrage: umfrage === 'eigene' ? { frage, optionen: wahl } : { art: umfrage } }) };
+    const r = await mache({ art: 'poste', b }); setLaeuft(false); if (r) { stoppe(); fertig(); }
+  };
+  return <Fenster titel={vorgabe.duett ? 'Duett aufnehmen' : 'Neuer Beitrag'} zu={schliesse}><div className="schreiben verfassen">
+    {vorgabe.zitat && <blockquote className="zitat"><b>{vorgabe.zitat.konto.name}</b><p>{vorgabe.zitat.text}</p></blockquote>}
+    {FORMEN[netz].length > 1 && <Wahl name="Format" wert={form} optionen={FORMEN[netz]} onWahl={f => { setForm(f); setMotive(l => l.slice(0, f === 'karussell' ? 4 : 1)); if (f === 'karussell') setFoto(null); }} />}
+    {bild && <><h3>{netz === 'trak' ? 'Video' : karussell ? 'Bilder (zwei bis vier)' : 'Bild'}</h3>
+      {(foto || motive.length > 0) && <div className="vorschau">{foto ? <Foto src={foto} filter={filter} art={form === 'story' ? 'voll' : 'hoch'} /> : <Bild s={szene(motive.at(-1)!)} laeuft={netz === 'trak'} art={netz === 'trak' || form === 'story' ? 'voll' : 'hoch'} titel="Vorschau" />}</div>}
+      <div className="motive">{n.motive.map(([m, name]) => <button key={m} aria-pressed={motive.includes(m)} onClick={() => waehle(m)}><Bild s={{ ...szene(m), filter: 'normal' }} titel="" /><small>{karussell && motive.includes(m) ? `${motive.indexOf(m) + 1}. ` : ''}{name}</small></button>)}</div>
+      {netz !== 'trak' && !karussell && <><label className="knopf">Eigenes Foto wählen<input type="file" accept="image/*" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const r = await tu(verkleinere(f)); if (r) { setFoto(r); setMotive([]); } }} /></label><p className="unter">Das Foto bleibt auf deinem Gerät und wird mit dem Spielstand gesichert. Gespeichert werden die zehn neuesten.</p></>}
+      <h3>Filter</h3><Wahl name="Filter" wert={filter} optionen={n.filter} onWahl={setFilter} />
+      {netz === 'trak' && <><h3>Klang</h3><div className="leiste"><select aria-label="Klang" value={klang} onChange={e => { const x = Number(e.target.value); setKlang(x); if (hoert) spiele(x); }}>{n.klaenge.map(([i, x]) => <option key={i} value={i}>{x}</option>)}</select><button aria-pressed={hoert} onClick={() => { if (hoert) stoppe(); else spiele(klang); setHoert(!hoert); }}>{hoert ? 'Stopp' : 'Anhören'}</button></div></>}</>}
+    <label className="feld">Thema<select value={t.id} onChange={e => { setId(e.target.value as Thema); setEigen(null); }}>{d.themen.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label><p className="unter">{t.hinweis}</p>
+    {t.braucht && <label className="feld">Spieler<select value={wer.id} onChange={e => { setSpieler(e.target.value); setEigen(null); }}>{t.spieler.map(s => <option key={s.id} value={s.id}>{s.name} (Form {s.form > 0 ? '+' : ''}{s.form})</option>)}</select></label>}
+    <h3>Ton</h3><Wahl name="Ton" wert={ton} optionen={d.toene} onWahl={x => { setTon(x); setEigen(null); }} />
+    <label className="feld">Text<textarea rows={4} maxLength={n.zeichen} value={text} onChange={e => setEigen(e.target.value)} /></label><p className="unter">Noch {n.zeichen - text.length} Zeichen. Schlagwörter mit # sind möglich. Die Reaktionen richten sich nach Thema, Ton und Lage, nicht nach einzelnen Wörtern.</p>
+    {netz === 'gewitter' && <><label className="feld">Umfrage<select value={umfrage} onChange={e => setUmfrage(e.target.value as typeof umfrage)}><option value="">Keine</option>{Object.entries(n.umfragen).map(([k, x]) => <option key={k} value={k}>{x}</option>)}<option value="eigene">Eigene Umfrage</option></select></label>
+      {umfrage === 'eigene' && <><label className="feld">Frage<input maxLength={80} value={frage} onChange={e => setFrage(e.target.value)} /></label>{wahl.map((x, i) => <label key={i} className="feld">Antwort {i + 1}{i > 1 ? ' (freiwillig)' : ''}<input maxLength={30} value={x} onChange={e => setWahl(wahl.map((y, k) => k === i ? e.target.value : y))} /></label>)}</>}</>}
+    <div className="fuss"><button className="haupt" disabled={!text.trim() || !genug || laeuft} onClick={los}>Veröffentlichen</button>{!genug && <span className="unter">{karussell ? 'Wähle mindestens zwei Bilder.' : 'Wähle zuerst ein Bild.'}</span>}</div></div></Fenster>;
+}
