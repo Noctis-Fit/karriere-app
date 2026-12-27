@@ -59,8 +59,17 @@ export const jahresgehalt = (w: Welt, id: string) => kader(w, id).reduce((s, x) 
 export const jeBesucher = (w: Welt, v: Verein) => v.einnahmen * f(v).anteil / Math.max(1, heimspiele(w, v) * f(v).basis) * (1 + (f(v).stufen.logen - f(v).start.logen) * 0.08) * f(v).preis;
 /** Verfügbare Plätze. Während eines Ausbaus ist ein Teil gesperrt. */
 export const plaetze = (v: Verein) => v.kapazitaet - (f(v).bau.find(b => b.art === 'stadion')?.gesperrt ?? 0);
+/** Ausgang der letzten fünf Ligaspiele je Verein (1, 0, -1), einmal am Tag für alle Vereine gezählt. */
+let formbuch: { spiele: Spiel[]; datum: string; je: Map<string, number[]> } | null = null;
+function formVon(w: Welt, id: string) {
+  if (formbuch?.spiele !== w.spiele || formbuch.datum !== w.datum) {
+    const je = new Map<string, number[]>(); formbuch = { spiele: w.spiele, datum: w.datum, je };
+    for (const x of w.spiele) { if (x.datum >= w.datum) break; if (!x.erg) continue; const d = Math.sign(x.erg[0] - x.erg[1]); for (const [v, n] of [[x.h, d], [x.a, -d]] as const) if (w.vereine[v]?.liga === x.liga) { const l = je.get(v); if (!l) je.set(v, [n]); else { l.push(n); if (l.length > 5) l.shift(); } } }
+  }
+  return (formbuch.je.get(id) ?? []).reduce((a, b) => a + b, 0);
+}
 export function interesse(w: Welt, s: Spiel): number {
-  const v = w.vereine[s.h], g = w.vereine[s.a], form = w.spiele.filter(x => x.erg && x.liga === v.liga && (x.h === v.id || x.a === v.id)).slice(-5).reduce((n, x) => n + Math.sign((x.erg![0] - x.erg![1]) * (x.h === v.id ? 1 : -1)), 0);
+  const v = w.vereine[s.h], g = w.vereine[s.a], form = formVon(w, v.id);
   const art = s.liga === v.liga ? 1 : s.liga.startsWith('rel-') ? 1.25 : /pokal-(cl|el|ecl)/.test(s.liga) ? 1.05 : /Viertel|Halb/.test(s.runde ?? '') ? 1.1 : 0.7;
   return Math.round(f(v).nachfrage * art * (1 + form * 0.018) * klemme(1 + (staerkeVon(w, g.id) - staerkeVon(w, v.id)) * 0.012, 0.88, 1.15) * (v.id === w.verein && w.medien ? 1 + (w.medien.stimmung - 60) / 800 : 1) / f(v).preis);
 }

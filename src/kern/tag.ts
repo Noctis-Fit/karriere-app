@@ -17,6 +17,7 @@ import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
 import { nachBesuch, scoutwoche } from './scouting.ts';
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
+import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
 import { Zufall } from './zufall.ts';
 import { betreueZweite } from './zweite.ts';
@@ -47,7 +48,9 @@ export const aufstellungsMaengel = (w: Welt) => !w.verein || w.vereine[w.verein]
 
 export function spieleDesTages(w: Welt, ausser?: string) {
   const heute = w.spiele.filter(s => s.datum === w.datum && !s.erg && s.id !== ausser); if (!heute.length) return;
-  mitKaderspeicher(() => { for (const s of heute) { vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); } });
+  // Eigene Liga und eigene Pokalspiele werden Aktion für Aktion berechnet, alle anderen in der Kurzform.
+  const liga = meineLiga(w)?.id, genau = (s: Spiel) => s.liga === liga || s.h === w.verein || s.a === w.verein;
+  mitKaderspeicher(() => { for (const s of heute) { vorDemSpiel(w, s); uebernimm(w, s, genau(s) ? berechneKomplett(w, s) : berechneKurz(w, s)); } });
 }
 
 const VERLETZUNGEN: [string, number, number, number][] = [
@@ -99,8 +102,10 @@ function naechsterTag(w: Welt) {
   const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
   if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) wechseltag(w);
   planeGruppen(w); planeRelegation(w); planePokale(w); baufortschritt(w);
+  const erholung = new Map<string | null, number>();
   for (const s of Object.values(w.spieler)) {
-    s.fit = Math.min(99, s.fit + 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + s.attr[10] / 40 + einfluss(w, s.verein, 'athletiktrainer') * 0.3);
+    let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3);
+    if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40) * 10) / 10);
     if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72 + einfluss(w, s.verein, 'physio') * 6; }
     if (monat) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }

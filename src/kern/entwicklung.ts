@@ -3,7 +3,8 @@ import { rohwert } from './staerke.ts';
 import type { Spieler } from './typen.ts';
 import type { Zufall } from './zufall.ts';
 
-const begrenze = (x: number) => Math.max(5, Math.min(99, x));
+/** Zwei Nachkommastellen genügen und halten die Spielstände klein. */
+const begrenze = (x: number) => Math.round(Math.max(5, Math.min(99, x)) * 100) / 100;
 /** Monatliche Entwicklung. Spielzeit und Form helfen, Potenzial ist eine Grenze und keine Garantie. */
 export function entwickle(s: Spieler, datum: string, z: Zufall, training = 1) {
   const a = alter(s.geb, datum), jetzt = rohwert(s.attr, s.pos), tw = s.pos === 'TW' ? 3 : 0;

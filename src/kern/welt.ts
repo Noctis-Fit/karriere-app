@@ -33,7 +33,7 @@ export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufal
     return v;
   });
   const d = staerke - rohwert(a, pos);
-  return praege(a.map((v, i) => Math.max(5, Math.min(99, g.has(i) ? v + d : v))), pos, stil ?? z.aus(stileFuer(pos)), profil);
+  return praege(a.map((v, i) => Math.max(5, Math.min(99, g.has(i) ? v + d : v))), pos, stil ?? z.aus(stileFuer(pos)), profil).map(v => Math.round(v * 100) / 100);
 }
 function schaetzeStaerke(niveau: number, nr: number, jahre: number, verliehen: boolean, z: Zufall) {
   const rolle = verliehen ? -9 : nr === 0 ? -11 : nr <= 11 ? -3 : nr <= 24 ? -5 : nr <= 33 ? -8 : -12;
@@ -85,7 +85,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
     };
   }
   const da = new Map<string, number>(), tw = new Map<string, number>(); for (const s of d.spieler) if (!s.leiheAn) { da.set(s.verein, (da.get(s.verein) ?? 0) + 1); if (s.pos === 'TW') tw.set(s.verein, (tw.get(s.verein) ?? 0) + 1); }
-  const namen = namenslisten(d); for (const v of d.vereine) if (v.liga === GAST || (da.get(v.id) ?? 0) < 20 || (tw.get(v.id) ?? 0) < 2) fuelleKader(w, v.id, v.land ?? w.ligen.find(l => l.id === v.liga)!.land, namen);
+  const namen = namenslisten(d); mitKaderspeicher(() => { for (const v of d.vereine) if (v.liga === GAST || (da.get(v.id) ?? 0) < 20 || (tw.get(v.id) ?? 0) < 2) fuelleKader(w, v.id, v.land ?? w.ligen.find(l => l.id === v.liga)!.land, namen); });
   for (const l of d.wettbewerbe) {
     if (l.spielplan) w.spiele.push(...l.spielplan.map((p, i): Spiel => ({ id: `${l.id}-${i}`, liga: l.id, tag: p.tag, datum: p.datum, h: p.h, a: p.a, erg: null })));
     else w.spiele.push(...neuerSpielplan(w, w.ligen.find(x => x.id === l.id)!));

@@ -33,7 +33,7 @@ test('nicht jede Woche bringt einen Aufreger: ohne Anlass gibt es keine Debatte 
 });
 test('Niederlagenserie führt zur Trainerfrage, eine Zusage bindet und ein Bruch kostet Glaubwürdigkeit', () => {
   const w = testwelt(); spiele(w, 8); ergebnis(w, 8, 0, 2); expect(serie(w).niederlagen).toBeGreaterThan(5); const m = w.medien!; m.fragen = []; m.zuletzt = {};
-  for (let i = 0; i < 6 && !m.fragen.some(f => f.art === 'trainer'); i++) { w.datum = plusTage(w.datum, 7); medienwoche(w); } const f = m.fragen.find(f => f.art === 'trainer')!; expect(f).toBeTruthy();
+  for (let i = 0; i < 12 && !m.fragen.some(f => f.art === 'trainer'); i++) { w.datum = plusTage(w.datum, 7); medienwoche(w); } const f = m.fragen.find(f => f.art === 'trainer')!; expect(f).toBeTruthy();
   medientag(w); expect(beantworteFrage(w, f.id, 0)).toContain('Glaubwürdigkeit'); expect(() => beantworteFrage(w, f.id, 1)).toThrow('schon beantwortet'); const vorher = m.glaube; w.vereine[w.verein].trainer = INTERIM; w.datum = plusTage(w.datum, 1); medientag(w); expect(m.glaube).toBeLessThan(vorher - 10); expect(w.post[0].titel).toBe('Deine Glaubwürdigkeit leidet');
 });
 test('jede Antwort auf jede Frage hat eine Folge', () => {

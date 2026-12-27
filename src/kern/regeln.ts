@@ -71,9 +71,9 @@ const TEILUNG: Record<string, Teilung> = {
   CZE: { anzahl: 16, durchgaenge: 2, gruppen: [{ name: 'Meisterrunde', plaetze: 6, durchgaenge: 1 }, { name: 'Europarunde', plaetze: 4, durchgaenge: 1 }, { name: 'Abstiegsrunde', plaetze: 6, durchgaenge: 1 }] },
 };
 export const teilung = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>): Teilung | null => { const t = l.stufe === 1 ? TEILUNG[l.land] : undefined; return t && t.anzahl === l.vereine.length ? t : null; };
-/** Wie oft in obersten Ligen ohne Teilung jeder gegen jeden spielt. Sonst zweimal, in sehr kleinen Ligen viermal. */
-const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AZE: 3, FRO: 3, HUN: 3, MDA: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4 };
-export const durchgaenge = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => teilung(l)?.durchgaenge ?? (l.vereine.length > 12 ? 2 : (l.stufe === 1 && DURCHGAENGE[l.land]) || (l.vereine.length < 11 ? 4 : 2));
+/** Wie oft in kleinen Ligen ohne Teilung jeder gegen jeden spielt. Sonst zweimal. */
+const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AZE: 3, FRO: 3, HUN: 3, MDA: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4, SCO2: 4, SUI2: 4 };
+export const durchgaenge = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => teilung(l)?.durchgaenge ?? (l.vereine.length > 12 ? 2 : DURCHGAENGE[l.land + (l.stufe > 1 ? l.stufe : '')] ?? 2);
 /** Bei ungerader Vereinszahl hat an jedem Spieltag ein Verein frei. */
 const tageJe = (n: number) => n % 2 ? n : n - 1;
 export const hauptrunde = (t: Teilung) => tageJe(t.anzahl) * t.durchgaenge;
