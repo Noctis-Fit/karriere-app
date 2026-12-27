@@ -21,7 +21,7 @@ import { amt, INTERIM, chance, waehlbareLaender } from './kern/karriere.ts';
 import { abfindungScout, besuchbar, gutachten, kenntnis, maxScouts, schaetze, schaetzePotenzial, schaetzeStaerke, SUCHWOCHEN, VEREINSWOCHEN } from './kern/scouting.ts';
 import { ansageplatz, postsperre, serie, THEMEN, themen, TOENE, type Ton } from './kern/medien.ts';
 import { partner, verschiebeGrund } from './kern/zweite.ts';
-import { netzansichten, ungelesenNetz } from './netzansichten.ts';
+import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts';
 
 export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 const vk = (w: Welt, id: string) => { const v = w.vereine[id]; if (!v) return { id: '', name: 'Ohne Verein', kurz: '–', farbe: '#5b6470' }; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
@@ -204,7 +204,7 @@ export const ansichten = {
     const m = w.medien!, sp = (id?: string) => id && w.spieler[id] ? id : null;
     return { dabei: !!w.verein, verein: w.verein, nutzer: w.nutzer, stimmung: Math.round(m.stimmung), glaube: Math.round(m.glaube), ansage: m.ansage?.saison === w.saison ? m.ansage.platz : null, sperre: w.verein ? postsperre(w) : null, serie: w.verein ? serie(w) : null,
       wort: m.wort.map(x => ({ art: x.art, name: x.art === 'spieler' ? w.spieler[x.wer]?.name ?? '' : x.wer, bis: x.bis })).filter(x => x.name),
-      fragen: m.fragen.map(f => ({ ...f, spieler: sp(f.spieler) })), beitraege: m.beitraege.filter(b => b.art === 'presse' || b.art === 'talk').map(b => ({ ...b, spieler: sp(b.spieler), v: b.verein && w.vereine[b.verein] ? vk(w, b.verein) : null, eigener: !!w.verein && b.verein === w.verein })) };
+      fragen: m.fragen.map(f => ({ ...f, spieler: sp(f.spieler) })), beitraege: m.beitraege.filter(b => b.art === 'presse' || b.art === 'talk').map(b => ({ ...b, geruecht: geruechtestand(b), spieler: sp(b.spieler), v: b.verein && w.vereine[b.verein] ? vk(w, b.verein) : null, eigener: !!w.verein && b.verein === w.verein })) };
   },
   /** Auswahl für einen eigenen Beitrag */
   beitragswahl(w: Welt) {

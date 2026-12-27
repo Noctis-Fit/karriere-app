@@ -1,9 +1,8 @@
 /**
- * Texte der simulierten Öffentlichkeit. Alles ist erfunden.
+ * Texte der simulierten Öffentlichkeit. Alles ist erfunden. Texte der Medienhäuser stehen in meldungstexte.ts.
  * Platzhalter: {s} Spieler, {v} Verein, {g} Gegner oder anderer Verein, {e} Ergebnis, {t} Trainer, {n} Zahl, {x} freier Text.
  * Schlüssel: Thema und Absender, zum Beispiel `sieg.fan`. Fehlt ein Text zum Thema, gilt `gut` oder `schlecht`.
  */
-export const REDAKTION = [['Henrik Vollmer', 'Rasenreport'], ['Clara Winterfeld', 'Rasenreport'], ['Tilo Brandes', 'Ballkurier'], ['Mira Osterkamp', 'Ballkurier'], ['Jannis Rehbein', 'Flutlichtblatt'], ['Leonie Harms', 'Flutlichtblatt']] as const;
 export const TALK = ['Die Taktiktafel', 'Flutlichtrunde', 'Sonntags am Mittelkreis'] as const;
 export const FANS = ['kurvenkind', 'stehplatz', 'fahnenmeer', 'auswaertsfahrt', 'dauerkarte', 'nordtribuene', 'flutlichtliebe', 'pyjama_trainer', 'elfmeterpunkt', 'abseitsfalle', 'bratwurst_block', 'schalmuseum', 'libero_nostalgie', 'nachspielzeit', 'eckfahne', 'traditionsliebe'] as const;
 
@@ -60,9 +59,11 @@ export const TEXTE: Record<string, readonly string[]> = {
   'vertrag.selbst': ['Ich bleibe! {v} ist mein Verein, und wir haben noch viel vor.', 'Unterschrift gesetzt. Danke für das Vertrauen, {v}.'],
   'vertrag.fan': ['Beste Nachricht der Woche!', 'Stark, dass er bleibt.', 'So baut man eine Mannschaft auf.', 'Jetzt noch die anderen verlängern.'],
   'vertrag.spieler': ['Sehr gut, dann muss ich mir keinen neuen Sitznachbarn suchen.', 'Glückwunsch!'],
-  'geruecht.presse': ['Nach unseren Informationen soll {g} Interesse an {s} haben.', '{g} beobachtet offenbar {s} von {v}. Bestätigt ist nichts.', 'Gerücht des Tages: {s} steht wohl auf dem Zettel von {g}.'],
   'geruecht.fan': ['Bitte nicht.', 'Jedes Jahr dieselben Gerüchte.', 'Wenn die Summe stimmt, muss man reden.', 'Finger weg von ihm!', 'Das schreiben die doch nur für Klicks.'],
   'geruecht.gegner': ['Den nehmen wir gern.', 'Brauchen wir den wirklich?'],
+  'meldung.fan': ['Danke für die Info.', 'Gut zu wissen.', 'Spannend!', 'Das wird noch interessant.', 'Endlich mal eine Nachricht ohne Fragezeichen.'],
+  'geruechtwahr.fan': ['Also doch!', 'Hatte ich gleich gesagt.', 'Diesmal lag die Quelle richtig.', 'Jetzt ist es raus.'],
+  'geruechtfalsch.fan': ['Wieder nichts dran.', 'Und dafür die ganze Aufregung.', 'Gut, dass das geklärt ist.', 'Das Internet glaubt eben alles.'],
   'wunsch.presse': ['{v} soll sich mit {s} von {g} beschäftigen. Offiziell sagt niemand etwas dazu.', 'Beschäftigt sich {v} mit {s} von {g}? In der Branche wird darüber gesprochen.'],
   'wunsch.fan': ['Der würde perfekt passen.', 'Den bekommen wir doch nie.', 'Holt ihn!'],
   'frei.presse': ['Der Vertrag von {s} bei {g} läuft im Sommer aus. Mehrere Vereine sollen sich informiert haben.'],

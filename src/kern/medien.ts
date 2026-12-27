@@ -6,10 +6,11 @@ import { kader } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { istDerby } from './derbys.ts';
 import { abloesefrei, marktwert, niveau, selbst, vereinbarung, zeigeGeld } from './markt.ts';
-import { FANS, REDAKTION, TALK, TEXTE } from './medientexte.ts';
+import { hausFuer, kontoname, reporter } from './medienhaeuser.ts';
+import { FANS, TALK, TEXTE } from './medientexte.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
-import type { Beitrag, Fragenart, Kommentar, Medien, Spiel, Spieler, Netzname, Stimme, Wechsel, Welt } from './typen.ts';
+import type { Beitrag, Fragenart, Haus, Kommentar, Medien, Spiel, Spieler, Netzname, Stimme, Wechsel, Welt } from './typen.ts';
 import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -41,19 +42,19 @@ export function reaktionen(w: Welt, z: Zufall, thema: string, mix: Stimme[], f: 
   for (const art of mix) {
     const pool = (TEXTE[`${ton}.${art}`] ?? TEXTE[`${ersatz ?? 'gut'}.${art}`] ?? []).filter(t => !texte.has(t)); if (!pool.length) continue;
     const t = z.aus(pool); let name = fanname(z);
-    if (art === 'presse') { const [n, blatt] = z.aus(REDAKTION); name = `${n}, ${blatt}`; } else if (art === 'talk') name = z.aus(TALK); else if (art === 'vorstand') name = w.stab?.verein === verein && w.stab.personen.geschaeftsfuehrer ? `${w.stab.personen.geschaeftsfuehrer.name}, Geschäftsführung` : `Vereinsführung ${vereinsName(w, verein)}`;
+    if (art === 'presse') name = reporter(w, z); else if (art === 'talk') name = z.aus(TALK); else if (art === 'vorstand') name = w.stab?.verein === verein && w.stab.personen.geschaeftsfuehrer ? `${w.stab.personen.geschaeftsfuehrer.name}, Geschäftsführung` : `Vereinsführung ${vereinsName(w, verein)}`;
     else if (art === 'spieler') { const k = kader(w, verein).filter(s => s.id !== ohne && !namen.has(s.name)); if (!k.length) continue; name = z.aus(k).name; }
     if (namen.has(name)) continue; texte.add(t); namen.add(name); l.push({ name, art, text: fuelle(t, f) });
   }
   return l;
 }
-interface Neu { thema: string; art: Stimme; name?: string; verein?: string; s?: Spieler; f?: Felder; mix?: Stimme[]; mixThema?: string; text?: string; wucht?: number }
+interface Neu { thema: string; art: Stimme; name?: string; verein?: string; s?: Spieler; f?: Felder; mix?: Stimme[]; mixThema?: string; text?: string; wucht?: number; /** Medienhaus; ohne Angabe passt es zum Thema */ haus?: Haus; /** Sehr große Meldung */ gross?: boolean; extra?: Partial<Beitrag> }
 export function poste(w: Welt, z: Zufall, n: Neu): Beitrag {
-  const m = w.medien!, v = n.verein ?? w.verein, f: Felder = { v: vereinsName(w, v), ...(n.s && { s: n.s.name }), ...n.f }, r = z.aus(REDAKTION);
-  const name = n.name ?? (n.art === 'verein' ? vereinsName(w, v) : n.art === 'spieler' ? n.s!.name : n.art === 'talk' ? z.aus(TALK) : n.art === 'presse' ? `${r[0]}, ${r[1]}` : fanname(z));
+  const m = w.medien!, v = n.verein ?? w.verein, f: Felder = { v: vereinsName(w, v), ...(n.s && { s: n.s.name }), ...n.f };
+  const name = n.name ?? (n.art === 'verein' ? vereinsName(w, v) : n.art === 'spieler' ? n.s!.name : n.art === 'talk' ? z.aus(TALK) : n.art === 'presse' ? kontoname(w, n.haus ?? hausFuer(z, n.thema, n.gross), v, n.gross) : fanname(z));
   // Reichweite: Bekannte Vereine und Spieler erreichen mehr Menschen.
   const basis = v && w.vereine[v] ? Math.exp((niveau(w, v) - 55) * 0.16) * 140 : 900, person = n.art === 'spieler' && n.s ? Math.exp((staerke(n.s) - niveau(w, v)) * 0.09) : n.art === 'presse' || n.art === 'talk' ? 0.35 : 1;
-  const b: Beitrag = { id: m.nr++, datum: w.datum, name, art: n.art, ...(v && { verein: v }), ...(n.s && { spieler: n.s.id }), text: n.text ?? fuelle(z.aus(TEXTE[`${n.thema}.${n.art === 'spieler' ? 'selbst' : n.art}`]), f), likes: Math.max(12, Math.round(basis * person * (n.wucht ?? 1) * (0.6 + z.next() * 0.9))), kommentare: reaktionen(w, z, n.mixThema ?? n.thema, n.mix ?? ['fan', 'fan', 'fan'], f, v, n.s?.id) };
+  const b: Beitrag = { id: m.nr++, datum: w.datum, name, art: n.art, ...(v && { verein: v }), ...(n.s && { spieler: n.s.id }), text: n.text ?? fuelle(z.aus(TEXTE[`${n.thema}.${n.art === 'spieler' ? 'selbst' : n.art}`]), f), likes: Math.max(12, Math.round(basis * person * (n.wucht ?? 1) * (0.6 + z.next() * 0.9))), kommentare: reaktionen(w, z, n.mixThema ?? n.thema, n.mix ?? ['fan', 'fan', 'fan'], f, v, n.s?.id), ...n.extra };
   if (v && w.vereine[v]) b.tags = [tag(w.vereine[v].name)];
   m.beitraege.unshift(b); spiegle(w, z, b, n.thema); kuerze(w); return b;
 }
@@ -104,7 +105,7 @@ function wechselbeitraege(w: Welt, z: Zufall) {
       const star = !!x.stamm && staerke(s) >= niveau(w, w.verein) - 1; poste(w, z, { thema: 'abgang', art: 'verein', s, f: { ...f, g: vereinsName(w, x.nach) }, mixThema: `${star ? 'abgangstar' : 'abgang'}|abgang`, mix: ['fan', 'fan', 'fan', 'presse'], wucht: 1.4 });
       const gut = !x.leihe && x.abloese > marktwert(s, w.datum) * 1.25; if (!x.leihe) fans(m, star ? gut ? -3 : -7 : gut ? 1 : 0);
       const wort = m.wort.find(y => y.art === 'spieler' && y.wer === s.id && y.bis >= w.datum); if (wort && selbst(w, w.verein)) brich(w, z, wort, `${x.name} sollte bleiben. Das hattest du öffentlich gesagt.`);
-    } else if (welt < 2 && !x.leihe && x.von && (x.abloese >= 60e6 || (x.abloese >= 4e6 && x.abloese > w.vereine[x.nach].einnahmen * 0.09 && w.vereine[x.nach].liga === liga.id))) { welt++; poste(w, z, { thema: 'grosstransfer', art: 'presse', verein: x.nach, s, f: { ...f, g: vereinsName(w, x.von) }, mix: x.abloese >= 60e6 ? ['fan', 'fan', 'talk'] : ['fan', 'fan'] }); }
+    } else if (welt < 2 && !x.leihe && x.von && (x.abloese >= 60e6 || (x.abloese >= 4e6 && x.abloese > w.vereine[x.nach].einnahmen * 0.09 && w.vereine[x.nach].liga === liga.id))) { welt++; poste(w, z, { thema: 'grosstransfer', art: 'presse', gross: x.abloese >= 60e6, verein: x.nach, s, f: { ...f, g: vereinsName(w, x.von) }, mix: x.abloese >= 60e6 ? ['fan', 'fan', 'talk'] : ['fan', 'fan'] }); }
   }
 }
 /** Ein öffentliches Versprechen wurde gebrochen. */
@@ -143,8 +144,8 @@ export function medientag(w: Welt) {
 /** Am letzten Tag der Saison: Titel und die Abrechnung mit dem öffentlich ausgegebenen Ziel. */
 function saisonfazit(w: Welt, z: Zufall) {
   const m = w.medien!, l = meineLiga(w), t = ligatabelle(l, w.spiele); if (!t[0].sp) return;
-  poste(w, z, { thema: 'titel', art: t[0].verein === w.verein ? 'verein' : 'presse', verein: t[0].verein, f: { x: `die Meisterschaft (${l.name})` }, mix: ['fan', 'fan', 'fan'], wucht: 3 });
-  for (const p of w.pokale ?? []) if (p.sieger && (p.sieger === w.verein || p.name === 'Champions League')) poste(w, z, { thema: 'titel', art: p.sieger === w.verein ? 'verein' : 'presse', verein: p.sieger, f: { x: `den Wettbewerb ${p.name}` }, mix: ['fan', 'fan'], wucht: 3 });
+  poste(w, z, { thema: 'titel', art: t[0].verein === w.verein ? 'verein' : 'presse', gross: true, verein: t[0].verein, f: { x: `die Meisterschaft (${l.name})` }, mix: ['fan', 'fan', 'fan'], wucht: 3 });
+  for (const p of w.pokale ?? []) if (p.sieger && (p.sieger === w.verein || p.name === 'Champions League')) poste(w, z, { thema: 'titel', art: p.sieger === w.verein ? 'verein' : 'presse', gross: true, verein: p.sieger, f: { x: `den Wettbewerb ${p.name}` }, mix: ['fan', 'fan'], wucht: 3 });
   if (!w.verein) return; const platz = t.findIndex(x => x.verein === w.verein) + 1; if (platz === 1) fans(m, 12);
   if (m.ansage?.saison === w.saison) {
     const da = platz <= m.ansage.platz; m.glaube = klemme(m.glaube + (da ? 12 : -14)); fans(m, da ? 4 : -7); vertrauen(w, da ? 3 : -5);
@@ -164,15 +165,15 @@ const FRAGEN: Record<Fragenart, string[]> = {
   provokation: ['Die Antwort geben wir auf dem Platz.', 'Dazu äußere ich mich nicht.', 'Dort nimmt man den Mund ganz schön voll.'],
 };
 const offeneFragen = (w: Welt) => w.medien!.fragen.filter(f => f.gewaehlt === undefined);
-function frage(w: Welt, z: Zufall, art: Fragenart, text: string, extra: { spieler?: string; zweiter?: string } = {}) {
-  const m = w.medien!, r = z.aus(REDAKTION), name = `${r[0]}, ${r[1]}`; if (offeneFragen(w).length >= 2) return;
+export function frage(w: Welt, z: Zufall, art: Fragenart, text: string, extra: { spieler?: string; zweiter?: string } = {}) {
+  const m = w.medien!, name = reporter(w, z); if (offeneFragen(w).length >= 2) return;
   m.fragen.unshift({ id: m.nr++, art, datum: w.datum, frist: plusTage(w.datum, FRIST), name, text, antworten: FRAGEN[art], ...extra });
   nachricht(w, 'Die Medien wollen eine Antwort', `${name}, fragt: „${text}“ Antworten kannst du unter „Medien“ bis zum ${zeige(plusTage(w.datum, FRIST))}.`, false, 'Medienabteilung');
 }
 export const ruhe = (w: Welt) => ['06', '07'].includes(w.datum.slice(5, 7));
 const landDes = (w: Welt, v: string) => w.ligen.find(l => l.id === w.vereine[v].liga)?.land;
 /** Ein Verein, der sportlich und finanziell zu diesem Spieler passt */
-function interessent(w: Welt, z: Zufall, s: Spieler) {
+export function interessent(w: Welt, z: Zufall, s: Spieler) {
   const st = staerke(s), wert = marktwert(s, w.datum), l = w.ligen.flatMap(x => x.vereine).filter(id => id !== s.verein && !w.vereine[id].hauptverein && w.vereine[id].konto > wert * 0.7 && Math.abs(niveau(w, id) - st) < 4);
   return l.length ? z.gewichtet(l, id => landDes(w, id) === landDes(w, s.verein!) ? 3 : 1) : null;
 }
@@ -180,14 +181,6 @@ function eigeneWoche(w: Welt, z: Zufall) {
   const m = w.medien!, k = kader(w, w.verein).filter(s => !s.leiheVon), n = niveau(w, w.verein), se = serie(w), t = ligatabelle(meineLiga(w), w.spiele), platz = t.findIndex(x => x.verein === w.verein) + 1, name = vereinsName(w, w.verein), sp = t[platz - 1].sp;
   m.stimmung += (NORMAL - m.stimmung) * 0.04; m.glaube += (70 - m.glaube) * 0.01;
   vertrauen(w, (m.stimmung < 35 ? -0.6 : m.stimmung > 78 ? 0.3 : 0) * (w.amt === 'praesident' ? 2 : 1));
-  // Gerüchte entstehen aus echten Angeboten, unzufriedenen Spielern, auslaufenden Verträgen und Wunschspielern.
-  const begehrt = k.filter(s => !vereinbarung(w, s.id) && (w.angebote.some(a => a.spieler === s.id) || (staerke(s) >= n - 2 && (s.zufrieden < 50 || s.liste || tageZwischen(w.datum, s.vertragBis) < 340 || s.pot > n + 6))));
-  if (begehrt.length && z.chance(0.3) && faellig(w, 'geruecht', 14)) {
-    const s = z.gewichtet(begehrt, x => w.angebote.some(a => a.spieler === x.id) ? 6 : 1), g = w.angebote.find(a => a.spieler === s.id)?.von ?? interessent(w, z, s);
-    if (g) { poste(w, z, { thema: 'geruecht', art: 'presse', s, f: { g: vereinsName(w, g) }, mix: ['fan', 'fan', 'gegner'] }); if (z.chance(0.45)) frage(w, z, 'geruecht', `${vereinsName(w, g)} soll ${s.name} wollen. Was ist dran?`, { spieler: s.id }); }
-  }
-  const ziel = [...w.wuensche, ...Object.keys(w.gespraeche).map(x => x.replace(/^einig\//, ''))].map(i => w.spieler[i]).find(s => s?.verein && s.verein !== w.verein && !vereinbarung(w, s.id));
-  if (ziel && z.chance(0.35) && faellig(w, 'wunsch', 21)) poste(w, z, { thema: 'wunsch', art: 'presse', s: ziel, verein: w.verein, f: { g: vereinsName(w, ziel.verein!) }, mix: ['fan', 'fan'] });
   if (ruhe(w)) return;
   // Spieler im Blickpunkt
   const stark = k.filter(s => s.form > 5 && s.stat.sp >= 4), schwach = k.filter(s => s.form < -4 && s.stat.sp >= 4 && staerke(s) >= n - 4);

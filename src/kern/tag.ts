@@ -9,6 +9,8 @@ import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karrie
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
 import { medienspiel, medientag, medienwoche } from './medien.ts';
 import { netztag, netzwoche } from './netz.ts';
+import { geruechtetag } from './geruechte.ts';
+import { meldungstag } from './meldungen.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
@@ -108,7 +110,7 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
     if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
-    vorbericht(w); medientag(w); netztag(w);
+    vorbericht(w); medientag(w); geruechtetag(w); meldungstag(w); netztag(w);
   });
   w.zufall = z.s;
 }
