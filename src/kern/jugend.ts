@@ -36,11 +36,12 @@ const RUECKSTAND: Record<number, number> = { 19: 1.5, 18: 0, 17: -2.5, 16: -6, 1
 /** Alle Talente eines Vereins aus einem Geburtsjahr: erst die echten, dann erzeugte bis zur vollen Zahl. */
 export function talente(w: Welt, verein: string, geburtsjahr: number): Talent[] {
   const j = w.jugend; if (!j) return []; const v = w.vereine[verein], weg = new Set(j.weg.filter(x => x.startsWith(verein + '/'))), jahre = w.saison - geburtsjahr, stufen = (akademie(w, verein) - 3), echte = (j.echt[verein] ?? []).filter(x => +x[2].slice(0, 4) === geburtsjahr), offen = [...VORLAGE[geburtsjahr % 2]];
+  // Wer für ein Land spielt oder eine eigene Seite hat, ist stärker eingeschätzt als ein Name aus einer Kaderliste.
   const werte = (z: Zufall, echt: boolean) => {
     const st = Math.max(25, Math.min(76, v.niveau - 25 + (RUECKSTAND[jahre] ?? 0) + stufen * 0.8 + (echt ? 4 : 0) + z.normal() * 4)), t = z.next() - stufen * 0.001, [a, b] = echt ? [0.025, 0.195] : [0.0027, 0.018];
     return { st, pot: t < a ? 86 + z.next() * 10 : t < b ? 78 + z.next() * 8 : Math.min(90, schaetzePotenzial(st, jahre, z) + 3) };
   };
-  const r: Talent[] = echte.map(([name, nat, geb, pos]) => { const i = offen.indexOf(pos); offen.splice(i >= 0 ? i : offen.length - 1, 1); const saat = streuwert(`${verein}/${name}`); return { schluessel: `${verein}/${name}`, name, nat, geb: geb.endsWith('~') ? `${geb.slice(0, 4)}-07-01` : geb.length === 7 ? `${geb}-15` : geb, ...(geb.endsWith('~') && { etwa: true }), pos, ...werte(new Zufall(saat), true), echt: true, saat }; });
+  const r: Talent[] = echte.map(([name, nat, geb, pos]) => { const i = offen.indexOf(pos); offen.splice(i >= 0 ? i : offen.length - 1, 1); const saat = streuwert(`${verein}/${name}`); return { schluessel: `${verein}/${name}`, name, nat, geb: geb.endsWith('~') ? `${geb.slice(0, 4)}-07-01` : geb.length === 7 ? `${geb}-15` : geb, ...(geb.endsWith('~') && { etwa: true }), pos, ...werte(new Zufall(saat), !geb.endsWith('~')), echt: true, saat }; });
   const land = landVon(w, verein), namen = j.namen[land] ?? j.namen['']; if (namen?.length) offen.forEach((pos, i) => {
     const saat = streuwert(`${w.saat}/${verein}/${geburtsjahr}/${i}`), z = new Zufall(saat), a = z.zahl(0, namen.length - 1), b = (a + z.zahl(1, Math.max(1, namen.length - 1))) % namen.length; // nie Vor- und Nachname derselben Person
     r.push({ schluessel: `${verein}/${geburtsjahr}/${i}`, name: `${namen[a].split('|')[0]} ${namen[b].split('|')[1]}`, nat: land, geb: `${geburtsjahr}-${String(z.zahl(1, 12)).padStart(2, '0')}-${String(z.zahl(1, 28)).padStart(2, '0')}`, pos, ...werte(z, false), echt: false, saat });
