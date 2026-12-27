@@ -11,6 +11,7 @@ import { alter, plusTage, zeige } from './datum.ts';
 import { stufe } from './finanzen.ts';
 import { entscheideRueckspiel, siegerVon } from './relegation.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, type Partie } from './spiel.ts';
+import { begleite } from './schier.ts';
 import { staerke } from './staerke.ts';
 import { tabelle } from './tabelle.ts';
 import { VERLETZUNGEN } from './tag.ts';
@@ -269,6 +270,7 @@ export function werte(w: Welt, t: Turnier, s: Laenderspiel, klein: Welt, p: Part
   const wer = new Map([s.h, s.a].flatMap(land => t.kader[land].map(n => [kennung(land, n), { n, land }] as const))); for (const { n } of wer.values()) if (n.sperre > 0) n.sperre--;
   if (klein.verein) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
   const z = new Zufall(p.zufall); s.erg = [...p.tore]; s.hz = p.hz; if (p.ende3) s.verlaengert = true; const elfer = elferstand(p); if (elfer) s.elfer = elfer; else if (s.paar) entscheideRueckspiel(klein, s, z);
+  if (klein.verein) begleite(klein, s);
   const name = (id: string) => wer.get(id)!.n.name; s.tore = p.ereignisse.filter(e => e.art === 'tor' && e.spieler).map(e => ({ min: e.min, team: e.team as 0 | 1, name: name(e.spieler!) }));
   for (const team of p.teams) for (const m of [...team.elf, ...fertigeMaenner(team)]) {
     const n = wer.get(m.id)!.n, x = w.spieler[m.id]; n.sp++; if (x) { x.fit = Math.round(m.fit); x.laenderspiele = (x.laenderspiele ?? 0) + 1; } else { const e = w.nationen![team.verein].extern.find(e => e.name === n.name); if (e) e.caps++; }

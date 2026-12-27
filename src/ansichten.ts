@@ -5,6 +5,7 @@ import { alter, plusTage, tageZwischen } from './kern/datum.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
+import { besetzung, kommentiere } from './kern/schier.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilVon } from './kern/stile.ts';
 import { ligatabelle } from './kern/tabelle.ts';
@@ -163,9 +164,9 @@ export const ansichten = {
   spielplan(w: Welt) { return w.spiele.filter(s => s.h === w.verein || s.a === w.verein).map(s => spielZeile(w, s)); },
   bericht(w: Welt, id: string) {
     const l = w.turniere?.flatMap(t => t.spiele).find(x => x.id === id);
-    if (l?.erg) return { ...spielZeile(w, l), pokal: w.turniere!.find(t => t.spiele.includes(l))!.name, runde: l.runde!, hz: l.hz ?? null, ereignisse: l.ereignisse ?? [], werte: l.werte ?? null, zuschauer: null, stadion: l.ort ?? (l.neutral ? 'Neutraler Platz' : `Heimspiel für ${vk(w, l.h).name}`), andere: [] };
+    if (l?.erg) return { ...spielZeile(w, l), pokal: w.turniere!.find(t => t.spiele.includes(l))!.name, runde: l.runde!, hz: l.hz ?? null, reportage: l.reportage ?? null, ereignisse: l.ereignisse ?? [], werte: l.werte ?? null, zuschauer: null, stadion: l.ort ?? (l.neutral ? 'Neutraler Platz' : `Heimspiel für ${vk(w, l.h).name}`), andere: [] };
     const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
-    return { ...spielZeile(w, s), hz: s.hz ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
+    return { ...spielZeile(w, s), hz: s.hz ?? null, reportage: s.reportage ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
   },
   post(w: Welt) { return w.post.map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
   /** Spielersuche auf dem Transfermarkt. */
@@ -263,7 +264,7 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
     /** Was nach der Pause kommt */ naechstes: p.elfer ? 'Elfmeterschießen' : p.ende3 ? (p.halb3 && p.schritt >= p.halb3 ? 'Zweite Hälfte der Verlängerung' : 'Verlängerung') : 'Zweite Halbzeit',
     elfer: p.elfer ? { serie: p.elfer.serie.map(x => [...x]), stand: elferstand(p)! } : null,
     /** Hier wurden ruhige Phasen übersprungen: Die Ansicht gleitet zu diesem Stand. */ raffer: false,
-    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: p.ereignisse.slice(ab), anzahl: p.ereignisse.length,
+    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: kommentiere(w, s, p.ereignisse, ab), reportage: besetzung(w, s), anzahl: p.ereignisse.length,
     mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: w.modus === 'trainer', formationen: Object.keys(FORMATIONEN),
     teams: p.teams.map(t => ({
       ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: maxWechsel(p) - t.wechsel, anweisungen: { ...t.anweisungen },

@@ -1,0 +1,60 @@
+import { expect, test, vi } from 'vitest';
+import { ansichten, spielbild } from '../src/ansichten.ts';
+import { kader } from '../src/kern/aufstellung.ts';
+import { plusTage } from '../src/kern/datum.ts';
+import { beginne, fehdentag } from '../src/kern/fehden.ts';
+import { DREHBUCH, FAZIT } from '../src/kern/fehdentexte.ts';
+import { geruechtetag, klaere, streue } from '../src/kern/geruechte.ts';
+import { wuerfel } from '../src/kern/medien.ts';
+import { konto, kontoVon } from '../src/kern/netzbasis.ts';
+import { analysiere, besetzung, kommentiere } from '../src/kern/schier.ts';
+import { BETTENBERG, SCHIERTEAM } from '../src/kern/schierteam.ts';
+import { ANALYSE, EXPERTEN, REPORTERTON, STIMMEN, TICKER, VEREINSNEWS, VORSCHAU } from '../src/kern/schiertexte.ts';
+import { berechneKomplett, neuePartie, schritt } from '../src/kern/spiel.ts';
+import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
+import type { Beitrag, Spiel, Welt } from '../src/kern/typen.ts';
+import { testdaten, testwelt } from './hilfe.ts';
+
+vi.setConfig({ testTimeout: 90000 });
+/** Testliga mit den Kennungen der Vereine, über die eigene Reporter berichten */
+const welt = (ich = 'schalke', saat = 7, land = 'GER') => { const d = testdaten(), um: Record<string, string> = { v1: 'bayern', v3: 'dortmund', v5: 'koeln', v7: 'leipzig', v9: 'schalke' }; d.wettbewerbe[0].land = land; for (const v of d.vereine) v.id = um[v.id] ?? v.id; for (const s of d.spieler) s.verein = um[s.verein] ?? s.verein; const i = d.vereine.findIndex(v => v.id === ich); d.vereine.unshift(...d.vereine.splice(i, 1)); return testwelt('sportdirektor', saat, d); };
+const kaputt = (t: string) => /[{}]|undefined|null|NaN/.test(t);
+
+test('alle zwanzig Mitarbeiter haben ein eigenes Konto und lassen sich finden', () => {
+  const w = welt(); expect(SCHIERTEAM.length).toBe(20);
+  for (const m of SCHIERTEAM) { expect(konto(w, `p/${m.name}`)).toMatchObject({ name: m.name, art: 'presse', verifiziert: true }); expect(ansichten.netzsuche(w, 'gewitter', m.name).konten.map(k => k.name)).toContain(m.name); expect(ansichten.netzprofil(w, 'gewitter', `p/${m.name}`).quote).toEqual(m.rolle === 'reporter' ? [0, 0] : null); }
+  const f = w.medien!.netz!.folgt; expect(f).toContain(`gewitter/p/${BETTENBERG}`); expect(f).toContain('gewitter/p/Dirk kleine-Schlarfrau'); expect(f).not.toContain('gewitter/p/Nanny Bau');
+});
+test('Schwerpunkte: Premier League, LaLiga und Ligue 1, Bayern', () => {
+  const alle = (w: Welt) => w.spiele.filter(s => s.liga === 'de1').map(s => [s, besetzung(w, s)] as const); for (const [, r] of alle(welt('schalke', 7, 'ENG'))) expect(r).toEqual({ kommentar: 'Ene Schwalbe', experte: 'Plorian Mist-Winterfeld' });
+  for (const land of ['ESP', 'FRA']) for (const [, r] of alle(welt('schalke', 7, land))) expect(r).toEqual({ kommentar: 'Lodda mathemäus', experte: 'Lodda mathemäus' });
+  const de = alle(welt()), matjes = (x: typeof de) => x.filter(([, r]) => r.experte === 'Lothar Matjes').length / x.length, bayern = ([s]: typeof de[0]) => s.h === 'bayern' || s.a === 'bayern'; expect(matjes(de.filter(bayern))).toBeGreaterThan(0.5); expect(matjes(de.filter(x => !bayern(x)))).toBeLessThan(0.3);
+  expect(new Set(de.flatMap(([, r]) => [r.kommentar, r.experte]))).toEqual(new Set(SCHIERTEAM.filter(m => m.rolle !== 'reporter' && !['Ene Schwalbe', 'Plorian Mist-Winterfeld', 'Lodda mathemäus'].includes(m.name)).map(m => m.name)));
+});
+test('Stimmen im Live-Ticker: passend zum Stand, bei jedem Aufruf gleich, ohne Einfluss auf das Spiel', () => {
+  const w = welt(), spiele = w.spiele.filter(s => s.h === 'schalke' || s.a === 'schalke').slice(0, 12);
+  for (const s of spiele) {
+    vorDemSpiel(w, s); const p = neuePartie(w, s), stueck: ReturnType<typeof kommentiere> = []; let n = 0; const nimm = () => { const b = spielbild(w, p, n); stueck.push(...b.ereignisse); n = b.anzahl; }; nimm(); while (schritt(w, p)) nimm(); nimm();
+    const ganz = kommentiere(w, s, p.ereignisse); expect(stueck).toEqual(ganz); expect(p.ereignisse.some(e => e.stimme)).toBe(false); expect(p.ereignisse).toEqual(berechneKomplett(w, s).ereignisse);
+    for (const e of ganz) { if (['anstoss', 'tor', 'halbzeit', 'ende'].includes(e.art)) expect(e.stimme).toBeTruthy(); if (e.stimme) expect(kaputt(e.stimme.text), e.stimme.text).toBe(false); }
+    const ende = ganz.at(-1)!.stimme!.text.match(/\d+:\d+/)?.[0]; if (ende) expect(ende).toBe(p.tore.join(':'));
+  }
+});
+test('nach dem eigenen Spiel bleiben Stimmen und Analyse im Bericht und die Analyse steht auf geWITTER', () => {
+  const w = welt(), s = w.spiele.find(s => s.h === 'schalke' || s.a === 'schalke')!; w.datum = s.datum; vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); const b = ansichten.bericht(w, s.id); expect(b.ereignisse.some(e => e.stimme)).toBe(true); expect(b.reportage!.analyse!.name).toBe(b.reportage!.experte); expect(w.medien!.beitraege.some(x => x.text === b.reportage!.analyse!.text && x.name === b.reportage!.experte)).toBe(true);
+  const mit = (erg: [number, number], elfer?: [number, number]) => analysiere(w, { ...s, id: 'x', reportage: undefined, werte: undefined, erg, elfer } as Spiel).text; expect(mit([0, 3])).toContain('3:0'); expect(mit([1, 1], [3, 4])).toMatch(/Elfmeterschießen/);
+});
+test('Reporter bleiben bei Gerüchten in ihren Vereinen, ihre Trefferquote wird gezählt', () => {
+  const von = new Map<string, Set<string>>(); let gezaehlt = 0; for (let saat = 1; saat <= 6; saat++) { const w = welt('v0', saat); w.jobs = []; for (let i = 0; i < 300; i++) { w.datum = plusTage(w.datum, 1); geruechtetag(w); for (const g of w.medien!.geruechte ?? []) if (g.von) von.set(g.von, new Set([...von.get(g.von) ?? [], ...(g.ziel && ['koeln', 'dortmund', 'bayern', 'leipzig', 'schalke'].includes(g.ziel) ? [g.ziel] : []), g.verein!])); } gezaehlt += (w.medien!.quoten![BETTENBERG] ?? [0, 0]).reduce((a, x) => a + x, 0); }
+  expect(von.size).toBeGreaterThanOrEqual(4); for (const m of SCHIERTEAM) if (m.vereine && von.has(m.name)) expect([...von.get(m.name)!].some(v => m.vereine!.includes(v)), m.name).toBe(true); expect(gezaehlt).toBeGreaterThan(5);
+});
+test('Bettenberg gegen Bambizimo: Wer falschlag, räumt es ein', () => {
+  for (const wahr of [true, false]) { const w = welt(), z = wuerfel(w, 't'), s = kader(w, 'v2')[5], g = streue(w, z, 'bambizimo', wahr, { art: 'einigung', spieler: s.id, verein: 'v2', ziel: 'v4' }), f = beginne(w, z, 'transfernews', { art: 'presse', name: BETTENBERG, haus: 'schier' }, { art: 'presse', name: 'Mario Bambizimo', haus: 'bambizimo' }, s.name); f.geruecht = g.id;
+    expect(kontoVon(w.medien!.beitraege[0])).toBe(`p/${BETTENBERG}`); expect(ansichten.netz(w, 'gewitter').beef[0]).toMatchObject({ a: { name: BETTENBERG }, b: { name: 'Mario Bambizimo' } }); w.datum = plusTage(w.datum, 20); klaere(w, z); fehdentag(w); const l = w.medien!.beitraege.filter(b => b.fehde === f.id); expect(f.ende).toBe('versöhnt'); expect(l[0].name).toBe(wahr ? BETTENBERG : 'Mario Bambizimo'); fehdentag(w); expect(w.medien!.beitraege.filter(b => b.fehde === f.id).length).toBe(l.length); }
+});
+test('eine Saison: Reporter, Kommentatoren und Experten melden sich, Texte sind vollständig', () => {
+  const namen = new Set<string>(), beef = new Set<number>(); for (const saat of [4, 5]) { const w = welt('schalke', saat), alle = new Map<number, Beitrag>(); for (let i = 0; i < 42; i++) { weiter(w, 'woche'); if (eigenesSpielHeute(w)) spieleDesTages(w); for (const b of w.medien!.beitraege) alle.set(b.id, b); for (const f of w.medien!.fehden ?? []) if (f.art === 'transfernews') beef.add(f.id * 10 + saat); }
+    const l = [...alle.values()].filter(b => SCHIERTEAM.some(m => m.name === b.name)); for (const b of l) namen.add(b.name); expect(l.filter(b => kaputt(b.text) || b.text.length > 280).map(b => b.text)).toEqual([]); }
+  for (const m of SCHIERTEAM.filter(m => m.rolle === 'reporter')) expect(namen, m.name).toContain(m.name); expect(namen.size).toBeGreaterThan(14); expect(beef.size).toBeGreaterThan(0); expect(beef.size).toBeLessThan(18);
+});
+test('Texte nutzen nur bekannte Platzhalter', () => { for (const t of [REPORTERTON, VEREINSNEWS, VORSCHAU, TICKER, ANALYSE, EXPERTEN, FAZIT, ...Object.values(STIMMEN), DREHBUCH.transfernews].flatMap(x => Object.values(x)).flat() as string[]) expect(t.replace(/\{[vghaexsnztb]\}/g, '')).not.toMatch(/[{}]/); });

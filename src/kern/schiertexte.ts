@@ -1,0 +1,85 @@
+/** Texte der Mitarbeiter von Schier Sports. Alles ist erfunden und bleibt beim Sport. */
+import type { Geruechteart } from './typen.ts';
+type L = readonly string[];
+
+/** Gerüchte der Reporter. Platzhalter wie in meldungstexte.ts */
+export const REPORTERTON: Record<Geruechteart, L> = {
+  einigung: ['Nach meinen Informationen sind sich {v} und {z} über einen Wechsel von {s} einig.', '{s} steht nach meinen Informationen vor dem Wechsel zu {z}. {v} hat grünes Licht gegeben.'],
+  interesse: ['Aus dem Umfeld von {z} höre ich: {s} ist dort ein Thema. {v} weiß Bescheid.', 'Nach meinen Informationen hat {z} bei {s} von {v} vorgefühlt.'],
+  wunsch: ['Nach meinen Informationen beschäftigt sich {z} mit {s} von {v}.', '{s} soll bei {z} auf der Liste stehen. Ob {v} gesprächsbereit ist, bleibt offen.'],
+  unruhe: ['Bei {v} höre ich, dass {s} mit seiner Situation nicht glücklich ist.'], trainer: ['Nach meinen Informationen wird bei {v} über die Arbeit von {t} gesprochen.'], nutzer: ['Nach meinen Informationen beschäftigt sich {z} mit {n}.'],
+};
+export const REPORTERECHO = ['Danke für das Update!', 'Wartet erst mal ab, was Bambizimo sagt.', 'Der steht bestimmt schon wieder vor dem Trainingsgelände.'] as const;
+
+/** Vereinsnachrichten der Reporter. {v} Verein, {g} Gegner, {s} Spieler, {x} freier Text, {n} Zahl */
+export const VEREINSNEWS = {
+  ausfall: ['{s} fehlt {v} weiterhin ({x}). Eine schnelle Rückkehr ist nicht in Sicht.', 'Personalupdate {v}: {s} arbeitet am Comeback, Diagnose {x}. Das braucht noch Zeit.'],
+  spielvoll: ['Vor dem Spiel gegen {g} hat {v} keine verletzten Spieler. Der Trainer hat die Qual der Wahl.', 'Gute Nachrichten von {v}: Vor dem Duell mit {g} ist niemand verletzt.', 'Personalcheck {v} vor {g}: keine Verletzten. Das hört jeder Trainer gern.'],
+  spielaus: ['Vor dem Spiel gegen {g} muss {v} umplanen. Es fehlen verletzt: {x}.', 'Personalcheck {v} vor {g}: Nicht dabei sind {x}.'],
+  vertrag: ['Der Vertrag von {s} bei {v} endet im Sommer. Eine neue Unterschrift gibt es bisher nicht.', 'Offene Personalie bei {v}: {s} hat nur noch bis zum Sommer Vertrag.'],
+  fix: ['Jetzt ist es durch: {s} wechselt {x} von {v} zu {g}.', 'Haken dran: {s} geht {x} von {v} zu {g}.'],
+  lage: ['{v} steht nach {n} Spieltagen auf Platz {x}. Ich bleibe für euch dran.', 'Zwischenstand bei {v}: Platz {x} nach {n} Spieltagen.'],
+  form: ['{s} ist zurzeit einer der Gewinner bei {v}. Die Form stimmt.', 'Im Training wie im Spiel: {s} macht bei {v} gerade richtig Eindruck.'],
+  alltag: ['Ich stehe am Trainingsplatz von {v}. Der Kaffee ist kalt, die Stimmung gut.', 'Ruhiger Tag bei {v}. Für Reporter ist das die schwerste Übung.', 'Heute bei {v}: viel Ballbesitz, wenig Neuigkeiten. Ich melde mich, sobald sich das ändert.', 'Notizblock voll, Akku leer. Das war mein Tag bei {v}.'],
+} as const;
+
+/** Vor dem Spiel. {h} Heim, {a} Gast */
+export const VORSCHAU = {
+  allgemein: ['{h} gegen {a}: Ich freue mich auf dieses Spiel. Wer das Mittelfeld gewinnt, gewinnt den Abend.', 'Gleich geht es los: {h} empfängt {a}. Wir sind live für euch dabei.', 'Vorbericht zu {h} gegen {a}: Achtet auf die ersten zwanzig Minuten. Da wird sich viel entscheiden.'],
+  favorit: ['{x} geht als Favorit in das Spiel {h} gegen {a}. Aber Favoriten müssen auch erst einmal laufen.', 'Auf dem Papier spricht bei {h} gegen {a} mehr für {x}. Gespielt wird zum Glück auf Rasen.'],
+  derby: ['Derby! {h} gegen {a}. Da zählt die Tabelle ungefähr so viel wie der Wetterbericht von gestern.', '{h} gegen {a}: Für solche Derbys ist dieser Sport erfunden worden.'],
+} as const;
+
+/** Stimmen im Live-Ticker. {s} Spieler, {v} seine Mannschaft, {g} der Gegner, {e} Spielstand */
+export const TICKER = {
+  anstoss: ['Herzlich willkommen zu {h} gegen {a}. Schön, dass ihr dabei seid!', '{h} gegen {a}, der Ball rollt. Machen wir es uns gemütlich.', 'Hallo zusammen! {h} gegen {a}, und ich habe richtig Lust auf dieses Spiel.'],
+  fuehrung: ['Die Führung für {v}! Jetzt muss {g} kommen.', '{s} bringt {v} nach vorn. Das verändert dieses Spiel.', 'Da ist die Führung! Bei {v} fällt sichtbar Druck ab.'],
+  ausgleich: ['Ausgleich! Alles wieder offen, {e}.', '{v} ist zurück! {s} stellt alles auf Anfang.', 'Und schon steht es {e}. Dieses Spiel hat keine Lust auf Langeweile.'],
+  anschluss: ['{v} lebt noch! {s} macht es wieder spannend.', 'Der Anschluss! Bei {g} werden die Beine jetzt vielleicht etwas schwerer.'],
+  ausbau: ['Das sitzt! {v} legt nach, {e}.', '{s} macht den nächsten Treffer für {v}. Das wird schwer für {g}.', '{e}! {v} ist jetzt richtig in Fahrt.'],
+  chance: ['Das war knapp! Den hatten manche schon drin gesehen.', 'Da halten beide Fanblöcke kurz die Luft an.', 'So eine Gelegenheit bekommt man nicht alle fünf Minuten.', 'Gute Aktion von {s}. Es fehlt nur der letzte Schritt.'],
+  elfmeter: ['Elfmeterszene! Jetzt möchte ich mit keinem der Beteiligten tauschen.', 'Strafraum, Aufregung, Diskussion. Alles dabei.'],
+  var: ['Der Videobeweis. Zeit für einen Schluck Wasser.', 'Wir warten auf das Bild. Der Keller hat jetzt das Wort.'],
+  rot: ['Platzverweis für {v}. In Unterzahl musst du jetzt enger stehen und klug laufen.', 'Rot verändert alles. {v} muss sich neu sortieren, und zwar schnell.'],
+  gelb: ['Gelb. Ab jetzt heißt es für {s}: Kopf einschalten.', 'Die Karte kann man geben.'],
+  verletzung: ['Das sieht nicht gut aus. Gute Besserung an {s}!', 'Hoffen wir, dass es für {s} nicht so schlimm ist.'],
+  nachspielzeit: ['Es geht noch ein bisschen weiter. Bleibt sitzen!'],
+  pausevorn: ['Die Führung für {v} ist da, aber entschieden ist hier noch nichts. {g} braucht mehr Tempo im letzten Drittel.', '{v} liegt vorn. Für {g} heißt es jetzt: mutiger nach vorn, ohne hinten alles zu öffnen.'],
+  pausegleich: ['Alles offen. Mir fehlt auf beiden Seiten noch die letzte Konsequenz im Strafraum.', '{e}, das ist noch alles drin. Wer jetzt die besseren Wechsel hat, ist im Vorteil.'],
+  ende: ['Schluss! {e}. Danke fürs Zuhören, das hat Spaß gemacht.', 'Das war es, Endstand {e}. Kommt gut nach Hause!', 'Abpfiff. {e} steht es, und ich brauche jetzt erst einmal einen Tee.'],
+  elfer: ['Elfmeterschießen. Mein Puls ist auch dabei.', 'Vom Punkt ist alles möglich. Nerven behalten!'],
+} as const satisfies Record<string, L>;
+export type Tickerlage = keyof typeof TICKER;
+/** Eigener Ton einzelner Stimmen. `tor` passt zu jedem Treffer, `pause` zu jedem Halbzeitstand. */
+export const STIMMEN: Record<string, { tor?: L; pause?: L; chance?: L; anstoss?: L; analyse?: L }> = {
+  'Ene Schwalbe': { tor: ['{s}! Was für ein Moment, und das Stadion bebt!', 'Plorian, hast du das gesehen? {s} macht das {e}!'], anstoss: ['{h} gegen {a}! Neben mir sitzt Plorian, vor uns liegen 90 Minuten Tempo.'], analyse: ['Nächste Woche sitzen Plorian und ich wieder am Mikrofon.'] },
+  'Plorian Mist-Winterfeld': { tor: ['Ich habe es gesehen, Ene, und ich möchte es gleich noch einmal sehen!'], pause: ['Ene holt Tee, ich hole Statistiken. Mein Eindruck: Hier kommt noch etwas.'], analyse: ['Ene hat das Spiel schon beschrieben. Ich liefere die Fußnoten.'] },
+  'Wolf Fuß': { tor: ['{s} nimmt sich den Ball, das Herz und das Tor. {e}!', 'Tor wie ein Paukenschlag im Treppenhaus! {s}, {e}!'], chance: ['Der Ball küsst beinahe das Netz und überlegt es sich dann anders.'], anstoss: ['{h} gegen {a}. Flutlicht an, Popcorn weg, jetzt wird Fußball gespielt!'] },
+  'Frank Wurstmann': { tor: ['Tor! Und ich hatte gerade in mein Brötchen gebissen. {e}!', '{s} trifft. So viel Unterhaltung bekommt man sonst nur zur besten Sendezeit!'], chance: ['Knapp daneben. Meine Wurst hätte er getroffen.'], anstoss: ['Guten Abend! {h} gegen {a}. Wer noch Senf holen will, muss sich beeilen.'] },
+  'Florian Schnitt-Sommerfeld': { tor: ['Sauber herausgespielt, sauber abgeschlossen. {s} zum {e}!', '{s}! Diesen Treffer schneiden wir für die Wochenschau heraus.'] },
+  'Kai Dickmann': { tor: ['Ganz trocken gemacht von {s}. {e}.', '{s} trifft, und auf der Bank springen alle auf. {e}!'] },
+  'Hansi Klüpper': { tor: ['Holla, {s}! Den habe ich so nicht kommen sehen. {e}!', 'Der ist drin, der zählt, der tut weh. {e}!'] },
+  'Corni Krümel': { tor: ['Tor! Da bleibt kein Krümel übrig. {e}!', '{s} macht das {e}. Ich brauche einen neuen Stift.'] },
+  'Lothar Matjes': { pause: ['Ich sage immer: Ein Spiel hat zwei Hälften. Die zweite entscheidet.', 'Das ist mir auf beiden Seiten noch zu wenig Bewegung ohne Ball.'], analyse: ['Mit etwas mehr Ruhe am Ball wäre noch mehr möglich gewesen.', 'So klar muss man das ansprechen dürfen.'] },
+  'Didi Hähnchen': { pause: ['Taktisch interessant: Der Raum zwischen Mittelfeld und Abwehr ist auf beiden Seiten zu groß.', 'Ich würde jetzt einen Mittelfeldspieler zehn Meter höher schieben.'], analyse: ['Entscheidend waren für mich die Abstände im Mittelfeld.', 'Taktisch war das ein Spiel für den Lehrgang.'] },
+  'Erik Eier': { pause: ['Ich habe mir zwölf Szenen notiert. Drei davon entscheiden vielleicht dieses Spiel.'], analyse: ['Die Zahlen erzählen hier fast die ganze Geschichte.', 'Im Detail schaue ich mir das morgen noch einmal an.'] },
+  'Tabea Klemme': { pause: ['In der Kabine wird jetzt über die Laufwege gesprochen, da bin ich mir sicher.'], analyse: ['Italienische Trainer würden sagen: Erst die Ordnung, dann die Kür.', 'Am Ende entscheidet oft, wer die einfachen Dinge richtig macht.'] },
+  'Fredi Bobitz': { pause: ['Als Stürmer hättest du heute deine Räume. Du musst nur loslaufen.'], analyse: ['Als Stürmer sage ich: Vor dem Tor zählt nur der nächste Ball.', 'Beide Vereine haben jetzt Hausaufgaben.'] },
+  'Lodda mathemäus': { tor: ['{s}! Das ist ganz großes Kino, {e}!', 'Da kannst du als Torwart auch beten. {s} zum {e}!'], pause: ['Ich habe schon viele Halbzeiten gesehen. Diese hier macht Lust auf die nächste.'], anstoss: ['{h} gegen {a}! Ich kommentiere, ich analysiere, und in der Pause rede ich mit mir selbst.'], analyse: ['Das sage ich als Kommentator, und als Experte gebe ich mir recht.'] },
+};
+
+/** Nach dem Spiel. {v} Sieger, {g} Verlierer, {e} Ergebnis */
+export const ANALYSE = {
+  verdient: ['{v} gewinnt {e} gegen {g}, und das ist verdient.', 'Das {e} von {v} gegen {g} geht in Ordnung.'], glueck: ['{v} schlägt {g} {e}, hatte aber die schwächeren Chancen. So etwas nennt man effektiv.', '{e} für {v}. Nach Chancen hätte {g} hier mehr verdient gehabt.'], eng: ['{v} setzt sich {e} gegen {g} durch. Viel hat die beiden nicht getrennt.', '{e} für {v} gegen {g}. Das hätte auch anders ausgehen können.', 'Knappe Sache: {v} schlägt {g} {e}.'], normal: ['{v} gewinnt {e} gegen {g}. Die Tore fielen zur richtigen Zeit.', '{e} für {v} gegen {g}. Vor dem Tor war das konsequent.'],
+  klar: ['{v} lässt {g} beim {e} keine Chance.', '{e}! {v} war {g} in fast allen Bereichen überlegen.'], remis: ['{v} und {g} trennen sich {e}. Am Ende können beide damit leben.', '{e} zwischen {v} und {g}. Beide hatten ihre Phasen.'], elfer: ['{v} setzt sich im Elfmeterschießen gegen {g} durch. Nach dem {e} war es reine Nervensache.'],
+} as const;
+
+/** Beiträge der Experten ohne aktuelles Spiel. {v} Verein, {x} freier Text, {n} Zahl, {s} Spieler */
+export const EXPERTEN = {
+  ueber: ['{v} steht auf Platz {n}. Mit diesem Kader ist das mehr, als ich erwartet hätte.', 'Großes Lob an {v}: Platz {n} mit diesen Mitteln ist richtig gute Arbeit.'], unter: ['{v} steht auf Platz {n}. Bei der Qualität im Kader muss da mehr kommen.', 'Vereinsanalyse {v}: Platz {n} passt nicht zu den Möglichkeiten dieser Mannschaft.'], plan: ['Vereinsanalyse {v}: Platz {n} entspricht ungefähr dem, was der Kader hergibt.', '{v} auf Platz {n}: Da gehört diese Mannschaft zurzeit auch hin.'],
+  taktik: ['Taktikecke: {v} spielt im {x}. Spannend ist, wie die Räume zwischen den Linien besetzt werden.', '{v} im {x}: Wenn die Außenspieler mitarbeiten, ist das schwer zu knacken.'],
+  transfer: ['{s} ist {x} zu {v} gewechselt. Jetzt muss er zeigen, dass er dort hineinpasst.', 'Transferanalyse: {s} für {v}. Entscheidend wird, wie schnell er in die Abläufe findet.'],
+  nation: ['{s} ({v}) ist in guter Form. Für die Nationalmannschaft ist das ein gutes Zeichen.', 'Ich würde {s} von {v} zurzeit im Blick behalten, wenn es um die Nationalmannschaft geht.'],
+  unterhaltung: ['Umfrage in unserer Redaktion: Bratwurst oder Brezel in der Halbzeit? Das Ergebnis war knapper als jedes Derby.', 'Ich habe heute versucht, einen Freistoß wie die Profis zu schießen. Die Hecke des Nachbarn hat gewonnen.', 'Fußball ist, wenn 22 Leute rennen und Millionen es besser wissen. Ich gehöre dazu.', 'Studioprobe beendet. Der Ball liegt jetzt hinter der Kulisse, und keiner war es.'],
+  alltag: ['Stimme geölt, Spickzettel geschrieben. Das nächste Spiel kann kommen.', 'Ich übe gerade die Aussprache aller Spielernamen. Meine Familie ist begeistert. Fast.', 'Aufstellungen lernen, Tee trinken, Aufstellungen noch einmal lernen. So sieht meine Vorbereitung aus.'],
+} as const;

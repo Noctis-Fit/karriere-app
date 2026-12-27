@@ -11,6 +11,7 @@ import { medienspiel, medientag, medienwoche } from './medien.ts';
 import { netztag, netzwoche } from './netz.ts';
 import { geruechtetag } from './geruechte.ts';
 import { fehdentag } from './fehden.ts';
+import { analysebeitrag, begleite, schiertag } from './schier.ts';
 import { meldungstag } from './meldungen.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss } from './stab.ts';
@@ -71,7 +72,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true;
   const elfer = elferstand(p); if (elfer) s.elfer = elfer; else entscheideRueckspiel(w, s, z);
   if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `${s.verlaengert ? 'Auch nach der Verlängerung' : 'Nach 90 Minuten'} gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
-  if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
+  if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; mitKaderspeicher(() => begleite(w, s)); }
   for (const i of [0, 1] as const) {
     const t = p.teams[i], sieg = Math.sign(p.tore[i] - p.tore[1 - i]);
     for (const x of kader(w, t.verein)) if (x.sperre > 0) x.sperre--;
@@ -95,7 +96,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
-  if (eigenes) { mitKaderspeicher(() => medienspiel(w, s)); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
+  if (eigenes) { mitKaderspeicher(() => { medienspiel(w, s); analysebeitrag(w, s); }); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
 }
 /** Rechnet eine Minutenangabe wie "67" oder "45+2" in einen Spielschritt zurück. */
 function schrittAus(p: Partie, min?: string) {
@@ -122,7 +123,7 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
     if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
-    vorbericht(w); medientag(w); geruechtetag(w); meldungstag(w); fehdentag(w); netztag(w);
+    vorbericht(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); fehdentag(w); netztag(w);
   });
   w.zufall = z.s;
 }
