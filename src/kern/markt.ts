@@ -15,6 +15,7 @@ import { staerkeText } from './scouting.ts';
 import { staerke, staerkeAuf } from './staerke.ts';
 import type { Angebot, Pos, Spieler, Verein, Wechsel, Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
+import { istU21, zuAltFuerU21 } from './u21.ts';
 import { partner } from './zweite.ts';
 import { Zufall } from './zufall.ts';
 
@@ -82,6 +83,7 @@ export const zeigeGeld = geld;
 export function hindernis(w: Welt, s: Spieler, nach: string): string | null {
   if (s.verein === nach) return `${s.name} spielt schon bei dir.`;
   if (s.verein && partner(w, nach) === s.verein) return `${s.name} gehört schon zum Verein und kann ohne Transfer zwischen erster und zweiter Mannschaft wechseln.`;
+  if (istU21(w, nach) && zuAltFuerU21(w, s)) return `${s.name} ist für die U21 zu alt.`;
   if (vereinbarung(w, s.id)) return `${s.name} hat sich bereits mit ${vereinsName(w, vereinbarung(w, s.id)!.nach)} geeinigt.`;
   if (s.leiheVon || s.leiheAn) return `${s.name} ist derzeit verliehen.`;
   if (s.verein && (wechselListe(w).letzter.get(s.id) ?? '') > plusTage(w.datum, -300)) return `${s.name} ist erst vor Kurzem gewechselt und will bleiben.`;

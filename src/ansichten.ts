@@ -193,7 +193,7 @@ export const ansichten = {
     return w.archiv.map(a => {
       const ich = a.verein ?? w.verein, eigene = Object.entries(a.tabellen).find(([, t]) => t.some(z => z.verein === ich)), titel = (a.pokale ?? []).filter(p => ich && p.sieger === ich).map(p => p.name);
       const [liga, t] = eigene ?? Object.entries(a.tabellen).find(([id]) => id === w.letzteLiga) ?? Object.entries(a.tabellen)[0], z = eigene && t.find(x => x.verein === ich)!;
-      return { saison: saisonName(a.saison), verein: eigene ? vk(w, ich).name : null, liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[t[0].verein].name, platz: z ? t.indexOf(z) + 1 : null, punkte: z ? z.punkte : null, titel, jaeger: a.torjaeger[0] ?? null,
+      return { saison: saisonName(a.saison), verein: eigene ? vk(w, ich).name : null, liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[a.meister?.[liga] ?? t[0].verein].name, platz: z ? t.indexOf(z) + 1 : null, punkte: z ? z.punkte : null, titel, jaeger: a.torjaeger[0] ?? null,
         pokale: (a.pokale ?? []).filter(p => ['Champions League', 'Europa League', 'Conference League'].includes(p.name) || p.name === w.pokale?.find(x => x.land === w.ligen.find(l => l.id === liga)!.land)?.name).map(p => ({ name: p.name, sieger: w.vereine[p.sieger]?.name ?? p.sieger })) };
     }).reverse();
   },

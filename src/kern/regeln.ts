@@ -65,6 +65,8 @@ const REGEL: Record<string, Aufstiegsregel> = {
     [einmal('A', 'Aufstiegsspiele, 1. Runde', 4, 5)], [einmal('B', 'Aufstiegsspiele, 2. Runde', 3, 'sieger:A')],
     [zweimal('F', 'Relegation', 'oben', 'sieger:B')]] },
 };
+/** Die Premier League 2 spielt 20 Runden, obwohl 31 Vereine dabei sind. Bei ungerader Zahl kommt eine Runde für alle dazu, die einmal frei hatten. */
+export const U21_SPIELE = 20;
 type Ligaart = Pick<Liga, 'land' | 'stufe'> & { vereine?: string[]; ueber?: string[] };
 /** Alle Staffeln der nächsttieferen Ebene, aus denen man in diese Liga aufsteigt. Regionalligen haben zum Beispiel nur die Oberligen ihres Gebiets. */
 export const darunter = <L extends Ligaart>(ligen: L[], oben: Ligaart & { id: string }): L[] => ligen.filter(l => l.land === oben.land && l.stufe === oben.stufe + 1 && (!l.ueber || l.ueber.includes(oben.id)));
@@ -102,7 +104,7 @@ export const hauptrunde = (t: Teilung) => tageJe(t.anzahl) * t.durchgaenge;
 export const alleSpieltage = (t: Teilung) => hauptrunde(t) + Math.max(...t.gruppen.map(g => gruppentage(g)));
 export const gruppentage = (g: Teilung['gruppen'][number]) => tageJe(g.plaetze) * g.durchgaenge;
 /** Zahl der Spieltage einer Liga in einer Saison */
-export const spieltage = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => { const t = teilung(l); return t ? alleSpieltage(t) : tageJe(l.vereine.length) * durchgaenge(l); };
+export const spieltage = (l: Pick<Liga, 'land' | 'stufe' | 'vereine' | 'art'>) => { if (l.art === 'u21' && l.vereine.length > U21_SPIELE + 1) return U21_SPIELE + l.vereine.length % 2; const t = teilung(l); return t ? alleSpieltage(t) : tageJe(l.vereine.length) * durchgaenge(l); };
 
 type Vereine = Record<string, Pick<Verein, 'hauptverein'> & { liga?: string; ort?: [number, number] }>;
 /**

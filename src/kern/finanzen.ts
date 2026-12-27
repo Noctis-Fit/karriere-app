@@ -4,7 +4,7 @@
  */
 import { kader } from './aufstellung.ts';
 import { plusTage, zeige } from './datum.ts';
-import { durchgaenge, teilung } from './regeln.ts';
+import { durchgaenge, teilung, U21_SPIELE } from './regeln.ts';
 import { sponsorfaktor } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import { staerke } from './staerke.ts';
@@ -47,7 +47,7 @@ export function ergaenzeFinanzen(w: Welt) {
 const f = (v: Verein) => v.finanzen!;
 /** Bucht einen Betrag auf das Transferbudget (oder die Rücklage) und in die Jahresübersicht. */
 export function buche(v: Verein, posten: Posten, betrag: number, topf: 'konto' | 'ruecklage' = 'konto') { const n = Math.round(betrag); if (topf === 'konto') v.konto += n; else f(v).ruecklage += n; if (v.finanzen) v.finanzen.buch[posten] += n; }
-const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; const n = l.vereine.length, t = teilung(l); return ((n - 1) * durchgaenge(l) + (t ? Math.max(...t.gruppen.map(g => (g.plaetze - 1) * g.durchgaenge)) : 0)) / 2; };
+const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; if (l.art === 'u21') return U21_SPIELE / 2; const n = l.vereine.length, t = teilung(l); return ((n - 1) * durchgaenge(l) + (t ? Math.max(...t.gruppen.map(g => (g.plaetze - 1) * g.durchgaenge)) : 0)) / 2; };
 /** Laufende Kosten einer Anlage im Jahr */
 export const unterhalt = (art: Anlage, stufe: number) => stufe <= 1 ? 0 : ANLAGEN[art].kosten.slice(0, stufe - 1).reduce((a, b) => a + b, 0) * MIO * 0.06;
 const PLATZKOSTEN = 45;
