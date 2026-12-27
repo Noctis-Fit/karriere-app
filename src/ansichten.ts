@@ -21,6 +21,7 @@ import { amt, INTERIM, chance, waehlbareLaender } from './kern/karriere.ts';
 import { abfindungScout, besuchbar, gutachten, kenntnis, maxScouts, schaetze, schaetzePotenzial, schaetzeStaerke, SUCHWOCHEN, VEREINSWOCHEN } from './kern/scouting.ts';
 import { ansageplatz, postsperre, serie, THEMEN, themen, TOENE, type Ton } from './kern/medien.ts';
 import { partner, verschiebeGrund } from './kern/zweite.ts';
+import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts';
 
 export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 const vk = (w: Welt, id: string) => { const v = w.vereine[id]; if (!v) return { id: '', name: 'Ohne Verein', kurz: '–', farbe: '#5b6470' }; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
@@ -58,7 +59,7 @@ function pokalstand(w: Welt, p: Pokal): { stand: string; aus: boolean } {
 }
 /** Die Schlagzeile: der neueste Pressetext über den eigenen Verein, sonst die neueste Nachricht im Postfach */
 function schlagzeile(w: Welt) {
-  const b = w.medien?.beitraege.filter(x => x.verein === w.verein && x.art !== 'ich'), m = b?.find(x => x.art === 'presse' && tageZwischen(x.datum, w.datum) <= 14) ?? b?.find(x => x.art === 'verein' && tageZwischen(x.datum, w.datum) <= 21) ?? b?.[0], p = w.post[0];
+  const b = w.medien?.beitraege.filter(x => x.verein === w.verein && x.art !== 'ich' && !x.netz), m = b?.find(x => x.art === 'presse' && tageZwischen(x.datum, w.datum) <= 14) ?? b?.find(x => x.art === 'verein' && tageZwischen(x.datum, w.datum) <= 21) ?? b?.[0], p = w.post[0];
   if (!m) return p ? { titel: p.titel, text: p.text, von: p.von ?? 'Geschäftsstelle', datum: p.datum, bild: 'presse' as const } : null;
   // Der erste Satz wird zur Überschrift. Ein Punkt nach einer Zahl beendet keinen Satz.
   const t = m.text.match(/^(.{14,}?[^\d][.!?])\s+(.+)$/s), titel = (t?.[1] ?? m.text).replace(/([^.])\.$/, '$1');
@@ -73,9 +74,10 @@ export function kurzlage(w: Welt) {
 export type Kurzlage = NonNullable<ReturnType<typeof kurzlage>>;
 
 export const ansichten = {
+  ...netzansichten,
   kopf(w: Welt) {
     const heute = eigenesSpielHeute(w), l = meineLiga(w);
-    return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: amt(w), freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : null, ungelesen: w.post.filter(n => !n.gelesen).length, fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0 };
+    return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: amt(w), freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : null, ungelesen: w.post.filter(n => !n.gelesen).length, fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0, netz: ungelesenNetz(w) };
   },
   zentrale(w: Welt) {
     if (!w.verein) return null;
@@ -197,12 +199,12 @@ export const ansichten = {
       jobs: w.jobs!.map(j => ({ ...j, ...ich(j.verein), amtsname: AMTSNAME[j.amt ?? w.modus], intern: j.verein === w.verein })), laufbahn: [...w.laufbahn!].reverse().map(l => ({ ...l, amtsname: AMTSNAME[l.amt ?? w.start ?? w.modus], v: vk(w, l.verein) })),
       stellen: w.stellen!.filter(s => s.amt === gesucht(w) && s.verein !== w.verein && !w.jobs!.some(j => j.verein === s.verein)).map(s => ({ ...ich(s.verein), id: s.verein, beworben: !!s.antwortAm, abgelehnt: !!s.abgelehnt, chance: chance(w, s.verein) })).sort((a, b) => b.staerke - a.staerke) };
   },
-  /** Social Media: Beiträge, offene Fragen der Medien und Stimmung der Fans. */
+  /** Presse und Talkrunden, offene Fragen der Medien und Stimmung der Fans. Die Netzwerke haben eigene Ansichten. */
   medien(w: Welt) {
     const m = w.medien!, sp = (id?: string) => id && w.spieler[id] ? id : null;
     return { dabei: !!w.verein, verein: w.verein, nutzer: w.nutzer, stimmung: Math.round(m.stimmung), glaube: Math.round(m.glaube), ansage: m.ansage?.saison === w.saison ? m.ansage.platz : null, sperre: w.verein ? postsperre(w) : null, serie: w.verein ? serie(w) : null,
       wort: m.wort.map(x => ({ art: x.art, name: x.art === 'spieler' ? w.spieler[x.wer]?.name ?? '' : x.wer, bis: x.bis })).filter(x => x.name),
-      fragen: m.fragen.map(f => ({ ...f, spieler: sp(f.spieler) })), beitraege: m.beitraege.map(b => ({ ...b, spieler: sp(b.spieler), v: b.verein && w.vereine[b.verein] ? vk(w, b.verein) : null, eigener: !!w.verein && b.verein === w.verein })) };
+      fragen: m.fragen.map(f => ({ ...f, spieler: sp(f.spieler) })), beitraege: m.beitraege.filter(b => b.art === 'presse' || b.art === 'talk').map(b => ({ ...b, geruecht: geruechtestand(b), spieler: sp(b.spieler), v: b.verein && w.vereine[b.verein] ? vk(w, b.verein) : null, eigener: !!w.verein && b.verein === w.verein })) };
   },
   /** Auswahl für einen eigenen Beitrag */
   beitragswahl(w: Welt) {
