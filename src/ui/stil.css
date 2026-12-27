@@ -100,7 +100,7 @@ div.elfer { display: grid; gap: 6px; width: fit-content; margin: 10px auto 0; } 
   .live { padding-left: 12px; padding-right: 12px; } .nurklein { display: block; } .feld2d { aspect-ratio: 3 / 4; } .zeigt-feld .rechts, .zeigt-ticker .links { display: none; } .rechts .karte { max-height: none; } .schleier { padding: 0; align-items: end; } .fenster { border-radius: 14px 14px 0 0; max-height: 90dvh; } .stand { gap: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) { .meldung { animation: rein .2s ease-out; } @keyframes rein { from { opacity: 0; transform: translateY(8px); } } }
-.tab.gross .name .link { display: inline-block; max-width: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.tab.gross .name .link { display: inline-block; max-width: calc(100% - 60px); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .tab.umbruch .name .link { white-space: normal; text-align: left; padding: 6px 0; line-height: 1.2; }
 .spielzeile span { min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .oben { gap: 6px; } .datum b { font-size: 1.05rem; } .zeit { gap: 6px; } .oben button { padding: 8px 9px; font-size: .86rem; } }

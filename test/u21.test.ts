@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { ansichten } from '../src/ansichten.ts';
 import { kader } from '../src/kern/aufstellung.ts';
 import { hindernis } from '../src/kern/markt.ts';
+import { geschuetzt } from '../src/kern/schutz.ts';
 import { ligatabelle } from '../src/kern/tabelle.ts';
 import { eigenesSpielHeute, spieleDesTages, weiter } from '../src/kern/tag.ts';
 import type { Startdaten, Welt } from '../src/kern/typen.ts';
@@ -39,6 +40,9 @@ test('Eine Saison: Play-offs der besten 16, kein Auf- und Abstieg, danach greift
 });
 test('Zu alte Spieler dürfen nicht in die U21', () => {
   const w = welt('v0', 'sportdirektor'), alt = kader(w, 'v0').find(s => s.geb < '2000')!, fremd = kader(w, 'v5').find(s => s.geb < '2000')!; expect(verschiebeGrund(w, alt)).toContain('zu alt'); expect(hindernis(w, fremd, 'v0u')).toContain('zu alt');
+});
+test('Echte Spieler ohne bekanntes Geburtsdatum bleiben bis 21 aus Gerüchten heraus', () => {
+  const w = welt(), s = kader(w, 'v3u').find(s => s.herkunft.geb === 'geschätzt' && s.herkunft.staerke !== 'erzeugt')!; s.geb = '2006-03-04'; expect(geschuetzt(w, s)).toBe(true); s.herkunft.geb = 'vorläufig'; expect(geschuetzt(w, s)).toBe(false);
 });
 test('Eigene U19: Übriggebliebene gehen in die U21 oder zu einem anderen Verein', () => {
   const w = welt(); bis(w, '2027-06-20'); const gehen = w.jugend!.kader.filter(s => s.geb.startsWith('2008')).map(s => s.name + s.geb); bis(w, '2027-07-05');
