@@ -1,0 +1,29 @@
+import { useState } from 'react';
+import { kern } from './kern.ts';
+import { Fenster, geld, Karte, LAND, useAnsicht, useApp, Wahl, Wappen, zeige } from './teile.tsx';
+
+const CHANCE = { gut: 'Gute Chance', offen: 'Offene Chance', gering: 'Geringe Chance', keine: 'Kein Interesse' };
+const AUFTRAG = { ruhig: 'Du willst bleiben. Dein Berater meldet nur seltene Angebote.', offen: 'Dein Berater hört sich um, drängt aber nicht.', aktiv: 'Dein Berater sucht aktiv einen neuen Verein für dich, wenn nötig auch in anderen Ländern.' };
+export function Karriere() {
+  const d = useAnsicht('karriere'), k = useAnsicht('kopf'), post = useAnsicht('post'), { gehe, tu, neu, melde } = useApp(), [frage, setFrage] = useState<number | 'weg' | null>(null); if (!d || !k || !post) return null;
+  const mache = async (p: Promise<unknown>, text: string, heim = false) => { const ok = await tu(p.then(() => true)); setFrage(null); neu(); if (ok) { melde(text); if (heim) gehe({ art: 'zentrale' }); } };
+  const ziel = typeof frage === 'number' ? d.jobs.find(j => j.id === frage) : undefined, v = d.vertrauen;
+  return <><h1>{d.dabei ? 'Meine Karriere' : 'Ohne Verein'}</h1><p className="unter">{d.dabei ? `${d.amt} bei ${k.verein.name}` : 'Dein Berater sucht einen neuen Verein. Lass die Zeit weiterlaufen oder bewirb dich selbst.'}</p>
+    <div className="raster">
+      {d.jobs.length > 0 && <Karte titel="Angebote für dich" eng><ul className="jobs">{d.jobs.map(j => <li key={j.id}><button className="link" onClick={() => gehe({ art: 'verein', id: j.v.id })}><Wappen v={j.v} />{j.v.name}</button><small>{j.liga}{j.platz ? `, Platz ${j.platz}` : ''}, Stärke {j.staerke}. {j.jahre} Jahre, {geld(j.gehalt)} im Jahr. Gilt bis {zeige(j.frist)}.</small><div className="leiste"><button className="haupt" onClick={() => setFrage(j.id)}>Annehmen</button><button onClick={() => mache(kern.jobAblehnen(j.id), 'Angebot abgelehnt.')}>Ablehnen</button></div></li>)}</ul></Karte>}
+      {d.dabei && v !== null && <Karte titel="Vertrauen des Vorstands"><div className={`vertrauen ${v < 30 ? 'tief' : v < 50 ? 'mittel' : ''}`} role="img" aria-label={`Vertrauen ${v} von 100`}><i style={{ width: `${v}%` }} /></div>
+        <p>{d.frist ? `Bewährung: Du musst ab dem ${zeige(d.frist.ab)} in vier Ligaspielen mindestens ${d.frist.punkte} Punkte holen.` : v < 30 ? 'Dein Posten ist in Gefahr.' : v < 50 ? 'Der Vorstand ist nicht zufrieden.' : v < 75 ? 'Der Vorstand steht hinter dir.' : 'Der Vorstand ist begeistert.'}{d.ziel ? ` Saisonziel: ${d.ziel === 1 ? 'Meisterschaft' : `mindestens Platz ${d.ziel}`}.` : ''}</p>
+        {d.vertrag && <p className="unter">Dein Vertrag läuft bis {zeige(d.vertrag.bis)}, {geld(d.vertrag.gehalt)} im Jahr.</p>}</Karte>}
+      <Karte titel="Dein Berater"><Wahl name="Auftrag" wert={d.berater.auftrag} optionen={[['ruhig', 'Ich bleibe'], ['offen', 'Umhören'], ['aktiv', 'Aktiv suchen']]} aus={!d.dabei} onWahl={async auftrag => { await tu(kern.berater({ auftrag })); neu(); }} />
+        <p>{d.dabei ? AUFTRAG[d.berater.auftrag] : AUFTRAG.aktiv}</p>
+        <label className="feld">Wunschland <select value={d.berater.land ?? ''} onChange={async e => { await tu(kern.berater({ land: e.target.value || null })); neu(); }}><option value="">Alle Länder</option>{d.laender.map(l => <option key={l} value={l}>{LAND[l] ?? l}</option>)}</select></label>
+        <p className="unter">Dein Ruf: {d.ruf}. Vereine mit ähnlicher Stärke interessieren sich am ehesten für dich.</p></Karte>
+      <Karte titel="Freie Stellen" eng>{d.stellen.length ? <ul className="jobs">{d.stellen.map(s => <li key={s.id}><button className="link" onClick={() => gehe({ art: 'verein', id: s.id })}><Wappen v={s.v} />{s.v.name}</button><small>{s.liga}{s.platz ? `, Platz ${s.platz}` : ''}, Stärke {s.staerke}. {CHANCE[s.chance]}.</small>{s.chance !== 'keine' && <div className="leiste"><button disabled={s.beworben || s.abgelehnt} onClick={() => mache(kern.bewerbe(s.id), 'Bewerbung abgeschickt. Die Antwort kommt in den nächsten Tagen.')}>{s.beworben ? 'Beworben' : s.abgelehnt ? 'Abgelehnt' : 'Bewerben'}</button></div>}</li>)}</ul> : <p className="leer">Zurzeit ist keine Stelle frei. Die meisten Wechsel gibt es im Herbst und am Saisonende.</p>}</Karte>
+      {!d.dabei && <Karte titel="Nachrichten" rechts={<button className="link" onClick={() => gehe({ art: 'post' })}>Alle</button>}><ul className="post">{post.slice(0, 4).map(p => <li key={p.id} className={p.gelesen ? '' : 'neu'}><span className="von">{p.von}</span><small>{zeige(p.datum)}</small><b>{p.titel}</b><p>{p.text}</p></li>)}</ul></Karte>}
+      <Karte titel="Laufbahn" eng><ul className="liste">{d.laufbahn.map((l, i) => <li key={i}><div><span><Wappen v={l.v} />{l.v.name}</span><small>{zeige(l.von)} bis {l.bis ? `${zeige(l.bis)}. ${l.grund}.` : 'heute'}</small></div></li>)}</ul></Karte>
+    </div>
+    {d.dabei && <button className="leise" onClick={() => setFrage('weg')}>Vom Amt zurücktreten</button>}
+    {ziel && <Fenster titel={`Zu ${ziel.v.name} wechseln?`} zu={() => setFrage(null)}><p>{d.dabei ? `Du verlässt ${k.verein.name} sofort und wirst` : 'Du wirst sofort'} {d.amt} bei {ziel.v.name}. Das lässt sich nicht rückgängig machen.</p><div className="leiste"><button className="haupt" onClick={() => mache(kern.jobAnnehmen(ziel.id), `Willkommen bei ${ziel.v.name}!`, true)}>Vertrag unterschreiben</button><button onClick={() => setFrage(null)}>Abbrechen</button></div></Fenster>}
+    {frage === 'weg' && <Fenster titel="Wirklich zurücktreten?" zu={() => setFrage(null)}><p>Du verlässt {k.verein.name} sofort und bist ohne Verein, bis du ein Angebot annimmst.</p><div className="leiste"><button className="haupt" onClick={() => mache(kern.ruecktritt(), 'Du bist zurückgetreten.', true)}>Zurücktreten</button><button onClick={() => setFrage(null)}>Abbrechen</button></div></Fenster>}
+  </>;
+}

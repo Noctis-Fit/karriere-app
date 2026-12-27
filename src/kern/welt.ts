@@ -9,6 +9,7 @@ import { ATTRIBUTE, type Liga, type Modus, type Pos, type Spiel, type Spieler, t
 import { streuwert, Zufall } from './zufall.ts';
 import { VERSION } from './version.ts';
 import { ergaenzeMarkt } from './markt.ts';
+import { ergaenzeKarriere } from './karriere.ts';
 import { vorstandsziel } from './post.ts';
 import { GAST, neuePokale } from './pokal.ts';
 import { praege, STILE, stileFuer } from './stile.ts';
@@ -77,7 +78,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => vorstandsziel(w)); neuePokale(w, null, d);
+  mitKaderspeicher(() => { ergaenzeKarriere(w); vorstandsziel(w); }); neuePokale(w, null, d);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];
@@ -114,5 +115,6 @@ export function nachricht(w: Welt, titel: string, text: string, wichtig = false,
   if (w.post.length > 200) w.post.length = 200;
 }
 export const vereinsName = (w: Welt, id: string) => w.vereine[id]?.name ?? id;
-export const meineLiga = (w: Welt) => w.ligen.find(l => l.id === w.vereine[w.verein].liga)!;
+/** Eigene Liga. Ohne Verein ist es die Liga des letzten Vereins. */
+export const meineLiga = (w: Welt) => { const id = w.vereine[w.verein]?.liga ?? w.letzteLiga; return w.ligen.find(l => l.id === id) ?? w.ligen[0]; };
 export type { Spieler };

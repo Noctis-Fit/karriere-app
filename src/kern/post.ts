@@ -3,6 +3,7 @@
  * Manche Nachrichten lassen sich beantworten. Die Antwort verändert die Zufriedenheit des Spielers.
  */
 import { einsatzbereit, kader } from './aufstellung.ts';
+import { antworteVorstand } from './karriere.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './markt.ts';
 import { kraefte, type Team } from './spiel.ts';
@@ -25,6 +26,7 @@ function einsatz(w: Welt, s: Spieler) { const n = w.spiele.filter(x => x.erg && 
 
 /** Einmal pro Woche: Stimmung anpassen und höchstens zwei Spieler sich melden lassen. */
 export function spielerwoche(w: Welt, z: Zufall) {
+  if (!w.verein) return;
   if (w.datum.slice(5, 7) === '06' || w.datum.slice(5, 7) === '07') return; // Sommerpause
   const k = kader(w, w.verein), reihe = [...k].sort((a, b) => staerke(b) - staerke(a)); let briefe = 0;
   for (const s of k) {
@@ -55,6 +57,7 @@ const VERTRAG: Antwort[] = [{ text: 'Wir wollen mit dir verlängern.', art: 'pla
 export function beantwortePost(w: Welt, id: number, nr: number): string {
   const p = w.post.find(x => x.id === id), a = p?.antworten?.[nr], s = p?.spieler ? w.spieler[p.spieler] : null;
   if (!p || !a) throw new Error('Diese Antwort gibt es nicht.'); if (p.beantwortet !== undefined) throw new Error('Diese Nachricht ist schon beantwortet.');
+  if (a.art === 'verlaengern' || a.art === 'auslaufen') { p.beantwortet = nr; p.gelesen = true; return antworteVorstand(w, a.art, p.gehalt!); }
   if (!s || s.verein !== w.verein) { p.beantwortet = nr; p.gelesen = true; return 'Der Spieler ist nicht mehr im Verein.'; }
   p.beantwortet = nr; p.gelesen = true;
   switch (a.art) {
@@ -83,12 +86,13 @@ export function vorbericht(w: Welt) {
 
 /** Saisonziel des Vorstands: erwarteter Platz nach Kaderstärke, mit etwas Spielraum. */
 export function saisonziel(w: Welt) { const l = meineLiga(w).vereine, r = [...l].sort((a, b) => niveau(w, b) - niveau(w, a)).indexOf(w.verein) + 1; return Math.min(l.length, r === 1 ? 1 : r + 2); }
-export function vorstandsziel(w: Welt) {
-  w.ziel = saisonziel(w); const { vereine: { length: l }, stufe, land } = meineLiga(w), abstieg = w.ligen.some(x => x.land === land && x.stufe === stufe + 1);
+export function vorstandsziel(w: Welt, mindestens = 1) {
+  if (!w.verein) return; w.ziel = Math.max(mindestens, saisonziel(w)); const { vereine: { length: l }, stufe, land } = meineLiga(w), abstieg = w.ligen.some(x => x.land === land && x.stufe === stufe + 1);
   nachricht(w, 'Unser Ziel für die Saison', w.ziel === 1 ? 'Wir erwarten die Meisterschaft.' : w.ziel <= 3 && stufe > 1 && !w.vereine[w.verein].hauptverein ? `Wir wollen aufsteigen. Dafür erwarten wir mindestens Platz ${w.ziel}.` : w.ziel >= l - 2 ? abstieg ? 'Wir wollen die Klasse sicher halten. Alles darüber hinaus ist ein Erfolg.' : 'Wir wollen uns weiterentwickeln und möglichst viele Punkte holen.' : `Wir erwarten mindestens Platz ${w.ziel}.`, false, 'Vorstand');
 }
 /** Am Monatsersten: Vorstand, Jugendleiter, Scouts und Trainer. */
 export function monatspost(w: Welt, z: Zufall) {
+  if (!w.verein) return;
   const m = w.datum.slice(5, 7), v = w.vereine[w.verein], l = meineLiga(w), k = kader(w, v.id);
   if (['11', '02', '04'].includes(m)) {
     const t = ligatabelle(l, w.spiele), platz = t.findIndex(x => x.verein === v.id) + 1;

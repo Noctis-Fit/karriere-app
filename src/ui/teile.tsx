@@ -3,7 +3,7 @@ import { tageZwischen, zeige, zeigeMitTag } from '../kern/datum.ts';
 import type { Ansichten } from '../ansichten.ts';
 import { kern } from './kern.ts';
 
-export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
+export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
 export interface Steuerung { gehe: (s: Seite) => void; zurueck: () => void; melde: (t: string) => void; tu: <T>(p: Promise<T>) => Promise<T | undefined>; stand: number; neu: () => void }
 export const Kontext = createContext<Steuerung>(null!);
 export const useApp = () => useContext(Kontext);
@@ -22,7 +22,7 @@ export const Form = ({ f }: { f: string[] }) => <span className="form" aria-labe
 export function Karte({ titel, rechts, children, eng }: { titel?: string; rechts?: ReactNode; children: ReactNode; eng?: boolean }) {
   return <section className={eng ? 'karte eng' : 'karte'}>{titel && <header><h2>{titel}</h2>{rechts}</header>}{children}</section>;
 }
-const LAND: Record<string, string> = { GER: 'Deutschland', ENG: 'England', ESP: 'Spanien', ITA: 'Italien', FRA: 'Frankreich', NED: 'Niederlande', POR: 'Portugal', BEL: 'Belgien', AUT: 'Österreich', SUI: 'Schweiz', GRE: 'Griechenland', KSA: 'Saudi-Arabien' };
+export const LAND: Record<string, string> = { GER: 'Deutschland', ENG: 'England', ESP: 'Spanien', ITA: 'Italien', FRA: 'Frankreich', NED: 'Niederlande', POR: 'Portugal', BEL: 'Belgien', AUT: 'Österreich', SUI: 'Schweiz', GRE: 'Griechenland', KSA: 'Saudi-Arabien' };
 /** Auswahl einer Liga, nach Ländern gruppiert. Bei nur einer Liga erscheint nichts. */
 export function LigaWahl({ ligen, wert, onWahl }: { ligen: { id: string; name: string; land: string }[]; wert: string; onWahl: (id: string) => void }) {
   if (ligen.length < 2) return null; const laender = [...new Set(ligen.map(l => l.land))];

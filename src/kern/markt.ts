@@ -282,7 +282,7 @@ function bieteFuerListe(w: Welt, z: Zufall) {
 }
 /** Berater bieten dem Sportdirektor einmal im Monat einen passenden Spieler an. */
 export function beraterAngebot(w: Welt, z: Zufall) {
-  if (w.modus !== 'sportdirektor' || !z.chance(0.6)) return;
+  if (w.modus !== 'sportdirektor' || !w.verein || !z.chance(0.6)) return;
   const n = niveau(w, w.verein), l = Object.values(w.spieler).filter(s => s.verein !== w.verein && staerke(s) >= n - 5 && staerke(s) <= n + 6 && !hindernis(w, s, w.verein) && (abloesefrei(w, s) || s.liste || (s.verein && kader(w, s.verein).filter(x => staerke(x) > staerke(s)).length > 13 && (preis(w, s) ?? Infinity) <= w.vereine[w.verein].konto)));
   if (l.length) { const s = z.aus(l); nachricht(w, `Berater bietet ${s.name} an`, `${s.name} (${s.pos}, ${alter(s.geb, w.datum)}, Stärke ${staerke(s)}) sucht eine neue Aufgabe. ${abloesefrei(w, s) ? 'Er ist ablösefrei zu haben.' : `Derzeit spielt er bei ${vereinsName(w, s.verein!)}, der Marktwert liegt bei ${geld(marktwert(s, w.datum))}.`}`); w.post[0].spieler = s.id; w.post[0].von = `Berater von ${s.name}`; }
 }

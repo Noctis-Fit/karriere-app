@@ -68,8 +68,12 @@ export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
   erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
-export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number }
-export interface Antwort { text: string; art: 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
+/** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
+export interface Stelle { verein: string; amt: Modus; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
+export interface Job { id: number; verein: string; jahre: number; gehalt: number; frist: string }
+export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
+export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
 export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean }
 /** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
 export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
@@ -79,12 +83,15 @@ export interface Pokal {
   /** Laufende K.-o.-Runde, 0 in der Ligaphase */ runde: number;
   teilnehmer: string[]; /** Vereine mit Freilos in der laufenden Runde */ frei?: string[]; sieger?: string;
 }
-export interface SaisonArchiv { pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
+export interface SaisonArchiv { /** Verein des Nutzers am Saisonende */ verein?: string; pokale?: { name: string; sieger: string }[]; saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
 export interface Welt {
   version: number; id: string; name: string; saat: number; zufall: number;
-  datum: string; saison: number; modus: Modus; verein: string; nutzer: string;
+  datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
   /** Fehlt in Spielständen, die vor den Pokalen angelegt wurden, bis zur nächsten Saison. */ pokale?: Pokal[]; europa?: { plaetze: Record<string, Record<string, number>>; gaeste: Record<string, string[]> };
+  /** Laufbahn des Nutzers (karriere.ts). `ruf` liegt auf derselben Skala wie das Vereinsniveau. */
+  laufbahn?: { verein: string; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
+  berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }

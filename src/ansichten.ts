@@ -11,12 +11,13 @@ import { ligatabelle } from './kern/tabelle.ts';
 import { ATTRIBUTE, GRUPPEN, type Pos, type Spiel, type Spieler, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
-import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
+import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, niveau, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
 
+import { amt, chance, waehlbareLaender } from './kern/karriere.ts';
 import { partner, verschiebeGrund } from './kern/zweite.ts';
 
 export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
-const vk = (w: Welt, id: string) => { const v = w.vereine[id]; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
+const vk = (w: Welt, id: string) => { const v = w.vereine[id]; if (!v) return { id: '', name: 'Ohne Verein', kurz: '–', farbe: '#5b6470' }; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
 const spielZeile = (w: Welt, s: Spiel) => ({ id: s.id, tag: s.tag, pokal: w.pokale?.find(p => s.liga === pokalLiga(p.id))?.name ?? null, runde: s.runde ?? `${s.tag}. Spieltag`, elfer: s.elfer ?? null, verlaengert: !!s.verlaengert, datum: s.datum, h: vk(w, s.h), a: vk(w, s.a), erg: s.erg, bericht: !!s.ereignisse, eigenes: s.h === w.verein || s.a === w.verein });
 /** Alle Ligen und Pokale für die Auswahl */
 const wettbewerbe = (w: Welt) => [...w.ligen.map(x => ({ id: x.id, name: x.name, land: x.land })), ...(w.pokale ?? []).map(p => ({ id: pokalLiga(p.id), name: p.name, land: p.art === 'europa' ? 'Europapokale' : 'Pokale' }))];
@@ -44,6 +45,7 @@ export const ansichten = {
     return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, nutzer: w.nutzer, verein: vk(w, w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : null, ungelesen: w.post.filter(n => !n.gelesen).length };
   },
   zentrale(w: Welt) {
+    if (!w.verein) return null;
     const n = naechstesSpiel(w), t = ligaTabelle(w, meineLiga(w).id), platz = (v: string) => w.vereine[v].liga === GAST ? null : (w.vereine[v].liga === meineLiga(w).id ? t : ligaTabelle(w, w.vereine[v].liga)).findIndex(z => z.verein === v) + 1, ich = platz(w.verein)! - 1, von = Math.max(0, Math.min(t.length - 5, ich - 2));
     const k = kader(w, w.verein);
     return {
@@ -116,7 +118,21 @@ export const ansichten = {
     return { ...zeile(w, s), eigener, frei, einigung: e, leihe, verein: s.verein ? w.vereine[s.verein].name : null, forderung: f, gehalt: s.gehalt, konto: v.konto, lohnFrei: v.lohnrahmen - geplanterLohn(w, w.verein), abfindung: eigener ? abfindung(w, s) : 0,
       hindernis: eigener ? (s.leiheVon ? `${s.name} ist nur ausgeliehen.` : vereinbarung(w, id) ? `${s.name} hat bereits bei einem anderen Verein unterschrieben.` : null) : hindernis(w, s, w.verein), vorschlag: marktwert(s, w.datum), text: zeigeGeld(s.gehalt) };
   },
-  archiv(w: Welt) { return w.archiv.map(a => { const [liga, t] = Object.entries(a.tabellen).find(([, t]) => t.some(z => z.verein === w.verein))!; return { saison: saisonName(a.saison), liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[t[0].verein].name, platz: t.findIndex(z => z.verein === w.verein) + 1, punkte: t.find(z => z.verein === w.verein)!.punkte, titel: (a.pokale ?? []).filter(p => p.sieger === w.verein).map(p => p.name), pokale: (a.pokale ?? []).filter(p => ['Champions League', 'Europa League', 'Conference League'].includes(p.name) || p.name === w.pokale?.find(x => x.land === w.ligen.find(l => l.id === liga)!.land)?.name).map(p => ({ name: p.name, sieger: w.vereine[p.sieger]?.name ?? p.sieger })), jaeger: a.torjaeger[0] ?? null }; }).reverse(); },
+  archiv(w: Welt) {
+    return w.archiv.map(a => {
+      const ich = a.verein ?? w.verein, eigene = Object.entries(a.tabellen).find(([, t]) => t.some(z => z.verein === ich)), titel = (a.pokale ?? []).filter(p => ich && p.sieger === ich).map(p => p.name);
+      const [liga, t] = eigene ?? Object.entries(a.tabellen).find(([id]) => id === w.letzteLiga) ?? Object.entries(a.tabellen)[0], z = eigene && t.find(x => x.verein === ich)!;
+      return { saison: saisonName(a.saison), verein: eigene ? vk(w, ich).name : null, liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[t[0].verein].name, platz: z ? t.indexOf(z) + 1 : null, punkte: z ? z.punkte : null, titel, jaeger: a.torjaeger[0] ?? null,
+        pokale: (a.pokale ?? []).filter(p => ['Champions League', 'Europa League', 'Conference League'].includes(p.name) || p.name === w.pokale?.find(x => x.land === w.ligen.find(l => l.id === liga)!.land)?.name).map(p => ({ name: p.name, sieger: w.vereine[p.sieger]?.name ?? p.sieger })) };
+    }).reverse();
+  },
+  /** Die eigene Laufbahn: Vertrauen, Vertrag, Berater, Angebote und freie Stellen. */
+  karriere(w: Welt) {
+    const v = w.vorstand!, ich = (id: string) => ({ v: vk(w, id), liga: w.ligen.find(l => l.id === w.vereine[id].liga)?.name ?? '', platz: (t => t[0].sp ? t.findIndex(z => z.verein === id) + 1 : null)(ligaTabelle(w, w.vereine[id].liga)), staerke: Math.round(niveau(w, id)) });
+    return { modus: w.modus, amt: amt(w), dabei: !!w.verein, vertrauen: w.verein ? Math.round(v.vertrauen) : null, frist: w.verein ? v.frist ?? null : null, ziel: w.ziel ?? null, vertrag: w.vertrag ?? null, ruf: Math.round(w.ruf!), berater: w.berater!, laender: waehlbareLaender(w),
+      jobs: w.jobs!.map(j => ({ ...j, ...ich(j.verein) })), laufbahn: [...w.laufbahn!].reverse().map(l => ({ ...l, v: vk(w, l.verein) })),
+      stellen: w.stellen!.filter(s => s.amt === w.modus && s.verein !== w.verein && !w.jobs!.some(j => j.verein === s.verein)).map(s => ({ ...ich(s.verein), id: s.verein, beworben: !!s.antwortAm, abgelehnt: !!s.abgelehnt, chance: chance(w, s.verein) })).sort((a, b) => b.staerke - a.staerke) };
+  },
   datenlage(w: Welt) {
     const l = Object.values(w.spieler), z = (f: 'geb' | 'pos' | 'staerke' | 'vertrag') => { const r: Record<string, number> = {}; for (const s of l) r[s.herkunft[f]] = (r[s.herkunft[f]] ?? 0) + 1; return r; };
     return { stand: w.datenstand, spieler: l.length, felder: { Geburtsdatum: z('geb'), Position: z('pos'), 'Stärke und Attribute': z('staerke'), Vertragsende: z('vertrag') }, vereine: Object.values(w.vereine).map(v => ({ name: v.name, quelle: v.quelle })) };

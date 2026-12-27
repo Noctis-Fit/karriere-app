@@ -5,8 +5,8 @@
  * Live-Ansicht und Sofortberechnung nutzen dieselbe Funktion `schritt`, daher gelten dieselben Regeln.
  */
 import { FORMATIONEN } from './formationen.ts';
-import { abzug, staerkeAuf } from './staerke.ts';
-import { besteElf } from './aufstellung.ts';
+import { abzug, staerke, staerkeAuf } from './staerke.ts';
+import { besteElf, kader } from './aufstellung.ts';
 import { STILE, stilId } from './stile.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Spiel, Spieler, Taktik, TeamWerte, Verein, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -15,7 +15,7 @@ export interface Mann { id: string; platz: number; fit: number; seit: number; ge
 export interface Team {
   verein: string; formation: string; ausrichtung: -1 | 0 | 1; pressing: -1 | 0 | 1;
   elf: Mann[]; bank: string[]; raus: string[]; wechsel: number; ki: boolean; anweisungen: Record<string, Anweisung>;
-  k: Kraefte;
+  k: Kraefte; /** Zuschlag auf die Mannschaftsteile für dieses Spiel (Saisonverlauf und Abstand zum Gegner) */ bonus?: number;
 }
 /** Stärken eines Teams je Mannschaftsteil. Flanken: 0 = links, 1 = Mitte, 2 = rechts (aus eigener Sicht). */
 interface Kraefte { aufbau: number; mitte: number; angriff: [number, number, number]; abwehr: [number, number, number]; tw: Torwart; m: Record<string, Koennen> }
@@ -46,6 +46,13 @@ export function hinspielTore(w: Welt, s: Spiel): [number, number] | null {
   const e = w.spiele.find(x => x.liga === s.liga && x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
 }
 const HEIMVORTEIL = 2.5;
+/** Anteil des Stärkeunterschieds, den Außenseiter durch Einsatz und Favoriten durch Schonung ausgleichen. */
+const AUSGLEICH = 0.45;
+/** Jeder Verein erwischt bessere und schlechtere Halbserien, unabhängig vom Kader. */
+const SCHWANKUNG = 1.8;
+/** Zählt der ganze Kader, nicht die Elf. Eine schwache Aufstellung oder ein Loch in der Abwehr wird deshalb nicht ausgeglichen. */
+const kaderstaerke = (w: Welt, v: string) => { const l = kader(w, v).map(staerke).sort((a, b) => b - a).slice(0, 14); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 50; };
+const saisonverlauf = (w: Welt, verein: string) => new Zufall(streuwert(`${w.saat}/${w.saison}/${verein}/${w.datum.slice(5) < '07-01' ? 2 : 1}`)).normal() * SCHWANKUNG;
 const leer = (): TeamWerte => ({ schuesse: 0, aufsTor: 0, xg: 0, besitz: 0, ecken: 0, fouls: 0 });
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
 
@@ -67,7 +74,8 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   };
   p.ende2 = p.ende1 + 135 + z.zahl(8, 22);
   p.zufall = z.s;
-  for (const t of p.teams) t.k = kraefte(w, t);
+  const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein)), ausgleich = (x - y) * AUSGLEICH / 2;
+  p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.`);
   return p;
 }
@@ -99,7 +107,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
   const m: Record<string, Koennen> = {}, pl = FORMATIONEN[t.formation], su = { aufbau: 0, mitte: 0, aufbauG: 0, mitteG: 0 };
   const an = [0, 0, 0], anG = [0, 0, 0], ab = [0, 0, 0], abG = [0, 0, 0]; let tw: Torwart = { schuss: 15, hoch: 15, eins: 15 };
   for (const x of t.elf) {
-    const { pos, y } = pl[x.platz], s = w.spieler[x.id], anw = t.anweisungen[x.id], v = wirksam(s, pos, x.fit, anw);
+    const { pos, y } = pl[x.platz], s = w.spieler[x.id], anw = t.anweisungen[x.id], v = wirksam(s, pos, x.fit, anw) + (t.bonus ?? 0);
     m[x.id] = koennen(s, pos, x.fit, anw, t.k?.m?.[x.id]?.stil ?? stilId(s));
     if (pos === 'TW') { const st = staerkeAuf(s, pos), a = s.attr; tw = { schuss: v + ((a[23] + a[24]) / 2 - st) * 0.7, hoch: v + ((a[25] * 0.6 + a[23] * 0.4) - st) * 0.8, eins: v + ((a[27] + a[23]) / 2 - st) * 0.8 }; }
     const g = TEIL[pos], offensiv = anw === 'offensiver' ? 1.3 : anw === 'defensiver' ? 0.65 : 1, defensiv = anw === 'offensiver' ? 0.7 : anw === 'defensiver' ? 1.3 : anw === 'härter' ? 1.12 : 1;
