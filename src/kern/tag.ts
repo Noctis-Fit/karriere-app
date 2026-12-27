@@ -1,5 +1,5 @@
 /** Zeitfortschritt: Spieltage, Erholung, Entwicklung und Saisonwechsel. */
-import { bereiteVor, besteElf, kader, maengel } from './aufstellung.ts';
+import { bereiteVor, besteElf, kader, maengel, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage, wochentag, zeige } from './datum.ts';
 import { entwickle } from './entwicklung.ts';
 import { FORMATIONEN } from './formationen.ts';
@@ -39,7 +39,8 @@ export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) ber
 export const aufstellungsMaengel = (w: Welt) => w.vereine[w.verein].taktik.auto ? [] : maengel(w, w.vereine[w.verein]);
 
 export function spieleDesTages(w: Welt, ausser?: string) {
-  for (const s of w.spiele) if (s.datum === w.datum && !s.erg && s.id !== ausser) { vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); }
+  const heute = w.spiele.filter(s => s.datum === w.datum && !s.erg && s.id !== ausser); if (!heute.length) return;
+  mitKaderspeicher(() => { for (const s of heute) { vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); } });
 }
 
 const VERLETZUNGEN: [string, number, number, number][] = [

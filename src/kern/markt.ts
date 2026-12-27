@@ -3,7 +3,7 @@
  * Alle Geldbeträge in Euro. Startwerte sind Schätzungen, weil es keine verlässlichen freien Daten gibt.
  * Wechsel werden nur zum 1. Januar und 1. Juli wirksam, vereinbart werden dürfen sie jederzeit vorher.
  */
-import { kader as sucheKader } from './aufstellung.ts';
+import { kader, leereKaderspeicher, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { naechsterWechseltermin, saisonEnde, vorvertragErlaubt } from './regeln.ts';
@@ -15,13 +15,6 @@ import { Zufall } from './zufall.ts';
 
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
 const MIO = 1e6;
-
-/** Während der Marktwoche werden die Kader nur einmal zusammengestellt, sonst dauert ein Jahr zu lange. */
-let merke: Map<string, Spieler[]> | null = null;
-function kader(w: Welt, v: string): Spieler[] {
-  if (!merke) return sucheKader(w, v);
-  let k = merke.get(v); if (!k) merke.set(v, k = sucheKader(w, v)); return k;
-}
 
 /** Zwischen Stützstellen gleichmäßig im Verhältnis wachsend. */
 function kurve(p: readonly (readonly [number, number])[], x: number) {
@@ -154,7 +147,7 @@ export function vereinbare(w: Welt, s: Spieler, nach: string, a: Vertragsangebot
 }
 function raeumePlatz(v: Verein, id: string) { const t = v.taktik; t.elf = t.elf.map(i => i === id ? null : i); t.bank = t.bank.filter(i => i !== id); delete t.anweisungen[id]; }
 function vollziehe(w: Welt, x: Wechsel) {
-  merke?.clear(); x.vollzogen = true; const s = w.spieler[x.spieler]; if (!s) return;
+  leereKaderspeicher(); x.vollzogen = true; const s = w.spieler[x.spieler]; if (!s) return;
   if (x.von) raeumePlatz(w.vereine[x.von], s.id);
   if (x.leihe) { s.leiheVon = x.von; s.leiheEnde = x.vertragBis; } else { s.leiheVon = null; s.gehalt = x.gehalt; s.vertragBis = x.vertragBis; s.herkunft.vertrag = 'erzeugt'; }
   const nummern = new Set(kader(w, x.nach).map(k => k.nr)); if (!s.nr || nummern.has(s.nr)) { s.nr = 2; while (nummern.has(s.nr)) s.nr++; }
@@ -218,7 +211,7 @@ export function trainerwuensche(w: Welt) {
 /** Wie rege ein Verein in diesem Monat verhandelt. Kurz vor den Wechselterminen am stärksten. */
 const REGE = [0.12, 0.05, 0.08, 0.14, 0.3, 0.45, 0.02, 0.03, 0.03, 0.05, 0.14, 0.3];
 /** Einmal pro Woche: KI-Vereine kaufen, verkaufen, verleihen und verlängern Verträge. */
-export function marktwoche(w: Welt, z: Zufall) { merke = new Map(); try { woche(w, z); } finally { merke = null; } }
+export function marktwoche(w: Welt, z: Zufall) { mitKaderspeicher(() => woche(w, z)); }
 function woche(w: Welt, z: Zufall) {
   for (const [k, g] of Object.entries(w.gespraeche)) if (g.bis <= w.datum) delete w.gespraeche[k];
   for (const a of w.angebote) if (a.frist <= w.datum) nachricht(w, 'Angebot abgelaufen', `${vereinsName(w, a.von)} hat keine Antwort zu ${w.spieler[a.spieler]?.name ?? 'dem Spieler'} bekommen und zieht das Angebot zurück.`);

@@ -6,6 +6,7 @@ import { FORMATIONEN } from './kern/formationen.ts';
 import { aufstiegsplaetze, aufstiegsregel, saisonName } from './kern/regeln.ts';
 import { MAX_WECHSEL, minute, type Partie } from './kern/spiel.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
+import { kennwerte, stilVon } from './kern/stile.ts';
 import { tabelle } from './kern/tabelle.ts';
 import { ATTRIBUTE, GRUPPEN, type Pos, type Spiel, type Spieler, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
@@ -27,7 +28,7 @@ function zonen(w: Welt, id: string, t: { verein: string }[]) {
 const form = (w: Welt, v: string) => w.spiele.filter(s => s.erg && (s.h === v || s.a === v)).slice(-5).map(s => { const d = (s.erg![0] - s.erg![1]) * (s.h === v ? 1 : -1); return d > 0 ? 'S' : d < 0 ? 'N' : 'U'; });
 const status = (s: Spieler) => s.leiheAn ? `Verliehen an ${s.leiheAn}` : s.verletzt ? `${s.verletzt.art}` : s.sperre ? `Gesperrt (${s.sperre})` : '';
 const zeile = (w: Welt, s: Spieler) => ({
-  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: staerke(s), fit: Math.round(s.fit), form: Math.round(s.form),
+  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, stil: stilVon(s).name, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: staerke(s), fit: Math.round(s.fit), form: Math.round(s.form),
   status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, wert: marktwert(s, w.datum), liste: s.liste, stimmung: s.zufrieden >= 60 ? 'zufrieden' : s.zufrieden >= 40 ? 'unruhig' : 'unzufrieden', leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
 });
 export type KaderZeile = ReturnType<typeof zeile>;
@@ -57,7 +58,7 @@ export const ansichten = {
   spieler(w: Welt, id: string) {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
     const v = vereinbarung(w, s.id), andere = s.verein && partner(w, s.verein), unsere = !!andere && (s.verein === w.verein || andere === w.verein);
-    return { ...zeile(w, s), geb: s.geb, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, modus: w.modus, wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat,
+    return { ...zeile(w, s), geb: s.geb, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, modus: w.modus, wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s),
       gruppen: GRUPPEN.filter(g => (g.name === 'Torhüter') === (s.pos === 'TW') || (g.name !== 'Torhüter' && g.name !== 'Technik') || s.pos !== 'TW').filter(g => g.name !== 'Torhüter' || s.pos === 'TW').map(g => ({ name: g.name, werte: ATTRIBUTE.slice(g.von, g.bis).map((n, i) => ({ name: n, wert: Math.round(s.attr[g.von + i]) })) })),
       andere: POS_REIHE.filter(p => p !== s.pos).map(p => ({ pos: p, wert: Math.round(staerkeAuf(s, p)) })).filter(x => x.wert >= staerke(s) - 9).sort((a, b) => b.wert - a.wert),
       hist: s.hist.map(h => ({ ...h, saisonName: saisonName(h.saison), vereinName: w.vereine[h.verein]?.name ?? h.verein })).reverse() };
@@ -116,12 +117,14 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
   const s = w.spiele.find(x => x.id === p.id)!;
   return {
     id: p.id, tag: s.tag, stadion: w.vereine[s.h].stadion, min: p.schritt ? minute(p) : '0', schritt: p.schritt, pause: p.pause, fertig: p.fertig, tore: p.tore, werte: p.werte,
-    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, ereignisse: p.ereignisse.slice(ab), anzahl: p.ereignisse.length,
+    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: p.ereignisse.slice(ab), anzahl: p.ereignisse.length,
     mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: w.modus === 'trainer', formationen: Object.keys(FORMATIONEN),
     teams: p.teams.map(t => ({
       ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: MAX_WECHSEL - t.wechsel, anweisungen: t.anweisungen,
-      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id]; return { id: m.id, name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)) }; }),
-      bank: t.bank.map(id => { const x = w.spieler[id]; return { id, name: x.name, nr: x.nr, pos: x.pos, staerke: staerke(x), fit: Math.round(x.fit) }; }),
+      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id], st = stilVon(x), anw = t.anweisungen[m.id]; return { id: m.id, name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name,
+        // Für die 2D-Ansicht: Tempo, Antritt und Laufwege des Spielers
+        tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: (st.x ?? 0) + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: st.innen ?? 0, tiefe: st.tiefe ?? 1 } }; }),
+      bank: t.bank.map(id => { const x = w.spieler[id]; return { id, name: x.name, nr: x.nr, pos: x.pos, stil: stilVon(x).name, staerke: staerke(x), fit: Math.round(x.fit) }; }),
     })),
   };
 }

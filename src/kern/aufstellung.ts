@@ -2,7 +2,18 @@ import { FORMATIONEN } from './formationen.ts';
 import { staerkeAuf } from './staerke.ts';
 import type { Spieler, Taktik, Verein, Welt } from './typen.ts';
 
-export const kader = (w: Welt, verein: string) => Object.values(w.spieler).filter(s => s.verein === verein && !s.leiheAn);
+/**
+ * Zwischenspeicher für Kader. Er gilt nur innerhalb von `mitKaderspeicher`, also während eines Spieltags oder einer
+ * Marktwoche. Wechselt dabei ein Spieler den Verein, muss `leereKaderspeicher` folgen.
+ */
+let speicher: Map<string, Spieler[]> | null = null;
+export function mitKaderspeicher<T>(f: () => T): T { const vorher = speicher; speicher = new Map(); try { return f(); } finally { speicher = vorher; } }
+export const leereKaderspeicher = () => { speicher?.clear(); };
+export function kader(w: Welt, verein: string): Spieler[] {
+  if (!speicher) return Object.values(w.spieler).filter(s => s.verein === verein && !s.leiheAn);
+  if (!speicher.size) for (const s of Object.values(w.spieler)) if (s.verein && !s.leiheAn) { const k = speicher.get(s.verein); if (k) k.push(s); else speicher.set(s.verein, [s]); }
+  return (speicher.get(verein) ?? []).slice();
+}
 export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0;
 export const BANK = 9;
 

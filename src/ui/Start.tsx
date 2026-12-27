@@ -19,7 +19,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null) =
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
     const mit = (globalThis as any).VORSCHAU;
-    if (x && mit?.daten && (x.daten?.stand !== mit.daten.stand || x.daten.spieler !== mit.daten.spieler.length)) { await tu(kern.ladeDaten(JSON.stringify(mit.daten))); x = await tu(kern.start()); }
+    if (x && mit?.daten && (x.daten?.stand !== mit.daten.stand || x.daten?.spieler !== mit.daten.spieler.length)) { await tu(kern.ladeDaten(JSON.stringify(mit.daten))); x = await tu(kern.start()); }
     else if (x && !x.daten && import.meta.env.DEV) { const r = await fetch('lokal/startdaten.json').catch(() => null); if (r?.ok) { await tu(kern.ladeDaten(await r.text())); x = await tu(kern.start()); } }
     if (x) setL(x); else setKaputt(true);
   }, [tu]);

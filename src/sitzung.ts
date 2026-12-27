@@ -2,11 +2,11 @@
 import { ansichten, spielbild, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
-import { aendereTaktik, berechneKomplett, neuePartie, schritt, wechsle, type Partie } from './kern/spiel.ts';
+import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Anweisung, Modus, Startdaten, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
-import { neueWelt } from './kern/welt.ts';
+import { neueWelt, uebernimmStile } from './kern/welt.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
@@ -30,7 +30,7 @@ export class Sitzung {
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: v.id, vereinName: v.name, farbe: v.farbe, modus: w.modus, datum: w.datum, saison: w.saison }; }
   private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), JSON.stringify({ welt: this.welt, partie: this.p } satisfies Inhalt)); }
-  private lies(text: string): Inhalt { const d = JSON.parse(text); return { welt: stelleUm(d.welt), partie: d.partie ?? null }; }
+  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(d.welt); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
 
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
@@ -46,6 +46,8 @@ export class Sitzung {
   }
   async lade(platz: string) {
     const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
+    // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt.
+    const d = await this.ablage.daten<Startdaten>(); if (d) uebernimmStile(i.welt, d);
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }
   async schliesse() { if (this.w) await this.sichere(); this.w = this.p = null; }

@@ -29,8 +29,9 @@ export function Taktik() {
       </div>
     </div>
     {z && <Fenster titel={jetzt ? jetzt.name : 'Platz besetzen'} zu={() => setZ(null)}>
+      {jetzt && <p className="stil">{jetzt.stil}</p>}
       {jetzt && z.ort === 'elf' && <div className="feld">Einzelanweisung<Wahl name="Einzelanweisung" wert={jetzt.anweisung ?? 'keine'} optionen={ANWEISUNGEN} onWahl={a => mach(kern.anweisung(jetzt.id, a === 'keine' ? null : a))} /></div>}
       <h3>{pos ? `Einsetzen auf ${pos}` : 'Tauschen mit'}</h3>
-      <ul className="liste">{alle.map(s => <li key={s.id}><button disabled={!s.bereit} onClick={() => { setZ(null); mach(kern.setzeEin(z, s.id)); }}><span><i className="pos">{s.pos}</i> {s.name}<small>{s.status || s.wo}</small></span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul>
+      <ul className="liste">{alle.map(s => <li key={s.id}><button disabled={!s.bereit} onClick={() => { setZ(null); mach(kern.setzeEin(z, s.id)); }}><span><i className="pos">{s.pos}</i> {s.name}<small>{[s.status || s.wo, s.stil].filter(Boolean).join(', ')}</small></span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul>
     </Fenster>}</>;
 }

@@ -15,9 +15,10 @@ export class Zufall {
   normal() { return (this.next() + this.next() + this.next() + this.next() - 2) * 1.732; }
   aus<T>(l: readonly T[]): T { return l[Math.floor(this.next() * l.length)]; }
   gewichtet<T>(l: readonly T[], g: (x: T) => number): T {
-    let summe = 0; for (const x of l) summe += Math.max(0, g(x));
+    const w = new Array<number>(l.length); let summe = 0;
+    for (let i = 0; i < l.length; i++) summe += w[i] = Math.max(0, g(l[i]));
     let r = this.next() * summe;
-    for (const x of l) { r -= Math.max(0, g(x)); if (r <= 0) return x; }
+    for (let i = 0; i < l.length; i++) { r -= w[i]; if (r <= 0) return l[i]; }
     return l[l.length - 1];
   }
 }
