@@ -13,6 +13,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/medienhaeuser.ts`, `geruechte.ts`, `meldungen.ts`: erfundene Medienhäuser, Gerüchte mit Klärung, tägliche Beiträge aller Beteiligten
 - `src/kern/fehden.ts`, `fehdentexte.ts`: Beef zwischen zwei Parteien, in den sich der Nutzer einmischen kann
 - `src/ui/szenen.ts`, `src/ui/klang.ts`: gezeichnete Bilder und Videos, erzeugte Klänge
+- `src/3d`: Probe der 3D-Ansicht, noch nicht in der App. Figuren baut `werkzeug/figuren3d.mjs` aus Formeln, die private Vorschau `werkzeug/probe3d.mjs`. Merkmale echter Spieler liegen im privaten Repository (aussehen.json)
 - `test`: Tests. Mit `lokal/startdaten.json` wird zusätzlich gegen echte Bundesligawerte geprüft.
 
 Echte Kader gehören nicht in dieses Repository. Die Kaderdatei wird in der App als Datei geladen.
