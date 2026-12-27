@@ -54,7 +54,8 @@ describe.skipIf(!d)('mit echten Startdaten', () => {
     const q = Object.values(a).map(t => t.reduce((s, z) => s + z.tore, 0) / (t.reduce((s, z) => s + z.sp, 0) / 2)), mittel = q.reduce((s, x) => s + x, 0) / q.length; console.log('Tore je Liga', mittel, q.map(x => x.toFixed(2)).join(' '));
     expect(mittel).toBeGreaterThan(2.8); expect(mittel).toBeLessThan(3.25); for (const x of q) { expect(x).toBeGreaterThan(2.5); expect(x).toBeLessThan(3.7); }
     for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(20); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
-    for (const v of ['hoffenheim2', 'stuttgart2']) expect(w.vereine[v].liga).toBe('de3');
+    // Zweite Mannschaften dürfen in die Regionalliga absteigen, aber nie in die 2. Bundesliga aufsteigen.
+    for (const v of ['hoffenheim2', 'stuttgart2']) expect(w.ligen.find(l => l.id === w.vereine[v].liga)!.stufe).toBeGreaterThanOrEqual(3);
     for (const [h, z] of [['celtavigo', 'celtafortuna'], ['realsociedad', 'realsociedadb']]) if (w.vereine[z]) expect(w.vereine[z].liga === 'es1').toBe(false), expect(w.vereine[z].hauptverein).toBe(h);
   }, 180000);
   test('Saisonwerte liegen im Rahmen der Bundesliga 2020 bis 2026', () => {
