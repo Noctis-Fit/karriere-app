@@ -9,33 +9,34 @@ import { abloesefrei, marktwert, niveau, selbst, vereinbarung, zeigeGeld } from 
 import { FANS, REDAKTION, TALK, TEXTE } from './medientexte.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
-import type { Beitrag, Fragenart, Kommentar, Medien, Spiel, Spieler, Stimme, Wechsel, Welt } from './typen.ts';
+import type { Beitrag, Fragenart, Kommentar, Medien, Spiel, Spieler, Netzname, Stimme, Wechsel, Welt } from './typen.ts';
+import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
-const INTERIM = 'Interimstrainer', NORMAL = 60, HOECHSTENS = 120, FRIST = 14;
-const klemme = (x: number, a = 0, b = 100) => Math.min(b, Math.max(a, x));
+const INTERIM = 'Interimstrainer', NORMAL = 60, FRIST = 14;
+export const klemme = (x: number, a = 0, b = 100) => Math.min(b, Math.max(a, x));
 type Felder = Partial<Record<'s' | 'v' | 'g' | 'e' | 't' | 'n' | 'x', string | number>>;
 const fuelle = (t: string, f: Felder) => t.replace(/\{(\w)\}/g, (_, k: keyof Felder) => String(f[k] ?? ''));
-const wuerfel = (w: Welt, was: string) => new Zufall(streuwert(`${w.saat}/medien/${w.datum}/${was}/${w.medien!.nr}`));
+export const wuerfel = (w: Welt, was: string) => new Zufall(streuwert(`${w.saat}/medien/${w.datum}/${was}/${w.medien!.nr}`));
 
 /** Legt die Öffentlichkeit an, auch bei Spielständen aus früheren Versionen und nach einem Vereinswechsel. */
 export function ergaenzeMedien(w: Welt) {
   const letzter = w.wechsel.reduce((n, x) => Math.max(n, x.id), 0);
   w.medien ??= { verein: w.verein, nr: 1, beitraege: [], fragen: [], stimmung: NORMAL, glaube: 70, wechsel: letzter, trainer: {}, wort: [], eigene: [], zuletzt: {} };
-  const m = w.medien; if (m.verein === w.verein) return;
+  const m = w.medien; ergaenzeNetz(w); if (m.verein === w.verein) return;
   m.verein = w.verein; m.stimmung = NORMAL; m.wort = []; m.eigene = []; m.zuletzt = {}; delete m.ansage; for (const f of m.fragen) if (f.gewaehlt === undefined) f.frist = '';
   m.fragen = m.fragen.filter(f => f.frist);
 }
-const fans = (m: Medien, d: number) => { m.stimmung = klemme(m.stimmung + d); };
-const vertrauen = (w: Welt, d: number) => { if (w.vorstand) w.vorstand.vertrauen = klemme(w.vorstand.vertrauen + d); };
-const laune = (s: Spieler | undefined, d: number) => { if (s) s.zufrieden = klemme(s.zufrieden + d); };
-const team = (w: Welt, d: number, ausser?: string) => { for (const s of kader(w, w.verein)) if (s.id !== ausser) laune(s, d); };
+export const fans = (m: Medien, d: number) => { m.stimmung = klemme(m.stimmung + d); };
+export const vertrauen = (w: Welt, d: number) => { if (w.vorstand) w.vorstand.vertrauen = klemme(w.vorstand.vertrauen + d); };
+export const laune = (s: Spieler | undefined, d: number) => { if (s) s.zufrieden = klemme(s.zufrieden + d); };
+export const team = (w: Welt, d: number, ausser?: string) => { for (const s of kader(w, w.verein)) if (s.id !== ausser) laune(s, d); };
 
 /* ---------- Beiträge ---------- */
-const fanname = (z: Zufall) => `${z.aus(FANS)}_${String(z.zahl(1, 99)).padStart(2, '0')}`;
+export const fanname = (z: Zufall) => `${z.aus(FANS)}_${String(z.zahl(1, 99)).padStart(2, '0')}`;
 /** Reaktionen passend zum Thema. `mix` nennt die Absender der Reihe nach. */
-function reaktionen(w: Welt, z: Zufall, thema: string, mix: Stimme[], f: Felder, verein: string, ohne?: string): Kommentar[] {
+export function reaktionen(w: Welt, z: Zufall, thema: string, mix: Stimme[], f: Felder, verein: string, ohne?: string): Kommentar[] {
   const texte = new Set<string>(), namen = new Set<string>(), l: Kommentar[] = [], [ton, ersatz] = thema.split('|');
   for (const art of mix) {
     const pool = (TEXTE[`${ton}.${art}`] ?? TEXTE[`${ersatz ?? 'gut'}.${art}`] ?? []).filter(t => !texte.has(t)); if (!pool.length) continue;
@@ -47,21 +48,22 @@ function reaktionen(w: Welt, z: Zufall, thema: string, mix: Stimme[], f: Felder,
   return l;
 }
 interface Neu { thema: string; art: Stimme; name?: string; verein?: string; s?: Spieler; f?: Felder; mix?: Stimme[]; mixThema?: string; text?: string; wucht?: number }
-function poste(w: Welt, z: Zufall, n: Neu): Beitrag {
+export function poste(w: Welt, z: Zufall, n: Neu): Beitrag {
   const m = w.medien!, v = n.verein ?? w.verein, f: Felder = { v: vereinsName(w, v), ...(n.s && { s: n.s.name }), ...n.f }, r = z.aus(REDAKTION);
   const name = n.name ?? (n.art === 'verein' ? vereinsName(w, v) : n.art === 'spieler' ? n.s!.name : n.art === 'talk' ? z.aus(TALK) : n.art === 'presse' ? `${r[0]}, ${r[1]}` : fanname(z));
   // Reichweite: Bekannte Vereine und Spieler erreichen mehr Menschen.
   const basis = v && w.vereine[v] ? Math.exp((niveau(w, v) - 55) * 0.16) * 140 : 900, person = n.art === 'spieler' && n.s ? Math.exp((staerke(n.s) - niveau(w, v)) * 0.09) : n.art === 'presse' || n.art === 'talk' ? 0.35 : 1;
   const b: Beitrag = { id: m.nr++, datum: w.datum, name, art: n.art, ...(v && { verein: v }), ...(n.s && { spieler: n.s.id }), text: n.text ?? fuelle(z.aus(TEXTE[`${n.thema}.${n.art === 'spieler' ? 'selbst' : n.art}`]), f), likes: Math.max(12, Math.round(basis * person * (n.wucht ?? 1) * (0.6 + z.next() * 0.9))), kommentare: reaktionen(w, z, n.mixThema ?? n.thema, n.mix ?? ['fan', 'fan', 'fan'], f, v, n.s?.id) };
-  m.beitraege.unshift(b); if (m.beitraege.length > HOECHSTENS) m.beitraege.length = HOECHSTENS; return b;
+  if (v && w.vereine[v]) b.tags = [tag(w.vereine[v].name)];
+  m.beitraege.unshift(b); spiegle(w, z, b, n.thema); kuerze(w); return b;
 }
 /** Darf ein Ereignis dieser Art wieder vorkommen? Merkt sich den Tag. */
-function faellig(w: Welt, was: string, tage: number) { const l = w.medien!.zuletzt[was]; if (l && tageZwischen(l, w.datum) < tage) return false; w.medien!.zuletzt[was] = w.datum; return true; }
+export function faellig(w: Welt, was: string, tage: number) { const l = w.medien!.zuletzt[was]; if (l && tageZwischen(l, w.datum) < tage) return false; w.medien!.zuletzt[was] = w.datum; return true; }
 
 /* ---------- Eigene Spiele ---------- */
-const eigeneSpiele = (w: Welt) => w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein));
+export const eigeneSpiele = (w: Welt) => w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein));
 /** Ausgang aus Sicht des eigenen Vereins: 1 Sieg, 0 Remis, -1 Niederlage */
-const ausgang = (w: Welt, s: Spiel) => Math.sign((s.erg![0] - s.erg![1]) || (s.elfer ? s.elfer[0] - s.elfer[1] : 0)) * (s.h === w.verein ? 1 : -1) || 0;
+export const ausgang = (w: Welt, s: Spiel) => Math.sign((s.erg![0] - s.erg![1]) || (s.elfer ? s.elfer[0] - s.elfer[1] : 0)) * (s.h === w.verein ? 1 : -1) || 0;
 /** Länge der laufenden Serie ohne Sieg oder mit Siegen und Niederlagen in Folge */
 export function serie(w: Welt) {
   const l = eigeneSpiele(w).slice(-12).map(s => ausgang(w, s)).reverse(), n = (f: (x: number) => boolean) => { const i = l.findIndex(x => !f(x)); return i < 0 ? l.length : i; };
@@ -75,12 +77,12 @@ export function medienspiel(w: Welt, s: Spiel) {
   const f: Felder = { g: vereinsName(w, g), e: `${tore[0]}:${tore[1]}${s.elfer ? ` (Elfmeterschießen ${s.elfer[heim ? 0 : 1]}:${s.elfer[heim ? 1 : 0]})` : ''}` }, k = kader(w, w.verein), treffer = new Map<string, number>(); for (const e of s.ereignisse ?? []) if (e.art === 'tor' && e.spieler && w.spieler[e.spieler]?.verein === w.verein) treffer.set(e.spieler, (treffer.get(e.spieler) ?? 0) + 1);
   if (d > 0) {
     const thema = derby ? 'derbysieg' : 'sieg', fan = coup ? 'ueberraschung' : thema;
-    poste(w, z, { thema, art: 'verein', f, mixThema: `${fan}|sieg`, mix: ['fan', 'fan', 'fan'], wucht: derby ? 2 : 1 }); m.beitraege[0].kommentare.push(...reaktionen(w, z, `${thema}|sieg`, ['gegner'], f, g));
+    poste(w, z, { thema, art: 'verein', f, mixThema: `${fan}|sieg`, mix: ['fan', 'fan', 'fan'], wucht: derby ? 2 : 1 }).kommentare.push(...reaktionen(w, z, `${thema}|sieg`, ['gegner'], f, g));
     const [id, n] = [...treffer].sort((a, b) => b[1] - a[1])[0] ?? [], held = id ? w.spieler[id] : z.aus(k); if (held) poste(w, z, { thema: (n ?? 0) >= 2 ? 'tore' : 'sieg', art: 'spieler', s: held, f: { ...f, n }, mixThema: (n ?? 0) >= 2 ? 'lobspieler' : 'spielerpost', mix: ['fan', 'fan', 'spieler'] });
     if (coup || z.chance(0.35)) poste(w, z, { thema: coup ? 'ueberraschung' : 'sieg', art: 'presse', f, mixThema: 'sieg', mix: ['fan', 'fan'] });
   } else if (d === 0) { poste(w, z, { thema: 'remis', art: 'verein', f, mix: ['fan', 'fan', 'gegner'] }); if (z.chance(0.25)) poste(w, z, { thema: 'remis', art: 'presse', f, mix: ['fan'] }); }
   else {
-    poste(w, z, { thema: 'niederlage', art: 'verein', f, mixThema: hoch ? 'klatsche' : derby ? 'derbyniederlage' : 'niederlage', mix: ['fan', 'fan', 'fan'] }); m.beitraege[0].kommentare.push(...reaktionen(w, z, derby ? 'derbyniederlage' : 'niederlage', ['gegner'], f, g));
+    poste(w, z, { thema: 'niederlage', art: 'verein', f, mixThema: hoch ? 'klatsche' : derby ? 'derbyniederlage' : 'niederlage', mix: ['fan', 'fan', 'fan'] }).kommentare.push(...reaktionen(w, z, derby ? 'derbyniederlage' : 'niederlage', ['gegner'], f, g));
     // Es melden sich Spieler, die Verantwortung übernehmen.
     const anfuehrer = [...k].sort((a, b) => b.attr[21] - a.attr[21]).slice(0, 4); if (anfuehrer.length && z.chance(0.55)) poste(w, z, { thema: 'niederlage', art: 'spieler', s: z.aus(anfuehrer), f, mix: ['fan', 'fan'] });
     if (hoch || z.chance(0.4)) poste(w, z, { thema: hoch ? 'klatsche' : 'niederlage', art: 'presse', f, mix: ['fan', 'fan'] });
@@ -167,7 +169,7 @@ function frage(w: Welt, z: Zufall, art: Fragenart, text: string, extra: { spiele
   m.fragen.unshift({ id: m.nr++, art, datum: w.datum, frist: plusTage(w.datum, FRIST), name, text, antworten: FRAGEN[art], ...extra });
   nachricht(w, 'Die Medien wollen eine Antwort', `${name}, fragt: „${text}“ Antworten kannst du unter „Medien“ bis zum ${zeige(plusTage(w.datum, FRIST))}.`, false, 'Medienabteilung');
 }
-const ruhe = (w: Welt) => ['06', '07'].includes(w.datum.slice(5, 7));
+export const ruhe = (w: Welt) => ['06', '07'].includes(w.datum.slice(5, 7));
 const landDes = (w: Welt, v: string) => w.ligen.find(l => l.id === w.vereine[v].liga)?.land;
 /** Ein Verein, der sportlich und finanziell zu diesem Spieler passt */
 function interessent(w: Welt, z: Zufall, s: Spieler) {
@@ -272,7 +274,7 @@ function setzeAnsage(w: Welt) { w.medien!.ansage ??= { saison: w.saison, platz: 
 /* ---------- Eigene Beiträge ---------- */
 export type Ton = 'sachlich' | 'emotional' | 'provokant';
 export const TOENE: Record<Ton, string> = { sachlich: 'Sachlich', emotional: 'Emotional', provokant: 'Provokant' };
-export type Thema = 'sieg' | 'niederlage' | 'lob' | 'kritik' | 'schutz' | 'trainer' | 'ziel' | 'fans' | 'zugang';
+export type Thema = 'sieg' | 'niederlage' | 'lob' | 'kritik' | 'schutz' | 'trainer' | 'ziel' | 'fans' | 'zugang' | 'frei';
 export const THEMEN: Record<Thema, { name: string; spieler?: true; hinweis: string; text: Record<Ton, string> }> = {
   sieg: { name: 'Zum letzten Sieg', hinweis: 'Hebt die Laune der Mannschaft und der Fans.', text: { sachlich: 'Ein verdienter Sieg. Wir haben als Mannschaft gut gearbeitet und wissen, was wir noch besser machen müssen.', emotional: 'Was für ein Spiel! Ich bin stolz auf diese Mannschaft und auf euch da draußen.', provokant: 'Manche hatten uns schon abgeschrieben. Schönen Gruß.' } },
   niederlage: { name: 'Zur letzten Niederlage', hinweis: 'Kann den Ärger der Fans dämpfen.', text: { sachlich: 'Das war zu wenig. Wir analysieren die Fehler und werden im nächsten Spiel anders auftreten.', emotional: 'Diese Niederlage tut mir für euch leid. Ihr habt alles gegeben. Wir müssen euch etwas zurückgeben.', provokant: 'Über manche Entscheidung des Schiedsrichters sollte man heute noch einmal nachdenken.' } },
@@ -283,6 +285,7 @@ export const THEMEN: Record<Thema, { name: string; spieler?: true; hinweis: stri
   ziel: { name: 'Ein großes Ziel ausgeben', hinweis: 'Begeistert die Fans. Am Saisonende wirst du daran gemessen.', text: { sachlich: 'Wir trauen uns in dieser Saison mehr zu, als viele erwarten. Unser Ziel heißt mindestens Platz {n}.', emotional: 'Lasst uns gemeinsam träumen! Wir wollen mindestens Platz {n}, und wir wollen es mit euch schaffen.', provokant: 'Die Konkurrenz darf sich warm anziehen. Unter Platz {n} machen wir es nicht.' } },
   fans: { name: 'Den Fans danken', hinweis: 'Verbessert die Stimmung. Zu oft wiederholt, verliert es seine Wirkung.', text: { sachlich: 'Danke für eure Unterstützung zu Hause und auswärts. Sie hilft der Mannschaft sehr.', emotional: 'Ihr seid der Grund, warum wir das alles tun. Danke, dass ihr immer da seid!', provokant: 'Die besten Fans der Liga? Die Frage stellt sich nicht. Das seid ihr.' } },
   zugang: { name: 'Einen Neuzugang begrüßen', spieler: true, hinweis: 'Hilft dem neuen Spieler beim Ankommen.', text: { sachlich: 'Willkommen, {s}. Er passt sportlich und menschlich gut zu uns.', emotional: 'Herzlich willkommen in unserer Familie, {s}! Wir freuen uns riesig auf dich.', provokant: '{s} hätte überall hingehen können. Er hat sich für uns entschieden. Das sagt alles.' } },
+  frei: { name: 'Freier Beitrag', hinweis: 'Ein Einblick in deinen Alltag. Hält dich im Gespräch, bewegt aber sonst wenig.', text: { sachlich: 'Guten Morgen vom Trainingsgelände. Heute steht viel auf dem Plan.', emotional: 'Kurz durchatmen, einmal über den Rasen schauen. Ich liebe diesen Beruf.', provokant: 'Andere reden. Wir arbeiten.' } },
 };
 /** Themen, die zur aktuellen Lage passen, mit den Spielern, die dafür infrage kommen. */
 export function themen(w: Welt): { id: Thema; spieler: Spieler[] }[] {
@@ -292,16 +295,17 @@ export function themen(w: Welt): { id: Thema; spieler: Spieler[] }[] {
   const nachForm = [...k].sort((a, b) => b.form - a.form || staerke(b) - staerke(a)); if (k.length) l.push({ id: 'lob', spieler: nachForm }, { id: 'kritik', spieler: [...nachForm].reverse() }); const muede = [...nachForm].reverse().filter(s => s.form < 0 && s.stat.sp > 0); if (muede.length) l.push({ id: 'schutz', spieler: muede });
   if (w.modus === 'sportdirektor' && w.vereine[w.verein].trainer !== INTERIM) l.push({ id: 'trainer', spieler: [] });
   if (!w.medien.ansage && (w.ziel ?? 1) > 1 && t.sp < 24 && !ruhe(w)) l.push({ id: 'ziel', spieler: [] });
-  l.push({ id: 'fans', spieler: [] }); return l;
+  l.push({ id: 'fans', spieler: [] }, { id: 'frei', spieler: [] }); return l;
 }
-export const postsperre = (w: Welt) => w.medien!.eigene.some(x => x.datum === w.datum) ? 'Heute hast du schon etwas veröffentlicht. Morgen geht es weiter.' : null;
+/** Je Netzwerk ist ein eigener Beitrag am Tag möglich. */
+export const postsperre = (w: Welt, netz: Netzname = 'gewitter') => w.medien!.eigene.some(x => x.datum === w.datum && (x.netz ?? 'gewitter') === netz) ? 'Heute hast du schon etwas veröffentlicht. Morgen geht es weiter.' : null;
 export const vorlage = (w: Welt, t: Thema, ton: Ton, s?: Spieler) => fuelle(THEMEN[t].text[ton], { s: s?.name, n: ansageplatz(w) });
 
 /** Veröffentlicht einen Beitrag des Nutzers. Wirkung und Reaktionen folgen aus Thema, Ton, Lage und Glaubwürdigkeit, nicht aus frei geändertem Text. */
-export function veroeffentliche(w: Welt, o: { thema: Thema; ton: Ton; spieler?: string; text?: string }): string {
-  ergaenzeMedien(w); const m = w.medien!, wahl = themen(w).find(x => x.id === o.thema), T = THEMEN[o.thema]; if (!wahl || !TOENE[o.ton]) throw new Error('Dieses Thema passt gerade nicht.'); const zu = postsperre(w); if (zu) throw new Error(zu);
+export function veroeffentliche(w: Welt, o: { thema: Thema; ton: Ton; spieler?: string; text?: string; netz?: Netzname }): string {
+  ergaenzeMedien(w); const m = w.medien!, wahl = themen(w).find(x => x.id === o.thema), T = THEMEN[o.thema]; if (!wahl || !TOENE[o.ton]) throw new Error('Dieses Thema passt gerade nicht.'); const netz = o.netz ?? 'gewitter', zu = postsperre(w, netz); if (zu) throw new Error(zu);
   const s = T.spieler ? wahl.spieler.find(x => x.id === o.spieler) : undefined; if (T.spieler && !s) throw new Error('Wähle zuerst einen Spieler.');
-  const text = (o.text ?? '').trim() || vorlage(w, o.thema, o.ton, s); if (text.length > 280) throw new Error('Ein Beitrag darf höchstens 280 Zeichen haben.');
+  const text = (o.text ?? '').trim() || vorlage(w, o.thema, o.ton, s); if (text.length > NETZE[netz].zeichen) throw new Error(`Ein Beitrag darf höchstens ${NETZE[netz].zeichen} Zeichen haben.`);
   const z = wuerfel(w, 'eigener'), woche = m.eigene.filter(x => tageZwischen(x.datum, w.datum) < 7).length, gleiche = m.eigene.filter(x => x.thema === o.thema && x.spieler === s?.id && tageZwischen(x.datum, w.datum) < 30).length;
   // Wer ständig schreibt oder sich wiederholt, wird weniger gehört. Fehlende Glaubwürdigkeit schwächt gute Worte.
   const q = (0.4 + m.glaube / 100) * (o.ton === 'sachlich' ? 0.75 : 1.15) / (1 + woche * 0.4 + gleiche * 0.8), frech = o.ton === 'provokant'; let gut = true, thema = frech ? 'provoziert' : 'gut', folge = ''; const mix: Stimme[] = ['fan', 'fan', 'presse'];
@@ -315,8 +319,9 @@ export function veroeffentliche(w: Welt, o: { thema: Thema; ton: Ton; spieler?: 
     case 'ziel': setzeAnsage(w); fans(m, 4 * q); team(w, 0.8 * q); if (frech) vertrauen(w, -1); mix.push('vorstand', 'gegner', 'talk'); folge = `Die Fans sind begeistert. Am Saisonende wirst du an Platz ${m.ansage!.platz} gemessen.`; break;
     case 'fans': fans(m, (gleiche ? 0.6 : 2.5) * q); gut = gleiche < 3; mix.push('fan'); folge = gleiche ? 'Der Dank kommt an, wirkt aber langsam wie Routine.' : 'Die Fans danken es dir.'; break;
     case 'zugang': laune(s, 5 * q); fans(m, 1 * q); mix.push('spieler'); folge = `${s!.name} fühlt sich willkommen.`; break;
+    case 'frei': fans(m, 0.6 * q); folge = 'Dein Beitrag ist online.'; break;
   }
   if (!gut) thema = 'schlecht'; if (frech && gut) vertrauen(w, -0.5); if (frech && !mix.includes('gegner')) mix.push('gegner');
-  m.eigene.push({ datum: w.datum, thema: o.thema, ...(s && { spieler: s.id }) });
+  m.eigene.push({ datum: w.datum, thema: o.thema, ...(s && { spieler: s.id }), ...(o.netz && { netz }) });
   poste(w, z, { thema: 'gut', art: 'ich', name: w.nutzer, text, ...(s && { s }), mixThema: `${thema}|${gut ? 'gut' : 'schlecht'}`, mix, wucht: frech ? 1.8 : 1.1 }); return folge;
 }

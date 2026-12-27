@@ -14,6 +14,7 @@ import { beauftrage, beobachte, brichAb, entlasse, ergaenzeScouting, plane, stel
 import { aendereRahmen, aktuell, AMTSNAME, bewirbIntern, delegiere, entscheideFreigabe, holeInvestor, setzeAnspruch, setzeStrategie, unterschreibeSponsor } from './kern/aemter.ts';
 import { besetzeRolle, entlasseTrainer, ergaenzeStab, verpflichteTrainer } from './kern/stab.ts';
 import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from './kern/medien.ts';
+import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
@@ -116,6 +117,8 @@ export class Sitzung {
   async tilge(betrag: number) { const w = this.chef(); tilge(w.vereine[w.verein], betrag); await this.sichere(); }
   async medienantwort(id: number, nr: number) { const t = beantworteFrage(this.ohneSpiel(), id, nr); await this.sichere(); return t; }
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
+  /** Alles, was der Nutzer in den drei Netzwerken tut */
+  async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   private eigeneTaktik() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }

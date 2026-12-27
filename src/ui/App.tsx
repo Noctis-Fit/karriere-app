@@ -6,6 +6,7 @@ import { kern } from './kern.ts';
 import { Live } from './Live.tsx';
 import { Archiv, Bericht, Datenlage, Kader, Liga, Mehr, Post, Spieler, Spielplan, Vereine, Zentrale } from './Seiten.tsx';
 import { Medien } from './Medien.tsx';
+import { Netz } from './Netz.tsx';
 import { Personal } from './Personal.tsx';
 import { Scouting } from './Scouting.tsx';
 import { Start } from './Start.tsx';
@@ -19,7 +20,7 @@ export function App() {
   const uhr = useRef(0);
   const melde = useCallback((t: string) => { setMeldung(t); clearTimeout(uhr.current); uhr.current = window.setTimeout(() => setMeldung(''), 4000); }, []);
   const tu = useCallback(async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { melde((e as Error).message); return undefined; } }, [melde]);
-  const st = useMemo<Steuerung>(() => ({ melde, tu, stand, neu: () => setStand(s => s + 1), gehe: s => { setSeiten(l => ['medien', 'karriere', 'finanzen', 'scouting', 'personal', 'verein', 'spieler', 'bericht', 'daten', 'archiv', 'vereine', 'spielplan', 'post'].includes(s.art) ? [...l, s] : [s]); scrollTo(0, 0); }, zurueck: () => setSeiten(l => l.length > 1 ? l.slice(0, -1) : l) }), [melde, tu, stand]);
+  const st = useMemo<Steuerung>(() => ({ melde, tu, stand, neu: () => setStand(s => s + 1), gehe: s => { setSeiten(l => ['medien', 'netz', 'karriere', 'finanzen', 'scouting', 'personal', 'verein', 'spieler', 'bericht', 'daten', 'archiv', 'vereine', 'spielplan', 'post'].includes(s.art) ? [...l, s] : [s]); scrollTo(0, 0); }, zurueck: () => setSeiten(l => l.length > 1 ? l.slice(0, -1) : l) }), [melde, tu, stand]);
   const auf = (l: boolean, hinweis?: string | null, ziel?: Seite) => { setSeiten(ziel?.art === 'medien' ? [{ art: 'zentrale' }, ziel] : [ziel ?? { art: 'zentrale' }]); setLive(l); setOffen(true); setStand(s => s + 1); if (hinweis) melde(hinweis); };
   return <Kontext.Provider value={st}>
     {!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); st.gehe({ art: 'bericht', id }); }} />
@@ -46,9 +47,9 @@ function Rahmen({ seiten, live, zu }: { seiten: Seite[]; live: () => void; zu: (
         : <div className="zeit"><button disabled={rechnet} aria-expanded={menue} onClick={() => setMenue(!menue)}>Zeitraum</button><button className="haupt" disabled={rechnet} onClick={() => los('spiel')}>{rechnet ? 'Rechnet …' : frei ? 'Nächste Nachricht' : 'Nächstes Spiel'}</button>
           {menue && <div className="menue"><button onClick={() => los('tag')}>Einen Tag weiter</button><button onClick={() => los('woche')}>Eine Woche weiter</button><button onClick={() => los('ereignis')}>Bis zum nächsten Ereignis</button></div>}</div>}
     </header>
-    <main className={s.art === 'zentrale' && !frei ? 'heim' : ''}>{seiten.length > 1 && <button className="zurueck" onClick={zurueck}>‹ Zurück</button>}
+    <main className={s.art === 'zentrale' && !frei ? 'heim' : s.art === 'netz' ? 'imnetz' : ''}>{seiten.length > 1 && <button className="zurueck" onClick={zurueck}>‹ Zurück</button>}
       {(s.art === 'kader' || s.art === 'taktik') && <div className="reiter"><Wahl name="Team" wert={s.art} optionen={[['kader', 'Kader'], ['taktik', k.modus === 'trainer' ? 'Taktik' : 'Aufstellung']]} onWahl={art => gehe({ art })} /></div>}
-      {s.art === 'medien' ? <Medien /> : s.art === 'personal' ? <Personal /> : s.art === 'scouting' ? <Scouting /> : s.art === 'finanzen' ? <Finanzen /> : s.art === 'karriere' || (s.art === 'zentrale' && frei) ? <Karriere /> : s.art === 'zentrale' ? <Zentrale /> : s.art === 'kader' ? <Kader /> : s.art === 'taktik' ? <Taktik /> : s.art === 'liga' ? <Liga /> : s.art === 'transfers' ? <Transfers /> : s.art === 'mehr' ? <Mehr zu={zu} frei={frei} /> : s.art === 'spielplan' ? <Spielplan /> : s.art === 'post' ? <Post /> : s.art === 'vereine' ? <Vereine /> : s.art === 'daten' ? <Datenlage /> : s.art === 'archiv' ? <Archiv /> : s.art === 'verein' ? <Kader id={s.id} /> : s.art === 'spieler' ? <Spieler id={s.id} /> : <Bericht id={(s as { id: string }).id} />}
+      {s.art === 'netz' ? <Netz key={`${s.id}/${s.konto ?? ''}`} netz={s.id} start={s.konto} /> : s.art === 'medien' ? <Medien /> : s.art === 'personal' ? <Personal /> : s.art === 'scouting' ? <Scouting /> : s.art === 'finanzen' ? <Finanzen /> : s.art === 'karriere' || (s.art === 'zentrale' && frei) ? <Karriere /> : s.art === 'zentrale' ? <Zentrale /> : s.art === 'kader' ? <Kader /> : s.art === 'taktik' ? <Taktik /> : s.art === 'liga' ? <Liga /> : s.art === 'transfers' ? <Transfers /> : s.art === 'mehr' ? <Mehr zu={zu} frei={frei} /> : s.art === 'spielplan' ? <Spielplan /> : s.art === 'post' ? <Post /> : s.art === 'vereine' ? <Vereine /> : s.art === 'daten' ? <Datenlage /> : s.art === 'archiv' ? <Archiv /> : s.art === 'verein' ? <Kader id={s.id} /> : s.art === 'spieler' ? <Spieler id={s.id} /> : <Bericht id={(s as { id: string }).id} />}
     </main>
   </div>;
 }
