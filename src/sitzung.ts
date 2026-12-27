@@ -18,6 +18,7 @@ import { besetzeRolle, entlasseTrainer, ergaenzeStab, verpflichteTrainer } from 
 import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from './kern/medien.ts';
 import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
+import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
 import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
 import { entpackeWelt, packeWelt } from './speicher/packen.ts';
@@ -64,7 +65,7 @@ export class Sitzung {
   async lade(platz: string) {
     const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt.
-    const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); ergaenzeNationen(i.welt, d); }
+    const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); ergaenzeNationen(i.welt, d); } ergaenzeJugend(i.welt, d ?? undefined);
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }
   async schliesse() { if (this.w) await this.sichere(); this.w = this.p = null; }
@@ -90,12 +91,16 @@ export class Sitzung {
   async vertragAufloesen(id: string) { loeseAuf(this.haendler(), id); await this.sichere(); }
   /** Zwischen erster und zweiter Mannschaft darf in beiden Modi jederzeit gewechselt werden. */
   async verschiebe(id: string) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const s = this.welt.spieler[id], g = verschiebeGrund(this.welt, s); if (g) throw new Error(g); verschiebe(this.welt, s); await this.sichere(); }
+  /** Zwischen Jugend und Profis wechselt ein Talent jederzeit ohne Transfer, in beiden Modi. */
+  async jugendHoch(id: string, verein?: string) { const s = ziehHoch(this.ohneSpiel(), id, verein); await this.sichere(); return s.id; }
+  async jugendRunter(id: string) { schickRunter(this.ohneSpiel(), id); await this.sichere(); }
+  async jugendTeam(id: string) { wechsleTeam(this.ohneSpiel(), id); await this.sichere(); }
   async wunsch(id: string, an: boolean) {
     const w = this.welt; if (w.modus !== 'trainer') throw new Error('Wunschspieler nennt der Trainer.'); w.wuensche = w.wuensche.filter(i => i !== id && w.spieler[i]);
     if (an) { if (w.wuensche.length >= MAX_WUENSCHE) throw new Error(`Du kannst höchstens ${MAX_WUENSCHE} Wunschspieler nennen.`); if (w.spieler[id]?.verein === w.verein) throw new Error('Dieser Spieler ist schon im Verein.'); w.wuensche.push(id); } await this.sichere();
   }
   private ohneSpiel() { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); return this.welt; }
-  async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); ergaenzeScouting(this.welt); await this.sichere(); }
+  async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); uebernimmVerein(this.welt); ergaenzeScouting(this.welt); await this.sichere(); }
   async jobAblehnen(id: number) { lehneAb(this.welt, id); await this.sichere(); }
   async bewerbe(verein: string) { bewirb(this.welt, verein); await this.sichere(); }
   async verbandBewerben(land: string) { bewirbVerband(this.ohneSpiel(), land); await this.sichere(); }

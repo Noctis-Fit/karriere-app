@@ -1,4 +1,5 @@
 /** Was der Nutzer in den Netzwerken tun kann, und was sich dort Tag für Tag von selbst ergibt. */
+import { geschuetzt } from './schutz.ts';
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen } from './datum.ts';
 import { misch, type Einmischung } from './fehden.ts';
@@ -136,7 +137,7 @@ function antworteChats(w: Welt) {
     if (!c.offen || c.zeilen.at(-1)!.datum >= w.datum) continue; const z = wuerfel(w, `chat/${c.konto}`), s = c.konto.startsWith('s/') ? w.spieler[c.konto.slice(2)] : null, eigen = !!s && !!w.verein && s.verein === w.verein, art = c.offen as Absicht; delete c.offen; if (!konto(w, c.konto)) continue;
     let l: readonly string[] = CHATANTWORT.fan;
     if (!s) l = c.konto.startsWith('v/') ? CHATANTWORT.verein : c.konto.startsWith('p/') ? CHATANTWORT.presse : CHATANTWORT.fan;
-    else if (art === 'interesse') { l = !s.verein ? CHATANTWORT.frei : abloesefrei(w, s) || tageZwischen(w.datum, s.vertragBis) < 300 ? CHATANTWORT.auslauf : s.zufrieden < 50 || s.liste ? CHATANTWORT.offen : CHATANTWORT.treu; if (w.verein && s.verein && z.chance(0.15)) streue(w, z, z.aus(['mord1', 'transferramsch', 'bambizimo'] as const), true, { art: 'wunsch', spieler: s.id, verein: s.verein, ziel: w.verein }); }
+    else if (art === 'interesse') { l = !s.verein ? CHATANTWORT.frei : abloesefrei(w, s) || tageZwischen(w.datum, s.vertragBis) < 300 ? CHATANTWORT.auslauf : s.zufrieden < 50 || s.liste ? CHATANTWORT.offen : CHATANTWORT.treu; if (w.verein && s.verein && !geschuetzt(w, s) && z.chance(0.15)) streue(w, z, z.aus(['mord1', 'transferramsch', 'bambizimo'] as const), true, { art: 'wunsch', spieler: s.id, verein: s.verein, ziel: w.verein }); }
     else { const frisch = !eigen || faellig(w, `chat/${s.id}`, 14), mut = art === 'mut'; l = mut ? s.zufrieden > 72 && s.form >= 0 ? CHATANTWORT.mutunnoetig : CHATANTWORT.mut : frisch ? CHATANTWORT.lob : CHATANTWORT.lobwieder; if (eigen && frisch) { laune(s, l === CHATANTWORT.mutunnoetig ? 0.5 : 2.5); if (mut && s.form < 0) s.form = klemme(s.form + 0.5, -10, 10); } }
     c.zeilen.push({ datum: w.datum, ich: false, text: z.aus(l) }); c.neu = true;
   }

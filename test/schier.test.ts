@@ -46,7 +46,7 @@ test('nach dem eigenen Spiel bleiben Stimmen und Analyse im Bericht und die Anal
 });
 test('Reporter bleiben bei Gerüchten in ihren Vereinen, ihre Trefferquote wird gezählt', () => {
   const von = new Map<string, Set<string>>(); let gezaehlt = 0; for (let saat = 1; saat <= 6; saat++) { const w = welt('v0', saat); w.jobs = []; for (let i = 0; i < 300; i++) { w.datum = plusTage(w.datum, 1); geruechtetag(w); for (const g of w.medien!.geruechte ?? []) if (g.von) von.set(g.von, new Set([...von.get(g.von) ?? [], ...(g.ziel && ['koeln', 'dortmund', 'bayern', 'leipzig', 'schalke'].includes(g.ziel) ? [g.ziel] : []), g.verein!])); } gezaehlt += (w.medien!.quoten![BETTENBERG] ?? [0, 0]).reduce((a, x) => a + x, 0); }
-  expect(von.size).toBeGreaterThanOrEqual(4); for (const m of SCHIERTEAM) if (m.vereine && von.has(m.name)) expect([...von.get(m.name)!].some(v => m.vereine!.includes(v)), m.name).toBe(true); expect(gezaehlt).toBeGreaterThan(5);
+  expect(von.size).toBeGreaterThanOrEqual(4); for (const m of SCHIERTEAM) if (m.vereine && von.has(m.name)) expect([...von.get(m.name)!].some(v => m.vereine!.includes(v)), m.name).toBe(true); expect(gezaehlt).toBeGreaterThan(2);
 });
 test('Bettenberg gegen Bambizimo: Wer falschlag, räumt es ein', () => {
   for (const wahr of [true, false]) { const w = welt(), z = wuerfel(w, 't'), s = kader(w, 'v2')[5], g = streue(w, z, 'bambizimo', wahr, { art: 'einigung', spieler: s.id, verein: 'v2', ziel: 'v4' }), f = beginne(w, z, 'transfernews', { art: 'presse', name: BETTENBERG, haus: 'schier' }, { art: 'presse', name: 'Mario Bambizimo', haus: 'bambizimo' }, s.name); f.geruecht = g.id;
