@@ -4,6 +4,7 @@ import type { Ereignis } from '../kern/typen.ts';
 import { kern } from './kern.ts';
 import { Kenntnis, Losschicken } from './Scouting.tsx';
 import { Verhandlung } from './Transfers.tsx';
+import { Netzkacheln } from './Netzteile.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 import { Fit, Form, geld, Karte, LigaWahl, Spielzeile, Staerke, staerkeKlasse, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag } from './teile.tsx';
 
@@ -21,6 +22,7 @@ export function Zentrale() {
     {k.freigaben > 0 && <button className="hinweisband" onClick={() => gehe({ art: 'personal' })}>{k.freigaben === 1 ? 'Ein Transfer wartet' : `${k.freigaben} Transfers warten`} auf deine Freigabe</button>}
     {d.angebote > 0 && k.modus === 'sportdirektor' && <button className="hinweisband" onClick={() => gehe({ art: 'transfers' })}>{d.angebote === 1 ? 'Ein Angebot für einen deiner Spieler' : `${d.angebote} Angebote für deine Spieler`} ansehen</button>}
     <Uebersicht l={d.lage} spiel={false} alle={() => gehe({ art: 'liga' })} /><TopNews l={d.lage} alle={() => gehe({ art: 'medien' })} />
+    <Netzkacheln />
     <Karte titel="Nachrichten" rechts={<button className="link" onClick={() => gehe({ art: 'post' })}>Alle</button>}><ul className="post">{d.post.map(p => <li key={p.id} className={p.gelesen ? '' : 'neu'}><span className="von">{p.von}</span><small>{zeige(p.datum)}</small><b>{p.titel}</b><p>{p.text}</p>{p.offen && <button className="link antwort" onClick={() => gehe({ art: 'post' })}>Antworten</button>}</li>)}</ul></Karte>
     <Karte titel={k.ligaName} rechts={<button className="link" onClick={() => gehe({ art: 'liga' })}>Tabelle</button>} eng><table className="tab"><tbody>{d.tabelle.map(z => <tr key={z.verein} className={z.verein === k.verein.id ? 'ich' : ''}><td>{z.platz}</td><td className="name"><Wappen v={z.v} />{z.v.name}</td><td>{z.sp}</td><td>{z.tore - z.gegen > 0 ? '+' : ''}{z.tore - z.gegen}</td><td><b>{z.punkte}</b></td></tr>)}</tbody></table></Karte>
     <Karte titel="Letzte Spiele" rechts={<button className="link" onClick={() => gehe({ art: 'spielplan' })}>Spielplan</button>} eng>{d.letzte.length ? d.letzte.map(s => <Spielzeile key={s.id} s={s} />) : <p className="leer">In dieser Saison wurde noch nicht gespielt.</p>}</Karte>
@@ -52,6 +54,7 @@ export function Spieler({ id }: { id: string }) {
     {s.wechselIntern && !s.eigener ? null : s.modus === 'sportdirektor' ? !s.vereinbart && s.handelt && <p className="aktion"><button className="haupt" onClick={() => setOffen(true)}>{s.eigener ? 'Vertrag und Verkauf' : 'Verpflichten'}</button></p>
       : !s.eigener && !s.vereinbart && <p className="aktion"><button className={s.wunsch ? '' : 'haupt'} onClick={async () => { await tu(kern.wunsch(s.id, !s.wunsch)); neu(); }}>{s.wunsch ? 'Nicht mehr als Wunschspieler führen' : 'Als Wunschspieler nennen'}</button></p>}
     {s.wechselIntern && <p className="aktion"><button disabled={!!s.wechselIntern.grund} onClick={async () => { await tu(kern.verschiebe(s.id)); neu(); }}>In die {s.wechselIntern.zweite ? 'zweite' : 'erste'} Mannschaft</button>{s.wechselIntern.grund && <small className="grund">{s.wechselIntern.grund}</small>}</p>}
+    <p className="aktion"><button onClick={() => gehe({ art: 'netz', id: 'boom', konto: `s/${s.id}` })}>Konto auf SinsterBoom</button></p>
     {offen && <Verhandlung id={id} zu={() => setOffen(false)} />}
     {schicke && <Losschicken art="spieler" ziel={id} name={s.name} zu={() => setSchicke(false)} />}
     <div className="raster">
@@ -111,7 +114,7 @@ export function Bericht({ id }: { id: string }) {
     <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} /></Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf"><Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für deine eigenen Spiele.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div></>;
 }
 export function Mehr({ zu, frei }: { zu: () => void; frei: boolean }) {
-  const { gehe } = useApp(), p: [Parameters<typeof gehe>[0], string][] = [[{ art: 'medien' }, 'Medien und Social Media'], ...(frei ? [] : [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'karriere' }, 'Meine Karriere'], [{ art: 'spielplan' }, 'Spielplan']] as [Parameters<typeof gehe>[0], string][]), [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'post' }, 'Nachrichten'], [{ art: 'archiv' }, 'Frühere Saisons'], [{ art: 'daten' }, 'Datenstand und Quellen']];
+  const { gehe } = useApp(), p: [Parameters<typeof gehe>[0], string][] = [[{ art: 'medien' }, 'Medien'], [{ art: 'netz', id: 'gewitter' }, 'geWITTER'], [{ art: 'netz', id: 'boom' }, 'SinsterBoom'], [{ art: 'netz', id: 'trak' }, 'Tik Trak'], ...(frei ? [] : [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'karriere' }, 'Meine Karriere'], [{ art: 'spielplan' }, 'Spielplan']] as [Parameters<typeof gehe>[0], string][]), [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'post' }, 'Nachrichten'], [{ art: 'archiv' }, 'Frühere Saisons'], [{ art: 'daten' }, 'Datenstand und Quellen']];
   return <><h1>Mehr</h1><Karte eng><ul className="liste">{p.map(([s, t]) => <li key={t}><button onClick={() => gehe(s)}><span>{t}</span><small>›</small></button></li>)}</ul></Karte><button onClick={zu}>Speichern und zur Karriereauswahl</button><p className="hinweis">Das Spiel speichert nach jedem Schritt von selbst.</p></>;
 }
 export function Archiv() { const d = useAnsicht('archiv'); return d && <><h1>Frühere Saisons</h1><Karte eng>{d.length ? <table className="tab"><thead><tr><th className="name">Saison</th><th>Platz</th><th>Punkte</th><th className="name">Meister</th></tr></thead><tbody>{d.map(a => <tr key={a.saison}><td className="name">{a.saison}<small>{a.verein ? `${a.verein}, ${a.liga}` : 'Ohne Verein'}</small>{a.titel.map(t => <small key={t}>Sieger: {t}</small>)}</td><td>{a.platz ?? '–'}</td><td>{a.punkte ?? '–'}</td><td className="name">{a.meister}{a.jaeger && <small>{a.jaeger.name}, {a.jaeger.tore} Tore</small>}{a.pokale.map(p => <small key={p.name}>{p.name}: {p.sieger}</small>)}</td></tr>)}</tbody></table> : <p className="leer">Hier erscheinen abgeschlossene Saisons.</p>}</Karte></>; }

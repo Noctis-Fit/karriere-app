@@ -1,6 +1,6 @@
 /** Entscheidungsspiele nach der Saison: Relegation, Aufstiegsspiele und die Teilung einer Liga in Gruppen. */
 import { plusTage, zeige } from './datum.ts';
-import { alleSpieltage, aufstiegsplaetze, aufstiegsregel, gruppentage, hauptrunde, mitOberem, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
+import { alleSpieltage, aufstiegsregel, aufstiegsreihe, darunter, gruppentage, hauptrunde, mitOberem, teilung, type Paarung, type Teilnehmer } from './regeln.ts';
 import { paarungen } from './spielplan.ts';
 import { hinspielTore } from './spiel.ts';
 import { staerke } from './staerke.ts';
@@ -47,12 +47,12 @@ function loeseAuf(w: Welt, liga: string, x: Teilnehmer, reihe: string[], oben: T
 export function planeRelegation(w: Welt) {
   const heute = w.datum.slice(5); if (heute < '05-01' || heute > '06-26') return; let neu = false;
   for (const oben of w.ligen) {
-    const unten = w.ligen.find(l => l.land === oben.land && l.stufe === oben.stufe + 1), r = aufstiegsregel(oben.land); if (!unten || !r.runden.length) continue;
+    const unten = darunter(w.ligen, oben), r = aufstiegsregel(oben, unten.length); if (!unten.length || !r.runden.length) continue;
     const runde = r.runden.findIndex(x => x.some(p => !spieleVon(w, oben.id, p.id).length)); if (runde < 0) continue;
     if (runde && r.runden[runde - 1].some(p => !siegerVon(spieleVon(w, oben.id, p.id), p.spiele))) continue;
-    if (!runde && (!fertig(w, unten) || (mitOberem(r) && !fertig(w, oben)))) continue;
+    if (!runde && (unten.some(l => !fertig(w, l)) || (mitOberem(r) && !fertig(w, oben)))) continue;
     if (r.runden[runde].some(p => p.heim === 'oben' || p.gast === 'oben') && !fertig(w, oben)) continue;
-    const reihe = aufstiegsplaetze(ligatabelle(unten, w.spiele), w.vereine), to = ligatabelle(oben, w.spiele), tag1 = plusTage(w.datum, runde ? 4 : 1 + oben.stufe);
+    const reihe = aufstiegsreihe(w.ligen, oben, Object.fromEntries(unten.map(l => [l.id, ligatabelle(l, w.spiele)])), w.vereine, w.saison), to = ligatabelle(oben, w.spiele), tag1 = plusTage(w.datum, runde ? 4 : 1 + oben.stufe);
     for (const p of r.runden[runde]) {
       const h = loeseAuf(w, oben.id, p.heim, reihe, to, r.direkt, r.runden), a = loeseAuf(w, oben.id, p.gast, reihe, to, r.direkt, r.runden); if (!h || !a) continue;
       const basis = { liga: kennung(oben.id), paar: p.id, erg: null, ...(p.neutral && { neutral: true }), ...(p.vorteil && { vorteil: reihe.indexOf(h) < reihe.indexOf(a) ? h : a }) }, id = `${basis.liga}-${w.saison}-${p.id}`;
@@ -76,6 +76,6 @@ export function entscheideRueckspiel(w: Welt, s: Spiel, z: Zufall) {
 /** Sieger der letzten Runde je oberer Liga. */
 export function relegationssieger(w: Welt): Record<string, string> {
   const r: Record<string, string> = {};
-  for (const l of w.ligen) { const p = aufstiegsregel(l.land).runden.at(-1)?.[0], s = p && siegerVon(spieleVon(w, l.id, p.id), p.spiele); if (s) r[l.id] = s; }
+  for (const l of w.ligen) { const p = aufstiegsregel(l, darunter(w.ligen, l).length).runden.at(-1)?.[0], s = p && siegerVon(spieleVon(w, l.id, p.id), p.spiele); if (s) r[l.id] = s; }
   return r;
 }

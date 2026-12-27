@@ -29,7 +29,8 @@ export function spieltermine(saison: number, anzahl: number, ab = '08-22', winte
   const pause = (x: string) => frei.some(([a, b]) => x >= a && x <= b);
   const samstage: string[] = [], mittwoche: string[] = [];
   for (; d <= ende; d = plusTage(d, 7)) { if (!pause(d)) samstage.push(d); const m = plusTage(d, 4); if (!pause(m) && m < plusTage(ende, -30)) mittwoche.push(m); }
-  if (anzahl <= samstage.length) return samstage.slice(0, anzahl);
+  // Kleine Ligen verteilen ihre Spieltage über die ganze Saison, statt schon im März fertig zu sein.
+  if (anzahl <= samstage.length) return Array.from({ length: anzahl }, (_, i) => samstage[anzahl === 1 ? 0 : Math.round(i * (samstage.length - 1) / (anzahl - 1))]);
   const fehlt = anzahl - samstage.length;
   if (fehlt > mittwoche.length) throw new Error('Zu viele Spieltage für eine Saison');
   const extra = Array.from({ length: fehlt }, (_, i) => mittwoche[Math.floor((i + 0.5) * mittwoche.length / fehlt)]);
