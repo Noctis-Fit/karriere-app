@@ -80,7 +80,7 @@ test('Entscheidungsspiele gehen bei Gleichstand in die Verlängerung, Ligaspiele
     const hin: Spiel = { ...basis, id: `h${i}`, liga: 'pokal-x', paar: `${i}`, tag: 1, h: basis.a, a: basis.h, erg: [i % 3, 0] }, s: Spiel = { ...basis, id: `r${i}`, liga: 'pokal-x', paar: `${i}`, tag: 2, erg: null };
     w.spiele.push(hin); const p = berechneKomplett(w, s), tore = p.ereignisse.filter(e => e.art === 'tor'), nach90 = [0, 1].map(t => tore.filter(e => e.team === t && parseInt(e.min) <= 90).length);
     expect(!!p.ende3).toBe(nach90[0] === nach90[1] + i % 3);
-    if (p.ende3) { verlaengert++; expect(p.schritt).toBe(p.ende3); if (p.tore[0] !== p.tore[1] + i % 3) entschieden++; for (const t of p.teams) { expect(t.wechsel).toBeLessThanOrEqual(6); for (const m of t.elf) expect(gespielteMinuten(p, m)).toBeLessThanOrEqual(120); } }
+    if (p.ende3) { verlaengert++; expect(p.spielende).toBe(p.ende3); if (p.tore[0] !== p.tore[1] + i % 3) entschieden++; for (const t of p.teams) { expect(t.wechsel).toBeLessThanOrEqual(6); for (const m of t.elf) expect(gespielteMinuten(p, m)).toBeLessThanOrEqual(120); } }
   }
   expect(verlaengert).toBeGreaterThan(30); expect(entschieden / verlaengert).toBeGreaterThan(0.3); expect(entschieden / verlaengert).toBeLessThan(0.75);
   for (let i = 0; i < 40; i++) expect(berechneKomplett(w, { ...basis, id: `l${i}` }).ende3).toBeUndefined();

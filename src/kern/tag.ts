@@ -8,9 +8,13 @@ import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
 import { medienspiel, medientag, medienwoche } from './medien.ts';
+import { netztag, netzwoche } from './netz.ts';
+import { geruechtetag } from './geruechte.ts';
+import { fehdentag } from './fehden.ts';
+import { meldungstag } from './meldungen.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss } from './stab.ts';
-import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
+import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
 import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
@@ -61,13 +65,14 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.');
   if (!p.fertig) throw new Error('Das Spiel läuft noch.');
   const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
-  s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true; entscheideRueckspiel(w, s, z);
-  if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `Auch nach der Verlängerung gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
+  s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true;
+  const elfer = elferstand(p); if (elfer) s.elfer = elfer; else entscheideRueckspiel(w, s, z);
+  if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `${s.verlaengert ? 'Auch nach der Verlängerung' : 'Nach 90 Minuten'} gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
   if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
   for (const i of [0, 1] as const) {
     const t = p.teams[i], sieg = Math.sign(p.tore[i] - p.tore[1 - i]);
     for (const x of kader(w, t.verein)) if (x.sperre > 0) x.sperre--;
-    const alle: [Mann, number][] = [...t.elf.map(m => [m, p.schritt] as [Mann, number]), ...fertigeMaenner(t).map(m => {
+    const alle: [Mann, number][] = [...t.elf.map(m => [m, p.spielende ?? p.schritt] as [Mann, number]), ...fertigeMaenner(t).map(m => {
       const e = p.ereignisse.find(e => (e.art === 'rot' && e.spieler === m.id) || (e.art === 'wechsel' && e.text.endsWith(`für ${w.spieler[m.id].name}.`)) || (e.art === 'verletzung' && e.spieler === m.id));
       return [m, schrittAus(p, e?.min)] as [Mann, number];
     })];
@@ -83,7 +88,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
     if (e.art === 'rot') { stat(x).rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(2, 4); if (x.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `${e.text} Die Sperre gilt für ${x.sperre} ${x.sperre === 1 ? 'Spiel' : 'Spiele'}.`, false, 'Co-Trainer'); }
     if (e.art === 'verletzung') {
-      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05 - einfluss(w, x.verein, 'arzt') * 0.08)))) };
+      const [art, a, b] = e.kopf ? ['Gehirnerschütterung', 7, 14] as const : z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05 - einfluss(w, x.verein, 'arzt') * 0.08)))) };
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
     }
   }
@@ -91,9 +96,9 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
 }
 /** Rechnet eine Minutenangabe wie "67" oder "45+2" in einen Spielschritt zurück. */
 function schrittAus(p: Partie, min?: string) {
-  if (!min) return p.schritt;
+  if (!min) return p.spielende ?? p.schritt;
   const [a, b] = min.split('+').map(Number);
-  if (a > 90) return b ? p.ende3! : p.ende2 + (a - 90) * 3;
+  if (a > 90) return b ? (a === 105 && p.halb3 ? p.halb3 : p.ende3!) : a > 105 && p.halb3 ? p.halb3 + (a - 105) * 3 : p.ende2 + (a - 90) * 3;
   return b ? (a === 45 ? p.ende1 : p.ende2) : a <= 45 ? a * 3 : p.ende1 + (a - 45) * 3;
 }
 
@@ -112,8 +117,8 @@ function naechsterTag(w: Welt) {
   }
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); eigenerVertrag(w); }
-    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); }
-    vorbericht(w); medientag(w);
+    if (wochentag(w.datum) === 1) { marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
+    vorbericht(w); medientag(w); geruechtetag(w); meldungstag(w); fehdentag(w); netztag(w);
   });
   w.zufall = z.s;
 }

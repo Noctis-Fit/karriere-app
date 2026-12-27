@@ -14,6 +14,7 @@ import { beauftrage, beobachte, brichAb, entlasse, ergaenzeScouting, plane, stel
 import { aendereRahmen, aktuell, AMTSNAME, bewirbIntern, delegiere, entscheideFreigabe, holeInvestor, setzeAnspruch, setzeStrategie, unterschreibeSponsor } from './kern/aemter.ts';
 import { besetzeRolle, entlasseTrainer, ergaenzeStab, verpflichteTrainer } from './kern/stab.ts';
 import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from './kern/medien.ts';
+import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
@@ -118,6 +119,8 @@ export class Sitzung {
   async tilge(betrag: number) { const w = this.chef(); tilge(w.vereine[w.verein], betrag); await this.sichere(); }
   async medienantwort(id: number, nr: number) { const t = beantworteFrage(this.ohneSpiel(), id, nr); await this.sichere(); return t; }
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
+  /** Alles, was der Nutzer in den drei Netzwerken tut */
+  async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   private eigeneTaktik() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
@@ -138,6 +141,17 @@ export class Sitzung {
   async liveSchritt(n = 1, ab = 0): Promise<Spielbild> {
     const p = this.partie; for (let i = 0; i < n && schritt(this.welt, p); i++) if (p.pause) break;
     if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere(); return spielbild(this.welt, p, ab);
+  }
+  /**
+   * Rechnet bis zur nächsten Szene ab der Wichtigkeit `ab` (siehe `gewicht`) und liefert die Bilder dazu: zuerst den Stand vor der Szene,
+   * dann den Spielzug davor und die Szene selbst. Alles dazwischen läuft nur auf der Uhr weiter.
+   */
+  async liveSzene(ab: number, anzahl = 0): Promise<Spielbild[]> {
+    const p = this.partie, w = this.welt; let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
+    do { schritt(w, p); const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; } } while (!wichtig && !p.pause && !p.fertig);
+    if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };
+    let n = anzahl; l = l.map(b => { const e = p.ereignisse.slice(n, b.anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
+    if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere(); return l;
   }
   private meins() { const w = this.welt; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
   async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.welt, this.partie, this.meins(), raus, rein); await this.sichere(); return spielbild(this.welt, this.partie, ab); }

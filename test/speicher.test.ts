@@ -72,3 +72,12 @@ test('Gepackte Spielwelt ergibt beim Laden genau dieselbe, die lange Form älter
   const text = JSON.stringify(packeWelt(w)), alt = JSON.stringify(w); expect(entpackeWelt(JSON.parse(text))).toEqual(JSON.parse(alt)); expect(entpackeWelt(JSON.parse(alt))).toEqual(JSON.parse(alt));
   expect(text.length).toBeLessThan(alt.length * 0.75);
 });
+test('Schnelle Stufen: Szenen kommen lückenlos im Ticker an und enden an Pausen', async () => {
+  for (const ab of [0, 2, 4]) {
+    const { s } = await neu(); await s.neu({ platz: 'trainer-1', verein: 'v0', nutzer: 'Ich' }); while ((await s.weiter('spiel')) !== 'spiel');
+    let b = await s.liveStart(), n = b.anzahl, bilder = 0, gezeigt = 0; const texte = b.ereignisse.map(e => e.min + e.text);
+    while (!b.fertig) { const l = await s.liveSzene(ab, n); for (const x of l) { texte.push(...x.ereignisse.map(e => e.min + e.text)); n = x.anzahl; bilder++; if (!x.raffer) gezeigt++; expect(x.schritt).toBeGreaterThan(b.schritt); b = x; } }
+    expect(texte.length).toBe(b.anzahl); const id = await s.liveAbschluss(), bericht = await s.zeige('bericht', id); expect(bericht.ereignisse.map(e => e.min + e.text)).toEqual(texte);
+    if (ab === 0) expect(gezeigt).toBe(bilder); else expect(gezeigt).toBeLessThan(ab === 4 ? 40 : 110);
+  }
+});

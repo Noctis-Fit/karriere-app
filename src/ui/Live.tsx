@@ -9,45 +9,70 @@ import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
 const TEMPO: [number, string][] = [[1, '1×'], [2, '2×'], [4, '4×'], [10, '10×']];
+/**
+ * Schneller heißt: weniger zeigen, nicht hektischer. `ab` ist die kleinste Wichtigkeit einer Szene (siehe `gewicht` im Spielkern),
+ * `lauf` das Tempo der Bewegungen. Die Phasen dazwischen laufen nur auf der Uhr weiter.
+ */
+const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
+  1: { ab: 0, lauf: 1, text: 'Das ganze Spiel' }, 2: { ab: 2, lauf: 1.1, text: 'Alle Abschlüsse, Karten und Standards' }, 4: { ab: 3, lauf: 1, text: 'Gute Chancen und wichtige Szenen' }, 10: { ab: 4, lauf: 1, text: 'Nur Schlüsselszenen' },
+};
 export function Live({ fertig }: { fertig: (id: string) => void }) {
-  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<'feld' | 'ticker'>('feld'), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null);
-  const anzahl = useRef(0), beschaeftigt = useRef(false);
+  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<'feld' | 'ticker'>('feld'), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
+  const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
   const nimm = useCallback((x: Spielbild | undefined, alles = false) => { if (!x) return; setEv(l => alles ? x.ereignisse : [...l, ...x.ereignisse]); anzahl.current = x.anzahl; setB(x); }, []);
   useEffect(() => { let da = true; tu(kern.liveStart()).then(x => da && nimm(x, true)); return () => { da = false; }; }, [tu, nimm]);
   useEffect(() => {
     if (!laeuft || !b || b.fertig) return;
-    const warte = b.schritt ? zeiten(b).dauer * 1000 / tempo : 0;
+    const warte = b.schritt ? zeiten(b).dauer * 1000 / lauf : 0;
     const u = setTimeout(async () => {
       if (beschaeftigt.current) return; beschaeftigt.current = true;
-      const x = await tu(kern.liveSchritt(1, anzahl.current)); beschaeftigt.current = false; nimm(x);
+      if (!folge.current.length) folge.current = await tu(kern.liveSzene(stufe.ab, anzahl.current)) ?? [];
+      const x = folge.current.shift(); beschaeftigt.current = false; nimm(x);
       if (!x) return setLaeuft(false);
       if (x.pause || x.fertig) setLaeuft(false);
       const eig = x.ereignisse.find(e => (e.art === 'verletzung' || e.art === 'rot') && e.team === x.mein); if (eig && x.darf) { setLaeuft(false); melde(eig.text); }
     }, warte);
     return () => clearTimeout(u);
-  }, [laeuft, b, tempo, tu, nimm, melde, halt]);
+  }, [laeuft, b, lauf, stufe.ab, tu, nimm, melde, halt]);
+  // Eingreifen geht, sobald die angefangene Szene zu Ende ist.
+  useEffect(() => { if (will && !folge.current.length && b && !b.raffer) { setWill(false); setLaeuft(false); setBank(true); } }, [will, b]);
   // Spielstand, Ticker und Werte folgen dem Ball: Ein Tor steht erst da, wenn der Ball im Netz ist.
   const letzter = useRef(-1);
   useEffect(() => {
     if (!b) return; const naechster = b.schritt === letzter.current + 1; letzter.current = b.schritt;
-    const t = setTimeout(() => setStand(b), naechster ? zeiten(b).sichtbar * 1000 / tempo : 0); return () => clearTimeout(t);
+    const t = setTimeout(() => setStand(b), naechster || b.raffer ? zeiten(b).sichtbar * 1000 / lauf : 0); return () => clearTimeout(t);
   }, [b]);
   if (!b) return <p className="leer">Die Mannschaften laufen ein …</p>;
   const j = stand ?? b, sichtbar = ev.slice(0, j.anzahl), [h, a] = b.teams, ich = b.teams[b.mein];
-  const spring = async () => { setLaeuft(false); if (beschaeftigt.current) return; beschaeftigt.current = true; nimm(await tu(kern.liveSchritt(1000, anzahl.current))); beschaeftigt.current = false; };
+  const spring = async () => { setLaeuft(false); if (beschaeftigt.current) return; beschaeftigt.current = true; while (folge.current.length) nimm(folge.current.shift()); const l = await tu(kern.liveSchritt(1000, anzahl.current)); nimm(l && { ...l, raffer: true }); beschaeftigt.current = false; };
   const eingriff = async (p: Promise<Spielbild>) => { const x = await tu(p); nimm(x); setHalt(n => n + 1); return !!x; };
   const torliste = (t: 0 | 1) => sichtbar.filter(e => e.art === 'tor' && e.team === t).map(e => `${nachname(b.teams[t].elf.find(m => m.id === e.spieler)?.name ?? e.text.slice(5).split(' (')[0])} ${e.min}′`).join(', ');
   return <div className="live">
-    <header><div className="stand"><span>{h.name}</span><b aria-live="polite">{j.tore[0]}:{j.tore[1]}</b><span>{a.name}</span></div><div className="schuetzen"><small>{torliste(0)}</small><em>{j.fertig ? 'Ende' : j.pause ? (j.verlaengerung ? 'Verlängerung' : 'Halbzeit') : `${b.min}′`}</em><small>{torliste(1)}</small></div></header>
+    <header><div className="stand"><span>{h.name}</span><b aria-live="polite">{j.tore[0]}:{j.tore[1]}</b><span>{a.name}</span></div><div className="schuetzen"><small>{torliste(0)}</small><em>{j.fertig ? 'Ende' : j.pause ? (j.naechstes === 'Zweite Halbzeit' ? 'Halbzeit' : 'Pause') : j.elfer ? 'n. E.' : <Uhr min={b.min} nach={b.nach} />}</em><small>{torliste(1)}</small></div>{j.elfer && <Punkte e={j.elfer} h={h.name} a={a.name} />}</header>
     <div className="steuer">
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
-        : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? (b.verlaengerung ? 'Verlängerung' : 'Zweite Halbzeit') : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
-          {b.darf && <button onClick={() => { setLaeuft(false); setBank(true); }}>Eingreifen</button>}<button className="leise" onClick={spring}>{Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
+        : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? b.naechstes : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
+          {b.darf && !b.elfer && <button disabled={will} onClick={() => laeuft && folge.current.length ? setWill(true) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
       <div className="nurklein"><Wahl name="Ansicht" wert={sicht} optionen={[['feld', '2D'], ['ticker', 'Ticker']]} onWahl={setSicht} /></div>
+      {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
-    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={tempo} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={lauf} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
+}
+/** Zählt nach übersprungenen Phasen sichtbar bis zur neuen Minute hoch. */
+function Uhr({ min, nach }: { min: string; nach: number | null }) {
+  const [z, setZ] = useState(min), alt = useRef(min);
+  useEffect(() => {
+    const von = parseInt(alt.current), bis = parseInt(min); alt.current = min; if (bis - von < 2) return setZ(min);
+    let n = 0; const t = setInterval(() => { n++; if (n >= 10) { clearInterval(t); setZ(min); } else setZ(String(Math.round(von + (bis - von) * n / 10))); }, 65); return () => clearInterval(t);
+  }, [min]);
+  return <>{z}′{nach && z === min ? <small className="nach">+{nach}</small> : null}</>;
+}
+/** Verlauf des Elfmeterschießens: volle Punkte für Treffer, Kreuze für Fehlschüsse. */
+function Punkte({ e, h, a }: { e: NonNullable<Spielbild['elfer']>; h: string; a: string }) {
+  const n = Math.max(5, e.serie[0].length, e.serie[1].length);
+  return <div className="elfer">{([0, 1] as const).map(t => <div key={t}><span>{t ? a : h}</span><i role="img" aria-label={e.serie[t].map(x => x ? 'getroffen' : 'verschossen').join(', ')}>{Array.from({ length: n }, (_, i) => <b key={i} className={e.serie[t][i] === undefined ? '' : e.serie[t][i] ? 'drin' : 'daneben'}>{e.serie[t][i] === false ? '×' : ''}</b>)}</i><strong>{e.stand[t]}</strong></div>)}</div>;
 }
 function Eingriff({ b, ich, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][0]; zu: () => void; mach: (p: Promise<Spielbild>) => Promise<boolean> }) {
   const [raus, setRaus] = useState<string | null>(null), s = ich.elf.find(m => m.id === raus), n = b.anzahl;

@@ -18,7 +18,7 @@ test('2D-Ansicht: alle sind in Bewegung, niemand springt, der Ball landet bei To
         for (const [id, f] of b.figuren) { const v = vor.get(id)!, d = Math.hypot(f.x - v.x, f.y - v.y); if (!(d < hoechsttempo(f.m) * dt * 1.2 + 0.5)) zuSchnell++; if (!(f.x > -4 && f.x < LAENGE + 4)) draussen++; weg += d; spieler++; if (d / dt > 0.5) bewegt++; }
         if (bewegt < 11) still++;
         ballsprung = Math.max(ballsprung, Math.hypot(b.ball.x - ball.x, b.ball.y - ball.y));
-        if (tor && !imNetz && (tor.team ? b.ball.x < -1 : b.ball.x > LAENGE + 1)) { imNetz = true; expect(t).toBeGreaterThan(sichtbar - 0.3); }
+        if (tor && !imNetz && (tor.team ? b.ball.x < -1 : b.ball.x > LAENGE + 1)) { imNetz = true; if (!tor.zurueck) { expect(t).toBeLessThan(sichtbar + 0.1); if (!bild.zug.some(z => z.art === 'var')) expect(t).toBeGreaterThan(sichtbar - 0.4); } }
       }
       if (tor) { tore++; expect(imNetz).toBe(true); expect(b.ball.y).toBeGreaterThan(0); } zeit += dauer;
     }
@@ -28,3 +28,20 @@ test('2D-Ansicht: alle sind in Bewegung, niemand springt, der Ball landet bei To
   expect(tore).toBeGreaterThan(0); expect(weg / spieler / dt).toBeGreaterThan(3); expect(still / bilder).toBeLessThan(0.05);
 });
 test('schnelle Spieler sind auch in der 2D-Ansicht schneller', () => { expect(hoechsttempo({ tempo: 95 })).toBeGreaterThan(hoechsttempo({ tempo: 60 }) * 1.4); });
+
+test('Überspringen: Alle gleiten ruhig an ihren neuen Platz, danach läuft die Szene normal weiter', () => {
+  const w = testwelt(), p = neuePartie(w, w.spiele[0]), b = new Buehne(); b.setze(spielbild(w, p)); for (let i = 0; i < 20; i++) schritt(w, p);
+  const bild = { ...spielbild(w, p), raffer: true }; b.setze(bild); let vor = new Map([...b.figuren].map(([id, f]) => [id, { x: f.x, y: f.y }])), wechsel = 0; const richtung = new Map<string, number>();
+  for (let t = 0; t < zeiten(bild).dauer - 0.06; t += 0.025) { b.schritt(0.025); for (const [id, f] of b.figuren) { const v = vor.get(id)!, dx = f.x - v.x; if (Math.abs(dx) > 0.02) { const r = Math.sign(dx); if (richtung.has(id) && richtung.get(id) !== r) wechsel++; richtung.set(id, r); } } vor = new Map([...b.figuren].map(([id, f]) => [id, { x: f.x, y: f.y }])); }
+  expect(wechsel).toBe(0); b.schritt(0.1); expect(b.laeuft).toBe(false); if (p.halter) { const f = b.figuren.get(p.halter)!; expect(Math.hypot(f.x - b.ball.x, f.y - b.ball.y)).toBeLessThan(5); }
+});
+test('Elfmeterschießen: nur Schütze und Torwart stehen am Tor, alle anderen am Mittelkreis', () => {
+  const w = testwelt(), s = { ...w.spiele[0], ablauf: { entscheidung: true, verlaengerung: false } }; w.spiele[0] = s; let p = neuePartie(w, s); for (let n = 1; !p.elfer; n++) { p = neuePartie(w, s); p.zufall += n; while (schritt(w, p) && !p.elfer); }
+  const b = new Buehne(); b.setze(spielbild(w, p)); let weiter = true, nr = 0;
+  while (weiter) {
+    weiter = schritt(w, p); const bild = spielbild(w, p), z = bild.zug.at(-1)!; b.setze(bild); let netz = false; const { dauer } = zeiten(bild);
+    for (let t = 0; t < dauer - 1e-6; t += 0.025) { b.schritt(0.025); if (t > 1.9 && b.ball.x > LAENGE + 1) netz = true; if (Math.abs(t - 2.2) < 0.013) { const vorn = [...b.figuren.values()].filter(f => f.x > LAENGE - 20); expect(vorn.map(f => f.id).sort()).toEqual([z.von, p.teams[1 - z.team].elf.find(m => m.platz === 0)!.id].sort()); } }
+    expect(netz).toBe(z.ausgang !== 'gehalten'); nr++;
+  }
+  expect(nr).toBeGreaterThan(5);
+});
