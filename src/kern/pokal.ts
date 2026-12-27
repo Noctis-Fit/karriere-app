@@ -102,6 +102,19 @@ function loseLigaphase(w: Welt, p: Pokal) {
 }
 export const ligaphase = (w: Welt, p: Pokal): TabellenZeile[] => tabelle(p.teilnehmer, spieleVon(w, p).filter(s => !s.paar));
 
+/** Noch nicht ausgeloste Runden mit ihrem üblichen Termin, solange der Verein im Wettbewerb ist. */
+export function kommendeRunden(w: Welt, verein: string): { pokal: string; runde: string; datum: string }[] {
+  return (w.pokale ?? []).flatMap(p => {
+    if (p.sieger || p.art === 'super' || !p.teilnehmer.includes(verein)) return [];
+    const alle = spieleVon(w, p), runde = alle.filter(s => s.paar?.startsWith(`${p.runde}-`)), meine = runde.filter(s => s.h === verein || s.a === verein);
+    const dabei = p.runde === 0 || p.frei?.includes(verein) || (meine.length ? meine.some(s => !s.erg) || siegerVon(meine, meine.length) === verein : p.art === 'europa' && p.runde === 1 && ligaphase(w, p).findIndex(z => z.verein === verein) < 8);
+    if (!dabei) return []; const r = (name: string, ziel: string) => ({ pokal: p.name, runde: name, datum: inSaison(ziel, w.saison) });
+    if (p.art === 'europa') return KO.slice(p.runde).map((name, i) => r(name, KOTERMIN[p.id as Europa][p.runde + i])).filter(x => x.datum > w.datum);
+    let n = new Set(runde.map(s => s.paar)).size + (p.frei?.length ?? 0), nr = p.runde; const l: ReturnType<typeof r>[] = [];
+    for (; n > 1; n = Math.ceil(n / 2)) { const plaetze = 2 ** Math.ceil(Math.log2(n)), x = RUNDEN.find(y => y[0] === plaetze)!; nr++; l.push(r(plaetze > 16 ? `${nr}. Runde` : x[1], x[2])); } return l.filter(x => x.datum > w.datum);
+  });
+}
+
 /** Prüft täglich, ob eine Runde beendet ist, und lost die nächste aus. */
 export function planePokale(w: Welt) {
   let neu = false; const je = new Map<string, Spiel[]>(); for (const s of w.spiele) if (s.liga.startsWith('pokal-')) { const l = je.get(s.liga); if (l) l.push(s); else je.set(s.liga, [s]); }

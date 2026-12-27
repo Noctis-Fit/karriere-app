@@ -3,7 +3,7 @@ import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/t
 import { einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, plusTage, tageZwischen } from './kern/datum.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
-import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
+import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonEnde, saisonName, saisonStart, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilVon } from './kern/stile.ts';
@@ -22,6 +22,7 @@ import { aktuell, amtshindernis, AMTSNAME, AUFGABEN, gesucht, investition, inves
 import { abfindungPerson, amtRang, bewerber, darfBesetzen, ROLLEN, ROLLENLISTE, trainerabfindung, trainerkandidaten } from './kern/stab.ts';
 import { amt, INTERIM, chance, waehlbareLaender } from './kern/karriere.ts';
 import { abfindungScout, besuchbar, gutachten, kenntnis, maxScouts, schaetze, schaetzePotenzial, schaetzeStaerke, SUCHWOCHEN, VEREINSWOCHEN } from './kern/scouting.ts';
+import { termine, WEITESTER } from './kern/kalender.ts';
 import { ansageplatz, postsperre, serie, THEMEN, themen, TOENE, type Ton } from './kern/medien.ts';
 import { partner, verschiebeGrund } from './kern/zweite.ts';
 import { jugendansichten } from './jugendansichten.ts';
@@ -30,7 +31,7 @@ import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts
 
 export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 const vk = (w: Welt, id: string) => { const v = w.vereine[id]; if (!v && w.nationen?.[id]) return { id: '', name: w.nationen[id].name, kurz: id, farbe: farbe(id) }; if (!v) return { id: '', name: 'Ohne Verein', kurz: '–', farbe: '#5b6470' }; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
-const spielZeile = (w: Welt, s: Spiel) => ({ id: s.id, tag: s.tag, pokal: w.pokale?.find(p => s.liga === pokalLiga(p.id))?.name ?? null, runde: s.runde ?? `${s.tag}. Spieltag`, elfer: s.elfer ?? null, verlaengert: !!s.verlaengert, datum: s.datum, h: vk(w, s.h), a: vk(w, s.a), erg: s.erg, bericht: !!s.ereignisse, eigenes: s.h === w.verein || s.a === w.verein });
+export const spielZeile = (w: Welt, s: Spiel) => ({ id: s.id, tag: s.tag, pokal: w.pokale?.find(p => s.liga === pokalLiga(p.id))?.name ?? null, runde: s.runde ?? `${s.tag}. Spieltag`, elfer: s.elfer ?? null, verlaengert: !!s.verlaengert, datum: s.datum, h: vk(w, s.h), a: vk(w, s.a), erg: s.erg, bericht: !!s.ereignisse, eigenes: s.h === w.verein || s.a === w.verein });
 /** Alle Ligen und Pokale für die Auswahl */
 const wettbewerbe = (w: Welt) => [...w.ligen.map(x => ({ id: x.id, name: x.name, land: x.land })), ...(w.pokale ?? []).map(p => ({ id: pokalLiga(p.id), name: p.name, land: p.art === 'europa' ? 'Europapokale' : p.art === 'super' ? 'Superpokale' : 'Pokale' })), ...[...(w.turniere ?? [])].reverse().map(t => ({ id: `turnier-${t.id}`, name: t.name, land: 'Nationalturniere' }))];
 const platzName = (w: Welt, s: Spiel) => s.ort ?? (s.neutral ? 'Neutraler Platz' : w.vereine[s.h].stadion);
@@ -162,6 +163,14 @@ export const ansichten = {
       kader: mitKader ? { land, spieler: [...t.kader[land]].sort((a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos)).map(n => { const s = n.id ? w.spieler[n.id] : undefined; return { id: s?.id ?? null, name: n.name, pos: n.pos, alter: alter(n.geb, w.datum), sp: n.sp, tore: n.tore, verein: s ? s.verein ? w.vereine[s.verein]?.name ?? null : 'Ohne Verein' : null, eigener: !!s && s.verein === w.verein, erzeugt: !!w.nationen?.[land]?.extern.find(e => e.name === n.name)?.erzeugt }; }) } : null,
       kommende: [jahr, jahr + 1, jahr + 2].flatMap(ausgaben).filter(a => a.beginn > w.datum && a.beginn > t.beginn).sort((a, b) => a.beginn.localeCompare(b.beginn)).slice(0, 6).map(a => ({ name: `${WETTKAMPF[a.art].name} ${a.jahr}`, ort: a.ort, beginn: a.beginn, offen: !!a.offen })),
       archiv: [...(w.turnierarchiv ?? [])].reverse().filter(a => a.name === WETTKAMPF[t.art].name && a.jahr !== t.jahr).map(a => ({ name: `${a.name} ${a.jahr}`, text: `${name(a.sieger).name} (${a.ergebnis} gegen ${name(a.zweiter).name})`, jaeger: a.jaeger ? `Torjäger: ${a.jaeger.name}, ${a.jaeger.tore}` : '' })) };
+  },
+  /** Termine vom Saisonbeginn bis ein Jahr voraus. */
+  kalender(w: Welt) {
+    const ich = w.nationaltrainer?.land ?? w.verein;
+    return { heute: w.datum, von: saisonStart(w.saison), bis: plusTage(w.datum, WEITESTER), saisonEnde: saisonEnde(w.saison), termine: termine(w).map(({ spiel: s, ...t }) => {
+      if (!s) return { ...t, spiel: null }; const z = spielZeile(w, s), heim = s.h === ich, d = s.erg ? (s.erg[0] - s.erg[1] || (s.elfer ? s.elfer[0] - s.elfer[1] : 0)) * (heim ? 1 : -1) : 0, turnier = w.turniere?.find(x => x.spiele.some(y => y.id === s.id))?.name;
+      return { ...t, titel: `${heim ? 'Gegen' : s.neutral ? 'Gegen' : 'Bei'} ${heim ? z.a.name : z.h.name}`, text: `${z.pokal ?? turnier ?? w.ligen.find(l => l.id === s.liga)?.name ?? ''}${z.pokal || turnier || w.ligen.some(l => l.id === s.liga) ? ', ' : ''}${z.runde}`, spiel: { ...z, heim, gegner: heim ? z.a : z.h, ausgang: s.erg ? d > 0 ? 'S' as const : d < 0 ? 'N' as const : 'U' as const : null } };
+    }) };
   },
   spielplan(w: Welt) { return w.spiele.filter(s => s.h === w.verein || s.a === w.verein).map(s => spielZeile(w, s)); },
   bericht(w: Welt, id: string) {
