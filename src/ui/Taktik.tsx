@@ -8,12 +8,12 @@ export const ANWEISUNGEN: [Anweisung | 'keine', string][] = [['keine', 'Keine'],
 export const nachname = (n: string) => n.split(' ').slice(1).join(' ') || n;
 type Ziel = { ort: 'elf' | 'bank'; nr: number };
 
-export function Taktik() {
+export function Taktik({ kurz }: { kurz?: boolean } = {}) {
   const t = useAnsicht('taktik'), { tu, neu, gehe } = useApp(), [z, setZ] = useState<Ziel | null>(null); if (!t) return null;
   const mach = async (p: Promise<unknown>) => { await tu(p); neu(); };
   const jetzt = z && (z.ort === 'elf' ? t.plaetze[z.nr].spieler : t.bank[z.nr] ?? null), pos = z?.ort === 'elf' ? t.plaetze[z.nr].pos : null;
   const alle = [...t.plaetze.map(p => p.spieler).filter(x => !!x).map(s => ({ ...s, wo: 'Startelf' })), ...t.bank.map(s => ({ ...s, wo: 'Bank' })), ...t.rest.map(s => ({ ...s, wo: '' }))].filter(s => s.id !== jetzt?.id && (!pos || (pos === 'TW') === (s.pos === 'TW'))).sort((a, b) => +(b.pos === pos) - +(a.pos === pos) || b.staerke - a.staerke);
-  return <><h1>{t.darf ? 'Taktik' : 'Aufstellung'}</h1>
+  return <>{!kurz && <h1>{t.darf ? 'Taktik' : 'Aufstellung'}</h1>}
     {!t.darf && <p className="unter">Trainer {t.trainer} stellt vor jedem Spiel neu auf. So würde die Elf heute aussehen.</p>}
     {t.maengel.length > 0 && t.darf && <p className="warnung">{t.maengel.join(' ')} Vor dem Anpfiff rückt sonst automatisch ein anderer Spieler nach.</p>}
     <div className="taktik">

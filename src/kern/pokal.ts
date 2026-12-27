@@ -106,7 +106,7 @@ export const ligaphase = (w: Welt, p: Pokal): TabellenZeile[] => tabelle(p.teiln
 export function planePokale(w: Welt) {
   let neu = false; const je = new Map<string, Spiel[]>(); for (const s of w.spiele) if (s.liga.startsWith('pokal-')) { const l = je.get(s.liga); if (l) l.push(s); else je.set(s.liga, [s]); }
   for (const p of w.pokale ?? []) {
-    if (p.sieger) continue; const alle = je.get(pokalLiga(p.id)) ?? []; if (alle.some(s => !s.erg)) continue;
+    if (p.sieger || p.art === 'super') continue; const alle = je.get(pokalLiga(p.id)) ?? []; if (alle.some(s => !s.erg)) continue;
     if (p.art === 'ko') {
       const runde = [...new Set(alle.filter(s => s.paar?.startsWith(`${p.runde}-`)).map(s => s.paar!))], sieger = runde.map(x => siegerVon(alle.filter(s => s.paar === x), 1)!);
       if (sieger.length === 1 && !p.frei?.length) kroene(w, p, sieger[0]); else { loseNational(w, p, p.runde + 1, [...sieger, ...(p.frei ?? [])], []); neu = true; }
