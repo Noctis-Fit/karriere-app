@@ -4,7 +4,7 @@ import { einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, tageZwischen } from './kern/datum.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aufstiegsregel, aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
-import { maxWechsel, minute, type Partie } from './kern/spiel.ts';
+import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilVon } from './kern/stile.ts';
 import { ligatabelle } from './kern/tabelle.ts';
@@ -225,11 +225,15 @@ export type Ansichten = typeof ansichten;
 export function spielbild(w: Welt, p: Partie, ab = 0) {
   const s = w.spiele.find(x => x.id === p.id)!;
   return {
-    id: p.id, tag: s.tag, stadion: w.vereine[s.h].stadion, min: p.schritt ? minute(p) : '0', schritt: p.schritt, pause: p.pause, verlaengerung: !!p.ende3, fertig: p.fertig, tore: p.tore, werte: p.werte,
+    id: p.id, tag: s.tag, stadion: w.vereine[s.h].stadion, min: p.schritt ? minute(p) : '0', schritt: p.schritt, pause: p.pause, fertig: p.fertig, tore: [...p.tore] as [number, number], werte: p.werte.map(x => ({ ...x })),
+    /** Angezeigte Nachspielzeit in Minuten */ nach: p.nach ?? null, var: !!p.regel?.var, ruhe: p.ruhe ?? null, gewicht: gewicht(p),
+    /** Was nach der Pause kommt */ naechstes: p.elfer ? 'Elfmeterschießen' : p.ende3 ? (p.halb3 && p.schritt >= p.halb3 ? 'Zweite Hälfte der Verlängerung' : 'Verlängerung') : 'Zweite Halbzeit',
+    elfer: p.elfer ? { serie: p.elfer.serie.map(x => [...x]), stand: elferstand(p)! } : null,
+    /** Hier wurden ruhige Phasen übersprungen: Die Ansicht gleitet zu diesem Stand. */ raffer: false,
     ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: p.ereignisse.slice(ab), anzahl: p.ereignisse.length,
     mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: w.modus === 'trainer', formationen: Object.keys(FORMATIONEN),
     teams: p.teams.map(t => ({
-      ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: maxWechsel(p) - t.wechsel, anweisungen: t.anweisungen,
+      ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: maxWechsel(p) - t.wechsel, anweisungen: { ...t.anweisungen },
       elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id], st = stilVon(x), anw = t.anweisungen[m.id]; return { id: m.id, name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name,
         // Für die 2D-Ansicht: Tempo, Antritt und Laufwege des Spielers
         tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: (st.x ?? 0) + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: st.innen ?? 0, tiefe: st.tiefe ?? 1 } }; }),
