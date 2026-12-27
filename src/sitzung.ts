@@ -8,6 +8,7 @@ import type { Anweisung, Modus, Startdaten, Taktik, Welt } from './kern/typen.ts
 import { stelleUm } from './kern/version.ts';
 import { neueWelt, uebernimmStile } from './kern/welt.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
+import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { beantwortePost } from './kern/post.ts';
 import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
 
@@ -69,6 +70,8 @@ export class Sitzung {
   async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number) { const r = beantworte(this.chef(), id, wie); await this.sichere(); return r; }
   async transferliste(id: string, an: boolean) { const s = this.chef().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); s.liste = an; await this.sichere(); }
   async vertragAufloesen(id: string) { loeseAuf(this.chef(), id); await this.sichere(); }
+  /** Zwischen erster und zweiter Mannschaft darf in beiden Modi jederzeit gewechselt werden. */
+  async verschiebe(id: string) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const s = this.welt.spieler[id], g = verschiebeGrund(this.welt, s); if (g) throw new Error(g); verschiebe(this.welt, s); await this.sichere(); }
   async wunsch(id: string, an: boolean) {
     const w = this.welt; if (w.modus !== 'trainer') throw new Error('Wunschspieler nennt der Trainer.'); w.wuensche = w.wuensche.filter(i => i !== id && w.spieler[i]);
     if (an) { if (w.wuensche.length >= MAX_WUENSCHE) throw new Error(`Du kannst höchstens ${MAX_WUENSCHE} Wunschspieler nennen.`); if (w.spieler[id]?.verein === w.verein) throw new Error('Dieser Spieler ist schon im Verein.'); w.wuensche.push(id); } await this.sichere();

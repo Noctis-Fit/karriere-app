@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { kern } from './kern.ts';
-import { Fenster, useApp, zeige } from './teile.tsx';
+import { Fenster, useApp, Wahl, zeige } from './teile.tsx';
 
 type Lage = Awaited<ReturnType<Sitzung['start']>>;
 const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzelanweisungen vor und greifst im Spiel ein.'], sportdirektor: ['Sportdirektor', 'Du führst den Verein, der Trainer stellt auf. Spiele siehst du live an.'] } as const;
@@ -44,13 +44,13 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null) =
   </div>;
 }
 function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => void; auf: () => void; frisch: () => void }) {
-  const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), modus = platz.split('-')[0] as 'trainer' | 'sportdirektor';
-  const v = [...l.daten!.vereine].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), [liga, setLiga] = useState(l.daten!.ligen[0].id), modus = platz.split('-')[0] as 'trainer' | 'sportdirektor';
+  const v = l.daten!.vereine.filter(x => x.liga === liga).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const los = async () => { if (await tu(kern.neu({ platz, verein, nutzer: name.trim() }).then(() => true))) auf(); };
   const datei = async (f: File) => { if (await tu(f.arrayBuffer().then(b => kern.importiere(platz, new Uint8Array(b))).then(() => true))) { melde('Spielstand geladen.'); zu(); frisch(); } };
   return <Fenster titel={`Neue Karriere als ${MODI[modus][0]}`} zu={zu}>
     <label className="feld">Dein Name<input value={name} maxLength={40} autoComplete="off" onChange={e => setName(e.target.value)} /></label>
-    <h3>Verein</h3><div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => setVerein(x.id)} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{x.stadion}</small></button>)}</div>
+    <h3>Verein</h3>{l.daten!.ligen.length > 1 && <Wahl name="Liga" wert={liga} optionen={l.daten!.ligen.map(x => [x.id, x.name])} onWahl={x => { setLiga(x); setVerein(''); }} />}<div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => setVerein(x.id)} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{x.stadion}</small></button>)}</div>
     <div className="fuss"><button className="haupt" disabled={!verein || !name.trim()} onClick={los}>Am 1. Juli 2026 beginnen</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
   </Fenster>;
 }

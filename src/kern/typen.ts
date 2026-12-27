@@ -64,7 +64,7 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
-  erg: [number, number] | null; hz?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number }
 export interface Antwort { text: string; art: 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
@@ -85,7 +85,7 @@ export interface Welt {
 export interface Startdaten {
   format: 1; stand: string; status: string;
   wettbewerbe: { id: string; name: string; land: string; stufe: number; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
-  vereine: { id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; quelle: Verein['quelle'] }[];
+  vereine: { id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; quelle: Verein['quelle'] }[];
   spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
     stil?: string; profil?: Record<string, number> }[];

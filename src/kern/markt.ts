@@ -10,6 +10,7 @@ import { naechsterWechseltermin, saisonEnde, vorvertragErlaubt } from './regeln.
 import { staerke, staerkeAuf } from './staerke.ts';
 import type { Angebot, Pos, Spieler, Verein, Wechsel, Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
+import { partner } from './zweite.ts';
 import { Zufall } from './zufall.ts';
 
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
@@ -69,6 +70,7 @@ export const zeigeGeld = geld;
 /** Darf und kann dieser Spieler überhaupt verpflichtet werden? Gibt den Hinderungsgrund zurück. */
 export function hindernis(w: Welt, s: Spieler, nach: string): string | null {
   if (s.verein === nach) return `${s.name} spielt schon bei dir.`;
+  if (s.verein && partner(w, nach) === s.verein) return `${s.name} gehört schon zum Verein und kann ohne Transfer zwischen erster und zweiter Mannschaft wechseln.`;
   if (vereinbarung(w, s.id)) return `${s.name} hat sich bereits mit ${vereinsName(w, vereinbarung(w, s.id)!.nach)} geeinigt.`;
   if (s.leiheVon || s.leiheAn) return `${s.name} ist derzeit verliehen.`;
   if (s.verein && w.wechsel.some(x => x.spieler === s.id && x.vollzogen && !x.leihe && x.termin > plusTage(w.datum, -300))) return `${s.name} ist erst vor Kurzem gewechselt und will bleiben.`;
@@ -291,3 +293,12 @@ export function saisonpraemie(w: Welt, tabellen: Record<string, { verein: string
     // Sehr hohe Überschüsse gehen zum größten Teil in die Rücklagen des Vereins.
     const grenze = v.einnahmen * 0.5; if (v.konto > grenze) { const rest = Math.round((v.konto - grenze) * 0.7); v.konto -= rest; if (v.id === w.verein) nachricht(w, 'Neues Transferbudget', `Die Geschäftsführung legt ${geld(rest)} in die Rücklagen. Für Transfers stehen dir ${geld(v.konto)} zur Verfügung.`, false, 'Geschäftsführung'); } });
 }
+/** Nach Auf- oder Abstieg nähern sich Einnahmen und Gehaltsrahmen der neuen Liga an. Absteiger zahlen 20 % weniger Gehalt. */
+export function ligawechsel(w: Welt, id: string, hoch: boolean) {
+  const v = w.vereine[id], vorher = v.einnahmen, mitte = (f: 'einnahmen' | 'lohnrahmen') => { const l = w.ligen.find(x => x.id === v.liga)!.vereine.filter(x => x !== id && !w.vereine[x].hauptverein).map(x => w.vereine[x][f]).sort((a, b) => a - b); return l[l.length >> 1] ?? v[f]; };
+  for (const f of ['einnahmen', 'lohnrahmen'] as const) { const neu = Math.sqrt(v[f] * mitte(f)); v[f] = Math.round(hoch ? Math.max(v[f], neu) : Math.min(v[f], neu)); }
+  v.niveau += hoch ? 1.5 : -1.5; if (hoch) v.konto += Math.round((v.einnahmen - vorher) * 0.6);
+  if (!hoch) for (const s of kader(w, id)) if (!s.leiheVon) s.gehalt = runde(s.gehalt * 0.8);
+}
+/** Aufsteiger nutzen den 1. Juli: Mit dem höheren Budget holt die KI sofort bis zu fünf Verstärkungen. */
+export function verstaerkeAufsteiger(w: Welt, id: string, z: Zufall) { if (!selbst(w, id)) for (let i = 0; i < 5; i++) kaufe(w, w.vereine[id], Object.values(w.spieler), z); }

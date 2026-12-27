@@ -36,8 +36,19 @@ test('30 Saisons: Kader, Alter und Niveau bleiben stabil', () => {
 }, 120000);
 function mittel(w: Welt) { const e = Object.values(w.vereine).flatMap(v => v.taktik.elf.map(i => i && w.spieler[i]).filter(s => !!s)); return { st: e.reduce((s, x) => s + staerke(x), 0) / e.length, alter: e.reduce((s, x) => s + alter(x.geb, w.datum), 0) / e.length, max: Math.max(...e.map(staerke)) }; }
 
-const d = echteDaten();
+const alle = echteDaten();
+/** Nur die Bundesliga, denn die Vergleichswerte stammen von dort und die Rechnung bleibt kurz. */
+const erste = new Set(alle?.vereine.filter(v => v.liga === 'de1').map(v => v.id));
+const d = alle && { ...alle, wettbewerbe: alle.wettbewerbe.filter(l => l.id === 'de1'), vereine: alle.vereine.filter(v => erste.has(v.id)), spieler: alle.spieler.filter(s => erste.has(s.verein)) };
 describe.skipIf(!d)('mit echten Startdaten', () => {
+  test('Alle deutschen Ligen: eine Saison mit Relegation, Tore im Rahmen, Kader spielfähig', () => {
+    const w = neueWelt(alle!, { id: 't', name: 't', nutzer: 'Ich', modus: 'trainer', verein: 'aachen', saat: 4 }); w.vereine.aachen.taktik.auto = true;
+    expect(w.ligen.map(l => l.vereine.length)).toEqual([18, 18, 20]); expect(Object.values(w.spieler).filter(s => s.leiheVon && w.vereine[s.leiheVon]).length).toBeGreaterThan(20);
+    spieleSaison(w); const a = w.archiv[0].tabellen; expect(a.de3.every(z => z.sp === 38)).toBe(true); expect(w.ligen.map(l => l.vereine.length)).toEqual([18, 18, 20]);
+    for (const t of Object.values(a)) { const q = t.reduce((s, z) => s + z.tore, 0) / (t.reduce((s, z) => s + z.sp, 0) / 2); expect(q).toBeGreaterThan(2.6); expect(q).toBeLessThan(3.5); }
+    for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(20); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
+    for (const v of ['hoffenheim2', 'stuttgart2']) expect(w.vereine[v].liga).toBe('de3');
+  }, 60000);
   test('Saisonwerte liegen im Rahmen der Bundesliga 2020 bis 2026', () => {
     const r = { n: 0, tore: 0, heim: 0, remis: 0 }, meister: Record<string, number> = {}, p1: number[] = [], pl: number[] = [], jaeger: number[] = []; let min = '';
     for (let saat = 1; saat <= 12; saat++) {
