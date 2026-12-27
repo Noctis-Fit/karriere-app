@@ -1,0 +1,97 @@
+/** Lesende Sichten auf die Spielwelt für die Oberfläche. Hier wird nichts verändert. */
+import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/tag.ts';
+import { einsatzbereit, kader } from './kern/aufstellung.ts';
+import { alter } from './kern/datum.ts';
+import { FORMATIONEN } from './kern/formationen.ts';
+import { saisonName } from './kern/regeln.ts';
+import { MAX_WECHSEL, minute, type Partie } from './kern/spiel.ts';
+import { staerke, staerkeAuf } from './kern/staerke.ts';
+import { tabelle } from './kern/tabelle.ts';
+import { ATTRIBUTE, GRUPPEN, type Pos, type Spiel, type Spieler, type Welt } from './kern/typen.ts';
+import { meineLiga } from './kern/welt.ts';
+
+export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
+const vk = (w: Welt, id: string) => { const v = w.vereine[id]; return { id, name: v.name, kurz: v.kurz, farbe: v.farbe }; };
+const spielZeile = (w: Welt, s: Spiel) => ({ id: s.id, tag: s.tag, datum: s.datum, h: vk(w, s.h), a: vk(w, s.a), erg: s.erg, bericht: !!s.ereignisse, eigenes: s.h === w.verein || s.a === w.verein });
+const ligaTabelle = (w: Welt, id: string) => { const l = w.ligen.find(x => x.id === id)!; return tabelle(l.vereine, w.spiele.filter(s => s.liga === id)); };
+const form = (w: Welt, v: string) => w.spiele.filter(s => s.erg && (s.h === v || s.a === v)).slice(-5).map(s => { const d = (s.erg![0] - s.erg![1]) * (s.h === v ? 1 : -1); return d > 0 ? 'S' : d < 0 ? 'N' : 'U'; });
+const status = (s: Spieler) => s.leiheAn ? `Verliehen an ${s.leiheAn}` : s.verletzt ? `${s.verletzt.art}` : s.sperre ? `Gesperrt (${s.sperre})` : '';
+const zeile = (w: Welt, s: Spieler) => ({
+  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: staerke(s), fit: Math.round(s.fit), form: Math.round(s.form),
+  status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
+});
+export type KaderZeile = ReturnType<typeof zeile>;
+const sortiert = (l: Spieler[]) => l.sort((a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos) || staerke(b) - staerke(a));
+
+export const ansichten = {
+  kopf(w: Welt) {
+    const heute = eigenesSpielHeute(w), l = meineLiga(w);
+    return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, nutzer: w.nutzer, verein: vk(w, w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : null, ungelesen: w.post.filter(n => !n.gelesen).length };
+  },
+  zentrale(w: Welt) {
+    const n = naechstesSpiel(w), t = ligaTabelle(w, meineLiga(w).id), platz = (v: string) => t.findIndex(z => z.verein === v) + 1, ich = platz(w.verein) - 1, von = Math.max(0, Math.min(t.length - 5, ich - 2));
+    const k = kader(w, w.verein);
+    return {
+      naechstes: n && { ...spielZeile(w, n), platzH: platz(n.h), platzA: platz(n.a), formH: form(w, n.h), formA: form(w, n.a), stadion: w.vereine[n.h].stadion, trainerH: w.vereine[n.h].trainer, trainerA: w.vereine[n.a].trainer },
+      gestartet: t[ich].sp > 0, tabelle: t.slice(von, von + 5).map((z, i) => ({ ...z, platz: von + i + 1, v: vk(w, z.verein) })),
+      letzte: w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein)).slice(-4).reverse().map(s => spielZeile(w, s)),
+      ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
+      post: w.post.slice(0, 5), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
+    };
+  },
+  kader(w: Welt, id: string = w.verein) {
+    const v = w.vereine[id], alle = Object.values(w.spieler).filter(s => s.verein === id);
+    return { verein: { ...vk(w, id), stadion: v.stadion, kapazitaet: v.kapazitaet, trainer: v.trainer, formation: v.taktik.formation, quelle: v.quelle }, eigener: id === w.verein,
+      spieler: sortiert(alle.filter(s => !s.leiheAn)).map(s => zeile(w, s)), verliehen: sortiert(alle.filter(s => s.leiheAn)).map(s => zeile(w, s)) };
+  },
+  spieler(w: Welt, id: string) {
+    const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
+    return { ...zeile(w, s), geb: s.geb, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat,
+      gruppen: GRUPPEN.filter(g => (g.name === 'Torhüter') === (s.pos === 'TW') || (g.name !== 'Torhüter' && g.name !== 'Technik') || s.pos !== 'TW').filter(g => g.name !== 'Torhüter' || s.pos === 'TW').map(g => ({ name: g.name, werte: ATTRIBUTE.slice(g.von, g.bis).map((n, i) => ({ name: n, wert: Math.round(s.attr[g.von + i]) })) })),
+      andere: POS_REIHE.filter(p => p !== s.pos).map(p => ({ pos: p, wert: Math.round(staerkeAuf(s, p)) })).filter(x => x.wert >= staerke(s) - 9).sort((a, b) => b.wert - a.wert),
+      hist: s.hist.map(h => ({ ...h, saisonName: saisonName(h.saison), vereinName: w.vereine[h.verein]?.name ?? h.verein })).reverse() };
+  },
+  taktik(w: Welt) {
+    const t = w.vereine[w.verein].taktik, pl = FORMATIONEN[t.formation], drin = new Set([...t.elf, ...t.bank]);
+    const m = (id: string | null, pos?: Pos) => { const s = id ? w.spieler[id] : null; return s && s.verein === w.verein && !s.leiheAn ? { ...zeile(w, s), hier: Math.round(staerkeAuf(s, pos ?? s.pos)), anweisung: t.anweisungen[s.id] ?? null } : null; };
+    return { formation: t.formation, formationen: Object.keys(FORMATIONEN), ausrichtung: t.ausrichtung, pressing: t.pressing, auto: t.auto, darf: w.modus === 'trainer', trainer: w.vereine[w.verein].trainer,
+      plaetze: pl.map((p, i) => ({ ...p, spieler: m(t.elf[i], p.pos) })), bank: t.bank.map(id => m(id)!).filter(x => !!x), rest: sortiert(kader(w, w.verein).filter(s => !drin.has(s.id))).map(s => m(s.id)!), maengel: aufstellungsMaengel(w) };
+  },
+  liga(w: Welt, p: { liga?: string; tag?: number } = {}) {
+    const id = p.liga ?? meineLiga(w).id, l = w.ligen.find(x => x.id === id)!, alle = w.spiele.filter(s => s.liga === id), tage = Math.max(...alle.map(s => s.tag));
+    const offen = alle.find(s => !s.erg), tag = p.tag ?? (offen ? Math.max(1, alle.some(s => s.tag === offen.tag && s.erg) ? offen.tag : offen.tag - (alle.some(s => s.erg) ? 1 : 0)) : tage);
+    const unten = w.ligen.some(x => x.land === l.land && x.stufe === l.stufe + 1);
+    return { id, name: l.name, saison: saisonName(w.saison), ligen: w.ligen.map(x => ({ id: x.id, name: x.name })), tag, tage, abstieg: unten,
+      tabelle: ligaTabelle(w, id).map((z, i) => ({ ...z, platz: i + 1, v: vk(w, z.verein), form: form(w, z.verein), ich: z.verein === w.verein })),
+      spiele: alle.filter(s => s.tag === tag).map(s => spielZeile(w, s)),
+      jaeger: Object.values(w.spieler).filter(s => s.stat.tore && s.verein && w.vereine[s.verein]?.liga === id).sort((a, b) => b.stat.tore - a.stat.tore || b.stat.vor - a.stat.vor).slice(0, 15).map(s => ({ id: s.id, name: s.name, v: vk(w, s.verein!), tore: s.stat.tore, vor: s.stat.vor, sp: s.stat.sp })) };
+  },
+  spielplan(w: Welt) { return w.spiele.filter(s => s.h === w.verein || s.a === w.verein).map(s => spielZeile(w, s)); },
+  bericht(w: Welt, id: string) {
+    const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
+    return { ...spielZeile(w, s), hz: s.hz ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, stadion: w.vereine[s.h].stadion, andere: w.spiele.filter(x => x.liga === s.liga && x.tag === s.tag && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
+  },
+  post(w: Welt) { return w.post; },
+  archiv(w: Welt) { return w.archiv.map(a => { const [liga, t] = Object.entries(a.tabellen).find(([, t]) => t.some(z => z.verein === w.verein))!; return { saison: saisonName(a.saison), liga: w.ligen.find(l => l.id === liga)!.name, meister: w.vereine[t[0].verein].name, platz: t.findIndex(z => z.verein === w.verein) + 1, punkte: t.find(z => z.verein === w.verein)!.punkte, jaeger: a.torjaeger[0] ?? null }; }).reverse(); },
+  datenlage(w: Welt) {
+    const l = Object.values(w.spieler), z = (f: 'geb' | 'pos' | 'staerke' | 'vertrag') => { const r: Record<string, number> = {}; for (const s of l) r[s.herkunft[f]] = (r[s.herkunft[f]] ?? 0) + 1; return r; };
+    return { stand: w.datenstand, spieler: l.length, felder: { Geburtsdatum: z('geb'), Position: z('pos'), 'Stärke und Attribute': z('staerke'), Vertragsende: z('vertrag') }, vereine: Object.values(w.vereine).map(v => ({ name: v.name, quelle: v.quelle })) };
+  },
+};
+export type Ansichten = typeof ansichten;
+
+/** Momentaufnahme des laufenden Spiels für Live-Ticker und 2D-Ansicht. */
+export function spielbild(w: Welt, p: Partie, ab = 0) {
+  const s = w.spiele.find(x => x.id === p.id)!;
+  return {
+    id: p.id, tag: s.tag, stadion: w.vereine[s.h].stadion, min: p.schritt ? minute(p) : '0', schritt: p.schritt, pause: p.pause, fertig: p.fertig, tore: p.tore, werte: p.werte,
+    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, ereignisse: p.ereignisse.slice(ab), anzahl: p.ereignisse.length,
+    mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: w.modus === 'trainer', formationen: Object.keys(FORMATIONEN),
+    teams: p.teams.map(t => ({
+      ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: MAX_WECHSEL - t.wechsel, anweisungen: t.anweisungen,
+      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id]; return { id: m.id, name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)) }; }),
+      bank: t.bank.map(id => { const x = w.spieler[id]; return { id, name: x.name, nr: x.nr, pos: x.pos, staerke: staerke(x), fit: Math.round(x.fit) }; }),
+    })),
+  };
+}
+export type Spielbild = ReturnType<typeof spielbild>;

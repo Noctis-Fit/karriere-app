@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import type { KaderZeile } from '../ansichten.ts';
+import type { Ereignis } from '../kern/typen.ts';
+import { kern } from './kern.ts';
+import { Fit, Form, Karte, Spielzeile, Staerke, staerkeKlasse, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag } from './teile.tsx';
+
+export function Zentrale() {
+  const d = useAnsicht('zentrale'), k = useAnsicht('kopf'), { gehe } = useApp(); if (!d || !k) return null;
+  const n = d.naechstes, tage = n ? tageZwischen(k.datum, n.datum) : 0;
+  return <div className="raster">
+    {n && <section className="naechstes" style={{ '--h': n.h.farbe, '--a': n.a.farbe } as React.CSSProperties}>
+      <p>{tage === 0 ? 'Heute' : tage === 1 ? 'Morgen' : `In ${tage} Tagen`}, {zeigeMitTag(n.datum)}, {n.tag}. Spieltag</p>
+      <div className="duell"><button onClick={() => gehe({ art: 'verein', id: n.h.id })}><b>{n.h.name}</b>{d.gestartet && <small>Platz {n.platzH}</small>}<Form f={n.formH} /></button><span>gegen</span><button onClick={() => gehe({ art: 'verein', id: n.a.id })}><b>{n.a.name}</b>{d.gestartet && <small>Platz {n.platzA}</small>}<Form f={n.formA} /></button></div>
+      <p>{n.stadion}</p>
+      {k.modus === 'trainer' && d.maengel.length > 0 && <div className="warnung">{d.maengel.join(' ')} <button className="link" onClick={() => gehe({ art: 'taktik' })}>Aufstellung ändern</button></div>}
+    </section>}
+    <Karte titel="Nachrichten" rechts={<button className="link" onClick={() => gehe({ art: 'post' })}>Alle</button>}><ul className="post">{d.post.map(p => <li key={p.id} className={p.gelesen ? '' : 'neu'}><b>{p.titel}</b><small>{zeige(p.datum)}</small><p>{p.text}</p></li>)}</ul></Karte>
+    <Karte titel={k.ligaName} rechts={<button className="link" onClick={() => gehe({ art: 'liga' })}>Tabelle</button>} eng><table className="tab"><tbody>{d.tabelle.map(z => <tr key={z.verein} className={z.verein === k.verein.id ? 'ich' : ''}><td>{z.platz}</td><td className="name"><Wappen v={z.v} />{z.v.name}</td><td>{z.sp}</td><td>{z.tore - z.gegen > 0 ? '+' : ''}{z.tore - z.gegen}</td><td><b>{z.punkte}</b></td></tr>)}</tbody></table></Karte>
+    <Karte titel="Letzte Spiele" rechts={<button className="link" onClick={() => gehe({ art: 'spielplan' })}>Spielplan</button>} eng>{d.letzte.length ? d.letzte.map(s => <Spielzeile key={s.id} s={s} />) : <p className="leer">In dieser Saison wurde noch nicht gespielt.</p>}</Karte>
+    <Karte titel="Kaderlage" eng>{[...d.ausfaelle, ...d.muede].length ? <ul className="liste">{d.ausfaelle.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small className="rot">{s.status}{s.bis ? ` bis ${zeige(s.bis)}` : ''}</small></button></li>)}{d.muede.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small>Fitness {s.fit} %</small></button></li>)}</ul> : <p className="leer">Alle {d.kaderGroesse} Spieler sind einsatzbereit. Altersschnitt {d.schnittAlter.toFixed(1).replace('.', ',')} Jahre.</p>}</Karte>
+  </div>;
+}
+
+export function Kader({ id }: { id?: string }) {
+  const k = useAnsicht('kopf'), d = useAnsicht('kader', ...(id ? [id] : [])), { gehe } = useApp(), [sicht, setSicht] = useState<'jetzt' | 'saison'>('jetzt');
+  if (!d || !k) return null; const j = k.datum;
+  const Reihe = (s: KaderZeile) => <tr key={s.id} onClick={() => gehe({ art: 'spieler', id: s.id })} className={s.bereit ? '' : 'aus'}>
+    <td className="pos">{s.pos}</td><td className="name"><button className="link">{s.name}</button>{(s.status || s.leiheVon) && <small>{s.status || `Leihe von ${s.leiheVon}`}</small>}</td><td>{s.geschaetztesAlter ? '~' : ''}{s.alter}</td><td><Staerke n={s.staerke} /></td>
+    {sicht === 'jetzt' ? <><td><Fit n={s.fit} /></td><td className="weit">{zeige(s.vertragBis)}</td></> : <><td>{s.sp}</td><td>{s.tore}</td><td>{s.vor}</td><td>{s.note ? s.note.toFixed(1).replace('.', ',') : '–'}</td></>}</tr>;
+  return <><h1>{d.verein.name}</h1><p className="unter">{d.verein.stadion}, {d.verein.kapazitaet.toLocaleString('de')} Plätze. Trainer: {d.verein.trainer}. {d.spieler.length} Spieler.</p>
+    <Wahl name="Spalten" wert={sicht} optionen={[['jetzt', 'Zustand'], ['saison', 'Saisonwerte']]} onWahl={setSicht} />
+    <Karte eng><table className="tab klick"><thead><tr><th>Pos.</th><th className="name">Name</th><th>Alter</th><th>Stärke</th>{sicht === 'jetzt' ? <><th>Fitness</th><th className="weit">Vertrag</th></> : <><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Note</th></>}</tr></thead><tbody>{d.spieler.map(Reihe)}</tbody></table></Karte>
+    <p className="hinweis">Stärke und Vertragsende sind Schätzwerte. Ein ~ markiert ein geschätztes Alter ({j.slice(0, 4)}).</p>
+    {d.verliehen.length > 0 && <Karte titel="Verliehen" eng><table className="tab klick"><tbody>{d.verliehen.map(Reihe)}</tbody></table></Karte>}</>;
+}
+const FELD = { geb: 'Geburtsdatum', pos: 'Position', staerke: 'Stärke und Attribute', vertrag: 'Vertragsende' } as const;
+export function Spieler({ id }: { id: string }) {
+  const s = useAnsicht('spieler', id), { gehe } = useApp(); if (!s) return null;
+  return <><h1>{s.nr ? <span className="nr">{s.nr}</span> : null}{s.name}</h1>
+    <p className="unter">{s.verein && <button className="link" onClick={() => gehe({ art: 'verein', id: s.verein!.id })}>{s.verein.name}</button>}{s.leiheVon && `, Leihe von ${s.leiheVon}`}{s.status && <span className="rot">, {s.status}{s.bis && ` bis ${zeige(s.bis)}`}</span>}</p>
+    <div className="raster">
+      <Karte titel="Steckbrief"><dl><dt>Position</dt><dd>{s.pos}{s.andere.length > 0 && <small> auch {s.andere.map(a => `${a.pos} ${a.wert}`).join(', ')}</small>}</dd><dt>Stärke</dt><dd><Staerke n={s.staerke} /></dd><dt>Alter</dt><dd>{s.geschaetztesAlter ? `etwa ${s.alter}` : `${s.alter}, geboren ${zeige(s.geb)}`}</dd><dt>Nation</dt><dd>{s.nat}</dd>{s.cm && <><dt>Größe</dt><dd>{s.cm} cm</dd></>}<dt>Vertrag bis</dt><dd>{zeige(s.vertragBis)}</dd><dt>Fitness</dt><dd>{s.fit} %</dd><dt>Form</dt><dd>{s.form > 3 ? 'stark' : s.form < -3 ? 'schwach' : 'normal'}</dd></dl></Karte>
+      <Karte titel="Statistik"><table className="tab"><thead><tr><th className="name">Saison</th><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Gelb</th><th>Note</th></tr></thead><tbody>{[{ ...s.stat, saisonName: 'Aktuell', vereinName: '' }, ...s.hist].map((h, i) => <tr key={i}><td className="name">{h.saisonName}{h.vereinName && <small>{h.vereinName}</small>}</td><td>{h.sp}</td><td>{h.tore}</td><td>{h.vor}</td><td>{h.gelb}</td><td>{h.sp ? (h.note / h.sp).toFixed(1).replace('.', ',') : '–'}</td></tr>)}</tbody></table></Karte>
+      {s.gruppen.map(g => <Karte key={g.name} titel={g.name}><ul className="attr">{g.werte.map(a => <li key={a.name}><span>{a.name}</span><i><b className={staerkeKlasse(a.wert)} style={{ width: `${a.wert}%` }} /></i><em>{a.wert}</em></li>)}</ul></Karte>)}
+      <Karte titel="Herkunft der Angaben"><dl>{(Object.keys(FELD) as (keyof typeof FELD)[]).map(f => <FeldZeile key={f} n={FELD[f]} w={s.herkunft[f]} />)}</dl></Karte>
+    </div></>;
+}
+const FeldZeile = ({ n, w }: { n: string; w: string }) => <><dt>{n}</dt><dd>{w}</dd></>;
+
+export function Liga() {
+  const [p, setP] = useState<{ liga?: string; tag?: number }>({}), d = useAnsicht('liga', p), { gehe } = useApp(); if (!d) return null; const n = d.tabelle.length;
+  return <><h1>{d.name}</h1><p className="unter">Saison {d.saison}</p>
+    {d.ligen.length > 1 && <Wahl name="Liga" wert={d.id} optionen={d.ligen.map(l => [l.id, l.name])} onWahl={liga => setP({ liga })} />}
+    <div className="liga"><Karte titel="Tabelle" eng><table className="tab klick gross"><thead><tr><th>Pl.</th><th className="name">Verein</th><th>Sp.</th><th className="weit">S</th><th className="weit">U</th><th className="weit">N</th><th className="weit">Tore</th><th>Diff.</th><th>Pkt.</th><th className="breit">Form</th></tr></thead><tbody>{d.tabelle.map(z => <tr key={z.verein} className={`${z.ich ? 'ich' : ''} ${d.abstieg && z.platz > n - 3 ? 'unten' : ''}`} onClick={() => gehe({ art: 'verein', id: z.verein })}><td>{z.platz}</td><td className="name"><Wappen v={z.v} /><button className="link">{z.v.name}</button></td><td>{z.sp}</td><td className="weit">{z.s}</td><td className="weit">{z.u}</td><td className="weit">{z.n}</td><td className="weit">{z.tore}:{z.gegen}</td><td>{z.tore - z.gegen > 0 ? '+' : ''}{z.tore - z.gegen}</td><td><b>{z.punkte}</b></td><td className="breit"><Form f={z.form} /></td></tr>)}</tbody></table></Karte>
+      <div><Karte titel={`${d.tag}. Spieltag`} rechts={<span className="blaettern"><button aria-label="Vorheriger Spieltag" disabled={d.tag <= 1} onClick={() => setP({ ...p, tag: d.tag - 1 })}>‹</button><button aria-label="Nächster Spieltag" disabled={d.tag >= d.tage} onClick={() => setP({ ...p, tag: d.tag + 1 })}>›</button></span>} eng>{d.spiele.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>
+        <Karte titel="Torjäger" eng>{d.jaeger.length ? <table className="tab klick"><thead><tr><th className="name">Spieler</th><th>Sp.</th><th>Vorl.</th><th>Tore</th></tr></thead><tbody>{d.jaeger.map(s => <tr key={s.id} onClick={() => gehe({ art: 'spieler', id: s.id })}><td className="name"><Wappen v={s.v} /><button className="link">{s.name}</button></td><td>{s.sp}</td><td>{s.vor}</td><td><b>{s.tore}</b></td></tr>)}</tbody></table> : <p className="leer">Noch keine Tore.</p>}</Karte></div></div></>;
+}
+export function Spielplan() { const d = useAnsicht('spielplan'); return d && <><h1>Spielplan</h1><Karte eng>{d.map(s => <Spielzeile key={s.id} s={s} tag />)}</Karte></>; }
+export function Vereine() { const d = useAnsicht('liga'), { gehe } = useApp(); return d && <><h1>Vereine</h1><Karte eng><ul className="liste">{[...d.tabelle].sort((a, b) => a.v.name.localeCompare(b.v.name, 'de')).map(z => <li key={z.verein}><button onClick={() => gehe({ art: 'verein', id: z.verein })}><span><Wappen v={z.v} /> {z.v.name}</span><small>Platz {z.platz}</small></button></li>)}</ul></Karte></>; }
+export function Post() {
+  const d = useAnsicht('post'), { tu, neu } = useApp();
+  return d && <><h1>Nachrichten</h1>{d.some(p => !p.gelesen) && <button onClick={async () => { await tu(kern.gelesen()); neu(); }}>Alle als gelesen markieren</button>}<Karte><ul className="post">{d.map(p => <li key={p.id} className={p.gelesen ? '' : 'neu'}><b>{p.titel}</b><small>{zeige(p.datum)}</small><p>{p.text}</p></li>)}</ul></Karte></>;
+}
+export function Ticker({ e, h, a }: { e: Ereignis[]; h: { kurz: string; farbe: string }; a: { kurz: string; farbe: string } }) {
+  return <ol className="ticker">{[...e].reverse().map((x, i) => <li key={e.length - i} className={x.art}><b>{x.min}′</b><span>{x.team !== null && <Wappen v={x.team ? a : h} />}{x.text}</span></li>)}</ol>;
+}
+export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }[] }) {
+  const b = w[0].besitz + w[1].besitz || 1, z: [string, number, number, string?][] = [['Ballbesitz', Math.round(w[0].besitz / b * 100), 100 - Math.round(w[0].besitz / b * 100), ' %'], ['Schüsse', w[0].schuesse, w[1].schuesse], ['Aufs Tor', w[0].aufsTor, w[1].aufsTor], ['Erwartete Tore', +w[0].xg.toFixed(1), +w[1].xg.toFixed(1)], ['Ecken', w[0].ecken, w[1].ecken], ['Fouls', w[0].fouls, w[1].fouls]];
+  return <table className="werte"><tbody>{z.map(([n, x, y, e = '']) => <tr key={n}><td>{x.toLocaleString('de')}{e}</td><th>{n}<i><b style={{ width: `${(x + y ? x / (x + y) : 0.5) * 100}%` }} /></i></th><td>{y.toLocaleString('de')}{e}</td></tr>)}</tbody></table>;
+}
+export function Bericht({ id }: { id: string }) {
+  const d = useAnsicht('bericht', id); if (!d) return null;
+  return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.tag}. Spieltag, {zeigeMitTag(d.datum)}, {d.stadion}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}</p>
+    <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} /></Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf"><Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für deine eigenen Spiele.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div></>;
+}
+export function Mehr({ zu }: { zu: () => void }) {
+  const { gehe } = useApp(), p: [Parameters<typeof gehe>[0], string][] = [[{ art: 'spielplan' }, 'Spielplan'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'post' }, 'Nachrichten'], [{ art: 'archiv' }, 'Frühere Saisons'], [{ art: 'daten' }, 'Datenstand und Quellen']];
+  return <><h1>Mehr</h1><Karte eng><ul className="liste">{p.map(([s, t]) => <li key={t}><button onClick={() => gehe(s)}><span>{t}</span><small>›</small></button></li>)}</ul></Karte><button onClick={zu}>Speichern und zur Karriereauswahl</button><p className="hinweis">Das Spiel speichert nach jedem Schritt von selbst.</p></>;
+}
+export function Archiv() { const d = useAnsicht('archiv'); return d && <><h1>Frühere Saisons</h1><Karte eng>{d.length ? <table className="tab"><thead><tr><th className="name">Saison</th><th>Platz</th><th>Punkte</th><th className="name">Meister</th></tr></thead><tbody>{d.map(a => <tr key={a.saison}><td className="name">{a.saison}<small>{a.liga}</small></td><td>{a.platz}</td><td>{a.punkte}</td><td className="name">{a.meister}{a.jaeger && <small>{a.jaeger.name}, {a.jaeger.tore} Tore</small>}</td></tr>)}</tbody></table> : <p className="leer">Hier erscheinen abgeschlossene Saisons.</p>}</Karte></>; }
+export function Datenlage() {
+  const d = useAnsicht('datenlage'); return d && <><h1>Datenstand</h1><p className="unter">Stand {d.stand}, {d.spieler} Spieler</p>
+    <Karte titel="Wie sicher sind die Angaben?"><dl>{Object.entries(d.felder).map(([n, r]) => <FeldZeile key={n} n={n} w={Object.entries(r).map(([k, z]) => `${z} ${k}`).join(', ')} />)}</dl></Karte>
+    <Karte titel="Quellen je Verein" eng><ul className="liste">{d.vereine.map(v => <li key={v.name}><div><span>{v.name}</span><small>{v.quelle ? `${v.quelle.seite}${v.quelle.kaderStand ? `, Kader vom ${v.quelle.kaderStand}` : ''}` : 'keine Angabe'}</small></div></li>)}</ul></Karte></>;
+}

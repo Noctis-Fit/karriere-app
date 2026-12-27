@@ -1,0 +1,73 @@
+export type Pos = 'TW' | 'RV' | 'IV' | 'LV' | 'DM' | 'ZM' | 'OM' | 'RA' | 'LA' | 'ST';
+export type Herkunft = 'bestätigt' | 'vorläufig' | 'geschätzt' | 'unbekannt' | 'erzeugt';
+export type Modus = 'trainer' | 'sportdirektor';
+
+export const ATTRIBUTE = [
+  'Ballkontrolle', 'Dribbling', 'Passspiel', 'Flanken', 'Abschluss', 'Kopfball', 'Technik unter Druck', 'Zweikampf',
+  'Geschwindigkeit', 'Beschleunigung', 'Ausdauer', 'Kraft', 'Beweglichkeit', 'Sprungkraft',
+  'Spielintelligenz', 'Stellungsspiel', 'Entscheidungen', 'Konzentration', 'Übersicht', 'Teamwork', 'Aggressivität', 'Führung', 'Nervenstärke',
+  'Reflexe', 'TW-Stellungsspiel', 'Strafraumbeherrschung', 'Abschläge', 'Eins-gegen-eins', 'Fangtechnik',
+] as const;
+export type Attribut = (typeof ATTRIBUTE)[number];
+export const GRUPPEN: { name: string; von: number; bis: number }[] = [
+  { name: 'Technik', von: 0, bis: 8 }, { name: 'Athletik', von: 8, bis: 14 }, { name: 'Mentalität', von: 14, bis: 23 }, { name: 'Torhüter', von: 23, bis: 29 },
+];
+
+export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number }
+export interface Spieler {
+  id: string; name: string; nr: number; nat: string; geb: string; cm: number | null; pos: Pos;
+  attr: number[]; pot: number;
+  verein: string | null;
+  /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
+  leiheVon: string | null;
+  /** An einen Verein außerhalb des Spiels verliehen. */
+  leiheAn: string | null;
+  vertragBis: string;
+  fit: number; form: number;
+  verletzt: { art: string; bis: string } | null;
+  sperre: number; gelb: number;
+  stat: Statistik; hist: (Statistik & { saison: number; verein: string })[];
+  herkunft: { geb: Herkunft; pos: Herkunft; staerke: Herkunft; vertrag: Herkunft };
+}
+export type Anweisung = 'offensiver' | 'defensiver' | 'härter' | 'schonen';
+export interface Taktik {
+  formation: string; ausrichtung: -1 | 0 | 1; pressing: -1 | 0 | 1;
+  elf: (string | null)[]; bank: string[];
+  anweisungen: Record<string, Anweisung>;
+  /** true: der Trainer (KI) stellt vor jedem Spiel neu auf */
+  auto: boolean;
+}
+export interface Verein {
+  id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string;
+  /** Vereinsniveau für Jugend und Schätzwerte */
+  niveau: number;
+  /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
+  hauptverein?: string;
+  taktik: Taktik;
+  quelle: { seite: string; kaderStand: string | null; abruf: string } | null;
+}
+export interface Liga { id: string; name: string; land: string; stufe: number; vereine: string[] }
+export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik';
+export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string }
+export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
+export interface Spiel {
+  id: string; liga: string; tag: number; datum: string; h: string; a: string;
+  erg: [number, number] | null; hz?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+}
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean }
+export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
+export interface SaisonArchiv { saison: number; tabellen: Record<string, TabellenZeile[]>; torjaeger: { name: string; verein: string; tore: number }[] }
+export interface Welt {
+  version: number; id: string; name: string; saat: number; zufall: number;
+  datum: string; saison: number; modus: Modus; verein: string; nutzer: string;
+  datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
+  spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
+}
+
+/** Format der importierten Startdaten (erzeugt vom Import-Werkzeug im Daten-Repository). */
+export interface Startdaten {
+  format: 1; stand: string; status: string;
+  wettbewerbe: { id: string; name: string; land: string; stufe: number; spielplan?: { tag: number; datum: string; h: string; a: string }[] }[];
+  vereine: { id: string; name: string; kurz: string; farbe: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; quelle: Verein['quelle'] }[];
+  spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null }[];
+}

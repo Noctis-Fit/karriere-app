@@ -1,0 +1,142 @@
+/** Zeitfortschritt: Spieltage, Erholung, Entwicklung und Saisonwechsel. */
+import { bereiteVor, besteElf, kader, maengel } from './aufstellung.ts';
+import { alter, plusTage, zeige } from './datum.ts';
+import { entwickle } from './entwicklung.ts';
+import { FORMATIONEN } from './formationen.ts';
+import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
+import { berechneKomplett, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
+import { staerke } from './staerke.ts';
+import { tabelle } from './tabelle.ts';
+import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
+import { attributeFuer, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
+import { Zufall } from './zufall.ts';
+
+export type Ziel = 'tag' | 'woche' | 'spiel' | 'ereignis';
+export type Halt = 'spiel' | 'ereignis' | 'ziel';
+
+export const eigenesSpielHeute = (w: Welt) => w.spiele.find(s => s.datum === w.datum && !s.erg && (s.h === w.verein || s.a === w.verein)) ?? null;
+export const naechstesSpiel = (w: Welt, verein = w.verein) => w.spiele.find(s => !s.erg && (s.h === verein || s.a === verein)) ?? null;
+
+/** Lässt die Zeit laufen und hält vor eigenen Spielen und nach wichtigen Ereignissen an. */
+export function weiter(w: Welt, ziel: Ziel): Halt {
+  if (eigenesSpielHeute(w)) return 'spiel';
+  const bis = ziel === 'tag' ? 1 : ziel === 'woche' ? 7 : 400;
+  for (let i = 0; i < bis; i++) {
+    const vorher = w.zaehler;
+    spieleDesTages(w);
+    naechsterTag(w);
+    if (eigenesSpielHeute(w)) return 'spiel';
+    if (w.post.some(n => n.id >= vorher && n.wichtig)) return 'ereignis';
+  }
+  return 'ziel';
+}
+
+/** Vor dem eigenen Spiel: prüft die Aufstellung und stellt den Gegner auf. */
+export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) bereiteVor(w, w.vereine[v]); }
+export const aufstellungsMaengel = (w: Welt) => w.vereine[w.verein].taktik.auto ? [] : maengel(w, w.vereine[w.verein]);
+
+export function spieleDesTages(w: Welt, ausser?: string) {
+  for (const s of w.spiele) if (s.datum === w.datum && !s.erg && s.id !== ausser) { vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); }
+}
+
+const VERLETZUNGEN: [string, number, number, number][] = [
+  ['Prellung', 3, 8, 30], ['Muskelverhärtung', 5, 12, 26], ['Muskelfaserriss', 14, 32, 18], ['Bänderdehnung', 12, 28, 14], ['Bänderriss im Sprunggelenk', 35, 70, 6], ['Mittelfußbruch', 60, 100, 3], ['Kreuzbandriss', 180, 270, 2],
+];
+/** Schreibt Ergebnis, Statistik, Karten und Verletzungen eines beendeten Spiels in die Spielwelt. */
+export function uebernimm(w: Welt, s: Spiel, p: Partie) {
+  if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.');
+  if (!p.fertig) throw new Error('Das Spiel läuft noch.');
+  const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein;
+  s.erg = [...p.tore]; s.hz = p.hz;
+  if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
+  for (const i of [0, 1] as const) {
+    const t = p.teams[i], sieg = Math.sign(p.tore[i] - p.tore[1 - i]);
+    for (const x of kader(w, t.verein)) if (x.sperre > 0) x.sperre--;
+    const alle: [Mann, number][] = [...t.elf.map(m => [m, p.schritt] as [Mann, number]), ...fertigeMaenner(t).map(m => {
+      const e = p.ereignisse.find(e => (e.art === 'rot' && e.spieler === m.id) || (e.art === 'wechsel' && e.text.endsWith(`für ${w.spieler[m.id].name}.`)) || (e.art === 'verletzung' && e.spieler === m.id));
+      return [m, schrittAus(p, e?.min)] as [Mann, number];
+    })];
+    for (const [m, bis] of alle) {
+      const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * 0.3));
+      x.stat.sp++; x.stat.min += gespielteMinuten(p, m, bis); x.stat.note += note; x.fit = Math.round(m.fit);
+      x.form = Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6));
+      if (m.gelb) { x.stat.gelb++; x.gelb++; if (x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`); } }
+    }
+  }
+  for (const e of p.ereignisse) {
+    const x = e.spieler ? w.spieler[e.spieler] : null; if (!x) continue;
+    if (e.art === 'tor') { x.stat.tore++; if (e.vorlage) w.spieler[e.vorlage].stat.vor++; }
+    if (e.art === 'rot') { x.stat.rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(2, 4); if (x.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `${e.text} Die Sperre gilt für ${x.sperre} ${x.sperre === 1 ? 'Spiel' : 'Spiele'}.`); }
+    if (e.art === 'verletzung') {
+      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, z.zahl(a, b)) };
+      if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`);
+    }
+  }
+}
+/** Rechnet eine Minutenangabe wie "67" oder "45+2" in einen Spielschritt zurück. */
+function schrittAus(p: Partie, min?: string) {
+  if (!min) return p.schritt;
+  const [a, b] = min.split('+').map(Number);
+  return b ? (a === 45 ? p.ende1 : p.ende2) : a <= 45 ? a * 3 : p.ende1 + (a - 45) * 3;
+}
+
+function naechsterTag(w: Welt) {
+  w.datum = plusTage(w.datum, 1);
+  const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
+  if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z);
+  for (const s of Object.values(w.spieler)) {
+    s.fit = Math.min(99, s.fit + 5 + s.attr[10] / 40);
+    if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`); s.verletzt = null; s.fit = 72; }
+    if (monat) entwickle(s, w.datum, z);
+  }
+  w.zufall = z.s;
+}
+
+/** Abschluss einer Saison am 30. Juni und Start der nächsten am 1. Juli. */
+function saisonwechsel(w: Welt, z: Zufall) {
+  const alt = w.saison, tabellen = Object.fromEntries(w.ligen.map(l => [l.id, tabelle(l.vereine, w.spiele.filter(s => s.liga === l.id))]));
+  const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
+  w.archiv.push({ saison: alt, tabellen, torjaeger: jaeger });
+  const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1;
+  const { auf, ab } = aufUndAbstieg(w.ligen, tabellen, w.vereine);
+  for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
+  w.saison++; w.datum = saisonStart(w.saison);
+  for (const s of Object.values(w.spieler)) {
+    if (s.stat.sp) s.hist.push({ ...s.stat, saison: alt, verein: s.verein! });
+    s.stat = leereStatistik(); s.gelb = 0; s.form = 0;
+    if (s.leiheAn) s.leiheAn = null;
+    if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; } else { delete w.spieler[s.id]; continue; } }
+    if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + z.zahl(1, 3));
+    const a = alter(s.geb, w.datum), grenze = s.pos === 'TW' ? 38 : 35;
+    if (a >= grenze && z.chance(0.3 + (a - grenze) * 0.2)) { if (s.verein === w.verein) nachricht(w, `${s.name} beendet die Karriere`, `Mit ${a} Jahren hört ${s.name} auf.`); delete w.spieler[s.id]; }
+  }
+  for (const v of Object.values(w.vereine)) { jugend(w, v.id, z); verkleinere(w, v.id); if (v.taktik.auto) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); }
+  w.spiele = w.ligen.flatMap(x => neuerSpielplan(w, x)).sort((a, b) => a.datum.localeCompare(b.datum));
+  nachricht(w, `Saison ${saisonName(alt)} beendet`, `${vereinsName(w, t[0].verein)} ist Meister der ${l.name}. ${vereinsName(w, w.verein)} beendet die Saison auf Platz ${platz}.${jaeger[0] ? ` Bester Torschütze ist ${jaeger[0].name} mit ${jaeger[0].tore} Toren.` : ''}${auf.length ? ` Aufsteiger: ${auf.map(v => vereinsName(w, v)).join(', ')}. Absteiger: ${ab.map(v => vereinsName(w, v)).join(', ')}.` : ''}`, true);
+}
+
+const SOLL: [Pos, number][] = [['TW', 3], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 2], ['LA', 2], ['RA', 2], ['ST', 3]];
+/** Neue Jugendspieler. Namen werden aus Vor- und Nachnamen vorhandener deutscher Spieler neu kombiniert. */
+function jugend(w: Welt, verein: string, z: Zufall) {
+  const k = kader(w, verein), fehlt = SOLL.flatMap(([p, n]) => Array<Pos>(Math.max(0, n - k.filter(s => s.pos === p).length)).fill(p));
+  const neu = [...fehlt, ...Array.from({ length: 2 }, () => z.aus(SOLL)[0])];
+  const namen = Object.values(w.spieler).filter(s => s.nat === 'GER' && s.name.includes(' ')).map(s => s.name.split(' ')), belegt = new Set(Object.values(w.spieler).map(s => s.name));
+  for (const pos of neu) {
+    let name = ''; for (let i = 0; i < 30 && (!name || belegt.has(name)); i++) name = `${z.aus(namen)[0]} ${z.aus(namen).at(-1)}`;
+    belegt.add(name);
+    const jahre = z.zahl(17, 19), st = Math.max(40, w.vereine[verein].niveau - 19 + z.normal() * 4), id = `s${w.zaehler++}`;
+    const talent = z.next(), pot = talent > 0.985 ? 86 + z.next() * 10 : talent > 0.9 ? 78 + z.next() * 8 : schaetzePotenzial(st, jahre, z) + 3;
+    w.spieler[id] = {
+      id, name, nr: 0, nat: 'GER', geb: `${w.saison - jahre}-${String(z.zahl(1, 6)).padStart(2, '0')}-${String(z.zahl(1, 28)).padStart(2, '0')}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot,
+      verein, leiheVon: null, leiheAn: null, vertragBis: saisonEnde(w.saison + 2), fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
+      herkunft: { geb: 'erzeugt', pos: 'erzeugt', staerke: 'erzeugt', vertrag: 'erzeugt' },
+    };
+  }
+}
+/** Hält Kader spielfähig klein: Bei mehr als 34 Spielern gehen die schwächsten ohne Perspektive. */
+function verkleinere(w: Welt, verein: string) {
+  const k = kader(w, verein), zuviel = k.length - 34; if (zuviel <= 0) return;
+  const wert = (s: Spieler) => staerke(s) + Math.max(0, s.pot - staerke(s)) * (alter(s.geb, w.datum) < 24 ? 0.7 : 0);
+  const tw = k.filter(s => s.pos === 'TW').length;
+  k.filter(s => s.pos !== 'TW' || tw > 4).sort((a, b) => wert(a) - wert(b)).slice(0, zuviel).forEach(s => delete w.spieler[s.id]);
+}

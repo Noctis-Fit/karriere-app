@@ -1,0 +1,41 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { tageZwischen, zeige, zeigeMitTag } from '../kern/datum.ts';
+import type { Ansichten } from '../ansichten.ts';
+import { kern } from './kern.ts';
+
+export type Seite = { art: 'zentrale' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' } | { art: 'verein' | 'spieler' | 'bericht'; id: string };
+export interface Steuerung { gehe: (s: Seite) => void; zurueck: () => void; melde: (t: string) => void; tu: <T>(p: Promise<T>) => Promise<T | undefined>; stand: number; neu: () => void }
+export const Kontext = createContext<Steuerung>(null!);
+export const useApp = () => useContext(Kontext);
+export { tageZwischen, zeige, zeigeMitTag };
+
+/** Lädt eine Ansicht aus dem Spielkern und erneuert sie nach jeder Änderung am Spielstand. */
+export function useAnsicht<K extends keyof Ansichten>(name: K, ...a: any[]): ReturnType<Ansichten[K]> | null {
+  const { stand, tu } = useApp(), [w, setW] = useState<any>(null), schluessel = JSON.stringify(a);
+  const hole = useCallback(() => tu((kern.zeige as any)(name, ...JSON.parse(schluessel))), [name, schluessel, tu]);
+  useEffect(() => { let da = true; hole().then(x => da && x !== undefined && setW(x)); return () => { da = false; }; }, [hole, stand]);
+  return w;
+}
+export const Wappen = ({ v, gross }: { v: { kurz: string; farbe: string }; gross?: boolean }) => <span className={gross ? 'wappen gross' : 'wappen'} style={{ background: v.farbe, color: hell(v.farbe) ? '#111' : '#fff' }}>{v.kurz}</span>;
+export const hell = (f: string) => { const n = parseInt(f.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 150; };
+export const Form = ({ f }: { f: string[] }) => <span className="form" aria-label={`Letzte Spiele: ${f.join(' ') || 'keine'}`}>{f.map((x, i) => <i key={i} className={x}>{x}</i>)}</span>;
+export function Karte({ titel, rechts, children, eng }: { titel?: string; rechts?: ReactNode; children: ReactNode; eng?: boolean }) {
+  return <section className={eng ? 'karte eng' : 'karte'}>{titel && <header><h2>{titel}</h2>{rechts}</header>}{children}</section>;
+}
+export function Wahl<T extends string | number>({ name, wert, optionen, onWahl, aus }: { name: string; wert: T; optionen: [T, string][]; onWahl: (x: T) => void; aus?: boolean }) {
+  return <div className="wahl" role="group" aria-label={name}>{optionen.map(([w, t]) => <button key={w} disabled={aus} aria-pressed={w === wert} onClick={() => w !== wert && onWahl(w)}>{t}</button>)}</div>;
+}
+export function Fenster({ titel, zu, children }: { titel: string; zu: () => void; children: ReactNode }) {
+  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && zu(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [zu]);
+  return <div className="schleier" onClick={e => e.target === e.currentTarget && zu()}><div className="fenster" role="dialog" aria-modal="true" aria-label={titel}><header><h2>{titel}</h2><button className="leise" onClick={zu}>Schließen</button></header><div className="rolle">{children}</div></div></div>;
+}
+type SZ = { id: string; tag: number; datum: string; h: any; a: any; erg: [number, number] | null; bericht: boolean; eigenes: boolean };
+export function Spielzeile({ s, tag }: { s: SZ; tag?: boolean }) {
+  const { gehe } = useApp();
+  const innen = <>{tag && <span className="wann">{s.tag}. Spieltag<br />{zeigeMitTag(s.datum)}</span>}<span className="heim">{s.h.name}<Wappen v={s.h} /></span><b className="erg">{s.erg ? `${s.erg[0]}:${s.erg[1]}` : tag ? '–:–' : zeige(s.datum).slice(0, -4)}</b><span className="gast"><Wappen v={s.a} />{s.a.name}</span></>;
+  const k = `spielzeile${tag ? ' mit' : ''}${s.eigenes && !tag ? ' ich' : ''}`;
+  return s.erg ? <button className={k} onClick={() => gehe({ art: 'bericht', id: s.id })}>{innen}</button> : <div className={k}>{innen}</div>;
+}
+export const staerkeKlasse = (n: number) => n >= 82 ? 'st5' : n >= 75 ? 'st4' : n >= 68 ? 'st3' : n >= 60 ? 'st2' : 'st1';
+export const Staerke = ({ n }: { n: number }) => <span className={`staerke ${staerkeKlasse(n)}`}>{n}</span>;
+export const Fit = ({ n }: { n: number }) => <span className={`fit ${n < 70 ? 'rot' : n < 82 ? 'gelb' : ''}`} title={`Fitness ${n} %`}><i style={{ width: `${n}%` }} /></span>;

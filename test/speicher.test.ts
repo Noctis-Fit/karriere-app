@@ -1,0 +1,58 @@
+import 'fake-indexeddb/auto';
+import { expect, test } from 'vitest';
+import { eigenesSpielHeute } from '../src/kern/tag.ts';
+import { Sitzung } from '../src/sitzung.ts';
+import { Ablage, entpacke, verpacke } from '../src/speicher/ablage.ts';
+import { testdaten } from './hilfe.ts';
+
+let n = 0;
+async function neu() { const name = `t${n++}`, a = await Ablage.oeffne(name), s = new Sitzung(a, () => 5); await s.ladeDaten(JSON.stringify(testdaten())); return { a, s, name }; }
+test('sechs Karrieren laufen getrennt nebeneinander', async () => {
+  const { s } = await neu();
+  for (const m of ['trainer', 'sportdirektor']) for (const i of [1, 2, 3]) await s.neu({ platz: `${m}-${i}`, verein: `v${i}`, nutzer: 'Ich' });
+  await s.lade('trainer-2'); await s.weiter('woche');
+  const p = (await s.start()).plaetze; expect(p.map(x => x.stand!.datum)).toEqual(['2026-07-01', '2026-07-08', ...Array(4).fill('2026-07-01')]); expect(p.map(x => x.stand!.verein)).toEqual(['v1', 'v2', 'v3', 'v1', 'v2', 'v3']);
+  await expect(s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'x' })).rejects.toThrow('belegt');
+  await s.loesche('trainer-1'); expect((await s.start()).plaetze[0].stand).toBeNull(); expect((await s.start()).plaetze[1].stand).not.toBeNull();
+});
+test('beschädigte neueste Fassung: die vorige wird geladen', async () => {
+  const { a, s } = await neu(); await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); await s.weiter('tag'); await s.weiter('tag'); await s.weiter('tag');
+  const m = (await a.uebersicht())[0]; expect(m.fassungen.length).toBe(3);
+  const db = (a as any).db as IDBDatabase, t = db.transaction('staende', 'readwrite'); t.objectStore('staende').put(new Uint8Array(50), `trainer-1/${m.fassungen[2]}`); await new Promise(r => { t.oncomplete = r; });
+  expect((await s.lade('trainer-1')).hinweis).toContain('beschädigt'); expect((await s.zeige('kopf')).datum).toBe('2026-07-03');
+});
+test('Exportdatei lässt sich auf anderem Gerät laden, fehlerhafte wird abgelehnt', async () => {
+  const x = await neu(), y = await neu(); await x.s.neu({ platz: 'trainer-1', verein: 'v3', nutzer: 'Ich' }); await x.s.weiter('spiel');
+  const d = await x.s.exportiere('trainer-1'); await y.s.importiere('trainer-2', d.inhalt); await y.s.lade('trainer-2');
+  expect(await y.s.zeige('kader', 'v3')).toEqual(await x.s.zeige('kader', 'v3'));
+  await expect(y.s.importiere('sportdirektor-1', d.inhalt)).rejects.toThrow('Modus Trainer');
+  const k = d.inhalt.slice(); k[200] ^= 1; await expect(y.s.importiere('trainer-3', k)).rejects.toThrow('beschädigt'); await expect(entpacke(new Uint8Array(3))).rejects.toThrow();
+  expect(await entpacke(await verpacke('Grüße'))).toBe('Grüße');
+});
+test('Live-Spiel überlebt das Schließen der App und wird genau einmal gewertet', async () => {
+  const { a, s } = await neu(); await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); while ((await s.weiter('spiel')) !== 'spiel');
+  await s.liveStart(); let b = await s.liveSchritt(60);
+  const raus = b.teams[b.mein].elf[5].id, rein = b.teams[b.mein].bank[2].id; b = await s.liveWechsel(raus, rein); await s.liveTaktik({ formation: '3-5-2', ausrichtung: 1 });
+  const zwei = new Sitzung(a); expect((await zwei.lade('trainer-1')).live).toBe(true); b = await zwei.liveStart();
+  expect(b.schritt).toBe(60); expect(b.teams[b.mein].formation).toBe('3-5-2'); expect(b.teams[b.mein].wechselFrei).toBe(4);
+  await expect(zwei.weiter('tag')).rejects.toThrow('laufende');
+  while (!b.fertig) b = await zwei.liveSchritt(50); const id = await zwei.liveAbschluss();
+  const r = await zwei.zeige('bericht', id); expect(r.erg).toEqual(b.tore); expect(r.ereignisse.length).toBe(b.anzahl); await expect(zwei.liveAbschluss()).rejects.toThrow(); expect(eigenesSpielHeute((zwei as any).w)).toBeNull();
+});
+test('Sportdirektor kann zuschauen, aber nicht eingreifen', async () => {
+  const { s } = await neu(); await s.neu({ platz: 'sportdirektor-1', verein: 'v1', nutzer: 'Ich' }); await expect(s.taktik({ formation: '4-4-2' })).rejects.toThrow('Trainer');
+  while ((await s.weiter('spiel')) !== 'spiel'); const b = await s.liveStart(); await expect(s.liveWechsel(b.teams[b.mein].elf[3].id, b.teams[b.mein].bank[0].id)).rejects.toThrow('Trainer'); expect((await s.liveSchritt(500)).pause).toBe(true);
+});
+test('Aufstellung: tauschen, von der Bank holen, Tribüne, Formation wechseln', async () => {
+  const { s } = await neu(); await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' });
+  const t = await s.zeige('taktik'), id = (i: number) => t.plaetze[i].spieler!.id, ids = async () => { const x = await s.zeige('taktik'); return { elf: x.plaetze.map(p => p.spieler!.id), bank: x.bank.map(b => b.id), rest: x.rest.map(r => r.id) }; };
+  await s.setzeEin({ ort: 'elf', nr: 2 }, id(3)); let n = await ids(); expect([n.elf[2], n.elf[3]]).toEqual([id(3), id(2)]);
+  await s.setzeEin({ ort: 'elf', nr: 10 }, t.bank[1].id); n = await ids(); expect(n.elf[10]).toBe(t.bank[1].id); expect(n.bank[1]).toBe(id(10));
+  await s.setzeEin({ ort: 'elf', nr: 5 }, t.rest[0].id); n = await ids(); expect(n.rest).toContain(id(5));
+  await s.taktik({ formation: '3-4-3' }); const m = await ids(); expect([...m.elf].sort()).toEqual([...n.elf].sort());
+  expect(new Set([...m.elf, ...m.bank, ...m.rest]).size).toBe(25);
+});
+test('falsche Kaderdateien werden abgelehnt', async () => {
+  const { s } = await neu(); await expect(s.ladeDaten('x')).rejects.toThrow('lesen'); await expect(s.ladeDaten('{}')).rejects.toThrow('gültige');
+  const d = testdaten(); d.spieler[0].verein = 'weg'; await expect(s.ladeDaten(JSON.stringify(d))).rejects.toThrow('unbekannten Verein');
+});

@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Sitzung } from '../sitzung.ts';
+import { kern } from './kern.ts';
+import { Fenster, useApp, zeige } from './teile.tsx';
+
+type Lage = Awaited<ReturnType<Sitzung['start']>>;
+const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzelanweisungen vor und greifst im Spiel ein.'], sportdirektor: ['Sportdirektor', 'Du führst den Verein, der Trainer stellt auf. Spiele siehst du live an.'] } as const;
+
+export async function gibDatei(name: string, inhalt: Uint8Array) {
+  const datei = new File([inhalt as BlobPart], name, { type: 'application/octet-stream' });
+  if (navigator.canShare?.({ files: [datei] })) { try { await navigator.share({ files: [datei] }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}
+export const DateiKnopf = ({ text, onDatei, haupt }: { text: string; onDatei: (f: File) => void; haupt?: boolean }) => <label className={haupt ? 'knopf haupt' : 'knopf'}>{text}<input type="file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onDatei(f); }} /></label>;
+
+export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null) => void }) {
+  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false);
+  const hole = useCallback(async () => {
+    let x = await tu(kern.start());
+    // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
+    const mit = (globalThis as any).VORSCHAU;
+    if (x && mit?.daten && x.daten?.stand !== mit.daten.stand) { await tu(kern.ladeDaten(JSON.stringify(mit.daten))); x = await tu(kern.start()); }
+    else if (x && !x.daten && import.meta.env.DEV) { const r = await fetch('lokal/startdaten.json').catch(() => null); if (r?.ok) { await tu(kern.ladeDaten(await r.text())); x = await tu(kern.start()); } }
+    if (x) setL(x); else setKaputt(true);
+  }, [tu]);
+  useEffect(() => { hole(); }, [hole, ansicht]);
+  if (!l && kaputt) return <p className="leer">Auf diesem Gerät lässt sich nichts speichern. Öffne die App in einem normalen, nicht privaten Browserfenster.</p>;
+  if (!l) return <p className="leer">Lädt …</p>;
+  const frisch = () => setAnsicht(n => n + 1);
+  const lade = async (p: string) => { const r = await tu(kern.lade(p)); if (r) auf(r.live, r.hinweis); };
+  const daten = async (f: File) => { await tu(f.text().then(t => kern.ladeDaten(t)).then(() => melde('Kaderdatei geladen.'))); frisch(); };
+  return <div className="start">
+    <h1>Karrieremodus<br />Fußball</h1>
+    {!l.daten ? <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section> : null}
+    <div className="modi">{(['trainer', 'sportdirektor'] as const).map(m => <section key={m}>
+      <h2>{MODI[m][0]}</h2><p>{MODI[m][1]}</p>
+      {l.plaetze.filter(p => p.modus === m).map(p => p.stand
+        ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => setWeg(p.platz)}>Verwalten</button></div>
+        : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => setNeu(p.platz)}><b>Neue Karriere</b><span>Platz {p.nr} ist frei</span></button></div>)}
+    </section>)}</div>
+    {l.daten && <footer><p>Kader: {l.daten.spieler} Spieler, Stand {zeige(l.daten.stand)}, {l.daten.status}</p><DateiKnopf text="Neue Kaderdatei laden" onDatei={daten} /></footer>}
+    {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}
+    {weg && <Verwalten platz={weg} name={l.plaetze.find(p => p.platz === weg)!.stand!.vereinName} zu={() => { setWeg(null); frisch(); }} />}
+  </div>;
+}
+function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => void; auf: () => void; frisch: () => void }) {
+  const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), modus = platz.split('-')[0] as 'trainer' | 'sportdirektor';
+  const v = [...l.daten!.vereine].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const los = async () => { if (await tu(kern.neu({ platz, verein, nutzer: name.trim() }).then(() => true))) auf(); };
+  const datei = async (f: File) => { if (await tu(f.arrayBuffer().then(b => kern.importiere(platz, new Uint8Array(b))).then(() => true))) { melde('Spielstand geladen.'); zu(); frisch(); } };
+  return <Fenster titel={`Neue Karriere als ${MODI[modus][0]}`} zu={zu}>
+    <label className="feld">Dein Name<input value={name} maxLength={40} autoComplete="off" onChange={e => setName(e.target.value)} /></label>
+    <h3>Verein</h3><div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => setVerein(x.id)} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{x.stadion}</small></button>)}</div>
+    <div className="fuss"><button className="haupt" disabled={!verein || !name.trim()} onClick={los}>Am 1. Juli 2026 beginnen</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
+  </Fenster>;
+}
+function Verwalten({ platz, name, zu }: { platz: string; name: string; zu: () => void }) {
+  const { tu, melde } = useApp(), [sicher, setSicher] = useState(false);
+  return <Fenster titel={name} zu={zu}><p>Sichere die Karriere als Datei, zum Beispiel in der Dateien-App. Damit kannst du sie auch auf ein anderes Gerät übertragen.</p>
+    <div className="fuss"><button className="haupt" onClick={async () => { if ((globalThis as any).VORSCHAU) return melde('In der Vorschau sind keine Dateien möglich. Das geht erst in der installierten App.'); const d = await tu(kern.exportiere(platz)); if (d) await gibDatei(d.name, d.inhalt); }}>Als Datei sichern</button>
+      {sicher ? <button className="gefahr" onClick={async () => { await tu(kern.loesche(platz)); zu(); }}>Endgültig löschen</button> : <button onClick={() => setSicher(true)}>Karriere löschen</button>}</div></Fenster>;
+}

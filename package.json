@@ -1,0 +1,27 @@
+{
+  "name": "karriere-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "typen": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "fake-indexeddb": "^6.2.9",
+    "playwright-core": "*",
+    "typescript": "^5",
+    "vite": "^7",
+    "vitest": "^3"
+  }
+}

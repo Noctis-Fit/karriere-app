@@ -1,0 +1,15 @@
+# Karrieremodus Fußball
+
+Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig auf dem Gerät, ohne Server und Konto.
+
+- `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
+- `src/speicher`: Spielstände in IndexedDB (gzip, Prüfsumme, drei Fassungen je Platz)
+- `src/sitzung.ts`, `src/arbeiter.ts`: Verbindung im Hintergrund-Thread
+- `src/ui`: Oberfläche in React
+- `test`: Tests. Mit `lokal/startdaten.json` wird zusätzlich gegen echte Bundesligawerte geprüft.
+
+Echte Kader gehören nicht in dieses Repository. Die Kaderdatei wird in der App als Datei geladen.
+
+`npm install`, `npm run dev`, `npm test`, `npm run build`
+
+Ändert sich das Format der Spielstände, `VERSION` in `src/kern/version.ts` erhöhen und eine Umstellung ergänzen.

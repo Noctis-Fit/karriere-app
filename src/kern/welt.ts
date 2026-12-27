@@ -1,0 +1,90 @@
+/** Erzeugt aus den Startdaten eine neue Spielwelt. Alle Schätzwerte entstehen hier und werden gekennzeichnet. */
+import { besteElf, kader } from './aufstellung.ts';
+import { alter, plusTage } from './datum.ts';
+import { FORMATIONEN } from './formationen.ts';
+import { saisonEnde, saisonStart } from './regeln.ts';
+import { paarungen, spieltermine } from './spielplan.ts';
+import { GEWICHTE, rohwert } from './staerke.ts';
+import { ATTRIBUTE, type Liga, type Modus, type Pos, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
+import { streuwert, Zufall } from './zufall.ts';
+import { VERSION } from './version.ts';
+
+export const ERSTE_SAISON = 2026;
+export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0, gelb: 0, rot: 0, note: 0 });
+
+/** Verteilt eine Gesamtstärke auf einzelne Attribute, passend zur Position. */
+export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufall): number[] {
+  const g = new Map(GEWICHTE[pos].map(([i, w]) => [i, w]));
+  const a = ATTRIBUTE.map((_, i) => {
+    if (i >= 23) return pos === 'TW' ? staerke + z.normal() * 4 : 8 + z.next() * 10;
+    if (pos === 'TW' && !g.has(i)) return i < 8 ? 22 + z.next() * 22 : staerke - 18 + z.normal() * 7;
+    let v = staerke + (g.has(i) ? 1 : -9) + z.normal() * (g.has(i) ? 4.5 : 8);
+    if (i >= 8 && i < 14) v += jahre > 30 ? (30 - jahre) * 1.3 : 1;
+    if (i >= 14 && i < 23) v += (jahre - 25) * 0.7;
+    return v;
+  });
+  const d = staerke - rohwert(a, pos);
+  return a.map((v, i) => Math.round(Math.max(5, Math.min(99, g.has(i) ? v + d : v)) * 10) / 10);
+}
+function schaetzeStaerke(niveau: number, nr: number, jahre: number, verliehen: boolean, z: Zufall) {
+  const rolle = verliehen ? -9 : nr === 0 ? -11 : nr <= 11 ? -3 : nr <= 24 ? -5 : nr <= 33 ? -8 : -12;
+  return Math.max(42, Math.min(80, niveau + rolle + (jahre < 21 ? (jahre - 21) * 1.6 : 0) + z.normal() * 1.8));
+}
+export function schaetzePotenzial(staerke: number, jahre: number, z: Zufall) {
+  return Math.min(97, staerke + Math.max(0, 27 - jahre) * Math.max(0, 0.75 + z.normal() * 0.65));
+}
+
+export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number }): Welt {
+  const datum = saisonStart(ERSTE_SAISON), kennungen = new Set(d.vereine.map(v => v.id));
+  if (!kennungen.has(o.verein)) throw new Error('Unbekannter Verein');
+  const w: Welt = {
+    version: VERSION, id: o.id, name: o.name, nutzer: o.nutzer, saat: o.saat, zufall: o.saat, datum, saison: ERSTE_SAISON, modus: o.modus, verein: o.verein,
+    datenstand: `${d.stand} (${d.status})`, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, vereine: d.vereine.filter(v => v.liga === l.id).map(v => v.id) })),
+    vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1,
+  };
+  for (const v of d.vereine) {
+    if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
+    w.vereine[v.id] = {
+      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle,
+      trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
+      taktik: { formation: v.formation, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
+    };
+  }
+  for (const s of d.spieler) {
+    // Schätzwerte hängen nur am Namen, damit ein Spieler in jedem Spielstand gleich startet.
+    const z = new Zufall(streuwert(s.name + s.verein)), geb = s.geb ?? `${2026 - (s.nr > 33 || !s.nr ? z.zahl(18, 20) : z.zahl(21, 27))}-01-01`, jahre = alter(geb, datum);
+    const st = s.staerke ?? schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z), id = `s${w.zaehler++}`;
+    w.spieler[id] = {
+      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z), pot: schaetzePotenzial(st, jahre, z),
+      verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),
+      fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
+      herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
+    };
+  }
+  for (const l of d.wettbewerbe) {
+    if (l.spielplan) w.spiele.push(...l.spielplan.map((p, i): Spiel => ({ id: `${l.id}-${i}`, liga: l.id, tag: p.tag, datum: p.datum, h: p.h, a: p.a, erg: null })));
+    else w.spiele.push(...neuerSpielplan(w, w.ligen.find(x => x.id === l.id)!));
+  }
+  w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
+  for (const v of Object.values(w.vereine)) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation));
+  const mein = w.vereine[o.verein];
+  mein.taktik.auto = o.modus !== 'trainer';
+  nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
+    ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest. Das erste Pflichtspiel ist am 1. Spieltag.`
+    : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf.`, true);
+  return w;
+}
+export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
+  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), r = paarungen(l.vereine, z), t = spieltermine(w.saison, r.length);
+  return r.flatMap((tag, i) => tag.map(([h, a], j): Spiel => {
+    const samstag = new Date(t[i] + 'T00:00:00Z').getUTCDay() === 6;
+    return { id: `${l.id}-${w.saison}-${i}-${j}`, liga: l.id, tag: i + 1, datum: samstag && i < r.length - 2 ? plusTage(t[i], j === 0 ? -1 : j > 6 ? 1 : 0) : t[i], h, a, erg: null };
+  }));
+}
+export function nachricht(w: Welt, titel: string, text: string, wichtig = false) {
+  w.post.unshift({ id: w.zaehler++, datum: w.datum, titel, text, wichtig, gelesen: false });
+  if (w.post.length > 200) w.post.length = 200;
+}
+export const vereinsName = (w: Welt, id: string) => w.vereine[id]?.name ?? id;
+export const meineLiga = (w: Welt) => w.ligen.find(l => l.id === w.vereine[w.verein].liga)!;
+export type { Spieler };

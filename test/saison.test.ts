@@ -1,0 +1,55 @@
+import { describe, expect, test } from 'vitest';
+import { kader } from '../src/kern/aufstellung.ts';
+import { alter } from '../src/kern/datum.ts';
+import { berechneKomplett } from '../src/kern/spiel.ts';
+import { staerke } from '../src/kern/staerke.ts';
+import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
+import { stelleUm } from '../src/kern/version.ts';
+import type { Welt } from '../src/kern/typen.ts';
+import { neueWelt } from '../src/kern/welt.ts';
+import { echteDaten, testwelt } from './hilfe.ts';
+
+function spieleSaison(w: Welt, beiSpiel?: () => void) {
+  const s = w.saison;
+  while (w.saison === s) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); beiSpiel?.(); } weiter(w, 'spiel'); }
+}
+test('Saison läuft vom 1. Juli bis 30. Juni, alle Spiele werden genau einmal gewertet', () => {
+  const w = testwelt(); expect(w.datum).toBe('2026-07-01'); spieleSaison(w);
+  expect(w.datum).toBe('2027-07-01'); const t = w.archiv[0].tabellen.de1;
+  expect(t.every(z => z.sp === 34)).toBe(true); expect(t.reduce((s, z) => s + z.tore - z.gegen, 0)).toBe(0);
+  expect(w.spiele.length).toBe(306); expect(w.spiele.every(s => !s.erg)).toBe(true);
+});
+test('Speichern und Laden mitten in der Saison ändert den Verlauf nicht', () => {
+  const a = testwelt(); for (let i = 0; i < 12; i++) { const m = eigenesSpielHeute(a); if (m) { vorDemSpiel(a, m); uebernimm(a, m, berechneKomplett(a, m)); } weiter(a, 'spiel'); }
+  const b = stelleUm(JSON.parse(JSON.stringify(a))); spieleSaison(a); spieleSaison(b); expect(b.archiv).toEqual(a.archiv); expect(b.spieler).toEqual(a.spieler);
+});
+test('Spielstandversionen: alte werden umgestellt, neuere abgelehnt', () => {
+  const alt = { ...testwelt(), version: 1 } as any; delete alt.archiv;
+  expect(stelleUm(alt, 2, { 1: w => { w.archiv = []; } }).archiv).toEqual([]);
+  expect(() => stelleUm({ ...testwelt(), version: 99 })).toThrow('neueren App-Version'); expect(() => stelleUm({ foo: 1 })).toThrow('kein gültiger');
+});
+test('30 Saisons: Kader, Alter und Niveau bleiben stabil', () => {
+  const w = testwelt(), start = mittel(w); for (let i = 0; i < 30; i++) spieleSaison(w);
+  for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(22); expect(k.length).toBeLessThanOrEqual(36); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
+  const ende = mittel(w); console.log('Niveau Start/Ende', start, ende, 'Größe MB', JSON.stringify(w).length / 1e6);
+  expect(Math.abs(ende.st - start.st)).toBeLessThan(5); expect(ende.alter).toBeGreaterThan(20); expect(ende.alter).toBeLessThan(29);
+}, 120000);
+function mittel(w: Welt) { const e = Object.values(w.vereine).flatMap(v => v.taktik.elf.map(i => i && w.spieler[i]).filter(s => !!s)); return { st: e.reduce((s, x) => s + staerke(x), 0) / e.length, alter: e.reduce((s, x) => s + alter(x.geb, w.datum), 0) / e.length, max: Math.max(...e.map(staerke)) }; }
+
+const d = echteDaten();
+describe.skipIf(!d)('mit echten Startdaten', () => {
+  test('Saisonwerte liegen im Rahmen der Bundesliga 2020 bis 2026', () => {
+    const r = { n: 0, tore: 0, heim: 0, remis: 0 }, meister: Record<string, number> = {}, p1: number[] = [], pl: number[] = [], jaeger: number[] = []; let min = '';
+    for (let saat = 1; saat <= 12; saat++) {
+      const w = neueWelt(d!, { id: 't', name: 't', nutzer: 'Ich', modus: 'sportdirektor', verein: 'koeln', saat });
+      spieleSaison(w, () => { for (const s of w.spiele) if (s.datum === w.datum && s.erg) { r.n++; r.tore += s.erg[0] + s.erg[1]; r.heim += +(s.erg[0] > s.erg[1]); r.remis += +(s.erg[0] === s.erg[1]); } });
+      const t = w.archiv[0].tabellen.de1; meister[t[0].verein] = (meister[t[0].verein] ?? 0) + 1; p1.push(t[0].punkte); pl.push(t.at(-1)!.punkte); jaeger.push(w.archiv[0].torjaeger[0].tore);
+      if (saat === 1) min = t.map((z, i) => `${i + 1} ${z.verein} ${z.punkte} ${z.tore}:${z.gegen}`).join('\n') + '\n' + w.archiv[0].torjaeger.slice(0, 5).map(x => `${x.name} ${x.tore}`).join(', ');
+    }
+    const q = { tore: r.tore / r.n, heim: r.heim / r.n, remis: r.remis / r.n }; console.log(q, meister, p1, pl, jaeger, '\n' + min);
+    expect(q.tore).toBeGreaterThan(2.9); expect(q.tore).toBeLessThan(3.4); expect(q.heim).toBeGreaterThan(0.4); expect(q.heim).toBeLessThan(0.48); expect(q.remis).toBeGreaterThan(0.21); expect(q.remis).toBeLessThan(0.29);
+    expect(meister.bayern).toBeGreaterThanOrEqual(5); // Einzelne Ausreißer sind erlaubt, der Schnitt muss passen (echt: Meister 71 bis 90 Punkte, Letzter 16 bis 29).
+    const m = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+    expect(m(p1)).toBeGreaterThan(74); expect(m(p1)).toBeLessThan(89); expect(m(pl)).toBeGreaterThan(12); expect(m(pl)).toBeLessThan(28); expect(m(jaeger)).toBeGreaterThan(22); expect(m(jaeger)).toBeLessThan(40);
+  }, 60000);
+});

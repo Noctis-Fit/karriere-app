@@ -1,0 +1,94 @@
+/** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
+import { ansichten, spielbild, type Ansichten, type Spielbild } from './ansichten.ts';
+import { besteElf, kader, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
+import { FORMATIONEN } from './kern/formationen.ts';
+import { aendereTaktik, berechneKomplett, neuePartie, schritt, wechsle, type Partie } from './kern/spiel.ts';
+import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
+import type { Anweisung, Modus, Startdaten, Taktik, Welt } from './kern/typen.ts';
+import { stelleUm } from './kern/version.ts';
+import { neueWelt } from './kern/welt.ts';
+import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
+
+export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
+interface Inhalt { welt: Welt; partie: Partie | null }
+
+export function pruefeStartdaten(d: any): Startdaten {
+  if (d?.format !== 1 || !Array.isArray(d.vereine) || !Array.isArray(d.spieler) || !Array.isArray(d.wettbewerbe)) throw new Error('Das ist keine gültige Kaderdatei.');
+  const v = new Set(d.vereine.map((x: any) => x.id)), falsch = d.spieler.find((s: any) => !v.has(s.verein));
+  if (falsch) throw new Error(`Kaderdatei fehlerhaft: ${falsch.name} gehört zu einem unbekannten Verein.`);
+  for (const x of d.vereine) if (d.spieler.filter((s: any) => s.verein === x.id && !s.leiheAn).length < 16) throw new Error(`Kaderdatei fehlerhaft: ${x.name} hat zu wenige Spieler.`);
+  return d;
+}
+export class Sitzung {
+  private w: Welt | null = null; private p: Partie | null = null; private platz = '';
+  private ablage: Ablage; private saat: () => number;
+  constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0) { this.ablage = ablage; this.saat = saat; }
+  private get welt() { if (!this.w) throw new Error('Kein Spielstand geladen.'); return this.w; }
+  private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
+  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: v.id, vereinName: v.name, farbe: v.farbe, modus: w.modus, datum: w.datum, saison: w.saison }; }
+  private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), JSON.stringify({ welt: this.welt, partie: this.p } satisfies Inhalt)); }
+  private lies(text: string): Inhalt { const d = JSON.parse(text); return { welt: stelleUm(d.welt), partie: d.partie ?? null }; }
+
+  async start() {
+    const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
+    return { plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
+      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name })), vereine: d.vereine.map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
+  }
+  async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }
+  async neu(o: { platz: string; verein: string; nutzer: string }) {
+    const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
+    if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
+    if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
+    this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat() }); this.p = null; this.platz = o.platz; await this.sichere();
+  }
+  async lade(platz: string) {
+    const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
+    return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
+  }
+  async schliesse() { if (this.w) await this.sichere(); this.w = this.p = null; }
+  async loesche(platz: string) { await this.ablage.loesche(platz); if (this.platz === platz) this.w = this.p = null; }
+  async exportiere(platz: string) { const m = (await this.ablage.uebersicht()).find(x => x.platz === platz); return { name: `karriere-${m?.verein}-${m?.datum}.karriere`, inhalt: await verpacke((await this.ablage.lade(platz)).text) }; }
+  async importiere(platz: string, b: Uint8Array) {
+    const i = this.lies(await entpacke(b)), ort = PLAETZE.find(p => p.platz === platz)!;
+    if ((await this.ablage.uebersicht()).some(m => m.platz === platz)) throw new Error('Dieser Speicherplatz ist belegt.');
+    if (i.welt.modus !== ort.modus) throw new Error(`Diese Karriere gehört in den Modus ${i.welt.modus === 'trainer' ? 'Trainer' : 'Sportdirektor'}.`);
+    await this.ablage.speichere(this.meta(platz, i.welt), JSON.stringify(i));
+  }
+
+  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(this.welt, ...a); }
+  async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
+  async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
+
+  private eigeneTaktik() { const w = this.welt; if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
+  async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { setzeEin(this.welt, this.eigeneTaktik(), ziel, id); await this.sichere(); }
+  async besteElf() { const v = this.eigeneTaktik(); Object.assign(v.taktik, besteElf(kader(this.welt, v.id), v.taktik.formation)); await this.sichere(); }
+  async taktik(n: Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing'>>) {
+    const v = this.eigeneTaktik(); if (n.formation) wechsleFormation(this.welt, v, n.formation);
+    if (n.ausrichtung !== undefined) v.taktik.ausrichtung = n.ausrichtung; if (n.pressing !== undefined) v.taktik.pressing = n.pressing; await this.sichere();
+  }
+  async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
+
+  /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
+  async liveStart(): Promise<Spielbild> {
+    const w = this.welt; if (this.p) return spielbild(w, this.p);
+    const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
+    vorDemSpiel(w, s); this.p = neuePartie(w, s); await this.sichere(); return spielbild(w, this.p);
+  }
+  async liveSchritt(n = 1, ab = 0): Promise<Spielbild> {
+    const p = this.partie; for (let i = 0; i < n && schritt(this.welt, p); i++) if (p.pause) break;
+    if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere(); return spielbild(this.welt, p, ab);
+  }
+  private meins() { const w = this.welt; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
+  async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.welt, this.partie, this.meins(), raus, rein); await this.sichere(); return spielbild(this.welt, this.partie, ab); }
+  async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
+    if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.');
+    aendereTaktik(this.welt, this.partie, this.meins(), n); await this.sichere(); return spielbild(this.welt, this.partie, ab);
+  }
+  /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
+  async liveAbschluss() { const w = this.welt, p = this.partie, s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); await this.sichere(); return s.id; }
+  async sofort() {
+    const w = this.welt; if (this.p) { while (schritt(w, this.p)); return this.liveAbschluss(); }
+    const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
+    vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); spieleDesTages(w); await this.sichere(); return s.id;
+  }
+}
