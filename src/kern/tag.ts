@@ -1,7 +1,7 @@
 /** Zeitfortschritt: Spieltage, Erholung, Entwicklung und Saisonwechsel. */
 import { bereiteVor, besteElf, kader, maengel, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, wochentag, zeige } from './datum.ts';
-import { entwickle } from './entwicklung.ts';
+import { entwickle, spaetstarter } from './entwicklung.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
@@ -137,6 +137,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
   saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));
   for (const x of tausch) { for (const v of x.auf) ligawechsel(w, v, true); for (const v of x.ab) ligawechsel(w, v, false); }
+  for (const s of spaetstarter(w, z)) if (s.verein === w.verein) nachricht(w, `${s.name} überrascht alle`, `${s.name} hat eine starke Saison gespielt und kann noch deutlich besser werden, als wir dachten. Andere Vereine werden das bald bemerken.`, false, 'Scout');
   w.saison++; w.datum = saisonStart(w.saison);
   for (const s of Object.values(w.spieler)) {
     if (s.stat.sp || s.pokal) s.hist.push({ ...s.stat, saison: alt, verein: s.verein!, ...(s.pokal && { pokal: s.pokal }) });
