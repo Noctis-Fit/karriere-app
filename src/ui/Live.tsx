@@ -4,7 +4,7 @@ import type { Ereignis } from '../kern/typen.ts';
 import { zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
-import { Spielwerte, Ticker } from './Seiten.tsx';
+import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
@@ -56,7 +56,7 @@ export function Live({ fertig }: { fertig: (id: string) => void }) {
       <div className="nurklein"><Wahl name="Ansicht" wert={sicht} optionen={[['feld', '2D'], ['ticker', 'Ticker']]} onWahl={setSicht} /></div>
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
-    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={lauf} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={lauf} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }

@@ -65,6 +65,13 @@ export const DREHBUCH: Record<Fehdenart, Drehbuch> = {
     nachlegen: ['Unsere Trefferquote steht im Profil. Eure leider auch, {b}.', 'Wir bieten {b} gern einen Kurs an: Fakten für Anfänger.'], konter: ['Weniger sticheln, mehr recherchieren, {a}.', 'Wir hätten eine Antwort, aber wir prüfen sie noch. Solltet ihr auch mal versuchen.'],
     friedenA: ['Frieden mit {b}. Am Ende lieben wir alle denselben Sport.'], friedenB: ['{a} und wir gehen nächste Woche kicken. Verlierer schreibt den Spielbericht.'],
   },
+  transfernews: {
+    titel: 'Wer hat recht beim Transfer?',
+    auftakt: ['Zur Meldung von {b} über {e}: Meine Informationen sind andere. Wir sprechen uns noch.', 'Bei {e} wäre ich vorsichtig, {b}. Ich höre etwas anderes.'],
+    antwort: ['Ich bleibe bei {e} dabei, {a}. Meine Quellen schlafen nie.', '{a}, ruf ruhig noch einmal an. Bei mir steht die Geschichte um {e}.'],
+    nachlegen: ['Gerade noch einmal telefoniert, {b}. Ich bleibe bei {e} skeptisch.', 'Laut ist nicht dasselbe wie richtig, {b}. Warten wir ab.'], konter: ['Abwarten, {a}. Wer zuletzt postet, postet am besten.', 'Schreib es dir in den Kalender, {a}. Bei {e} reden wir bald wieder.'],
+    friedenA: ['{b} und ich haben gewettet: Wer bei {e} falschliegt, zahlt das Eis.'], friedenB: ['{a} ist ein guter Kollege. Bei {e} entscheidet am Ende die Zeit.'],
+  },
   nutzer: {
     titel: 'Jemand legt sich mit dir an',
     auftakt: ['{n} redet viel über Pläne. Gesehen habe ich gegen uns keinen.', 'Vielleicht erklärt mir {n} einmal, was {w} da eigentlich spielen will.', '{n} grüßt freundlich und beschwert sich dann beim vierten Offiziellen. Kann man machen.'],
@@ -80,3 +87,5 @@ export const REAKTIONSVIDEO = ['{a} gegen {b}: Auf wessen Seite seid ihr? #Beef'
 export const EINMISCHUNG = {
   fuer: ['Hier muss ich {x} recht geben.', 'Ich stehe in dieser Sache bei {x}.'], schlichten: ['Leute, es ist Fußball. Setzt euch zusammen und redet miteinander.', 'Ich lade beide Seiten auf einen Kaffee ein. Die Rechnung geht auf mich.'], oel: ['Also ich habe mir dazu Popcorn geholt. Macht bitte weiter.', 'War das schon alles? Da geht doch noch mehr.'],
 } as const;
+/** Abrechnung zwischen Plorian Bettenberg und Mario Bambizimo, sobald sich das Gerücht geklärt hat. `zweifel` spricht, wer es angezweifelt hat, `melder`, wer es gemeldet hat. */
+export const FAZIT = { zweifel: ['Punkt für dich, {b}. Bei {e} lagst du richtig, das Eis geht auf mich.', 'Ich muss es zugeben, {b}: Deine Meldung zu {e} hat gestimmt.'], melder: ['Du hattest recht, {a}. Bei {e} lag ich daneben.', 'Bei {e} habe ich mich geirrt. Glückwunsch, {a}, der Punkt geht an dich.'] } as const;

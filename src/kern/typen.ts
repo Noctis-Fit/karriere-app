@@ -89,10 +89,12 @@ export interface Finanzen {
 export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
   | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Schuss im Elfmeterschießen */ 'elfer';
-export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean }
+export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Schier Sports dazu */ stimme?: { name: string; text: string } }
+/** Wer ein Spiel für Schier Sports begleitet (schier.ts) */
+export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number }
 export interface Spiel {
-  id: string; liga: string; tag: number; datum: string; h: string; a: string;
+  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage;
   erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
@@ -158,12 +160,12 @@ export interface Beitrag {
 export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mord1' | 'bambizimo';
 export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
 /** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
-export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; ausgang?: 'wahr' | 'falsch' }
-export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer';
+export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; /** Reporter von Schier Sports, der es gemeldet hat */ von?: string; ausgang?: 'wahr' | 'falsch' }
+export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews';
 /** `wechsel`: Der Spieler zieht gerade zu diesem Verein um */
 export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
 /** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
-export interface Fehde { id: number; art: Fehdenart; a: Partei; b: Partei; datum: string; naechste: string; runde: number; runden: number; /** 0 bis 100 */ hitze: number; e?: string; letzter?: number; gewaehlt?: string; ende?: 'versöhnt' | 'verpufft' }
+export interface Fehde { id: number; art: Fehdenart; a: Partei; b: Partei; datum: string; naechste: string; runde: number; runden: number; /** 0 bis 100 */ hitze: number; e?: string; letzter?: number; gewaehlt?: string; /** Umstrittenes Gerücht und ob es schon abgerechnet ist */ geruecht?: number; fazit?: boolean; ende?: 'versöhnt' | 'verpufft' }
 export interface Chatzeile { datum: string; ich: boolean; text: string }
 export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** Unbeantwortete Absicht des Nutzers */ offen?: string; neu?: boolean }
 export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
@@ -173,7 +175,7 @@ export interface Netz {
   handle: string; bio: string; /** Follower des Nutzers und des eigenen Vereins */ ich: Record<Netzname, number>; verein: Record<Netzname, number>; vereinId: string; /** Zuwachs der letzten Woche */ plus: Record<Netzname, number>;
   /** `netz/konto` */ folgt: string[]; stumm: string[]; mag: number[]; gemerkt: number[]; geteilt: number[]; gesehen: number[]; angeheftet: Partial<Record<Netzname, number>>;
   hinweise: Hinweis[]; chats: Chat[]; koop?: Kooperation; /** Letzter Tag je Ereignisart, unabhängig vom Verein */ zuletzt: Record<string, string>;
-  /** Land, dessen Medienkonten der Nutzer zuletzt bekommen hat */ land?: string;
+  /** Land, dessen Medienkonten der Nutzer zuletzt bekommen hat */ land?: string; /** Folgt den Reportern von Schier Sports schon einmal */ reporter?: boolean;
 }
 export type Fragenart = 'geruecht' | 'forderung' | 'krise' | 'trainer' | 'disziplin' | 'streit' | 'interview' | 'provokation';
 /** Offene Frage der Medien an den Nutzer. `gewaehlt` und `folge` stehen nach der Antwort darin. */
@@ -186,7 +188,7 @@ export interface Medien {
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
   wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
   /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string; netz?: Netzname }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
-  fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus: richtig und falsch */ quoten?: Partial<Record<Haus, [number, number]>>;
+  fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus und je Reporter: richtig und falsch */ quoten?: Partial<Record<string, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }
 /** Verein (oder `~Name` für Vereine außerhalb des Spiels) je Gruppe, `st`: Stärke der Mannschaften in dieser Saison */

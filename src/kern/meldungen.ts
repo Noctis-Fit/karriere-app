@@ -16,7 +16,7 @@ type Felder = Partial<Record<'v' | 'g' | 'e' | 'x' | 's' | 'n', string | number>
 const fuelle = (t: string, f: Felder) => t.replace(/\{(\w)\}/g, (_, k: keyof Felder) => String(f[k] ?? ''));
 const stand = (s: Spiel) => ({ sieger: s.erg![0] >= s.erg![1] ? s.h : s.a, verlierer: s.erg![0] >= s.erg![1] ? s.a : s.h, remis: s.erg![0] === s.erg![1], e: `${Math.max(...s.erg!)}:${Math.min(...s.erg!)}` });
 /** Nimmt nach Möglichkeit einen Text, der zuletzt nicht zu lesen war. */
-const neuer = (w: Welt, z: Zufall, l: readonly string[]) => { const da = new Set(w.medien!.beitraege.slice(0, 80).map(b => b.text)), frisch = l.filter(t => !da.has(t)); return z.aus(frisch.length ? frisch : l); };
+export const neuer = (w: Welt, z: Zufall, l: readonly string[]) => { const da = new Set(w.medien!.beitraege.slice(0, 80).map(b => b.text)), frisch = l.filter(t => !da.has(t)); return z.aus(frisch.length ? frisch : l); };
 
 /** Meldungen der Häuser: Ergebnisse, Ausland, Tabelle, Torjäger, Marktwerte, Verträge, Ausfälle, Umfragen */
 function nachrichten(w: Welt, z: Zufall, gestern: Spiel[]) {

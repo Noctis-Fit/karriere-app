@@ -6,6 +6,7 @@ import { laufend } from './kern/fehden.ts';
 import { absichten, eigeneMotive, FILTER, livefragen, liveBereit, MOTIVE, trends } from './kern/netz.ts';
 import { folgt, follower, konto, kontoVon, NETZE, NETZNAMEN, netzVon, type Konto } from './kern/netzbasis.ts';
 import { HAUSLISTE, hausVon, kontoname, sprecher } from './kern/medienhaeuser.ts';
+import { mitarbeiter, SCHIERTEAM } from './kern/schierteam.ts';
 import { ABSICHTEN, KLAENGE, LIVEFRAGEN, UMFRAGEN } from './kern/netztexte.ts';
 import type { Beitrag, Fehde, Filter, Motiv, Netzname, Partei, Spieler, Welt } from './kern/typen.ts';
 import { vereinsName } from './kern/welt.ts';
@@ -58,13 +59,13 @@ export const netzansichten = {
   },
   netzprofil(w: Welt, netz: Netzname, id: string) {
     const n = w.medien!.netz!, k = konto(w, id); if (!k) throw new Error('Dieses Konto gibt es nicht mehr.'); const l = alle(w, netz).filter(b => kontoVon(b) === id), fest = n.angeheftet[netz], ich = id === 'ich';
-    return { ...karte(w, netz, k), ich, folgtZahl: ich ? n.folgt.filter(x => x.startsWith(`${netz}/`)).length : 40 + Math.abs(streuwert(id)) % 600, likes: l.reduce((s, b) => s + gewachsen(w, b), 0), plus: ich ? n.plus[netz] : null, quote: (h => h ? w.medien!.quoten?.[h] ?? [0, 0] : null)(id.startsWith('p/') ? hausVon(id.slice(2)) : undefined), spieler: id.startsWith('s/') ? id.slice(2) : null, verein: id.startsWith('v/') ? id.slice(2) : null, absichten: absichten(w, id).map(a => ({ id: a, name: ABSICHTEN[a].name, text: ABSICHTEN[a].text })),
+    return { ...karte(w, netz, k), ich, folgtZahl: ich ? n.folgt.filter(x => x.startsWith(`${netz}/`)).length : 40 + Math.abs(streuwert(id)) % 600, likes: l.reduce((s, b) => s + gewachsen(w, b), 0), plus: ich ? n.plus[netz] : null, quote: (h => h ? w.medien!.quoten?.[h] ?? [0, 0] : null)(id.startsWith('p/') ? mitarbeiter(id.slice(2))?.quote ? id.slice(2) : hausVon(id.slice(2)) : undefined), spieler: id.startsWith('s/') ? id.slice(2) : null, verein: id.startsWith('v/') ? id.slice(2) : null, absichten: absichten(w, id).map(a => ({ id: a, name: ABSICHTEN[a].name, text: ABSICHTEN[a].text })),
       beitraege: l.filter(b => b.form !== 'story').sort((a, b) => +(b.id === fest) - +(a.id === fest)).slice(0, 40).map(b => zeile(w, b)), highlights: l.filter(b => b.highlight).map(b => zeile(w, b)), archiv: ich ? l.filter(b => b.form === 'story' && !b.highlight).map(b => zeile(w, b)) : [],
       gemerkt: ich ? alle(w, netz).filter(b => n.gemerkt.includes(b.id)).map(b => zeile(w, b)) : [], geteilt: ich ? alle(w, netz).filter(b => n.geteilt.includes(b.id)).map(b => zeile(w, b)) : [], stumme: ich ? n.stumm.map(x => konto(w, x)).filter(x => !!x) : [], gefolgt: ich ? n.folgt.filter(x => x.startsWith(`${netz}/`)).map(x => konto(w, x.slice(netz.length + 1))).filter(x => !!x) : [] };
   },
   netzsuche(w: Welt, netz: Netzname, text: string) {
     const q = text.trim().toLocaleLowerCase('de').replace(/^@/, ''); if (q.length < 2) return { konten: [], beitraege: [] }; const hat = (t: string) => t.toLocaleLowerCase('de').includes(q), konten: Konto[] = [];
-    if (!q.startsWith('#')) { for (const v of Object.values(w.vereine)) if (hat(v.name)) konten.push(konto(w, `v/${v.id}`)!); for (const s of Object.values(w.spieler)) if (hat(s.name)) konten.push(konto(w, `s/${s.id}`)!); for (const id of new Set([...['Schier Sports', ...HAUSLISTE.map(h => kontoname(w, h)), ...Object.keys(w.vereine).map(v => sprecher(w, v)).filter(t => t !== null), ...Object.values(w.stab?.personen ?? {}).map(p => p.name)].map(x => `p/${x}`), ...alle(w, netz).map(kontoVon)])) if (/^[fp]\//.test(id) && hat(id.slice(2))) konten.push(konto(w, id)!); }
+    if (!q.startsWith('#')) { for (const v of Object.values(w.vereine)) if (hat(v.name)) konten.push(konto(w, `v/${v.id}`)!); for (const s of Object.values(w.spieler)) if (hat(s.name)) konten.push(konto(w, `s/${s.id}`)!); for (const id of new Set([...['Schier Sports', ...HAUSLISTE.map(h => kontoname(w, h)), ...SCHIERTEAM.map(m => m.name), ...Object.keys(w.vereine).map(v => sprecher(w, v)).filter(t => t !== null), ...Object.values(w.stab?.personen ?? {}).map(p => p.name)].map(x => `p/${x}`), ...alle(w, netz).map(kontoVon)])) if (/^[fp]\//.test(id) && hat(id.slice(2))) konten.push(konto(w, id)!); }
     return { konten: konten.map(k => karte(w, netz, k)).sort((a, b) => b.follower - a.follower).slice(0, 12), beitraege: alle(w, netz).filter(b => b.form !== 'story' && (q.startsWith('#') ? b.tags?.some(t => t.toLocaleLowerCase('de') === q) : hat(b.text) || hat(b.name))).slice(0, 30).map(b => zeile(w, b)) };
   },
   netzpost(w: Welt, netz: Netzname) {
