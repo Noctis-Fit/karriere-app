@@ -48,6 +48,7 @@ const REGEL: Record<string, Aufstiegsregel> = {
   ENG2: { direkt: 2, runden: vier(3, 2, { neutral: true }) }, ENG3: { direkt: 3, runden: vier(4, 2, { neutral: true }) }, ENG4: { direkt: 1, runden: vier(2, 1, { neutral: true }) }, ENG5: { direkt: 2, runden: vier(3, 1) },
   ESP2: { direkt: 4, runden: [] }, ITA2: { direkt: 3, runden: vier(4) }, FRA2: { direkt: 2, runden: relegation(3) },
   NED: { direkt: 2, runden: vier(3) }, POR: { direkt: 2, runden: relegation(3) }, BEL: { direkt: 1, runden: [] }, AUT: { direkt: 1, runden: [] }, SUI: { direkt: 1, runden: relegation(2) }, TUR: { direkt: 2, runden: vier(3) }, POL: { direkt: 2, runden: vier(3, 1) },
+  SCO4: { direkt: 1, runden: [] }, POR2: { direkt: 2, runden: [] }, MDA: { direkt: 1, runden: [] }, HUN2: { direkt: 2, runden: [] }, ROU2: { direkt: 5, runden: [] }, GRE2: { direkt: 4, runden: [] },
   SCO: { direkt: 1, runden: relegation(2) }, DEN: { direkt: 2, runden: [] }, SWE: { direkt: 2, runden: relegation(3) }, NOR: { direkt: 2, runden: relegation(3) }, GRE: { direkt: 2, runden: [] },
   GER: { direkt: 2, runden: [[zweimal('R', 'Relegation', 3, 'oben')]] },
   ENG: { direkt: 2, runden: [
@@ -96,7 +97,7 @@ const TEILUNG: Record<string, Teilung> = {
 };
 export const teilung = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>): Teilung | null => { const t = l.stufe === 1 ? TEILUNG[l.land] : undefined; return t && t.anzahl === l.vereine.length ? t : null; };
 /** Wie oft in kleinen Ligen ohne Teilung jeder gegen jeden spielt. Sonst zweimal. */
-const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AZE: 3, FRO: 3, HUN: 3, MDA: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4, SCO2: 4, SUI2: 4 };
+const DURCHGAENGE: Record<string, number> = { AND: 3, ARM: 3, AND2: 4, AZE: 3, FRO: 3, HUN: 3, MDA: 4, MDA2: 4, BIH: 4, EST: 4, GEO: 4, KVX: 4, CRO: 4, LVA: 4, LTU: 4, MNE: 4, MKD: 4, IRL: 4, SVN: 4, SCO2: 4, SUI2: 4 };
 export const durchgaenge = (l: Pick<Liga, 'land' | 'stufe' | 'vereine'>) => teilung(l)?.durchgaenge ?? (l.vereine.length > 12 ? 2 : DURCHGAENGE[l.land + (l.stufe > 1 ? l.stufe : '')] ?? 2);
 /** Bei ungerader Vereinszahl hat an jedem Spieltag ein Verein frei. */
 const tageJe = (n: number) => n % 2 ? n : n - 1;
