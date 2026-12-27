@@ -1,11 +1,13 @@
 /** Lesende Sichten auf die drei Netzwerke geWITTER, SinsterBoom und Tik Trak. */
 import { tageZwischen } from './kern/datum.ts';
 import { postsperre } from './kern/medien.ts';
+import { DREHBUCH } from './kern/fehdentexte.ts';
+import { laufend } from './kern/fehden.ts';
 import { absichten, eigeneMotive, FILTER, livefragen, liveBereit, MOTIVE, trends } from './kern/netz.ts';
 import { folgt, follower, konto, kontoVon, NETZE, NETZNAMEN, netzVon, type Konto } from './kern/netzbasis.ts';
-import { HAUSLISTE, hausVon, kontoname } from './kern/medienhaeuser.ts';
+import { HAUSLISTE, hausVon, kontoname, sprecher } from './kern/medienhaeuser.ts';
 import { ABSICHTEN, KLAENGE, LIVEFRAGEN, UMFRAGEN } from './kern/netztexte.ts';
-import type { Beitrag, Filter, Motiv, Netzname, Spieler, Welt } from './kern/typen.ts';
+import type { Beitrag, Fehde, Filter, Motiv, Netzname, Partei, Spieler, Welt } from './kern/typen.ts';
 import { vereinsName } from './kern/welt.ts';
 import { streuwert } from './kern/zufall.ts';
 
@@ -18,7 +20,7 @@ const nachname = (s?: Spieler) => s?.name.split(' ').at(-1) ?? '';
 export const geruechtestand = (b: Beitrag) => b.geruecht ? b.ausgang ?? 'offen' as const : null;
 function zeile(w: Welt, b: Beitrag) {
   const n = w.medien!.netz!, id = kontoVon(b), k = konto(w, id) ?? ERSATZ, s = b.spieler ? w.spieler[b.spieler] : undefined, mag = n.mag.includes(b.id), geteilt = n.geteilt.includes(b.id), likes = gewachsen(w, b) + +mag, v = b.verein ? w.vereine[b.verein] : undefined;
-  return { id: b.id, konto: k, wann: wann(w, b.datum), tage: tageZwischen(b.datum, w.datum), text: b.text, form: b.form ?? 'text' as const, motive: b.motive ?? [], foto: b.foto ?? null, filter: b.filter ?? 'normal' as Filter, klang: b.klang ?? null, tags: b.tags ?? [], ich: b.art === 'ich', eigener: !!w.verein && b.verein === w.verein, werbung: b.werbung ?? null, bearbeitet: !!b.bearbeitet, highlight: !!b.highlight, viral: !!b.viral, duett: !!b.duett, geruecht: geruechtestand(b),
+  return { id: b.id, konto: k, wann: wann(w, b.datum), tage: tageZwischen(b.datum, w.datum), text: b.text, form: b.form ?? 'text' as const, motive: b.motive ?? [], foto: b.foto ?? null, filter: b.filter ?? 'normal' as Filter, klang: b.klang ?? null, tags: b.tags ?? [], ich: b.art === 'ich', eigener: !!w.verein && b.verein === w.verein, werbung: b.werbung ?? null, bearbeitet: !!b.bearbeitet, highlight: !!b.highlight, viral: !!b.viral, duett: !!b.duett, geruecht: geruechtestand(b), beef: b.fehde !== undefined,
     farbe: v?.farbe ?? k.farbe, /** Aufschrift im Bild: Ergebnis oder Name und Nummer auf dem Trikot */ schrift: b.text.match(/\d+:\d+/)?.[0] ?? '', ruecken: s ? { name: nachname(s), nr: s.nr } : null, spieler: s?.id ?? null,
     likes, aufrufe: Math.round(likes * (9 + Math.abs(streuwert(String(b.id))) % 14)), geteiltZahl: Math.round(likes * 0.06) + +geteilt, mag, geteilt, gemerkt: n.gemerkt.includes(b.id), gesehen: n.gesehen.includes(b.id), angeheftet: n.angeheftet[netzVon(b)] === b.id,
     kommentare: b.kommentare.map((x, i) => ({ nr: i, konto: konto(w, kommentarkonto(w, b, x)) ?? { ...ERSATZ, name: x.name }, art: x.art, text: x.text, auf: x.auf ?? null, mag: !!x.mag, likes: x.art === 'ich' ? 0 : Math.round(gewachsen(w, b) * 0.02 / (i + 1)) + +!!x.mag })), kommentarZahl: Math.round(gewachsen(w, b) * 0.012) + b.kommentare.length,
@@ -29,6 +31,11 @@ function kommentarkonto(w: Welt, b: Beitrag, x: Beitrag['kommentare'][0]) {
   if (x.art === 'ich') return 'ich'; if (x.art === 'spieler') { const s = (b.spieler && w.spieler[b.spieler]?.name === x.name ? w.spieler[b.spieler] : null) ?? Object.values(w.spieler).find(s => s.verein === b.verein && s.name === x.name) ?? Object.values(w.spieler).find(s => s.name === x.name); return s ? `s/${s.id}` : `f/${x.name}`; }
   return x.art === 'verein' && b.verein && vereinsName(w, b.verein) === x.name ? `v/${b.verein}` : kontoVon({ art: x.art, name: x.name });
 }
+/** Ein laufender Streit mit den Beteiligten und dem jüngsten Wortwechsel */
+function streit(w: Welt, f: Fehde) {
+  const wer = (p: Partei) => { const id = p.art === 'ich' ? 'ich' : kontoVon({ art: p.art, name: p.name, verein: p.verein, spieler: p.spieler }); return konto(w, id) ?? { ...ERSATZ, name: p.name }; };
+  return { id: f.id, titel: DREHBUCH[f.art].titel, a: wer(f.a), b: wer(f.b), hitze: f.hitze, dich: f.b.art === 'ich', eigener: !!w.verein && (f.a.verein === w.verein || f.b.verein === w.verein), gewaehlt: f.gewaehlt ?? null, worte: w.medien!.beitraege.filter(b => b.fehde === f.id && netzVon(b) === 'gewitter' && !b.umfrage).slice(0, 2).reverse().map(b => ({ id: b.id, name: b.name.split(', ')[0], text: b.text })) };
+}
 export type Netzbeitrag = ReturnType<typeof zeile>;
 const karte = (w: Welt, netz: Netzname, k: Konto) => ({ ...k, follower: follower(w, k.id, netz), folge: folgt(w, netz, k.id), stumm: w.medien!.netz!.stumm.includes(k.id) });
 const alle = (w: Welt, netz: Netzname) => w.medien!.beitraege.filter(b => netzVon(b) === netz);
@@ -36,7 +43,7 @@ const neueChats = (w: Welt, netz: Netzname) => w.medien!.netz!.chats.filter(c =>
 const ungelesen = (w: Welt, netz: Netzname) => neueChats(w, netz) + w.medien!.netz!.hinweise.filter(h => h.netz === netz && h.neu).length;
 export const ungelesenNetz = (w: Welt) => w.medien?.netz ? NETZNAMEN.reduce((s, x) => s + ungelesen(w, x), 0) : 0;
 /** Wie stark ein Beitrag in „Für dich“ gewichtet wird: Nähe zum eigenen Verein, gefolgte Konten, Reaktionen, Alter */
-const gewicht = (w: Welt, netz: Netzname, b: Beitrag) => (b.art === 'ich' ? 1 : 0) + (b.verein === w.verein ? 2 : 0) + (folgt(w, netz, kontoVon(b)) ? 1.5 : 0) + Math.log10(b.likes + 1) * 0.6 + (b.viral ? 1.5 : 0) - tageZwischen(b.datum, w.datum) * 0.55;
+const gewicht = (w: Welt, netz: Netzname, b: Beitrag) => (b.art === 'ich' ? 1 : 0) + (b.verein === w.verein ? 2 : 0) + (folgt(w, netz, kontoVon(b)) ? 1.5 : 0) + Math.log10(b.likes + 1) * 0.6 + (b.viral ? 1.5 : 0) + (b.fehde ? 1 : 0) - tageZwischen(b.datum, w.datum) * 0.55;
 
 export const netzansichten = {
   /** Kacheln der drei Netzwerke */
@@ -46,7 +53,7 @@ export const netzansichten = {
     // Storys gelten heute und morgen und stehen je Konto zusammen. Ungesehene kommen zuerst.
     const st = new Map<string, Beitrag[]>(); for (const b of l.filter(b => b.form === 'story' && tageZwischen(b.datum, w.datum) <= 1).reverse()) st.set(kontoVon(b), [...st.get(kontoVon(b)) ?? [], b]);
     return { netz, name: NETZE[netz].name, dabei: !!w.verein, sperre: w.verein ? postsperre(w, netz) : 'Ohne Verein kannst du zurzeit nichts veröffentlichen.', ich: karte(w, netz, konto(w, 'ich')!), plus: n.plus[netz], fuerDich: fuer.map(b => zeile(w, b)), folgeIch: feed.filter(b => b.art === 'ich' || folgt(w, netz, kontoVon(b))).slice(0, 40).map(b => zeile(w, b)),
-      storys: [...st].map(([id, x]) => ({ konto: konto(w, id) ?? ERSATZ, neu: x.some(b => !n.gesehen.includes(b.id)), teile: x.map(b => zeile(w, b)) })).sort((a, b) => +(b.konto.id === 'ich') - +(a.konto.id === 'ich') || +b.neu - +a.neu), trends: trends(w, netz), koop: n.koop?.netz === netz ? n.koop : null, live: netz === 'trak' && liveBereit(w), neueHinweise: n.hinweise.filter(h => h.netz === netz && h.neu).length, neueChats: neueChats(w, netz),
+      storys: [...st].map(([id, x]) => ({ konto: konto(w, id) ?? ERSATZ, neu: x.some(b => !n.gesehen.includes(b.id)), teile: x.map(b => zeile(w, b)) })).sort((a, b) => +(b.konto.id === 'ich') - +(a.konto.id === 'ich') || +b.neu - +a.neu), trends: trends(w, netz), beef: laufend(w).map(f => streit(w, f)), koop: n.koop?.netz === netz ? n.koop : null, live: netz === 'trak' && liveBereit(w), neueHinweise: n.hinweise.filter(h => h.netz === netz && h.neu).length, neueChats: neueChats(w, netz),
       vorschlaege: [...new Set(l.map(kontoVon))].filter(id => id !== 'ich' && !folgt(w, netz, id)).map(id => konto(w, id)).filter(k => !!k && k.verifiziert).slice(0, 5).map(k => karte(w, netz, k!)) };
   },
   netzprofil(w: Welt, netz: Netzname, id: string) {
@@ -57,7 +64,7 @@ export const netzansichten = {
   },
   netzsuche(w: Welt, netz: Netzname, text: string) {
     const q = text.trim().toLocaleLowerCase('de').replace(/^@/, ''); if (q.length < 2) return { konten: [], beitraege: [] }; const hat = (t: string) => t.toLocaleLowerCase('de').includes(q), konten: Konto[] = [];
-    if (!q.startsWith('#')) { for (const v of Object.values(w.vereine)) if (hat(v.name)) konten.push(konto(w, `v/${v.id}`)!); for (const s of Object.values(w.spieler)) if (hat(s.name)) konten.push(konto(w, `s/${s.id}`)!); for (const id of new Set([...['Schier Sports', ...HAUSLISTE.map(h => kontoname(w, h)), ...Object.values(w.vereine).map(v => v.trainer).filter(t => t && t !== 'Interimstrainer' && t !== w.nutzer), ...Object.values(w.stab?.personen ?? {}).map(p => p.name)].map(x => `p/${x}`), ...alle(w, netz).map(kontoVon)])) if (/^[fp]\//.test(id) && hat(id.slice(2))) konten.push(konto(w, id)!); }
+    if (!q.startsWith('#')) { for (const v of Object.values(w.vereine)) if (hat(v.name)) konten.push(konto(w, `v/${v.id}`)!); for (const s of Object.values(w.spieler)) if (hat(s.name)) konten.push(konto(w, `s/${s.id}`)!); for (const id of new Set([...['Schier Sports', ...HAUSLISTE.map(h => kontoname(w, h)), ...Object.keys(w.vereine).map(v => sprecher(w, v)).filter(t => t !== null), ...Object.values(w.stab?.personen ?? {}).map(p => p.name)].map(x => `p/${x}`), ...alle(w, netz).map(kontoVon)])) if (/^[fp]\//.test(id) && hat(id.slice(2))) konten.push(konto(w, id)!); }
     return { konten: konten.map(k => karte(w, netz, k)).sort((a, b) => b.follower - a.follower).slice(0, 12), beitraege: alle(w, netz).filter(b => b.form !== 'story' && (q.startsWith('#') ? b.tags?.some(t => t.toLocaleLowerCase('de') === q) : hat(b.text) || hat(b.name))).slice(0, 30).map(b => zeile(w, b)) };
   },
   netzpost(w: Welt, netz: Netzname) {

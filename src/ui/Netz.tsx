@@ -28,6 +28,15 @@ function Werbung({ d, wege }: { d: D; wege: Wege }) {
   const k = d.koop; if (!k) return null;
   return <section className="karte koop"><b>{k.firma} möchte mit dir werben</b><p>{geld(k.summe)} für einen Beitrag über {k.ware}. Das Geld geht in das Transferbudget. Gilt bis {zeige(k.frist)}.</p><div className="leiste"><button className="haupt" onClick={() => wege.mache({ art: 'koop', ja: true })}>Annehmen</button><button onClick={() => wege.mache({ art: 'koop', ja: false })}>Ablehnen</button></div></section>;
 }
+/** Laufende Streitigkeiten. Jede Einmischung ist nur einmal möglich. */
+function Beef({ d, wege }: { d: D; wege: Wege }) {
+  const [laeuft, setLaeuft] = useState(false), los = async (id: number, was: 'a' | 'b' | 'schlichten' | 'oel') => { setLaeuft(true); await wege.mache({ art: 'fehde', id, was }); setLaeuft(false); };
+  return <>{d.beef.map(f => <section key={f.id} className="karte beef"><header><h2>Beef</h2><small>{f.titel}</small></header>
+    <div className="beefduell"><button className="link" onClick={() => f.a.id && wege.profil(f.a.id)}><Avatar k={f.a} gross /><b>{f.a.name}</b></button><span>gegen</span><button className="link" onClick={() => f.b.id && wege.profil(f.b.id)}><Avatar k={f.b} gross /><b>{f.dich ? 'Dich' : f.b.name}</b></button></div>
+    <div className="hitze" role="img" aria-label={`Hitze ${Math.round(f.hitze)} von 100`}><i style={{ width: `${f.hitze}%` }} /></div>
+    {f.worte.map(x => <blockquote key={x.id} className="zitat"><b>{x.name}</b><p>{x.text}</p></blockquote>)}
+    {!d.dabei ? null : f.gewaehlt ? <p className="unter">Du hast dich dazu geäußert. Mal sehen, wie es weitergeht.</p> : <div className="mitmischen">{!f.dich && <button disabled={laeuft} onClick={() => los(f.id, 'a')}>Für {f.a.name}</button>}<button disabled={laeuft} onClick={() => los(f.id, 'b')}>{f.dich ? 'Kontern' : `Für ${f.b.name}`}</button><button disabled={laeuft} onClick={() => los(f.id, 'schlichten')}>Schlichten</button><button disabled={laeuft} onClick={() => los(f.id, 'oel')}>Öl ins Feuer</button></div>}</section>)}</>;
+}
 function Feed({ d, wege, live }: { d: D; wege: Wege; live: () => void }) {
   const [was, setWas] = useState<'fuer' | 'folge'>('fuer'), [story, setStory] = useState<number | null>(null), l = was === 'fuer' ? d.fuerDich : d.folgeIch, [ordnung, setOrdnung] = useState<number[]>([]);
   // Die Reihenfolge bleibt beim Antippen stehen und ändert sich erst mit neuen Beiträgen.
@@ -37,7 +46,7 @@ function Feed({ d, wege, live }: { d: D; wege: Wege; live: () => void }) {
   if (d.netz === 'trak') return <><div className="leiste mitte">{reiter}{d.live && <button onClick={live}><Icon n="live" />Livestream</button>}</div><Werbung d={d} wege={wege} />{fest.length ? <Trakfeed key={was} l={fest} wege={wege} /> : <p className="leer">Hier ist noch nichts. Folge ein paar Konten.</p>}</>;
   return <div className="netzraster"><div className="strom">
     {d.storys.length > 0 && <div className="storyleiste">{d.storys.map((s, i) => <button key={s.konto.id} className="link" onClick={() => setStory(i)}><Avatar k={s.konto} gross ring={s.neu ? 'neu' : 'alt'} /><small>{s.konto.id === 'ich' ? 'Deine Story' : s.konto.name}</small></button>)}</div>}
-    <div className="leiste">{reiter}</div>{fest.map(b => <Beitragskarte key={b.id} b={b} wege={wege} />)}{!fest.length && <p className="leer">Hier ist noch nichts. Folge ein paar Konten oder lass die Zeit weiterlaufen.</p>}</div>
+    {d.netz === 'gewitter' && <Beef d={d} wege={wege} />}<div className="leiste">{reiter}</div>{fest.map(b => <Beitragskarte key={b.id} b={b} wege={wege} />)}{!fest.length && <p className="leer">Hier ist noch nichts. Folge ein paar Konten oder lass die Zeit weiterlaufen.</p>}</div>
     <aside><Werbung d={d} wege={wege} /><Trends d={d} wege={wege} /><Vorschlaege l={d.vorschlaege} wege={wege} /></aside>
     {story !== null && <Storys gruppen={d.storys} ab={story} wege={wege} zu={() => setStory(null)} />}</div>;
 }

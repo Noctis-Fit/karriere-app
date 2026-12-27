@@ -1,10 +1,9 @@
 /** Was Medienhäuser, Trainer, Spieler, Vereine, Mitarbeiter und Fans Tag für Tag veröffentlichen. Jede Meldung beruht auf der Spielwelt. */
 import { plusTage, tageZwischen } from './datum.ts';
-import { INTERIM } from './karriere.ts';
 import { marktwert, niveau, zeigeGeld } from './markt.ts';
 import { faellig, poste, wuerfel } from './medien.ts';
 import { alltag, lege } from './netzbasis.ts';
-import { landVon } from './medienhaeuser.ts';
+import { landVon, sprecher } from './medienhaeuser.ts';
 import { MELDUNGEN, SCOUT, STAB, TRAINER } from './meldungstexte.ts';
 import { pokalLiga } from './pokal.ts';
 import { staerke } from './staerke.ts';
@@ -16,7 +15,6 @@ import type { Zufall } from './zufall.ts';
 type Felder = Partial<Record<'v' | 'g' | 'e' | 'x' | 's' | 'n', string | number>>;
 const fuelle = (t: string, f: Felder) => t.replace(/\{(\w)\}/g, (_, k: keyof Felder) => String(f[k] ?? ''));
 const stand = (s: Spiel) => ({ sieger: s.erg![0] >= s.erg![1] ? s.h : s.a, verlierer: s.erg![0] >= s.erg![1] ? s.a : s.h, remis: s.erg![0] === s.erg![1], e: `${Math.max(...s.erg!)}:${Math.min(...s.erg!)}` });
-const echterTrainer = (w: Welt, v: string) => { const t = w.vereine[v].trainer; return t && t !== INTERIM && t !== w.nutzer ? t : null; };
 /** Nimmt nach Möglichkeit einen Text, der zuletzt nicht zu lesen war. */
 const neuer = (w: Welt, z: Zufall, l: readonly string[]) => { const da = new Set(w.medien!.beitraege.slice(0, 80).map(b => b.text)), frisch = l.filter(t => !da.has(t)); return z.aus(frisch.length ? frisch : l); };
 
@@ -55,7 +53,7 @@ function nachrichten(w: Welt, z: Zufall, gestern: Spiel[]) {
 /** Trainer, Spieler, Vereine und Fans melden sich nach fremden Spielen, der eigene Trainer nach eigenen. */
 function nachspiel(w: Welt, z: Zufall, gestern: Spiel[]) {
   const l = meineLiga(w), melden = (s: Spiel, v: string, wer: Stimme) => {
-    const g = s.h === v ? s.a : s.h, d = (s.erg![0] - s.erg![1]) * (s.h === v ? 1 : -1), thema = d > 0 ? 'sieg' : d < 0 ? 'niederlage' : 'remis', f = { g: vereinsName(w, g), e: s.h === v ? `${s.erg![0]}:${s.erg![1]}` : `${s.erg![1]}:${s.erg![0]}` }, t = echterTrainer(w, v);
+    const g = s.h === v ? s.a : s.h, d = (s.erg![0] - s.erg![1]) * (s.h === v ? 1 : -1), thema = d > 0 ? 'sieg' : d < 0 ? 'niederlage' : 'remis', f = { g: vereinsName(w, g), e: s.h === v ? `${s.erg![0]}:${s.erg![1]}` : `${s.erg![1]}:${s.erg![0]}` }, t = sprecher(w, v);
     if (wer === 'trainer') { if (t) poste(w, z, { thema, art: 'trainer', name: `${t}, Trainer ${vereinsName(w, v)}`, verein: v, text: fuelle(neuer(w, z, TRAINER[thema]), f), mix: ['fan', 'fan'], f }); return; }
     if (wer === 'spieler' && thema !== 'remis') { const k = Object.values(w.spieler).filter(x => x.verein === v && !x.leiheAn && !x.verletzt && x.stat.sp); if (k.length) poste(w, z, { thema, art: 'spieler', s: z.aus(k), verein: v, f, mixThema: thema === 'sieg' ? 'spielerpost' : thema, mix: ['fan', 'fan'] }); return; }
     poste(w, z, { thema, art: wer === 'fan' ? 'fan' : 'verein', verein: v, f, mix: ['fan', 'fan'] });
@@ -67,7 +65,7 @@ function nachspiel(w: Welt, z: Zufall, gestern: Spiel[]) {
 /** Menschen ohne besonderen Anlass: Trainer der Liga, der Stab des eigenen Vereins, Scouts, Stars aus anderen Ländern */
 function menschen(w: Welt, z: Zufall) {
   const l = meineLiga(w), person = (name: string, art: Stimme, verein: string, text: string, motiv: string, likes: number) => { const netz = z.aus(['gewitter', 'gewitter', 'boom', 'boom', 'trak'] as const); if (netz === 'gewitter') poste(w, z, { thema: 'gut', art, name, verein, text, mix: ['fan', 'fan'], wucht: 0.5 }); else lege(w, z, { netz, name, art, verein, text, motive: [motiv as Motiv], laune: 'gut', likes }); };
-  if (z.chance(0.2)) { const v = z.aus(l.vereine), t = echterTrainer(w, v); if (t) person(`${t}, Trainer ${vereinsName(w, v)}`, 'trainer', v, neuer(w, z, TRAINER.alltag), z.aus(['taktik', 'training']), 60 * Math.exp((niveau(w, v) - 50) * 0.1)); }
+  if (z.chance(0.2)) { const v = z.aus(l.vereine), t = sprecher(w, v); if (t) person(`${t}, Trainer ${vereinsName(w, v)}`, 'trainer', v, neuer(w, z, TRAINER.alltag), z.aus(['taktik', 'training']), 60 * Math.exp((niveau(w, v) - 50) * 0.1)); }
   if (w.verein && w.stab?.verein === w.verein && z.chance(0.2)) { const p = (Object.entries(w.stab.personen) as [Rolle, { name: string }][]).filter(([, p]) => p.name !== w.nutzer); if (p.length) { const [r, x] = z.aus(p); person(x.name, ['praesident', 'geschaeftsfuehrer', 'sportvorstand', 'sportdirektor'].includes(r) ? 'vorstand' : 'trainer', w.verein, neuer(w, z, STAB[r].texte), STAB[r].motiv, 300); } }
   if (w.verein && w.scouting?.verein === w.verein && w.scouting.scouts.length && z.chance(0.05)) person(z.aus(w.scouting.scouts).name, 'trainer', w.verein, neuer(w, z, SCOUT), 'stadion', 120);
   if (z.chance(0.18)) { const oben = w.ligen.flatMap(x => x.vereine).filter(v => v !== w.verein && w.vereine[v].niveau >= 80); if (oben.length) alltag(w, z, z.aus(['boom', 'boom', 'trak'] as const), z.chance(0.7) ? 'spieler' : 'verein', z.aus(oben)); }
