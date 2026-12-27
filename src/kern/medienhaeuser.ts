@@ -20,6 +20,8 @@ const KUERZEL: Record<string, string> = Object.fromEntries(('GER:DE ENG:UK SCO:U
 /** Länderkürzel, wie es hinter dem Namen steht. Unbekannte Länder behalten die ersten zwei Buchstaben. */
 export const kuerzel = (land: string) => KUERZEL[land] ?? land.slice(0, 2).toUpperCase();
 export const landVon = (w: Welt, verein?: string) => verein ? w.vereine[verein]?.land ?? w.ligen.find(l => l.id === w.vereine[verein]?.liga)?.land : undefined;
+/** Trainer, der öffentlich auftreten kann. Interimstrainer, Trainer ohne bekannten Namen und der Nutzer selbst sprechen hier nicht. */
+export const sprecher = (w: Welt, v: string) => { const t = w.vereine[v].trainer; return t && t !== w.nutzer && !/^(unbekannt|Interimstrainer)$/i.test(t) ? t : null; };
 /** Name des Kontos. Nachrichten aus anderen Ländern und sehr große Meldungen (`gross`) bringt Schier Sports auf dem Hauptkonto. */
 export function kontoname(w: Welt, h: Haus, verein?: string, gross = false): string {
   const heim = meineLiga(w).land, n = HAEUSER[h].name; if (h === 'transferramsch') return `${n}.${kuerzel(heim).toLowerCase()}`;

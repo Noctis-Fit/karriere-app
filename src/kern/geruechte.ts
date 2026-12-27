@@ -5,10 +5,9 @@
  */
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
-import { INTERIM } from './karriere.ts';
 import { einigung, marktwert, niveau, offen, vereinbarung, zeigeGeld } from './markt.ts';
 import { faellig, fans, frage, interessent, poste, ruhe, wuerfel } from './medien.ts';
-import { HAEUSER, HAUSLISTE, landVon } from './medienhaeuser.ts';
+import { HAEUSER, HAUSLISTE, landVon, sprecher } from './medienhaeuser.ts';
 import { AUSGANG, GERUECHTE, HAUSECHO, HAUSTON, NUTZERECHO } from './meldungstexte.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
@@ -36,7 +35,7 @@ export function streue(w: Welt, z: Zufall, haus: Haus, wahr: boolean, f: Fall): 
 
 /* ---------- Auswahl ---------- */
 /** Vereine der eigenen Liga mit der Zahl der Plätze, die sie unter ihren Möglichkeiten stehen */
-function lagen(w: Welt) { const l = meineLiga(w), t = ligatabelle(l, w.spiele); if (t[0].sp < 6) return []; const n = new Map(l.vereine.map(id => [id, niveau(w, id)])), rang = [...l.vereine].sort((a, b) => n.get(b)! - n.get(a)!); return t.map((x, i) => ({ id: x.verein, zuTief: i - rang.indexOf(x.verein) })).filter(x => w.vereine[x.id].trainer !== INTERIM && w.vereine[x.id].trainer !== w.nutzer); }
+function lagen(w: Welt) { const l = meineLiga(w), t = ligatabelle(l, w.spiele); if (t[0].sp < 6) return []; const n = new Map(l.vereine.map(id => [id, niveau(w, id)])), rang = [...l.vereine].sort((a, b) => n.get(b)! - n.get(a)!); return t.map((x, i) => ({ id: x.verein, zuTief: i - rang.indexOf(x.verein) })).filter(x => !!sprecher(w, x.id)); }
 /** Bekannte Spieler aus der eigenen Liga und die besten aus allen Ligen, ohne den eigenen Verein */
 function bekannte(w: Welt, z: Zufall): Spieler | null {
   const liga = meineLiga(w).id, nah = z.chance(0.6), n = nah ? 0 : 82, l = Object.values(w.spieler).filter(s => s.verein && s.verein !== w.verein && !s.leiheVon && !s.leiheAn && !vereinbarung(w, s.id) && (nah ? w.vereine[s.verein].liga === liga : w.vereine[s.verein].liga !== 'gast' && staerke(s) >= n));
