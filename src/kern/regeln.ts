@@ -13,25 +13,29 @@ export function naechsterWechseltermin(datum: string): string {
 /** Ab 1. Januar dürfen Spieler, deren Vertrag am 30. Juni endet, ablösefrei für den Sommer verpflichtet werden. */
 export const vorvertragErlaubt = (datum: string, vertragBis: string) => vertragBis.slice(5) === '06-30' && datum >= `${vertragBis.slice(0, 4)}-01-01` && datum <= vertragBis;
 
-/** Direkte Auf- und Absteiger zwischen zwei benachbarten Stufen eines Landes. */
-export const AUFSTEIGER: Record<string, number> = { GER: 2 };
+/** Direkte Auf- und Absteiger zwischen zwei benachbarten Stufen eines Landes und ob es dazu eine Relegation gibt. */
+const REGEL: Record<string, { direkt: number; relegation: boolean }> = { GER: { direkt: 2, relegation: true } };
+export const aufstiegsregel = (land: string) => REGEL[land] ?? { direkt: 3, relegation: false };
 
-/**
- * Verschiebt Auf- und Absteiger. Aus der untersten enthaltenen Liga steigt niemand ab,
- * Zweitvertretungen steigen nicht auf (der nächstbeste Verein rückt nach).
- */
-export function aufUndAbstieg(ligen: Liga[], tabellen: Record<string, TabellenZeile[]>, vereine: Record<string, Pick<Verein, 'hauptverein'>>): { auf: string[]; ab: string[] } {
-  const auf: string[] = [], ab: string[] = [];
-  const neu = new Map(ligen.map(l => [l.id, [...l.vereine]]));
+type Vereine = Record<string, Pick<Verein, 'hauptverein'>>;
+/** Aufstiegsberechtigte in Tabellenreihenfolge. Zweitvertretungen steigen nicht auf, der nächstbeste Verein rückt nach. */
+export const aufstiegsplaetze = (t: TabellenZeile[], vereine: Vereine) => t.map(z => z.verein).filter(v => !vereine[v].hauptverein);
+/** Drittletzter der oberen und Dritter der unteren Liga (bei zwei direkten Plätzen). */
+export function relegationspaar(oben: TabellenZeile[], unten: TabellenZeile[], vereine: Vereine, land: string): [string, string] | null {
+  const n = aufstiegsregel(land).direkt, o = oben.at(-n - 1)?.verein, u = aufstiegsplaetze(unten, vereine)[n]; return o && u ? [o, u] : null;
+}
+export interface Ligatausch { liga: string; auf: string[]; ab: string[] }
+/** Verschiebt Auf- und Absteiger. Aus der untersten enthaltenen Liga eines Landes steigt niemand ab. */
+export function aufUndAbstieg(ligen: Liga[], tabellen: Record<string, TabellenZeile[]>, vereine: Vereine, sieger: Record<string, string> = {}): Ligatausch[] {
+  const erg: Ligatausch[] = [], neu = new Map(ligen.map(l => [l.id, [...l.vereine]]));
   for (const oben of ligen) {
-    const unten = ligen.find(l => l.land === oben.land && l.stufe === oben.stufe + 1);
-    if (!unten) continue;
-    const hoch = tabellen[unten.id].map(z => z.verein).filter(v => !vereine[v].hauptverein).slice(0, AUFSTEIGER[oben.land] ?? 3);
-    const runter = tabellen[oben.id].slice(-hoch.length).map(z => z.verein);
-    neu.set(oben.id, neu.get(oben.id)!.filter(v => !runter.includes(v)).concat(hoch));
-    neu.set(unten.id, neu.get(unten.id)!.filter(v => !hoch.includes(v)).concat(runter));
-    auf.push(...hoch); ab.push(...runter);
+    const unten = ligen.find(l => l.land === oben.land && l.stufe === oben.stufe + 1); if (!unten) continue;
+    const n = aufstiegsregel(oben.land).direkt, auf = aufstiegsplaetze(tabellen[unten.id], vereine).slice(0, n), ab = tabellen[oben.id].slice(-auf.length).map(z => z.verein);
+    const paar = sieger[oben.id] ? relegationspaar(tabellen[oben.id], tabellen[unten.id], vereine, oben.land) : null;
+    if (paar && sieger[oben.id] === paar[1]) { auf.push(paar[1]); ab.push(paar[0]); }
+    neu.set(oben.id, neu.get(oben.id)!.filter(v => !ab.includes(v)).concat(auf)); neu.set(unten.id, neu.get(unten.id)!.filter(v => !auf.includes(v)).concat(ab));
+    erg.push({ liga: oben.id, auf, ab });
   }
   for (const l of ligen) l.vereine = neu.get(l.id)!;
-  return { auf, ab };
+  return erg;
 }

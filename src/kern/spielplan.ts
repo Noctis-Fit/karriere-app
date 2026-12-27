@@ -18,9 +18,9 @@ export function paarungen(vereine: string[], z: Zufall): [string, string][][] {
   return [...hin, ...hin.map(t => t.map(([h, a]) => [a, h] as [string, string]))];
 }
 
-/** Samstage von Ende August bis Ende Mai ohne Länderspiel- und Winterpause, bei Bedarf ergänzt um Mittwoche. */
-export function spieltermine(saison: number, anzahl: number): string[] {
-  let d = `${saison}-08-22`; while (wochentag(d) !== 6) d = plusTage(d, 1);
+/** Samstage ab `ab` (Monat und Tag, sonst Ende August) bis Ende Mai ohne Länderspiel- und Winterpause, bei Bedarf ergänzt um Mittwoche. */
+export function spieltermine(saison: number, anzahl: number, ab = '08-22'): string[] {
+  let d = `${saison}-${ab}`; while (wochentag(d) !== 6) d = plusTage(d, 1);
   const ende = `${saison + 1}-05-24`, frei: [string, string][] = [
     [`${saison}-09-03`, `${saison}-09-09`], [`${saison}-10-07`, `${saison}-10-13`], [`${saison}-11-11`, `${saison}-11-17`],
     [`${saison}-12-22`, `${saison + 1}-01-08`], [`${saison + 1}-03-23`, `${saison + 1}-03-29`]];

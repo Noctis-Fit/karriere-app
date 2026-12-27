@@ -47,7 +47,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   for (const v of d.vereine) {
     if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
     w.vereine[v.id] = {
-      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
+      id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
       trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
       taktik: { formation: v.formation, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
     };
@@ -79,7 +79,7 @@ export function neueWelt(d: Startdaten, o: { id: string; name: string; nutzer: s
   return w;
 }
 export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
-  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), r = paarungen(l.vereine, z), t = spieltermine(w.saison, r.length);
+  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), r = paarungen(l.vereine, z), t = spieltermine(w.saison, r.length, l.land === 'GER' && l.stufe > 1 ? '08-05' : undefined);
   return r.flatMap((tag, i) => tag.map(([h, a], j): Spiel => {
     const samstag = new Date(t[i] + 'T00:00:00Z').getUTCDay() === 6;
     return { id: `${l.id}-${w.saison}-${i}-${j}`, liga: l.id, tag: i + 1, datum: samstag && i < r.length - 2 ? plusTage(t[i], j === 0 ? -1 : j > 6 ? 1 : 0) : t[i], h, a, erg: null };
