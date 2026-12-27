@@ -35,7 +35,7 @@ export class Sitzung {
   async start() {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
     return { plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
-      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name })), vereine: d.vereine.map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
+      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land })), vereine: d.vereine.map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
   }
   async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }
   async neu(o: { platz: string; verein: string; nutzer: string }) {

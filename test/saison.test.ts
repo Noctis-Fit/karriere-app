@@ -42,14 +42,16 @@ const alle = echteDaten();
 const erste = new Set(alle?.vereine.filter(v => v.liga === 'de1').map(v => v.id));
 const d = alle && { ...alle, wettbewerbe: alle.wettbewerbe.filter(l => l.id === 'de1'), vereine: alle.vereine.filter(v => erste.has(v.id)), spieler: alle.spieler.filter(s => erste.has(s.verein)) };
 describe.skipIf(!d)('mit echten Startdaten', () => {
-  test('Alle deutschen Ligen: eine Saison mit Relegation, Tore im Rahmen, Kader spielfähig', () => {
+  test('Alle Ligen: eine Saison mit Auf- und Abstieg, Tore im Rahmen, Kader spielfähig', () => {
     const w = neueWelt(alle!, { id: 't', name: 't', nutzer: 'Ich', modus: 'trainer', verein: 'aachen', saat: 4 }); w.vereine.aachen.taktik.auto = true;
-    expect(w.ligen.map(l => l.vereine.length)).toEqual([18, 18, 20]); expect(Object.values(w.spieler).filter(s => s.leiheVon && w.vereine[s.leiheVon]).length).toBeGreaterThan(20);
-    spieleSaison(w); const a = w.archiv[0].tabellen; expect(a.de3.every(z => z.sp === 38)).toBe(true); expect(w.ligen.map(l => l.vereine.length)).toEqual([18, 18, 20]);
+    const groesse = w.ligen.map(l => l.vereine.length); expect(groesse.slice(0, 3)).toEqual([18, 18, 20]); expect(Object.values(w.spieler).filter(s => s.leiheVon && w.vereine[s.leiheVon]).length).toBeGreaterThan(20);
+    spieleSaison(w); const a = w.archiv[0].tabellen; expect(a.de3.every(z => z.sp === 38)).toBe(true); expect(w.ligen.map(l => l.vereine.length)).toEqual(groesse);
+    for (const l of w.ligen) expect(new Set(a[l.id].map(z => z.sp)).size).toBeLessThanOrEqual(l.land === 'GRE' ? 2 : 1); // alle Spiele ausgetragen
     for (const t of Object.values(a)) { const q = t.reduce((s, z) => s + z.tore, 0) / (t.reduce((s, z) => s + z.sp, 0) / 2); expect(q).toBeGreaterThan(2.6); expect(q).toBeLessThan(3.5); }
     for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(20); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
     for (const v of ['hoffenheim2', 'stuttgart2']) expect(w.vereine[v].liga).toBe('de3');
-  }, 60000);
+    for (const [h, z] of [['celtavigo', 'celtafortuna'], ['realsociedad', 'realsociedadb']]) if (w.vereine[z]) expect(w.vereine[z].liga === 'es1').toBe(false), expect(w.vereine[z].hauptverein).toBe(h);
+  }, 180000);
   test('Saisonwerte liegen im Rahmen der Bundesliga 2020 bis 2026', () => {
     const r = { n: 0, tore: 0, heim: 0, remis: 0 }, meister: Record<string, number> = {}, p1: number[] = [], pl: number[] = [], jaeger: number[] = []; let min = '';
     for (let saat = 1; saat <= 12; saat++) {

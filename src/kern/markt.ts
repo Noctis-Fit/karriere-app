@@ -3,7 +3,7 @@
  * Alle Geldbeträge in Euro. Startwerte sind Schätzungen, weil es keine verlässlichen freien Daten gibt.
  * Wechsel werden nur zum 1. Januar und 1. Juli wirksam, vereinbart werden dürfen sie jederzeit vorher.
  */
-import { kader, leereKaderspeicher, mitKaderspeicher } from './aufstellung.ts';
+import { kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { naechsterWechseltermin, saisonEnde, vorvertragErlaubt } from './regeln.ts';
@@ -48,12 +48,23 @@ export const gehaltssumme = (w: Welt, v: string) => kader(w, v).reduce((s, x) =>
 /** Löhne inklusive bereits vereinbarter Zu- und Abgänge. */
 export const geplanterLohn = (w: Welt, v: string) => gehaltssumme(w, v) + offen(w).reduce((s, x) => s + (x.nach === v ? x.gehalt : x.von === v && w.spieler[x.spieler] ? -w.spieler[x.spieler].gehalt : 0), 0);
 export const offen = (w: Welt) => w.wechsel.filter(x => !x.vollzogen);
-export const vereinbarung = (w: Welt, id: string) => w.wechsel.find(x => x.spieler === id && !x.vollzogen) ?? null;
+/** Verzeichnis der Wechsel je Spieler und Verein. Es wird neu gebaut, sobald ein Wechsel dazukommt oder vollzogen wird. */
+let verzeichnis: { liste: Wechsel[]; laenge: number; offen: Map<string, Wechsel>; kommt: Map<string, number>; letzter: Map<string, string> } | null = null;
+function wechselListe(w: Welt) {
+  if (verzeichnis?.liste === w.wechsel && verzeichnis.laenge === w.wechsel.length) return verzeichnis;
+  const v = { liste: w.wechsel, laenge: w.wechsel.length, offen: new Map<string, Wechsel>(), kommt: new Map<string, number>(), letzter: new Map<string, string>() };
+  for (const x of w.wechsel) {
+    if (!x.vollzogen) { if (!v.offen.has(x.spieler)) v.offen.set(x.spieler, x); v.kommt.set(x.nach, (v.kommt.get(x.nach) ?? 0) + 1); }
+    else if (!x.leihe && x.termin > (v.letzter.get(x.spieler) ?? '')) v.letzter.set(x.spieler, x.termin);
+  }
+  return verzeichnis = v;
+}
+export const vereinbarung = (w: Welt, id: string) => wechselListe(w).offen.get(id) ?? null;
 /** Führt der Nutzer die Verhandlungen selbst? Im Trainermodus übernimmt das der Sportdirektor. */
 export const selbst = (w: Welt, v: string) => w.modus === 'sportdirektor' && v === w.verein;
 /** Vereinsniveau: Mittel der 14 stärksten Spieler. */
 export function niveau(w: Welt, v: string) { const l = kader(w, v).map(staerke).sort((a, b) => b - a).slice(0, 14); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 50; }
-const kuenftig = (w: Welt, v: string) => kader(w, v).filter(s => vereinbarung(w, s.id)?.von !== v).length + offen(w).filter(x => x.nach === v).length;
+const kuenftig = (w: Welt, v: string) => kader(w, v).filter(s => vereinbarung(w, s.id)?.von !== v).length + (wechselListe(w).kommt.get(v) ?? 0);
 
 type Antwort = { ok: boolean; text: string; forderung?: number };
 const nein = (text: string): Antwort => ({ ok: false, text });
@@ -66,7 +77,7 @@ export function hindernis(w: Welt, s: Spieler, nach: string): string | null {
   if (s.verein && partner(w, nach) === s.verein) return `${s.name} gehört schon zum Verein und kann ohne Transfer zwischen erster und zweiter Mannschaft wechseln.`;
   if (vereinbarung(w, s.id)) return `${s.name} hat sich bereits mit ${vereinsName(w, vereinbarung(w, s.id)!.nach)} geeinigt.`;
   if (s.leiheVon || s.leiheAn) return `${s.name} ist derzeit verliehen.`;
-  if (s.verein && w.wechsel.some(x => x.spieler === s.id && x.vollzogen && !x.leihe && x.termin > plusTage(w.datum, -300))) return `${s.name} ist erst vor Kurzem gewechselt und will bleiben.`;
+  if (s.verein && (wechselListe(w).letzter.get(s.id) ?? '') > plusTage(w.datum, -300)) return `${s.name} ist erst vor Kurzem gewechselt und will bleiben.`;
   if (kuenftig(w, nach) >= MAX_KADER) return `Der Kader ist mit ${MAX_KADER} Spielern voll.`;
   return null;
 }
@@ -147,19 +158,20 @@ export function vereinbare(w: Welt, s: Spieler, nach: string, a: Vertragsangebot
 }
 function raeumePlatz(v: Verein, id: string) { const t = v.taktik; t.elf = t.elf.map(i => i === id ? null : i); t.bank = t.bank.filter(i => i !== id); delete t.anweisungen[id]; }
 function vollziehe(w: Welt, x: Wechsel) {
-  leereKaderspeicher(); x.vollzogen = true; const s = w.spieler[x.spieler]; if (!s) return;
+  verzeichnis = null; x.vollzogen = true; const s = w.spieler[x.spieler]; if (!s) return;
   if (x.von) raeumePlatz(w.vereine[x.von], s.id);
   if (x.leihe) { s.leiheVon = x.von; s.leiheEnde = x.vertragBis; } else { s.leiheVon = null; s.gehalt = x.gehalt; s.vertragBis = x.vertragBis; s.herkunft.vertrag = 'erzeugt'; }
   const nummern = new Set(kader(w, x.nach).map(k => k.nr)); if (!s.nr || nummern.has(s.nr)) { s.nr = 2; while (nummern.has(s.nr)) s.nr++; }
-  s.verein = x.nach; s.liste = false; s.zufrieden = 75; delete s.versprochen; delete s.gemeldet;
+  wechsleImSpeicher(s, x.nach); s.liste = false; s.zufrieden = 75; delete s.versprochen; delete s.gemeldet;
 }
 /** Am 1. Januar und 1. Juli: alle fälligen Wechsel durchführen. */
 export function wechseltag(w: Welt) {
-  for (const x of offen(w)) if (x.termin <= w.datum) vollziehe(w, x);
-  const alt = w.wechsel.filter(x => x.vollzogen); if (alt.length > 250) { const weg = new Set(alt.slice(250)); w.wechsel = w.wechsel.filter(x => !weg.has(x)); }
+  mitKaderspeicher(() => { for (const x of offen(w)) if (x.termin <= w.datum) vollziehe(w, x); });
+  const alt = w.wechsel.filter(x => x.vollzogen && x.termin < plusTage(w.datum, -300)); if (alt.length > 250) { const weg = new Set(alt.slice(250)); w.wechsel = w.wechsel.filter(x => !weg.has(x)); }
 }
 /** Am 1. Juli: Wessen Vertrag ohne neue Vereinbarung endet, ist vereinslos. */
-export function vertragsende(w: Welt) {
+export function vertragsende(w: Welt) { mitKaderspeicher(() => endeVertraege(w)); }
+function endeVertraege(w: Welt) {
   for (const s of Object.values(w.spieler)) {
     if (!s.verein) { if (s.vertragBis < plusTage(w.datum, -400)) delete w.spieler[s.id]; continue; }
     if (s.leiheVon || s.vertragBis >= w.datum || vereinbarung(w, s.id)) continue;
@@ -167,7 +179,7 @@ export function vertragsende(w: Welt) {
     // KI-Vereine behalten so viele Spieler, dass sie antreten können.
     if (!selbst(w, v.id) && (k.length <= MIN_KADER || (s.pos === 'TW' && k.filter(x => x.pos === 'TW').length <= 2))) { s.vertragBis = laufzeit(w.datum, 1); continue; }
     raeumePlatz(v, s.id); if (v.id === w.verein) nachricht(w, `${s.name} verlässt den Verein`, `Der Vertrag von ${s.name} ist ausgelaufen.`);
-    s.verein = null; s.nr = 0; s.liste = false;
+    wechsleImSpeicher(s, null); s.nr = 0; s.liste = false;
   }
 }
 export function loeseAuf(w: Welt, id: string) {
@@ -216,7 +228,7 @@ function woche(w: Welt, z: Zufall) {
   for (const [k, g] of Object.entries(w.gespraeche)) if (g.bis <= w.datum) delete w.gespraeche[k];
   for (const a of w.angebote) if (a.frist <= w.datum) nachricht(w, 'Angebot abgelaufen', `${vereinsName(w, a.von)} hat keine Antwort zu ${w.spieler[a.spieler]?.name ?? 'dem Spieler'} bekommen und zieht das Angebot zurück.`);
   w.angebote = w.angebote.filter(a => a.frist > w.datum);
-  const monat = +w.datum.slice(5, 7) - 1, spieler = Object.values(w.spieler);
+  const monat = +w.datum.slice(5, 7) - 1, spieler = nachPosition(w);
   for (const v of Object.values(w.vereine)) {
     if (selbst(w, v.id)) continue;
     verlaengere(w, v, z);
@@ -234,10 +246,12 @@ function verlaengere(w: Welt, v: Verein, z: Zufall) {
     if (v.id === w.verein) nachricht(w, `${s.name} verlängert`, `Der Vertrag läuft jetzt bis ${zeige(s.vertragBis)}.`);
   }
 }
-function kaufe(w: Welt, v: Verein, alle: Spieler[], z: Zufall) {
+type Auswahl = Partial<Record<Pos, Spieler[]>>;
+function nachPosition(w: Welt): Auswahl { const r: Auswahl = {}; for (const s of Object.values(w.spieler)) (r[s.pos] ??= []).push(s); return r; }
+function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
   const zahl = kuenftig(w, v.id); if (zahl >= MAX_KADER - 3) return;
-  const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
-  const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || (s.pos === ziel.pos && staerke(s) >= ziel.stark + 1 && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
+  const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], alle = markt[ziel.pos] ?? [], n = niveau(w, v.id), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
+  const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || (staerke(s) >= ziel.stark + 1 && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
   const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).slice(0, 8).sort(() => z.next() - 0.5)];
   for (const s of l.slice(0, 5)) {
     const f = forderung(w, s, v.id), frei = abloesefrei(w, s), p = frei ? 0 : preis(w, s);
@@ -294,4 +308,4 @@ export function ligawechsel(w: Welt, id: string, hoch: boolean) {
   if (!hoch) for (const s of kader(w, id)) if (!s.leiheVon) s.gehalt = runde(s.gehalt * 0.8);
 }
 /** Aufsteiger nutzen den 1. Juli: Mit dem höheren Budget holt die KI sofort bis zu fünf Verstärkungen. */
-export function verstaerkeAufsteiger(w: Welt, id: string, z: Zufall) { if (!selbst(w, id)) for (let i = 0; i < 5; i++) kaufe(w, w.vereine[id], Object.values(w.spieler), z); }
+export function verstaerkeAufsteiger(w: Welt, id: string, z: Zufall) { if (selbst(w, id)) return; const m = nachPosition(w); mitKaderspeicher(() => { for (let i = 0; i < 5; i++) kaufe(w, w.vereine[id], m, z); }); }

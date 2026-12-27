@@ -2,7 +2,7 @@
  * Erste und zweite Mannschaft eines Vereins. Spieler dürfen jederzeit ohne Transfer zwischen beiden wechseln.
  * Zweitvertretungen erkennt man am Feld `hauptverein`.
  */
-import { kader } from './aufstellung.ts';
+import { kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter } from './datum.ts';
 import { staerke } from './staerke.ts';
 import type { Spieler, Welt } from './typen.ts';
@@ -11,10 +11,12 @@ import { nachricht, vereinsName } from './welt.ts';
 const KLEINSTER = 18, GROESSTER = 36;
 /** Die andere Mannschaft desselben Vereins, falls beide im Spiel sind. */
 export function partner(w: Welt, verein: string): string | null {
-  const h = w.vereine[verein]?.hauptverein; if (h) return w.vereine[h] ? h : null;
-  for (const v of Object.values(w.vereine)) if (v.hauptverein === verein) return v.id;
-  return null;
+  let m = paare.get(w.vereine);
+  if (!m) { paare.set(w.vereine, m = new Map()); for (const v of Object.values(w.vereine)) if (v.hauptverein && w.vereine[v.hauptverein]) { m.set(v.id, v.hauptverein); m.set(v.hauptverein, v.id); } }
+  return m.get(verein) ?? null;
 }
+/** Welche Mannschaften zusammengehören, ändert sich im Spiel nie. */
+const paare = new WeakMap<object, Map<string, string>>();
 /** Warum der Nutzer diesen Spieler nicht zwischen den Mannschaften verschieben kann. null heißt erlaubt. */
 export function verschiebeGrund(w: Welt, s: Spieler): string | null {
   const nach = s.verein && partner(w, s.verein); if (!nach || (s.verein !== w.verein && nach !== w.verein)) return 'Dieser Spieler gehört zu keiner deiner Mannschaften.';
@@ -33,12 +35,13 @@ export function verschiebe(w: Welt, s: Spieler) {
   const von = w.vereine[s.verein!], nach = partner(w, von.id)!, t = von.taktik;
   t.elf = t.elf.map(i => i === s.id ? null : i); t.bank = t.bank.filter(i => i !== s.id); delete t.anweisungen[s.id];
   const nummern = new Set(kader(w, nach).map(k => k.nr)); if (!s.nr || nummern.has(s.nr)) { s.nr = 2; while (nummern.has(s.nr)) s.nr++; }
-  s.verein = nach; delete s.versprochen;
+  wechsleImSpeicher(s, nach); delete s.versprochen;
   for (const x of w.wechsel) if (!x.vollzogen && x.spieler === s.id) x.von = nach;
   w.angebote = w.angebote.filter(a => a.spieler !== s.id || nach === w.verein);
 }
 /** Einmal im Monat verteilen KI-Vereine ihre Spieler neu. Führt der Nutzer die erste Mannschaft, entscheidet er selbst. */
-export function betreueZweite(w: Welt) {
+export function betreueZweite(w: Welt) { mitKaderspeicher(() => betreue(w)); }
+function betreue(w: Welt) {
   for (const z of Object.values(w.vereine)) {
     const erste = z.hauptverein; if (!erste || !w.vereine[erste] || erste === w.verein) continue;
     const eins = () => kader(w, erste).sort((a, b) => staerke(b) - staerke(a)), zwei = () => kader(w, z.id).sort((a, b) => staerke(b) - staerke(a));

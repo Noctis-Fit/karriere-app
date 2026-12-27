@@ -64,7 +64,7 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number }
 export interface Antwort { text: string; art: 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }

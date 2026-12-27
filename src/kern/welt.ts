@@ -2,7 +2,7 @@
 import { besteElf, kader } from './aufstellung.ts';
 import { alter, plusTage } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
-import { saisonEnde, saisonStart } from './regeln.ts';
+import { alleSpieltage, hauptrunde, saisonEnde, saisonStart, teilung } from './regeln.ts';
 import { paarungen, spieltermine } from './spielplan.ts';
 import { GEWICHTE, rohwert } from './staerke.ts';
 import { ATTRIBUTE, type Liga, type Modus, type Pos, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
@@ -88,8 +88,12 @@ export function uebernimmStile(w: Welt, d: Startdaten): number {
   }
   return n;
 }
+/** Üblicher Saisonstart, wenn kein echter Spielplan vorliegt. */
+const BEGINN: Record<string, string> = { SUI: '07-25', AUT: '08-01', BEL: '07-25', NED: '08-07', POR: '08-07', ENG: '08-14', ESP: '08-14', KSA: '08-13', GER2: '08-05', GER3: '08-05', ENG2: '08-08' };
+/** Spieltage der ganzen Saison, bei Ligen mit Teilung einschließlich der Gruppenphase. */
+export function ligatermine(w: Welt, l: Liga): string[] { const t = teilung(l); return spieltermine(w.saison, t ? alleSpieltage(t) : (l.vereine.length - 1) * 2, BEGINN[l.land + (l.stufe > 1 ? l.stufe : '')] ?? BEGINN[l.land]); }
 export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
-  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), r = paarungen(l.vereine, z), t = spieltermine(w.saison, r.length, l.land === 'GER' && l.stufe > 1 ? '08-05' : undefined);
+  const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${l.id}`)), doppelt = paarungen(l.vereine, z), g = teilung(l), r = g ? Array.from({ length: hauptrunde(g) }, (_, i) => doppelt[i % doppelt.length]) : doppelt, t = ligatermine(w, l);
   return r.flatMap((tag, i) => tag.map(([h, a], j): Spiel => {
     const samstag = new Date(t[i] + 'T00:00:00Z').getUTCDay() === 6;
     return { id: `${l.id}-${w.saison}-${i}-${j}`, liga: l.id, tag: i + 1, datum: samstag && i < r.length - 2 ? plusTage(t[i], j === 0 ? -1 : j > 6 ? 1 : 0) : t[i], h, a, erg: null };

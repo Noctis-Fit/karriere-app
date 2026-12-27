@@ -1,4 +1,5 @@
-import type { Spiel, TabellenZeile } from './typen.ts';
+import { hauptrunde, teilung } from './regeln.ts';
+import type { Liga, Spiel, TabellenZeile } from './typen.ts';
 
 /** Reihenfolge wie in der Bundesliga: Punkte, Tordifferenz, Tore, direkter Vergleich, Auswärtstore. */
 export function tabelle(vereine: string[], spiele: Spiel[]): TabellenZeile[] {
@@ -18,4 +19,11 @@ export function tabelle(vereine: string[], spiele: Spiel[]): TabellenZeile[] {
   };
   return [...z.values()].sort((p, q) => q.punkte - p.punkte || (q.tore - q.gegen) - (p.tore - p.gegen) || q.tore - p.tore
     || direkt(q.verein, p.verein) || (auswaerts.get(q.verein) ?? 0) - (auswaerts.get(p.verein) ?? 0) || p.verein.localeCompare(q.verein));
+}
+/** Tabelle einer Liga. Nach einer Teilung bleibt jede Gruppe unter sich, auch wenn eine untere Gruppe mehr Punkte holt. */
+export function ligatabelle(l: Liga, spiele: Spiel[]): TabellenZeile[] {
+  const alle = spiele.filter(s => s.liga === l.id), t = teilung(l), ganz = tabelle(l.vereine, alle), n = t ? hauptrunde(t) : 0;
+  if (!t || !alle.some(s => s.tag > n)) return ganz;
+  const haupt = tabelle(l.vereine, alle.filter(s => s.tag <= n)).map(z => z.verein); let ab = 0;
+  return t.gruppen.flatMap(g => { const v = new Set(haupt.slice(ab, ab += g.plaetze)); return ganz.filter(z => v.has(z.verein)); });
 }

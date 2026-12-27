@@ -7,7 +7,7 @@ import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './markt.ts';
 import { kraefte, type Team } from './spiel.ts';
 import { staerke } from './staerke.ts';
-import { tabelle } from './tabelle.ts';
+import { ligatabelle } from './tabelle.ts';
 import type { Antwort, Spieler, Welt } from './typen.ts';
 import { meineLiga, nachricht } from './welt.ts';
 import type { Zufall } from './zufall.ts';
@@ -89,7 +89,7 @@ export function vorstandsziel(w: Welt) {
 export function monatspost(w: Welt, z: Zufall) {
   const m = w.datum.slice(5, 7), v = w.vereine[w.verein], l = meineLiga(w), k = kader(w, v.id);
   if (['11', '02', '04'].includes(m)) {
-    const t = tabelle(l.vereine, w.spiele.filter(s => s.liga === l.id)), platz = t.findIndex(x => x.verein === v.id) + 1;
+    const t = ligatabelle(l, w.spiele), platz = t.findIndex(x => x.verein === v.id) + 1;
     if (t[0].sp > 3 && w.ziel) nachricht(w, platz <= w.ziel ? 'Der Vorstand ist zufrieden' : platz <= w.ziel + 3 ? 'Der Vorstand erwartet mehr' : 'Der Vorstand ist unzufrieden', `Wir stehen auf Platz ${platz}, das Ziel ist ${w.ziel === 1 ? 'die Meisterschaft' : `Platz ${w.ziel}`}. ${platz <= w.ziel ? 'Weiter so.' : platz <= w.ziel + 3 ? 'Wir sind noch in Reichweite, brauchen jetzt aber Ergebnisse.' : 'So erreichen wir unser Ziel nicht. Wir erwarten eine schnelle Wende.'}`, platz > w.ziel + 3, 'Vorstand');
   }
   const jung = k.filter(s => alter(s.geb, w.datum) <= 20 && s.pot - staerke(s) >= 9).sort((a, b) => b.pot - a.pot)[0];

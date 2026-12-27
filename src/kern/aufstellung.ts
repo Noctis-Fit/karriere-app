@@ -4,11 +4,15 @@ import type { Spieler, Taktik, Verein, Welt } from './typen.ts';
 
 /**
  * Zwischenspeicher für Kader. Er gilt nur innerhalb von `mitKaderspeicher`, also während eines Spieltags oder einer
- * Marktwoche. Wechselt dabei ein Spieler den Verein, muss `leereKaderspeicher` folgen.
+ * Marktwoche. Wechselt dabei ein Spieler den Verein, muss das über `wechsleImSpeicher` geschehen.
  */
 let speicher: Map<string, Spieler[]> | null = null;
-export function mitKaderspeicher<T>(f: () => T): T { const vorher = speicher; speicher = new Map(); try { return f(); } finally { speicher = vorher; } }
-export const leereKaderspeicher = () => { speicher?.clear(); };
+export function mitKaderspeicher<T>(f: () => T): T { if (speicher) return f(); speicher = new Map(); try { return f(); } finally { speicher = null; } }
+/** Vereinswechsel eines Spielers im Zwischenspeicher nachführen, statt alles neu zu lesen. */
+export function wechsleImSpeicher(s: Spieler, nach: string | null) {
+  const alt = s.verein && speicher?.get(s.verein), i = alt ? alt.indexOf(s) : -1; if (i >= 0) (alt as Spieler[]).splice(i, 1);
+  s.verein = nach; if (nach && speicher?.size && !s.leiheAn) { const k = speicher.get(nach); if (k) k.push(s); else speicher.set(nach, [s]); }
+}
 export function kader(w: Welt, verein: string): Spieler[] {
   if (!speicher) return Object.values(w.spieler).filter(s => s.verein === verein && !s.leiheAn);
   if (!speicher.size) for (const s of Object.values(w.spieler)) if (s.verein && !s.leiheAn) { const k = speicher.get(s.verein); if (k) k.push(s); else speicher.set(s.verein, [s]); }
@@ -21,22 +25,25 @@ const wert = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s
 
 /** Wählt die bestmögliche Elf: erst gierig, dann durch paarweisen Tausch verbessert. */
 export function besteElf(spieler: Spieler[], formation: string): { elf: (string | null)[]; bank: string[] } {
-  const plaetze = FORMATIONEN[formation], da = spieler.filter(einsatzbereit), elf: (Spieler | null)[] = plaetze.map(() => null);
-  const paare = plaetze.flatMap((p, i) => da.map(s => ({ i, s, w: wert(s, p.pos) }))).sort((a, b) => b.w - a.w);
-  const weg = new Set<string>();
-  for (const { i, s } of paare) if (!elf[i] && !weg.has(s.id)) { elf[i] = s; weg.add(s.id); }
+  const plaetze = FORMATIONEN[formation], da = spieler.filter(einsatzbereit), n = da.length, elf: number[] = plaetze.map(() => -1);
+  // Jeder Wert wird nur einmal berechnet: g[Platz][Spieler]
+  const jePos = new Map<string, number[]>(), g = plaetze.map(p => { let l = jePos.get(p.pos); if (!l) jePos.set(p.pos, l = da.map(s => wert(s, p.pos))); return l; });
+  const paare: { i: number; s: number; w: number }[] = []; for (let i = 0; i < plaetze.length; i++) for (let s = 0; s < n; s++) paare.push({ i, s, w: g[i][s] });
+  paare.sort((a, b) => b.w - a.w);
+  const drin = new Array<boolean>(n).fill(false);
+  for (const { i, s } of paare) if (elf[i] < 0 && !drin[s]) { elf[i] = s; drin[s] = true; }
   for (let runde = 0; runde < 3; runde++) {
     for (let i = 0; i < 11; i++) {
       for (let j = i + 1; j < 11; j++) {
-        const a = elf[i], b = elf[j]; if (!a || !b) continue;
-        if (wert(a, plaetze[j].pos) + wert(b, plaetze[i].pos) > wert(a, plaetze[i].pos) + wert(b, plaetze[j].pos) + 0.01) { elf[i] = b; elf[j] = a; }
+        const a = elf[i], b = elf[j]; if (a < 0 || b < 0) continue;
+        if (g[j][a] + g[i][b] > g[i][a] + g[j][b] + 0.01) { elf[i] = b; elf[j] = a; }
       }
-      for (const s of da) if (!weg.has(s.id) && elf[i] && wert(s, plaetze[i].pos) > wert(elf[i]!, plaetze[i].pos) + 0.01) { weg.delete(elf[i]!.id); elf[i] = s; weg.add(s.id); }
+      for (let s = 0; s < n; s++) if (!drin[s] && elf[i] >= 0 && g[i][s] > g[i][elf[i]] + 0.01) { drin[elf[i]] = false; elf[i] = s; drin[s] = true; }
     }
   }
-  const rest = da.filter(s => !weg.has(s.id)).sort((a, b) => wert(b, b.pos) - wert(a, a.pos));
+  const rest = da.filter((_, i) => !drin[i]).map(s => ({ s, w: wert(s, s.pos) })).sort((a, b) => b.w - a.w).map(x => x.s);
   const tw = rest.find(s => s.pos === 'TW');
-  return { elf: elf.map(s => s?.id ?? null), bank: [...(tw ? [tw] : []), ...rest.filter(s => s.pos !== 'TW')].slice(0, BANK).map(s => s.id) };
+  return { elf: elf.map(i => da[i]?.id ?? null), bank: [...(tw ? [tw] : []), ...rest.filter(s => s.pos !== 'TW')].slice(0, BANK).map(s => s.id) };
 }
 
 /** Findet Gründe, warum eine Aufstellung so nicht antreten kann. */

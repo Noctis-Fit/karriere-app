@@ -22,6 +22,12 @@ export const Form = ({ f }: { f: string[] }) => <span className="form" aria-labe
 export function Karte({ titel, rechts, children, eng }: { titel?: string; rechts?: ReactNode; children: ReactNode; eng?: boolean }) {
   return <section className={eng ? 'karte eng' : 'karte'}>{titel && <header><h2>{titel}</h2>{rechts}</header>}{children}</section>;
 }
+const LAND: Record<string, string> = { GER: 'Deutschland', ENG: 'England', ESP: 'Spanien', ITA: 'Italien', FRA: 'Frankreich', NED: 'Niederlande', POR: 'Portugal', BEL: 'Belgien', AUT: 'Österreich', SUI: 'Schweiz', GRE: 'Griechenland', KSA: 'Saudi-Arabien' };
+/** Auswahl einer Liga, nach Ländern gruppiert. Bei nur einer Liga erscheint nichts. */
+export function LigaWahl({ ligen, wert, onWahl }: { ligen: { id: string; name: string; land: string }[]; wert: string; onWahl: (id: string) => void }) {
+  if (ligen.length < 2) return null; const laender = [...new Set(ligen.map(l => l.land))];
+  return <select className="ligawahl" aria-label="Liga" value={wert} onChange={e => onWahl(e.target.value)}>{laender.map(x => <optgroup key={x} label={LAND[x] ?? x}>{ligen.filter(l => l.land === x).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>)}</select>;
+}
 export function Wahl<T extends string | number>({ name, wert, optionen, onWahl, aus }: { name: string; wert: T; optionen: [T, string][]; onWahl: (x: T) => void; aus?: boolean }) {
   return <div className="wahl" role="group" aria-label={name}>{optionen.map(([w, t]) => <button key={w} disabled={aus} aria-pressed={w === wert} onClick={() => w !== wert && onWahl(w)}>{t}</button>)}</div>;
 }

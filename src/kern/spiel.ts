@@ -29,6 +29,7 @@ export interface Zug {
   team: 0 | 1; von: string; an?: string; gegner?: string; ok: boolean; x: number; y: number; ausgang?: 'tor' | 'gehalten' | 'vorbei';
 }
 export interface Partie {
+  /** Auf neutralem Platz gibt es keinen Heimvorteil. */ neutral?: boolean;
   id: string; teams: [Team, Team]; schritt: number; ende1: number; ende2: number; pause: boolean; fertig: boolean;
   besitz: 0 | 1; zone: 0 | 1 | 2; seite: 0 | 1 | 2; halter: string | null; ballX: number; ballY: number; konter: boolean;
   /** Vorteil aus der letzten Aktion: 1 nach gewonnenem Dribbling, 2 nach Steilpass hinter die Abwehr */
@@ -51,7 +52,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
     };
   };
   const p: Partie = {
-    id: s.id, teams: [team(s.h), team(s.a)], schritt: 0, ende1: 135 + z.zahl(2, 10), ende2: 0, pause: false, fertig: false,
+    id: s.id, ...(s.neutral && { neutral: true }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 135 + z.zahl(2, 10), ende2: 0, pause: false, fertig: false,
     besitz: z.chance(0.5) ? 0 : 1, zone: 0, seite: 1, halter: null, ballX: 0.5, ballY: 0.5, konter: false, frei: 0, vorher: null, zug: [],
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
@@ -159,7 +160,7 @@ export function schritt(w: Welt, p: Partie): boolean {
   p.werte[b].besitz++;
   if (p.schritt % 3 === 0) minuteVorbei(w, p, z);
   // Wer führt, verwaltet den Vorsprung. Wer zurückliegt, geht mehr Risiko ein.
-  const stand = nummer(p.tore[b] - p.tore[g], -2, 2), heim = (b === 0 ? HEIMVORTEIL : -HEIMVORTEIL) - stand * 4;
+  const stand = nummer(p.tore[b] - p.tore[g], -2, 2), heim = (p.neutral ? 0 : b === 0 ? HEIMVORTEIL : -HEIMVORTEIL) - stand * 4;
   // Angaben zum Ort gelten hier aus Sicht des angreifenden Teams und werden für die Ansicht umgerechnet.
   const ort = (x: number, y: number) => { p.ballX = b === 0 ? x : 1 - x; p.ballY = b === 0 ? y : 1 - y; };
   const zug = (art: Zug['art'], ok: boolean, von: string, x: number, y: number, mehr: Partial<Zug> = {}) => { ort(x, y); p.zug.push({ art, team: b, von, ok, x: p.ballX, y: p.ballY, ...mehr }); };
