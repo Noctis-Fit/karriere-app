@@ -81,7 +81,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
     const z = new Zufall(streuwert(s.name + s.verein)), geb = s.geb ?? `${2026 - (s.nr > 33 || !s.nr ? z.zahl(18, 20) : z.zahl(21, 27))}-01-01`, jahre = alter(geb, datum);
     const st = s.staerke ?? schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z), id = `s${w.zaehler++}`, stil = s.stil && STILE[s.stil] ? s.stil : undefined;
     w.spieler[id] = {
-      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }),
+      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }), ...(s.aussehen && { aussehen: s.aussehen }),
       verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),
       gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
       herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
@@ -125,6 +125,11 @@ export function uebernimmStile(w: Welt, d: Startdaten): number {
     s.attr = praege(s.attr, s.pos, q.stil!, q.profil); s.stil = q.stil; n++;
   }
   return n;
+}
+/** Übernimmt hinterlegte Merkmale für die 3D-Ansicht. Eine neue Kaderdatei wirkt so auch in laufenden Karrieren. */
+export function uebernimmAussehen(w: Welt, d: Startdaten) {
+  const neu = new Map(d.spieler.filter(s => s.aussehen).map(s => [s.name, s])); if (!neu.size) return;
+  for (const s of Object.values(w.spieler)) { const q = neu.get(s.name); if (q && s.herkunft.staerke !== 'erzeugt' && (!q.geb || q.geb === s.geb)) s.aussehen = q.aussehen; }
 }
 /** Üblicher Saisonstart, wenn kein echter Spielplan vorliegt. */
 const BEGINN: Record<string, string> = { SUI: '07-25', AUT: '08-01', BEL: '07-25', NED: '08-07', POR: '08-07', ENG: '08-14', ESP: '08-14', KSA: '08-13', GER2: '08-05', GER3: '08-05', ENG2: '08-08', TUR: '08-14', CYP: '08-21', ISR: '08-21', GIB: '08-15', MLT: '08-08', AND: '09-12', SMR: '08-29', ALB: '08-21', LUX: '08-01', SCO: '08-01', NIR: '08-08', WAL: '08-08' };

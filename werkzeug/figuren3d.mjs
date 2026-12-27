@@ -18,31 +18,36 @@ const zelle = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Mat
 // ---------- Kopf, Ursprung zwischen den Augen auf Höhe der Ohren ----------
 const KOPF = [0, 1.665, 0.018], AUGE = [0.0315, 0.0, 0.0705];
 function schaedel(x, y, z) {
-  const s = Math.abs(x); let d = elli(x, y, z, 0, 0.034, -0.012, 0.0765, 0.083, 0.099);
-  d = dazu(d, elli(x, y, z, 0, 0.03, 0.03, 0.064, 0.055, 0.062), 0.03);              // Stirn
-  d = dazu(d, elli(x, y, z, 0, -0.035, 0.018, 0.062, 0.062, 0.066), 0.03);            // Gesicht
-  d = dazu(d, kapsel(s, y, z, [0.05, -0.05, -0.005], [0.018, -0.096, 0.058], 0.0165, 0.017), 0.022); // Kiefer
-  d = dazu(d, elli(x, y, z, 0, -0.098, 0.066, 0.021, 0.016, 0.017), 0.018);           // Kinn
-  d = dazu(d, elli(s, y, z, 0.046, -0.022, 0.05, 0.02, 0.014, 0.02), 0.02);           // Jochbein
-  d = dazu(d, elli(x, y, z, 0, -0.066, 0.066, 0.03, 0.022, 0.022), 0.015);            // Mundpartie
-  d = dazu(d, kapsel(s, y, z, [0.012, 0.0165, 0.082], [0.047, 0.018, 0.062], 0.0085, 0.0075), 0.014); // Brauenwulst
-  d = weg(d, elli(s, y, z, 0.031, -0.001, 0.0945, 0.0185, 0.0115, 0.0145), 0.011);    // Augenhöhle
-  const lid = Math.hypot(s - AUGE[0], y - AUGE[1], z - AUGE[2]) - 0.0152, t = (s - 0.0318) / 0.0142;
-  d = dazu(d, lid, 0.004);
-  const oben = 0.0040 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.0006 * t, unten = -0.0037 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.0006 * t;
-  if (z > AUGE[2]) d = Math.max(d, -Math.max(Math.abs(t) - 1, y - oben, unten - y) * (Math.abs(t) > 1 ? 0.0142 : 1));
-  d = dazu(d, kapsel(x, y, z, [0, 0.008, 0.082], [0, -0.031, 0.1005], 0.0066, 0.0076), 0.0095);  // Nasenrücken
-  d = dazu(d, elli(x, y, z, 0, -0.0355, 0.1, 0.0092, 0.0082, 0.0105), 0.007);
-  d = dazu(d, elli(s, y, z, 0.0118, -0.0388, 0.0895, 0.0058, 0.0058, 0.0095), 0.0045);
-  d = weg(d, elli(s, y, z, 0.0066, -0.0462, 0.097, 0.0036, 0.0036, 0.0058), 0.003);   // Nasenlöcher
-  const bogen = 0.0022 * Math.exp(-(((s - 0.008) / 0.006) ** 2)) - 0.0014 * weich(0.01, 0.026, s);
-  d = dazu(d, elli(x, y - bogen, z, 0, -0.0628, 0.0838, 0.0245, 0.005, 0.0076), 0.005);
-  d = dazu(d, elli(x, y, z, 0, -0.0718, 0.0822, 0.0205, 0.0057, 0.0078), 0.005);
-  d = weg(d, kapsel(s, y, z, [0, -0.0672, 0.0965], [0.0245, -0.0668, 0.0825], 0.0008, 0.0006), 0.0022); // Mundspalte
+  const s = Math.abs(x); let d = elli(x, y, z, 0, 0.034, -0.012, 0.0735, 0.083, 0.099);
+  d = dazu(d, elli(x, y, z, 0, 0.032, 0.029, 0.062, 0.055, 0.0615), 0.034);           // Stirn
+  d = dazu(d, elli(x, y, z, 0, -0.035, 0.018, 0.0565, 0.064, 0.0645), 0.032);         // Gesicht
+  d = dazu(d, kapsel(s, y, z, [0.0475, -0.046, -0.004], [0.0165, -0.0975, 0.056], 0.0145, 0.0155), 0.026); // Kiefer
+  d = dazu(d, elli(x, y, z, 0, -0.0995, 0.0655, 0.0195, 0.0145, 0.0165), 0.02);       // Kinn
+  d = dazu(d, elli(s, y, z, 0.0465, -0.0215, 0.046, 0.021, 0.0135, 0.021), 0.026);    // Jochbein
+  d = dazu(d, elli(s, y, z, 0.0335, -0.045, 0.05, 0.022, 0.026, 0.0205), 0.028);      // Wange
+  d = dazu(d, elli(x, y, z, 0, -0.0665, 0.0635, 0.031, 0.024, 0.0235), 0.02);         // Mundpartie
+  d = dazu(d, kapsel(s, y, z, [0.013, 0.0175, 0.0805], [0.046, 0.0195, 0.0615], 0.008, 0.0072), 0.019); // Brauenwulst
+  d = weg(d, elli(s, y, z, 0.031, -0.0005, 0.0948, 0.0185, 0.0115, 0.0142), 0.0135);  // Augenhöhle
+  // Lider mit leicht höherem äußeren Augenwinkel, das Oberlid liegt als weiche Falte über dem Auge
+  const lid = Math.hypot(s - AUGE[0], y - AUGE[1], z - AUGE[2]) - 0.0150, t = (s - 0.0318) / 0.0152, q = Math.sqrt(Math.max(0, 1 - t * t));
+  d = dazu(d, lid, 0.005);
+  const oben = 0.0046 * q * (1 - 0.12 * t) + 0.0009 * t, unten = -0.0040 * q * (1 + 0.1 * t) + 0.0009 * t;
+  if (z > AUGE[2]) d = Math.max(d, -Math.max(Math.abs(t) - 1, y - oben, unten - y) * (Math.abs(t) > 1 ? 0.0152 : 1));
+  d = dazu(d, kapsel(x, y, z, [0, 0.010, 0.0795], [0, -0.030, 0.0995], 0.0058, 0.0074), 0.013);  // Nasenrücken
+  d = dazu(d, elli(x, y, z, 0, -0.0352, 0.0995, 0.0094, 0.0082, 0.0102), 0.008);      // Nasenspitze
+  d = dazu(d, elli(s, y, z, 0.0112, -0.0386, 0.0885, 0.006, 0.0062, 0.0098), 0.007);  // Nasenflügel
+  d = weg(d, elli(s, y, z, 0.0064, -0.0466, 0.0955, 0.0036, 0.0036, 0.0056), 0.003);  // Nasenlöcher
+  d = weg(d, kapsel(x, y, z, [0, -0.0475, 0.0925], [0, -0.0575, 0.0935], 0.0012, 0.0016), 0.005); // Rinne unter der Nase
+  const bogen = 0.0022 * Math.exp(-(((s - 0.008) / 0.006) ** 2)) - 0.0016 * weich(0.01, 0.026, s);
+  d = dazu(d, elli(x, y - bogen, z, 0, -0.0632, 0.0822, 0.0245, 0.0052, 0.0072), 0.007);
+  d = dazu(d, elli(x, y, z, 0, -0.0722, 0.081, 0.0205, 0.0058, 0.0076), 0.007);
+  d = weg(d, kapsel(s, y, z, [0, -0.0673, 0.0945], [0.0245, -0.0668, 0.082], 0.0007, 0.0006), 0.0024); // Mundspalte
+  d = weg(d, elli(s, y, z, 0.0268, -0.0668, 0.0865, 0.0026, 0.003, 0.005), 0.005);     // Mundwinkel
+  d = weg(d, elli(x, y, z, 0, -0.0835, 0.0945, 0.016, 0.0032, 0.006), 0.009);          // Mulde über dem Kinn
   return d;
 }
 function ohr(x, y, z) {
-  const s = Math.abs(x), n = z + 0.012 + (y + 0.01) * 0.25, q = s - 0.078 + n * 0.45; let d = elli(q, y, n, 0, -0.008, 0, 0.0058, 0.0285, 0.0165);
+  const s = Math.abs(x), n = z + 0.012 + (y + 0.01) * 0.25, q = s - 0.0762 + n * 0.45; let d = elli(q, y, n, 0, -0.008, 0, 0.0058, 0.0285, 0.0165);
   d = weg(d, elli(q, y, n, 0.0085, -0.002, 0.002, 0.006, 0.018, 0.0095), 0.004); return dazu(d, elli(q, y, n, 0.002, -0.006, 0.009, 0.004, 0.007, 0.004), 0.004);
 }
 const halsteil = (x, y, z) => kapsel(x, y, z, [0, -0.06, -0.022], [0, -0.21, -0.035], 0.051, 0.058);
@@ -51,22 +56,32 @@ const kopf = (x, y, z) => dazu(dazu(schaedel(x, y, z), ohr(x, y, z), 0.006), hal
 const grad = (x, z) => Math.abs(Math.atan2(x, z)) * 57.2958;
 const ANSATZ = [[0, 0.069], [22, 0.070], [38, 0.064], [50, 0.044], [60, 0.018], [68, -0.012], [76, -0.008], [84, 0.024], [98, 0.027], [112, -0.008], [128, -0.05], [180, -0.062]];
 const ANSATZ_LANG = [[0, 0.066], [22, 0.066], [38, 0.055], [50, 0.03], [60, -0.01], [72, -0.045], [100, -0.075], [128, -0.1], [180, -0.105]];
-const haarteil = (dicke, l = ANSATZ) => (x, y, z) => { const m = weich(-0.004, 0.012, y - reihe(l, grad(x, z))[0]); const d = schaedel(x, y, z); return d > 0.09 ? d - 0.07 : (d - misch(-0.006, dicke(x, y, z, weich(0.045, 0.085, y - Math.max(0, -z - 0.03) * 0.25)), m)) * 0.72; };
+/** Deckhaar: am Ansatz dünn auslaufend, darüber so dick, wie die Frisur es vorgibt. `o` ist 0 an den Seiten und 1 oben. */
+const haarteil = (dicke, l = ANSATZ, rand = 0.02) => (x, y, z) => {
+  const a = grad(x, z), an = y - reihe(l, a)[0] + rausch(x * 210, y * 60, z * 210) * 0.0035, d = schaedel(x, y, z); if (d > 0.09) return d - 0.07;
+  const o = weich(0.04, 0.088, y - Math.max(0, -z - 0.03) * 0.25); return (d - (an < 0 ? misch(-0.006, 0.0002, weich(-0.006, 0, an)) : misch(0.0002, dicke(x, y, z, o), Math.sqrt(weich(0, rand, an))))) * 0.72;
+};
 export const FRISUREN = {
-  kurz: haarteil((x, y, z, o) => misch(0.0035, 0.011, o) + rausch(x * 170, y * 170, z * 90) * 0.0022),
+  kurz: haarteil((x, y, z, o) => misch(0.0018, 0.0078, o) + (rausch(x * 170, y * 170, z * 90) * 0.0024 + rausch(x * 330, y * 200, z * 160) * 0.0012) * misch(0.25, 1, o)),
+  // Oben etwas länger und nach vorn gestrichen, Seiten auf Übergang
+  strubbel: haarteil((x, y, z, o) => misch(0.0012, 0.0105 + 0.0055 * weich(0.02, 0.07, z), o) + (0.012 * (0.5 - zelle(x * 105 + z * 12, y * 60, z * 52)) + rausch(x * 260, y * 60, z * 70) * 0.0025) * misch(0.03, 1, o), ANSATZ, 0.014),
+  // Seitenscheitel, das Deckhaar liegt zur Seite
+  scheitel: haarteil((x, y, z, o) => misch(0.0024, 0.0095 + 0.005 * weich(-0.03, 0.04, x) - 0.008 * Math.exp(-(((x + 0.036) / 0.0045) ** 2)) * weich(-0.05, 0.03, z), o) + rausch(x * 40 + y * 60, y * 60, z * 250) * 0.0026 * misch(0.2, 1, o), ANSATZ, 0.016),
   // Kurze gedrehte Strähnen oben, Seiten auf Übergang rasiert
-  twists: haarteil((x, y, z, o) => misch(0.0022, 0.016, o) + misch(0.0006, 1, o) * (0.0165 * (1 - zelle(x * 78, y * 60, z * 78) * 1.55) + 0.002)),
+  twists: haarteil((x, y, z, o) => misch(0.0012, 0.0165, o) + misch(0, 1, o) * (0.0175 * (1 - zelle(x * 84, y * 62, z * 84) * 1.6) + 0.002), ANSATZ, 0.012),
   // Volles Deckhaar, nach hinten gekämmt
-  zurueck: haarteil((x, y, z, o) => misch(0.0062, 0.0185 + 0.0115 * weich(0.0, 0.075, z) + 0.004 * weich(0.03, 0.09, y), o) + (rausch(x * 230 + z * 25, y * 40, z * 26) * 0.0034 + rausch(x * 95, 3, z * 14) * 0.003) * misch(0.35, 1, o)),
-  locken: haarteil((x, y, z, o) => misch(0.011, 0.026, o) + 0.013 * (0.55 - zelle(x * 62, y * 62, z * 62))),
-  mittel: haarteil((x, y, z, o) => misch(0.013, 0.02, o) + rausch(x * 190, y * 26, z * 120) * 0.0035 + 0.003 * weich(0.03, 0, Math.abs(x - 0.02)) * -o, ANSATZ_LANG),
-  afro: haarteil((x, y, z, o) => misch(0.026, 0.042, o) + rausch(x * 150, y * 150, z * 150) * 0.004),
-  dutt: (h => (x, y, z) => dazu(h(x, y, z), Math.hypot(x, y - 0.075, z + 0.118) - 0.029 - rausch(x * 160, y * 160, z * 60) * 0.0025, 0.012))(haarteil((x, y, z) => 0.0058 + rausch(x * 200, y * 60, z * 26) * 0.0018)),
+  zurueck: haarteil((x, y, z, o) => misch(0.002, 0.0085 + 0.0075 * weich(0.0, 0.075, z), o) + (rausch(x * 230 + z * 25, y * 40, z * 26) * 0.003 + rausch(x * 95, 3, z * 14) * 0.0026) * misch(0.12, 1, o), ANSATZ, 0.026),
+  locken: haarteil((x, y, z, o) => misch(0.0032, 0.0165, o) + (0.0145 * (0.55 - zelle(x * 74, y * 74, z * 74)) + rausch(x * 260, y * 260, z * 260) * 0.0016) * misch(0.35, 1, o)),
+  mittel: haarteil((x, y, z, o) => misch(0.0085, 0.0115, o) + rausch(x * 190, y * 26, z * 120) * 0.004 + rausch(x * 60, y * 12, z * 50) * 0.003 - 0.004 * Math.exp(-(((x - 0.014) / 0.005) ** 2)) * o, ANSATZ_LANG, 0.03),
+  afro: haarteil((x, y, z, o) => misch(0.0155, 0.029, o) + rausch(x * 150, y * 150, z * 150) * 0.0032 + rausch(x * 320, y * 320, z * 320) * 0.0016, ANSATZ, 0.034),
+  // Eng am Kopf nach hinten geflochtene Reihen
+  zoepfe: haarteil((x, y, z) => { const r = Math.atan2(x, y + 0.02) * 8.2, k = Math.abs(r - Math.round(r)) * 2; return misch(0.0072, 0.0004, k ** 1.6) + 0.0012 * Math.sin((z - y * 0.4) * 760 + Math.round(r) * 2) * (1 - k); }, ANSATZ, 0.006),
+  dutt: (h => (x, y, z) => dazu(h(x, y, z), Math.hypot(x, y - 0.075, z + 0.118) - 0.027 - rausch(x * 160, y * 160, z * 60) * 0.0025, 0.012))(haarteil((x, y, z) => 0.0052 + rausch(x * 220, y * 60, z * 26) * 0.0022)),
 };
 const WANGE = [[0, -0.0465], [16, -0.0475], [24, -0.053], [34, -0.06], [46, -0.052], [58, -0.034], [66, -0.012], [76, 0.0], [84, -0.02], [92, -0.2]];
 /** Wie dicht der Bart an einer Stelle wächst, 0 bis 1 */
 const bartdichte = (x, y, z) => { const a = grad(x, z), lippe = Math.hypot(x / 0.028, (y + 0.0675) / 0.0142); return weich(0.002, -0.006, y - reihe(WANGE, a)[0]) * weich(0.92, 1.18, lippe) * weich(-0.128, -0.112, y) * weich(94, 82, a); };
-const bart = dicke => (x, y, z) => { const d = schaedel(x, y, z); return d > 0.05 ? d - 0.03 : (d - misch(-0.005, dicke + rausch(x * 260, y * 200, z * 260) * 0.0014 + 0.002 * weich(-0.085, -0.11, y), bartdichte(x, y, z))) * 0.8; };
+const bart = dicke => (x, y, z) => { const d = schaedel(x, y, z); return d > 0.05 ? d - 0.03 : (d - misch(-0.005, dicke * misch(1, 0.25, weich(48, 78, grad(x, z))) + rausch(x * 260, y * 200, z * 260) * 0.0014 + 0.002 * weich(-0.085, -0.11, y), bartdichte(x, y, z))) * 0.8; };
 
 // ---------- Körper ----------
 const D = [0.5, -0.8660254, 0], N = [-0.8660254, -0.5, 0], S = [0.175, 1.425, -0.008], arm = (t, n = 0, z = 0) => [S[0] + D[0] * t + N[0] * n, S[1] + D[1] * t + N[1] * n, S[2] + z];
@@ -113,7 +128,7 @@ const teile = {
   hemd: [hemd, 0.0135, [[-0.36, 0.36], [0.87, 1.55], [-0.19, 0.19]], (x, y) => { const a = zumArm(x, y); return [...rumpfgewicht(y).map(([b, g]) => [b, g * (1 - a)]), [x > 0 ? 5 : 8, a]]; }, 'hemd'],
   hemdlang: [(x, y, z) => hemd(x, y, z, true), 0.0135, [[-0.53, 0.53], [0.87, 1.55], [-0.19, 0.19]], (x, y) => { const a = zumArm(x, y); return [...rumpfgewicht(y).map(([b, g]) => [b, g * (1 - a)]), ...armgewicht(x, y).map(([b, g]) => [b, g * a])]; }, 'hemd'],
   arme: [arme, 0.0115, [[0.18, 0.52], [0.9, 1.4], [-0.08, 0.07]], armgewicht, 'haut'],
-  hand: [hand, 0.0056, [[0.4, 0.6], [0.77, 1.0], [-0.07, 0.075]], armgewicht, 'haut'], handschuh: [handschuh, 0.0065, [[0.38, 0.61], [0.76, 1.03], [-0.075, 0.085]], armgewicht, 'hand'],
+  hand: [hand, 0.0063, [[0.4, 0.6], [0.77, 1.0], [-0.07, 0.075]], armgewicht, 'haut'], handschuh: [handschuh, 0.0065, [[0.38, 0.61], [0.76, 1.03], [-0.075, 0.085]], armgewicht, 'hand'],
   hose: [hose, 0.0145, [[-0.24, 0.24], [0.6, 1.07], [-0.17, 0.16]], (x, y) => { const a = weich(0.95, 0.8, y), l = weich(-0.022, 0.022, x); return [[0, 1 - a], [11, a * l], [14, a * (1 - l)]]; }, 'hose'],
   beine: [beine, 0.0135, [[0.01, 0.2], [0.34, 0.93], [-0.1, 0.12]], beingewicht, 'haut'], stutzen: [stutzen, 0.0125, [[0.03, 0.18], [0.04, 0.47], [-0.1, 0.08]], beingewicht, 'stutzen'], schuhe: [schuhe, 0.0085, [[0.05, 0.17], [-0.01, 0.12], [-0.1, 0.215]], (x, y) => { const o = x > 0 ? 11 : 14, f = weich(0.13, 0.08, y); return [[o + 1, 1 - f], [o + 2, f]]; }, 'schuh'],
 };
@@ -168,7 +183,7 @@ for (const [stufe, k] of [['nah', 1], ['fern', 2.15]]) {
   const f1 = 0.0027 * (k > 1 ? 2.5 : 1), f2 = 0.0066 * (k > 1 ? 2.1 : 1), X = dicht(-0.105, 0.105, -0.05, 0.05, f1, f2), Y = dicht(-0.19, 0.14, -0.085, 0.022, f1, f2), Z = dicht(-0.13, 0.13, 0.066, 0.13, f1, f2);
   const winkel = ([x, , z]) => Math.atan2(x, z) / 2 / Math.PI + 0.5, rund = (oben, unten) => [p => { const l = p.map(winkel); return Math.max(...l) - Math.min(...l) > 0.5 ? 1 : 0; }, (p, s) => { let u = winkel(p); if (s && u < 0.5) u = 0.9995; return [u, misch(oben, unten, klemm((0.14 - p[1]) / 0.31))]; }];
   const h = mitTextur(netz(kopf, X, Y, Z), ...rund(0, 0.875)); ablegen(`${stufe}/kopf`, h, h.P.map((p, i) => schatten(kopf, p, h.N[i], 0.022)));
-  const hg = 0.0058 * (k > 1 ? 1.9 : 1), haar = (name, f, X, Y, Z) => { const m = mitTextur(netz(f, X, Y, Z), ...rund(0.89, 0.985)); m.UV.forEach(q => { q[0] = 0.01 + q[0] * 0.48; }); ablegen(`${stufe}/${name}`, m, m.P.map((p, i) => schatten((x, y, z) => Math.min(f(x, y, z), kopf(x, y, z)), p, m.N[i], 0.02))); };
+  const hg = 0.0066 * (k > 1 ? 1.9 : 1), haar = (name, f, X, Y, Z) => { const m = mitTextur(netz(f, X, Y, Z), ...rund(0.89, 0.985)); m.UV.forEach(q => { q[0] = 0.01 + q[0] * 0.48; }); ablegen(`${stufe}/${name}`, m, m.P.map((p, i) => schatten((x, y, z) => Math.min(f(x, y, z), kopf(x, y, z)), p, m.N[i], 0.02))); };
   for (const [name, f] of Object.entries(FRISUREN)) { const w = name === 'afro' ? 0.15 : 0.125; haar(`haar-${name}`, f, gleich([-w, w], hg), gleich([-0.13, w + 0.05], hg), gleich([-0.165, 0.15], hg)); }
   haar('bart-voll', bart(0.0036), gleich([-0.085, 0.085], hg * 0.72), gleich([-0.14, 0.02], hg * 0.72), gleich([-0.03, 0.11], hg * 0.72));
   const auge = { P: [], N: [], UV: [], T: [] }; for (const s of [-1, 1]) { const o = auge.P.length, r = 0.0133, m = k > 1 ? 6 : 12; for (let i = 0; i <= m; i++) for (let j = 0; j <= m; j++) { const a = (i / m - 0.5) * 2.5, b = (j / m - 0.5) * 2.0, n = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)]; auge.P.push([s * AUGE[0] + n[0] * r, AUGE[1] + n[1] * r, AUGE[2] + n[2] * r]); auge.N.push(n); auge.UV.push([0.5 + 0.0625 * (0.5 + n[0] * 0.5), 0.875 + 0.125 * (0.5 - n[1] * 0.5)]); if (i < m && j < m) { const p = o + i * (m + 1) + j; auge.T.push(p, p + m + 1, p + 1, p + 1, p + m + 1, p + m + 2); } } }

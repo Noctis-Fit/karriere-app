@@ -14,6 +14,7 @@ export const weich = (a: number, b: number, x: number) => { const t = Math.min(1
 /** Folge von Haltungen mit Zeitpunkten, weich verbunden */
 const folge = (l: [number, Haltung][], t: number) => { if (t <= l[0][0]) return l[0][1]; for (let i = 1; i < l.length; i++) if (t <= l[i][0]) return gemischt(l[i - 1][1], l[i][1], weich(l[i - 1][0], l[i][0], t)); return l.at(-1)![1]; };
 
+const HOCKE = haltung({ huefte: [30, 0, 0], rumpf: [26, 0, 0], kopf: [-26, 0, 0], al: [40, 6, 0, 82, 0], ar: [40, 6, 0, 82, 0], bl: [88, 12, 120, -14], br: [20, 6, 96, 40] });
 type Kurve = [number, number][];
 const kurve = (k: Kurve, t: number) => {
   t -= Math.floor(t); const n = k.length; let i = 0; while (i < n - 1 && k[i + 1][0] <= t) i++;
@@ -40,6 +41,22 @@ const NACHZIEHEN = haltung({ huefte: [-12, -34, 0], rumpf: [22, 34, -8], kopf: [
 /** Schuss oder Pass mit rechts, `t` in Sekunden um den Ballkontakt, `k` die Wucht */
 export const schuss = (basis: Haltung, t: number, k: number) => gemischt(basis, folge([[-0.17, AUSHOLEN], [0, TREFFEN], [0.17, NACHZIEHEN], [0.4, basis]], t), weich(-0.36, -0.16, t) * k * (1 - weich(0.24, 0.5, t)));
 const SPRUNG = haltung({ rumpf: [-14, 0, 0], kopf: [-8, 0, 0], al: [30, 55, 0, 60, 0], ar: [30, 55, 0, 60, 0], bl: [-10, 4, 40, 25], br: [-14, 4, 55, 25], hoch: 0.42 }), NICKEN = haltung({ rumpf: [26, 0, 0], kopf: [22, 0, 0], al: [-20, 50, 0, 70, 0], ar: [-20, 50, 0, 70, 0], bl: [16, 4, 25, 20], br: [10, 4, 35, 20], hoch: 0.45 });
+const INNEN = haltung({ huefte: [0, -14, 0], rumpf: [12, 10, 0], kopf: [18, 0, 0], al: [10, 38, 0, 30, 0], ar: [-12, 26, 0, 34, 0], bl: [6, 6, 24, 0], br: [26, 26, 18, -10] }), INNENWEG = haltung({ huefte: [0, 18, 0], rumpf: [6, -14, 0], kopf: [10, 0, 0], al: [-6, 34, 0, 30, 0], ar: [8, 24, 0, 34, 0], bl: [2, 6, 18, 0], br: [-22, 18, 46, 6] });
+const AUSSEN = haltung({ huefte: [0, -22, 0], rumpf: [14, 20, 6], kopf: [8, -20, 0], al: [-10, 52, 0, 20, 0], ar: [16, 40, 0, 20, 0], bl: [4, 8, 26, 0], br: [36, -10, 26, 30] });
+/** Kurzer Pass mit der Innenseite oder dem Außenrist */
+export const zuspiel = (basis: Haltung, t: number, aussen: boolean) => gemischt(basis, folge([[-0.13, INNENWEG], [0.02, aussen ? AUSSEN : INNEN], [0.16, aussen ? AUSSEN : INNEN], [0.34, basis]], t), weich(-0.26, -0.1, t) * (1 - weich(0.16, 0.36, t)));
+/** Finte, `u` läuft von 0 bis 1 */
+export function finte(basis: Haltung, typ: 'taeuschung' | 'uebersteiger' | 'zieher' | 'roulette', u: number, runden: number): Haltung {
+  const h = new Float32Array(basis), e = weich(0, 0.15, u) * (1 - weich(0.85, 1, u)), set = (i: number, v: number) => { h[i] += (v - h[i]) * e; }; set(3, 20); set(6, 8); set(10, 46); set(15, 46); set(12, 38); set(17, 38);
+  if (typ === 'uebersteiger') { const p = u * runden * 2, links = Math.floor(p) % 2 === 0, w = (p % 1) * 6.2832, b = links ? 19 : 23, o = links ? 23 : 19; set(b, 34 + Math.sin(w) * 26); set(b + 1, 12 - Math.cos(w) * 20); set(b + 2, 42 + Math.cos(w) * 14); set(b + 3, 14); set(o, 16); set(o + 1, 9); set(o + 2, 34); set(5, (links ? 1 : -1) * Math.sin(w * 0.5) * 16); set(2, (links ? 1 : -1) * Math.sin(w * 0.5) * 7); }
+  else if (typ === 'taeuschung') { const s = Math.sin(u * 6.2832); set(5, s * 24); set(4, s * 18); set(2, s * 10); set(20, 10 + Math.max(0, s) * 18); set(24, 10 + Math.max(0, -s) * 18); set(21, 30 + Math.max(0, s) * 26); set(25, 30 + Math.max(0, -s) * 26); }
+  else if (typ === 'zieher') { const s = Math.sin(u * Math.PI); set(23, 44 - s * 30); set(25, 40 + s * 30); set(26, 24); set(19, 14); set(21, 34); set(3, 10); }
+  else { set(23, 34); set(25, 50); set(26, 26); set(19, 12); set(21, 30); set(10, 62); set(15, 62); } return h;
+}
+const GLEITET = haltung({ huefte: [-34, 0, 0], rumpf: [8, 0, -10], kopf: [30, 0, 0], al: [-50, 40, 0, 20, 0], ar: [30, 60, 0, 40, 0], bl: [44, 6, 96, 0], br: [62, 8, 8, 10], vor: -48 });
+export const graetscht = (basis: Haltung, u: number) => gemischt(basis, gemischt(GLEITET, HOCKE, weich(0.68, 0.9, u)), weich(0, 0.28, u) * (1 - weich(0.86, 1, u)));
+const STOLPERT = haltung({ rumpf: [34, 0, 0], kopf: [-24, 0, 0], al: [80, 34, 0, 30, 0], ar: [96, 28, 0, 24, 0], bl: [-20, 6, 60, 30], br: [30, 6, 50, 20], vor: 36 }), BAUCH = haltung({ rumpf: [-10, 0, 0], kopf: [-24, 0, 0], al: [130, 28, 0, 60, 0], ar: [140, 26, 0, 50, 0], bl: [-6, 6, 30, 30], br: [4, 8, 14, 34], vor: 84 });
+export const faellt = (basis: Haltung, u: number) => gemischt(basis, folge([[0.12, STOLPERT], [0.34, BAUCH], [0.66, BAUCH], [0.86, HOCKE], [1, basis]], u), weich(0, 0.1, u));
 export const kopfball = (basis: Haltung, t: number) => gemischt(basis, folge([[-0.12, SPRUNG], [0.02, NICKEN], [0.32, basis]], t), weich(-0.36, -0.14, t) * (1 - weich(0.2, 0.42, t)));
 export const lauert = (r: number) => haltung({ huefte: [22, 0, 0], rumpf: [20, 0, 0], kopf: [-32, 0, 0], al: [26, 34, 0, 44, 0], ar: [26, 34, 0, 44, 0], bl: [44, 14 + Math.sin(r * 5) * 1.5, 58, -14], br: [44, 14 - Math.sin(r * 5) * 1.5, 58, -14] });
 const spiegel = (h: Haltung) => { const g = new Float32Array(h); for (const i of [1, 2, 4, 5, 7, 8, 28]) g[i] = -h[i]; for (let i = 0; i < 5; i++) { g[9 + i] = h[14 + i]; g[14 + i] = h[9 + i]; } for (let i = 0; i < 4; i++) { g[19 + i] = h[23 + i]; g[23 + i] = h[19 + i]; } return g; };
@@ -47,11 +64,16 @@ const spiegel = (h: Haltung) => { const g = new Float32Array(h); for (const i of
 const ABSTOSS = haltung({ huefte: [14, 0, 0], rumpf: [12, 0, -14], kopf: [-14, 10, 0], al: [70, 70, 0, 30, 0], ar: [80, 20, 0, 40, 0], bl: [46, 26, 70, 0], br: [6, 28, 22, 30], seite: 34, hoch: 0.06 });
 const FLUG = haltung({ rumpf: [4, 0, -12], kopf: [-10, 16, 6], al: [172, 4, 0, 6, 0], ar: [160, 10, 0, 14, 0], bl: [10, 2, 16, 34], br: [28, 14, 62, 26], seite: 84, hoch: 0.52 });
 const LIEGT = haltung({ huefte: [8, 0, 0], rumpf: [14, 0, -4], kopf: [-6, 6, 4], al: [132, 8, 0, 34, 0], ar: [122, 8, 0, 48, 0], bl: [38, 2, 52, 20], br: [56, 10, 84, 14], seite: 88 });
-const HOCKE = haltung({ huefte: [30, 0, 0], rumpf: [26, 0, 0], kopf: [-26, 0, 0], al: [40, 6, 0, 82, 0], ar: [40, 6, 0, 82, 0], bl: [88, 12, 120, -14], br: [20, 6, 96, 40] });
 const FAENGT = haltung({ huefte: [14, 0, 0], rumpf: [18, 0, 0], kopf: [-4, 0, 0], al: [46, -4, 18, 86, 0], ar: [46, -4, 18, 86, 0], bl: [40, 10, 60, -8], br: [30, 8, 52, -4] });
 /** Parade: `t` läuft von 0 beim Absprung bis 1 beim Ball, danach in Sekunden weiter. `seite` 1 links, -1 rechts, 0 im Stehen */
 export function parade(basis: Haltung, t: number, seite: number, hoch: number): Haltung {
   if (!seite) return gemischt(basis, FAENGT, weich(0.35, 1, t)); const s = (h: Haltung) => seite > 0 ? h : spiegel(h), flug = new Float32Array(FLUG); flug[27] = 0.12 + hoch * 0.5;
   return folge([[0, basis], [0.38, s(ABSTOSS)], [0.92, s(flug)], [1.4, s(LIEGT)], [2.7, s(LIEGT)], [3.5, HOCKE], [4.4, basis]], t);
 }
+const HINTER = haltung({ rumpf: [-20, 0, 0], kopf: [-6, 0, 0], al: [186, 8, 0, 74, 0], ar: [186, 8, 0, 74, 0], bl: [16, 4, 14, 0], br: [-14, 4, 16, 14] }), WURF = haltung({ rumpf: [20, 0, 0], kopf: [-10, 0, 0], al: [128, 8, 0, 16, 0], ar: [128, 8, 0, 16, 0], bl: [18, 4, 16, 0], br: [-20, 4, 12, 26] });
+/** Einwurf mit beiden Händen über dem Kopf, `t` um das Loslassen */
+export const einwurf = (basis: Haltung, t: number) => gemischt(basis, folge([[-0.25, HINTER], [0.02, WURF], [0.5, basis]], t), weich(-1, -0.6, t) * (1 - weich(0.25, 0.6, t)));
+const AMBODEN = haltung({ rumpf: [16, 0, 0], kopf: [-4, 0, 0], al: [44, 16, 0, 60, 0], ar: [52, 12, 0, 74, 0], bl: [22, 6, 34, 20], br: [84, 8, 112, 10], seite: 84 });
+/** Verletzter Spieler, der behandelt wird. `rest` sind die Sekunden bis zum Aufstehen */
+export const verletzt = (basis: Haltung, t: number, rest: number) => gemischt(basis, gemischt(HOCKE, AMBODEN, weich(0.1, 0.5, t) * weich(0.1, 0.6, rest)), weich(0, 0.3, t) * weich(-0.4, 0.1, rest));
 export const jubelt = (basis: Haltung, art: number, t: number) => { const w = Math.sin(t * 9) * 6; return gemischt(basis, (() => { const h = new Float32Array(basis); if (art) { h[9] = h[14] = 6; h[10] = h[15] = 88 + w; h[12] = h[17] = 12; h[6] = -14; } else { h[9] = 150 + w; h[14] = 158 - w; h[10] = h[15] = 22; h[12] = h[17] = 26; h[6] = -10; } return h; })(), weich(0.1, 0.6, t)); };

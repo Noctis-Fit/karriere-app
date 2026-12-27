@@ -6,7 +6,7 @@ import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, we
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
-import { neueWelt, uebernimmStile } from './kern/welt.ts';
+import { neueWelt, uebernimmAussehen, uebernimmStile } from './kern/welt.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
@@ -64,7 +64,7 @@ export class Sitzung {
   async lade(platz: string) {
     const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt.
-    const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); ergaenzeNationen(i.welt, d); }
+    const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); ergaenzeNationen(i.welt, d); }
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }
   async schliesse() { if (this.w) await this.sichere(); this.w = this.p = null; }

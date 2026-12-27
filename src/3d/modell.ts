@@ -39,11 +39,14 @@ export function koerperform(stufe: Stufe, langarm: boolean, handschuh: boolean) 
 const huegel = (x: number, m: number, b: number) => Math.exp(-(((x - m) / b) ** 2)), stufig = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Verformt den Grundkopf nach den Gesichtsmerkmalen. 1 ist jeweils der Durchschnitt. */
 const praege = (m: Gesicht) => (p: Vector3) => {
-  const { x, y, z } = p, vorn = stufig(0.05, 0.08, z);
-  const nase = vorn * huegel(y, -0.034, 0.018) * huegel(x, 0, 0.021), mund = vorn * huegel(y, -0.067, 0.013) * huegel(x, 0, 0.026);
+  const { x, y, z } = p, s = Math.abs(x), vorn = stufig(0.05, 0.08, z), front = stufig(0.0, 0.06, z);
+  const nase = vorn * huegel(y, -0.034, 0.018) * huegel(x, 0, 0.021), mund = vorn * huegel(y, -0.067, 0.013) * huegel(x, 0, 0.026), lid = front * huegel(s, 0.0315, 0.017) * huegel(y, 0, 0.013), ohr = stufig(0.071, 0.079, s) * huegel(y, -0.008, 0.032) * huegel(z, -0.012, 0.03);
+  const lang = (m.nasenlaenge - 1) * 0.045 * vorn * huegel(x, 0, 0.026) * (stufig(0.012, -0.034, y) - stufig(-0.044, -0.064, y) * 0.85), fuelle = (m.fuelle - 1) * huegel(y, -0.05, 0.022) * huegel(s, 0.044, 0.022) * stufig(-0.02, 0.03, z);
   p.x = x * (1 + (m.kiefer - 1) * stufig(-0.02, -0.075, y) + (m.wangen - 1) * huegel(y, -0.02, 0.03) + (m.nase - 1) * nase + (m.mund - 1) * mund) * m.breite;
-  p.y = y * m.laenge + (m.lippen - 1) * 0.0055 * mund * Math.sign(y + 0.0672) * Math.min(1, Math.abs(y + 0.0672) / 0.005) - (m.kinn - 1) * 0.035 * stufig(-0.075, -0.105, y);
-  p.z = z + (m.nasenruecken - 1) * 0.03 * vorn * huegel(y, -0.022, 0.024) * huegel(x, 0, 0.011) + (m.lippen - 1) * 0.004 * mund + (m.kinn - 1) * 0.03 * vorn * stufig(-0.08, -0.1, y) + (m.brauen - 1) * 0.012 * vorn * huegel(y, 0.018, 0.011) * huegel(Math.abs(x), 0.03, 0.024);
+  p.x += Math.sign(x) * ((m.augen - 1) * (s - 0.0315) * lid + (m.abstand - 1) * 0.0315 * front * huegel(s, 0.0315, 0.022) * huegel(y, 0.006, 0.026) + (m.ohren - 1) * 0.011 * ohr + fuelle * 0.0075);
+  p.y = y * m.laenge + (m.augen - 1) * y * lid * 1.4 + (m.ohren - 1) * (y + 0.008) * 0.5 * ohr - lang + (m.lippen - 1) * 0.0055 * mund * Math.sign(y + 0.0672) * Math.min(1, Math.abs(y + 0.0672) / 0.005) - (m.kinn - 1) * 0.035 * stufig(-0.075, -0.105, y);
+  p.y += (m.stirn - 1) * 0.02 * huegel(y, 0.066, 0.022) * stufig(-0.01, 0.05, z);
+  p.z = z + fuelle * 0.006 + (m.nasenruecken - 1) * 0.03 * vorn * huegel(y, -0.022, 0.024) * huegel(x, 0, 0.011) + (m.lippen - 1) * 0.004 * mund + (m.kinn - 1) * 0.03 * vorn * stufig(-0.08, -0.1, y) + (m.brauen - 1) * 0.012 * vorn * huegel(y, 0.018, 0.011) * huegel(s, 0.03, 0.024);
 };
 export function kopfform(stufe: Stufe, frisur: string | null, bart: boolean, m: Gesicht) {
   return kugel(fuege([`${stufe}/kopf`, `${stufe}/augen`, ...(frisur ? [`${stufe}/haar-${frisur}`] : []), ...(bart ? [`${stufe}/bart-voll`] : [])], praege(m)), 0, 0.25);
