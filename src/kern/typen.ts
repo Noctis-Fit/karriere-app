@@ -83,12 +83,13 @@ export interface Finanzen {
   stufen: Record<Anlage, number>; start: Record<Anlage, number>; plaetze: number; bau: Projekt[]; buch: Buch; vorjahr: Buch | null;
 }
 export interface Liga { id: string; name: string; land: string; stufe: number; vereine: string[] }
-export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik';
-export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string }
-export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number }
+export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
+  | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Schuss im Elfmeterschießen */ 'elfer';
+export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean }
+export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */

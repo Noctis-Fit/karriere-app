@@ -137,6 +137,17 @@ export class Sitzung {
     const p = this.partie; for (let i = 0; i < n && schritt(this.welt, p); i++) if (p.pause) break;
     if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere(); return spielbild(this.welt, p, ab);
   }
+  /**
+   * Rechnet bis zur nächsten Szene ab der Wichtigkeit `ab` (siehe `gewicht`) und liefert die Bilder dazu: zuerst den Stand vor der Szene,
+   * dann den Spielzug davor und die Szene selbst. Alles dazwischen läuft nur auf der Uhr weiter.
+   */
+  async liveSzene(ab: number, anzahl = 0): Promise<Spielbild[]> {
+    const p = this.partie, w = this.welt; let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
+    do { schritt(w, p); const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; } } while (!wichtig && !p.pause && !p.fertig);
+    if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };
+    let n = anzahl; l = l.map(b => { const e = p.ereignisse.slice(n, b.anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
+    if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere(); return l;
+  }
   private meins() { const w = this.welt; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
   async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.welt, this.partie, this.meins(), raus, rein); await this.sichere(); return spielbild(this.welt, this.partie, ab); }
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
