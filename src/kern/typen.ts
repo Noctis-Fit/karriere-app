@@ -50,6 +50,7 @@ export interface Spieler {
   /** An einen Verein außerhalb des Spiels verliehen. */
   leiheAn: string | null;
   vertragBis: string;
+  /** Einsätze im Europapokal in dieser Saison. Ab drei darf er nicht mehr in der Youth League spielen. */ europa?: number;
   /** Jahresgehalt in Euro */
   gehalt: number;
   /** Steht zum Verkauf */
@@ -242,7 +243,7 @@ export interface Jugend {
   /** Echte Talente je Verein */ echt: Record<string, Jugendangabe[]>; /** Schlüssel der Talente, die schon bei den Profis sind */ weg: string[]; /** `Vorname|Nachname` je Land */ namen: Record<string, string[]>; stand?: string;
   ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][]; /** Nur wenn das Spiel Aktion für Aktion berechnet wurde */ bericht?: { datum: string; tag: number; runde: string; wettbewerb: string; alter: 'U19' | 'U17'; h: string; a: string; hz: [number, number]; ereignisse: Ereignis[]; werte: [TeamWerte, TeamWerte] } }>;
   titel: { saison: number; meister: Record<string, string> }[]; /** Die Besten je Land am Saisonende, für die Youth League */ folge?: Record<string, string[]>;
-  /** Taktik des Nutzers als Jugendtrainer */ taktik?: Taktik; yl?: { teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
+  /** Taktik des Nutzers als Jugendtrainer */ taktik?: Taktik; yl?: { /** Die Kader enthalten Verstärkung aus U21 und erster Mannschaft */ verstaerkt?: boolean; teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
 }
 export interface Welt {
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;

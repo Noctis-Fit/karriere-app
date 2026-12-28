@@ -11,6 +11,8 @@ import { alsSpieler, jugendverein, kaderFuer, mannschaft, meldeErgebnis, type Ju
 import { eigeneJugendspiele, stand, teamName, YL, type Jugendspiel } from './jugendliga.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { VERLETZUNGEN } from './tag.ts';
+import { leereStatistik } from './welt.ts';
+import { verstaerkung } from './youthleague.ts';
 import { nachJugendspiel } from './trainerarbeit.ts';
 import { arbeitVon, istJugendtrainer } from './trainerteam.ts';
 import type { Jugendspieler, Pos, Spiel, Spieler, Taktik, Verein, Welt } from './typen.ts';
@@ -50,9 +52,9 @@ export function jugendwelt(w: Welt, a: Jugendalter, s?: Jugendspiel): Welt {
   const j = w.jugend!, ich = betreut(w, a), vereine: Welt['vereine'] = {}, spieler: Welt['spieler'] = {}, land = w.vereine[j.verein].land ?? w.ligen.find(l => l.id === w.vereine[j.verein].liga)!.land;
   for (const id of s ? [s.h, s.a] : [j.verein]) {
     const echt = w.vereine[id], eigen = id === j.verein, name = teamName(w, id), z = new Zufall(streuwert(`${w.saat}/${w.saison}/${s?.id}/${id}/elf`));
-    const l: Spieler[] = eigen ? kaderFuer(w, a).map((x): Spieler => ({ ...x, verein: id })) : (echt ? mannschaft(w, id, a) : fremde(w, id, a, s!.st[s!.h === id ? 0 : 1], s!.liga === YL ? '' : land)).map((t, i) => ({ ...alsSpieler({ ...w, zaehler: 0 }, t, id), id: `j${i}/${id}` }));
+    const l: Spieler[] = eigen ? kaderFuer(w, a, s?.liga === YL).map((x): Spieler => ({ ...x, verein: id })) : [...(echt ? mannschaft(w, id, a) : fremde(w, id, a, s!.st[s!.h === id ? 0 : 1], s!.liga === YL ? '' : land)).map((t, i) => ({ ...alsSpieler({ ...w, zaehler: 0 }, t, id), id: `j${i}/${id}` })), ...(echt && s!.liga === YL && w.jugend!.yl?.verstaerkt ? verstaerkung(w, id).map(x => ({ ...x, id: `p${x.id}/${id}`, verein: id, sperre: 0 })) : [])];
     // Profis behalten ihre Nummer, alle anderen bekommen die erste freie. Die Nummern gelten nur für dieses Spiel.
-    const belegt = new Set<number>(); for (const x of l) if (x.nr && !belegt.has(x.nr)) belegt.add(x.nr); else x.nr = 0; let n = 1; for (const x of l) if (!x.nr) { while (belegt.has(n)) n++; x.nr = n; belegt.add(n); }
+    const belegt = new Set<number>(); l.sort((x, y) => +(y.pos === 'TW') - +(x.pos === 'TW')); for (const x of l) if (x.nr && !belegt.has(x.nr)) belegt.add(x.nr); else x.nr = 0; let n = 1; for (const x of l) if (!x.nr) { while (belegt.has(n)) n++; x.nr = n; belegt.add(n); }
     const formation = echt?.taktik.formation ?? new Zufall(streuwert(id)).aus(Object.keys(FORMATIONEN));
     const taktik: Taktik = eigen && ich ? jugendtaktik(w) : { formation, ausrichtung: 0, pressing: 0, ...rotation(l, formation, z), anweisungen: {}, auto: false };
     vereine[id] = { ...(echt ?? { id, kurz: name.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).map(x => x[0]).join('').slice(0, 3).toUpperCase(), farbe: '#5b6470', kapazitaet: 0, niveau: 50, konto: 0, einnahmen: 0, lohnrahmen: 0, quelle: null }), name: `${name} ${a}`, liga: w.vereine[j.verein].liga, stadion: s?.neutral ? 'Stadion auf neutralem Platz' : `Nachwuchsstadion von ${name}`, trainer: eigen && ich ? w.nutzer : `${a}-Trainer`, taktik } as Verein;
@@ -73,7 +75,9 @@ const minuten = (min: string) => { const [a, b] = min.split('+').map(Number); re
 /** Schreibt ein beendetes Jugendspiel in den Spielstand. */
 export function werteJugendspiel(w: Welt, s: Jugendspiel, p: Partie) {
   const j = w.jugend!, i = s.h === j.verein ? 0 : 1, z = new Zufall(p.zufall); if (j.spiele[s.id]) throw new Error('Dieses Spiel wurde bereits gewertet.'); if (!p.fertig) throw new Error('Das Spiel läuft noch.');
-  const mein = new Map<string, Jugendspieler>(j.kader.map(x => [x.id, x])), erg: [number, number] = [...p.tore], elfer = elferstand(p) ?? undefined, sieg = Math.sign(erg[i] - erg[1 - i]), t = p.teams[i];
+  // Verstärkung aus U21 und erster Mannschaft: Fitness und Verletzung zählen, die Statistik gehört zu ihren eigenen Ligen.
+  const gaeste = s.liga === YL ? verstaerkung(w, j.verein).map((x): Jugendspieler => ({ ...x, stat: leereStatistik(), team: s.alter })) : [];
+  const mein = new Map<string, Jugendspieler>([...j.kader, ...gaeste].map(x => [x.id, x])), erg: [number, number] = [...p.tore], elfer = elferstand(p) ?? undefined, sieg = Math.sign(erg[i] - erg[1 - i]), t = p.teams[i];
   for (const x of j.kader) if (x.sperre > 0 && x.team === s.alter) x.sperre--;
   for (const m of [...t.elf, ...fertigeMaenner(t)] as Mann[]) {
     const x = mein.get(m.id); if (!x) continue; const raus = p.ereignisse.find(e => (e.art === 'rot' && e.spieler === m.id) || (e.art === 'verletzung' && e.spieler === m.id) || (e.art === 'wechsel' && e.text.endsWith(`für ${x.name}.`)));
@@ -86,6 +90,7 @@ export function werteJugendspiel(w: Welt, s: Jugendspiel, p: Partie) {
     if (e.art === 'rot') { x.stat.rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(1, 3); }
     if (e.art === 'verletzung') { const [art, a, b] = e.kopf ? ['Gehirnerschütterung', 7, 14] as const : z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, j.verein, 'medizin') * 0.05)))) }; }
   }
+  for (const x of gaeste) if (x.stat.sp) { w.spieler[x.id].fit = x.fit; w.spieler[x.id].verletzt = x.verletzt; }
   j.spiele[s.id] = { e: erg, ...(elfer && { elfer }), tore, bericht: { datum: s.datum, tag: s.tag, runde: s.runde, wettbewerb: s.wettbewerb, alter: s.alter, h: s.h, a: s.a, hz: p.hz, ereignisse: p.ereignisse.map(e => ({ ...e, ...(e.spieler && !mein.has(e.spieler) && { spieler: undefined }), ...(e.vorlage && !mein.has(e.vorlage) && { vorlage: undefined }) })), werte: p.werte } };
   meldeErgebnis(w, s, erg, elfer, tore); if (betreut(w, s.alter)) nachJugendspiel(w, s.st, erg, i);
 }

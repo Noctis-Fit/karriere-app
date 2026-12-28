@@ -3,7 +3,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { ansichten, spielbild } from '../src/ansichten.ts';
 import { amtshindernis, bieteAmt } from '../src/kern/aemter.ts';
 import { plusTage } from '../src/kern/datum.ts';
-import { eigeneJugendspiele } from '../src/kern/jugendliga.ts';
+import { besteElf, kader } from '../src/kern/aufstellung.ts';
+import { ergaenzeJugend, kaderFuer } from '../src/kern/jugend.ts';
+import { eigeneJugendspiele, YL } from '../src/kern/jugendliga.ts';
+import { verstaerkung } from '../src/kern/youthleague.ts';
 import { berechneJugendspiel, betreutesSpielHeute, jugendlage, jugendspieleHeute, jugendwelt, werteJugendspiel } from '../src/kern/jugendspiel.ts';
 import { entlasse, INTERIM, karrierewoche, nimmAn, saisonurteil, tritZurueck } from '../src/kern/karriere.ts';
 import { berechneKomplett, neuePartie, schritt } from '../src/kern/spiel.ts';
@@ -143,4 +146,12 @@ const d = echteDaten();
 test.runIf(d)('Echte Daten: Jugendspiel eines Spitzenvereins mit echten Gegnern, ohne Spuren im Spielstand', () => {
   const v = d!.vereine.find(x => x.name.includes('Dortmund'))!, w = neueWelt(d!, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', amt: 'jugendtrainer', verein: v.id, saat: 4, laender: ['GER'] }); while (!betreutesSpielHeute(w)) weiter(w, 'tag');
   const zahl = Object.keys(w.spieler).length, s = betreutesSpielHeute(w)!, klein = jugendwelt(w, s.alter, s), p = berechneJugendspiel(klein); expect(Object.values(klein.spieler).length).toBeGreaterThanOrEqual(32); werteJugendspiel(w, s, p); expect(Object.keys(w.spieler).length).toBe(zahl); expect(jugendlage(w, 'U19')!.von).toBeGreaterThan(5); weiter(w, 'tag');
+});
+test.runIf(d)('Youth League: U19, zweite Mannschaft und Profis ohne Startplatz, höchstens drei Ältere, nach drei Europapokalspielen ist Schluss', () => {
+  const v = d!.vereine.find(x => x.name === 'Borussia Dortmund')!, w = neueWelt(d!, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', amt: 'jugendtrainer', verein: v.id, saat: 4, laender: ['GER'] }), l = verstaerkung(w, v.id), jahr = (s: { geb: string }) => +s.geb.slice(0, 4); expect(l.length).toBeGreaterThan(0);
+  expect(l.every(s => jahr(s) >= 2007)).toBe(true); expect(l.filter(s => jahr(s) === 2007).length).toBeLessThanOrEqual(3); const elf = besteElf(kader(w, v.id), w.vereine[v.id].taktik.formation).elf; expect(l.some(s => elf.includes(s.id))).toBe(false); l[0].europa = 3; expect(verstaerkung(w, v.id)).not.toContain(l[0]); delete l[0].europa;
+  const s = eigeneJugendspiele(w).find(x => x.liga === YL)!; w.datum = s.datum; const klein = jugendwelt(w, 'U19', s), ids = kader(klein, v.id).map(x => x.id), wer = verstaerkung(w, v.id)[0]; expect(ids).toContain(wer.id); expect(kader(jugendwelt(w, 'U19'), v.id).some(x => x.id === wer.id)).toBe(false); expect(kaderFuer(w, 'U19', true).length).toBeGreaterThan(kaderFuer(w, 'U19').length);
+  const sp = wer.stat.sp, p = berechneJugendspiel(klein), dabei = p.teams[s.h === v.id ? 0 : 1].elf.find(m => w.spieler[m.id]); werteJugendspiel(w, s, p); expect(wer.stat.sp).toBe(sp); if (dabei) expect(w.spieler[dabei.id].fit).toBeLessThan(90);
+  // Ein Spielstand ohne die Regel übernimmt sie vor dem ersten Spieltag, später erst zur nächsten Saison.
+  const x = neueWelt(d!, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', verein: v.id, saat: 4, laender: ['GER'] }), y = structuredClone(x.jugend!.yl!), st = y.st[v.id]; delete x.jugend!.yl!.verstaerkt; x.jugend!.yl!.st[v.id] = 1; x.datum = '2026-11-01'; ergaenzeJugend(x); expect(x.jugend!.yl!.st[v.id]).toBe(1); x.datum = '2026-08-01'; ergaenzeJugend(x); expect(Math.abs(x.jugend!.yl!.st[v.id] - st)).toBeLessThan(1); expect(x.jugend!.yl!.meister).toEqual(y.meister);
 });

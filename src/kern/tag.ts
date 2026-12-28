@@ -22,7 +22,7 @@ import { einfluss, stabsommer } from './stab.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
-import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
+import { GAST, istLigaspiel, neuePokale, planePokale, pokalLiga } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
 import { eigenesLaenderspiel } from './nationaltrainer.ts';
 import { nachBesuch, scoutwoche } from './scouting.ts';
@@ -80,7 +80,7 @@ export const VERLETZUNGEN: [string, number, number, number][] = [
 export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.');
   if (!p.fertig) throw new Error('Das Spiel läuft noch.');
-  const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
+  const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), europa = !!w.pokale?.some(q => q.art === 'europa' && pokalLiga(q.id) === s.liga), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
   s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true;
   const elfer = elferstand(p); if (elfer) s.elfer = elfer; else entscheideRueckspiel(w, s, z);
   if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `${s.verlaengert ? 'Auch nach der Verlängerung' : 'Nach 90 Minuten'} gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
@@ -95,7 +95,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     })];
     for (const [m, bis] of alle) {
       const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * 0.3));
-      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note += note; x.fit = Math.round(m.fit);
+      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note += note; x.fit = Math.round(m.fit); if (europa) x.europa = (x.europa ?? 0) + 1;
       x.form = Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6)); nachEinsatz(x, note, w.datum);
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
@@ -157,7 +157,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   w.saison++; w.datum = saisonStart(w.saison);
   for (const s of Object.values(w.spieler)) {
     if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...s.stat, saison: alt, verein: s.verein, ...(s.pokal && { pokal: s.pokal }) });
-    s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0;
+    s.stat = leereStatistik(); delete s.pokal; delete s.europa; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;
     if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; if (!s.leiheEnde && s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + 1); delete s.leiheEnde; } else { delete w.spieler[s.id]; continue; } }
     beendeKarriere(w, s);

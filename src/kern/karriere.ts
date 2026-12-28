@@ -24,7 +24,7 @@ const BERATER = 'Dein Berater';
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export const amt = (w: Welt) => AMTSNAME[aktuell(w)];
 /** Geschätztes Jahresgehalt für das Amt. */
-const ANTEIL: Record<Amt, number> = { jugendtrainer: 0.12, cotrainer: 0.3, trainer: 1, sportdirektor: 0.6, sportvorstand: 0.9, geschaeftsfuehrer: 1, praesident: 0.4 };
+const ANTEIL: Record<Amt, number> = { jugendtrainer: 0.05, cotrainer: 0.15, trainer: 1, sportdirektor: 0.6, sportvorstand: 0.9, geschaeftsfuehrer: 1, praesident: 0.4 };
 export const lohn = (w: Welt, n: number, a = aktuell(w)) => Math.max(40_000, Math.round(250_000 * Math.exp((n - 62) * 0.15) * ANTEIL[a] / 10_000) * 10_000);
 
 /** Um so viel darf der Ruf unter dem Niveau des Vereins liegen. Für Co-Trainer und Jugendtrainer stellen Vereine niedrigere Ansprüche. */

@@ -4,6 +4,7 @@ import { formDer, hochGrund, jahr, jugendverein, mannschaft, teamFuer, ziele } f
 import { ligaName, stand, teamName, YL, type JSpiel, type JStand } from './kern/jugendliga.ts';
 import { jugendspieleHeute } from './kern/jugendspiel.ts';
 import { arbeitVon, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
+import { verstaerkung } from './kern/youthleague.ts';
 import { saisonName } from './kern/regeln.ts';
 import { staerke } from './kern/staerke.ts';
 import type { Jugendliga, Pos, Welt } from './kern/typen.ts';
@@ -23,7 +24,7 @@ export const jugendansichten = {
       : mannschaft(w, id, a).map(t => ({ id: t.schluessel, name: t.name, pos: t.pos, nat: t.nat, alter: alter(t.geb, w.datum), etwa: !!t.etwa, echt: t.echt, staerke: null, pot: null, sp: 0, tore: 0, vor: 0, note: null, profi: false, hoch: [], team: null, letztesJahr: false }));
     const ligen = [...j.ligen.filter(l => l.alter === a && l.st[id] !== undefined).map(l => ({ id: l.id, name: ligaName(l), s: stand(w, l) })), ...(a === 'U19' && j.yl?.st[id] !== undefined ? [{ id: YL, name: 'UEFA Youth League', s: stand(w, YL) }] : [])];
     const spiele = ligen.flatMap(l => alleSpiele(l.s).filter(s => s.h === id || s.a === id).map(s => ({ ...spielzeile(w, l.id, s), wettbewerb: l.name }))).sort((x, y) => x.datum.localeCompare(y.datum));
-    return { verein: team(w, id), eigener, /** Als Co-Trainer oder Jugendtrainer empfiehlt der Nutzer nur */ empfiehlt: unterChef(w) && !w.interim, tauscht: !istCoTrainer(w) || !!w.interim, betreut: eigener && istJugendtrainer(w) && arbeitVon(w).team === a, alter: a, saison: saisonName(w.saison), stand: j.stand ?? null, spieler: spieler.sort(nachPos), echte: spieler.filter(s => s.echt).length,
+    return { verein: team(w, id), eigener, /** Dürfen in der Youth League aushelfen */ verstaerkung: eigener && a === 'U19' && j.yl?.verstaerkt && j.yl.st[id] !== undefined ? verstaerkung(w, id).map(s => ({ id: s.id, name: s.name, pos: s.pos, staerke: staerke(s), von: s.verein === id ? 'erste Mannschaft' : 'zweite Mannschaft' })) : [], /** Als Co-Trainer oder Jugendtrainer empfiehlt der Nutzer nur */ empfiehlt: unterChef(w) && !w.interim, tauscht: !istCoTrainer(w) || !!w.interim, betreut: eigener && istJugendtrainer(w) && arbeitVon(w).team === a, alter: a, saison: saisonName(w.saison), stand: j.stand ?? null, spieler: spieler.sort(nachPos), echte: spieler.filter(s => s.echt).length,
       ligen: ligen.map(l => { const g = l.s.gruppen.filter(g => g.tabelle.some(t => t.verein === id)).at(-1); return { id: l.id, name: l.name, gruppe: g?.name ?? '', platz: g && g.tabelle.some(t => t.sp) ? g.tabelle.findIndex(t => t.verein === id) + 1 : null, von: g?.tabelle.length ?? 0 }; }),
       letzte: spiele.filter(s => s.erg).slice(-5).reverse(), naechste: spiele.filter(s => !s.erg).slice(0, 3) };
   },

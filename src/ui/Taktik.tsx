@@ -18,7 +18,7 @@ export function Taktik({ kurz }: { kurz?: boolean } = {}) {
   const jetzt = z && (z.ort === 'elf' ? t.plaetze[z.nr].spieler : t.bank[z.nr] ?? null), pos = z?.ort === 'elf' ? t.plaetze[z.nr].pos : null;
   const alle = [...t.plaetze.map(p => p.spieler).filter(x => !!x).map(s => ({ ...s, wo: 'Startelf' })), ...t.bank.map(s => ({ ...s, wo: 'Bank' })), ...t.rest.map(s => ({ ...s, wo: '' }))].filter(s => s.id !== jetzt?.id && (!pos || (pos === 'TW') === (s.pos === 'TW'))).sort((a, b) => +(b.pos === pos) - +(a.pos === pos) || b.staerke - a.staerke);
   return <>{!kurz && <h1>{t.darf ? 'Taktik' : 'Aufstellung'}</h1>}
-    {jugend && !kurz && <p className="unter">Aufstellung deiner {jugend}. Fehlen Spieler, hilft die andere Altersklasse aus.</p>}
+    {jugend && !kurz && <p className="unter">Aufstellung deiner {jugend}. Fehlen Spieler, hilft die andere Altersklasse aus. An Spieltagen der Youth League stehen hier auch Spielberechtigte aus U21 und erster Mannschaft.</p>}
     {!t.darf && <p className="unter">Trainer {t.trainer} stellt vor jedem Spiel neu auf. So würde die Elf heute aussehen.</p>}
     {t.maengel.length > 0 && t.darf && <p className="warnung">{t.maengel.join(' ')} Vor dem Anpfiff rückt sonst automatisch ein anderer Spieler nach.</p>}
     <Wahl name="Bereich" wert={teil} optionen={TEILE} onWahl={setTeil} />

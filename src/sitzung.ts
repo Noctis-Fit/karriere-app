@@ -23,7 +23,7 @@ import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from '.
 import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
-import { eigeneJugendspiele, type Jugendspiel } from './kern/jugendliga.ts';
+import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
 import { berechneJugendspiel, betreutesSpielHeute, jugendspieleHeute, jugendwelt, vorJugendspiel, werteJugendspiel } from './kern/jugendspiel.ts';
 import { betreue, empfehle, foerdere, rate, schlageVor, setzeSchwerpunkt } from './kern/trainerarbeit.ts';
 import { arbeitVon, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
@@ -223,7 +223,7 @@ export class Sitzung {
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   /** Als Nationaltrainer arbeitet die Aufstellung in der kleinen Welt des Turniers. Die Taktik selbst liegt im Spielstand. */
-  private get feld(): Welt { const w = this.welt; if (istJugendtrainer(w)) { if (!w.jugend?.verein) throw new Error('Zu diesem Verein gibt es keine Jugendmannschaften.'); return jugendwelt(w, arbeitVon(w).team); } if (w.verein || !w.nationaltrainer) return w; const k = teamwelt(w); if (!k) throw new Error('Zurzeit steht kein Turnier an.'); return k; }
+  private get feld(): Welt { const w = this.welt; if (istJugendtrainer(w)) { if (!w.jugend?.verein) throw new Error('Zu diesem Verein gibt es keine Jugendmannschaften.'); const heute = betreutesSpielHeute(w); return jugendwelt(w, arbeitVon(w).team, heute?.liga === YL ? heute : undefined); } if (w.verein || !w.nationaltrainer) return w; const k = teamwelt(w); if (!k) throw new Error('Zurzeit steht kein Turnier an.'); return k; }
   private eigeneTaktik(w = this.feld) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (!coacht(w)) throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
   async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { const w = this.feld; setzeEin(w, this.eigeneTaktik(w), ziel, id); await this.sichere(); }
   async besteElf() { const w = this.feld, v = this.eigeneTaktik(w); Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); await this.sichere(); }
