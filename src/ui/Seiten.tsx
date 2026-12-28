@@ -6,6 +6,7 @@ import { NaechsteTermine } from './Kalender.tsx';
 import { Kenntnis, Losschicken } from './Scouting.tsx';
 import { Verhandlung } from './Transfers.tsx';
 import { TurnierSeite } from './Turnier.tsx';
+import { Pressehinweis } from './Sendung.tsx';
 import { Netzkacheln } from './Netzteile.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 import { Fit, Form, geld, Karte, LAND, LigaWahl, Phase, Spielzeile, Staerke, staerkeKlasse, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag } from './teile.tsx';
@@ -31,6 +32,7 @@ export function Zentrale() {
     </section>}
     {k.freigaben > 0 && <button className="hinweisband" onClick={() => gehe({ art: 'personal' })}>{k.freigaben === 1 ? 'Ein Transfer wartet' : `${k.freigaben} Transfers warten`} auf deine Freigabe</button>}
     {d.angebote > 0 && k.modus === 'sportdirektor' && <button className="hinweisband" onClick={() => gehe({ art: 'transfers' })}>{d.angebote === 1 ? 'Ein Angebot für einen deiner Spieler' : `${d.angebote} Angebote für deine Spieler`} ansehen</button>}
+    <Pressehinweis />
     <NaechsteTermine />
     <Uebersicht l={d.lage} spiel={false} alle={() => gehe({ art: 'liga' })} /><TopNews l={d.lage} alle={() => gehe({ art: 'medien' })} />
     <Netzkacheln />
@@ -126,7 +128,7 @@ export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: 
 }
 export function Bericht({ id }: { id: string }) {
   const d = useAnsicht('bericht', id); if (!d) return null;
-  return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.pokal && `${d.pokal}, `}{d.runde}, {zeigeMitTag(d.datum)}, {d.stadion}{d.zuschauer && `, ${d.zuschauer.toLocaleString('de')} Zuschauer`}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}{d.verlaengert && ', nach Verlängerung'}{d.elfer && `, Elfmeterschießen ${d.elfer[0]}:${d.elfer[1]}`}</p>
+  return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.pokal && `${d.pokal}, `}{d.runde}, {zeigeMitTag(d.datum)}, {d.stadion}{d.zuschauer && `, ${d.zuschauer.toLocaleString('de')} Zuschauer`}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}{d.verlaengert && ', nach Verlängerung'}{d.elfer && `, Elfmeterschießen ${d.elfer[0]}:${d.elfer[1]}`}</p><Pressehinweis spiel={id} />
     <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für deine eigenen Spiele.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div></>;
 }
 export function Mehr({ zu, frei }: { zu: () => void; frei: boolean }) {

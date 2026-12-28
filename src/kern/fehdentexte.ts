@@ -5,6 +5,14 @@ type Runde = readonly string[];
 /** `auftakt` und `nachlegen` spricht a, `antwort` und `konter` spricht b. `friedenA` und `friedenB` beenden den Streit versöhnlich. */
 export interface Drehbuch { titel: string; auftakt: Runde; antwort: Runde; nachlegen: Runde; konter: Runde; friedenA: Runde; friedenB: Runde }
 export const DREHBUCH: Record<Fehdenart, Drehbuch> = {
+  talk: {
+    titel: 'Nachspiel im Fernsehen',
+    auftakt: ['Was {b} bei {e} erzählt hat, kann man so nicht stehen lassen. Nicht einmal im Fernsehen.', 'Ich habe mir die Sendung noch einmal angesehen. {b} liegt immer noch falsch.', '{b} hat bei {e} viel geredet. Ich habe auf ein Argument gewartet. Ich warte noch.'],
+    antwort: ['{a} hatte in der Sendung zwanzig Minuten Zeit für diesen Satz.', 'Auf dem Heimweg fallen einem immer die besten Antworten ein, {a}. Diese gehört nicht dazu.', 'Schön, dass {a} jetzt aufgewacht ist.'],
+    nachlegen: ['Nächste Sendung, gleicher Tisch, {b}. Ich bringe Notizen mit.', 'Fakten, {b}. Die gibt es auch ohne Kaffee.'],
+    konter: ['Ich bringe die Tabelle mit, {a}. Darf man die bei dir noch zeigen?', 'Mit Vergnügen. Der Stuhl neben mir ist frei.'],
+    friedenA: ['Habe mit {b} telefoniert. Wir sind uns weiter uneinig, aber sehr freundlich.'], friedenB: ['{a} zahlt den nächsten Kaffee. Damit ist für mich alles gesagt.'],
+  },
   trainer: {
     titel: 'Zoff nach dem Spiel',
     auftakt: ['Wer so auf Zeit spielt wie {w}, sollte hinterher nicht von Fußball reden.', '{w} hat heute vor allem mit dem Schiedsrichter gespielt. Mit dem Ball weniger.', 'Ich habe {b} nach dem Spiel gesagt, was ich von dieser Spielweise halte. Das bleibt auch so.'],

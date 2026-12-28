@@ -4,7 +4,7 @@ import type { Ansichten } from '../ansichten.ts';
 import type { Netzname } from '../kern/typen.ts';
 import { kern } from './kern.ts';
 
-export type Seite = { art: 'zentrale' | 'nationalteam' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' | 'finanzen' | 'scouting' | 'personal' | 'medien' | 'jugend' | 'kalender' } | { art: 'verein' | 'spieler' | 'bericht' | 'jugendverein' | 'jugendliga'; id: string } | { art: 'netz'; id: Netzname; konto?: string };
+export type Seite = { art: 'zentrale' | 'nationalteam' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' | 'finanzen' | 'scouting' | 'personal' | 'medien' | 'jugend' | 'kalender' } | { art: 'verein' | 'spieler' | 'bericht' | 'jugendverein' | 'jugendliga'; id: string } | { art: 'netz'; id: Netzname; konto?: string } | { art: 'sendung'; id: number };
 export interface Steuerung { gehe: (s: Seite) => void; zurueck: () => void; melde: (t: string) => void; tu: <T>(p: Promise<T>) => Promise<T | undefined>; stand: number; neu: () => void }
 export const Kontext = createContext<Steuerung>(null!);
 export const useApp = () => useContext(Kontext);

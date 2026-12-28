@@ -15,6 +15,7 @@ import { kader } from './kern/aufstellung.ts';
 import { geschuetzt } from './kern/schutz.ts';
 import type { Person } from './3d/studio.ts';
 import { IN_3D } from './kern/motive.ts';
+import { sendungZu, showleute } from './showansichten.ts';
 
 /** Bilder aus dem Vereinsleben: Hier stehen auch bei eigenen Beiträgen die Spieler im Bild. */
 const VEREINSBILD = new Set<Motiv>(['jubel', 'tor', 'training', 'trick', 'kabine', 'tanz', 'trikot', 'pokal', 'reha', 'lager']);
@@ -28,15 +29,16 @@ export const geruechtestand = (b: Beitrag) => b.geruecht ? b.ausgang ?? 'offen' 
 const person = (x: Spieler, neutral = false): Person => ({ id: neutral ? `neutral/${x.id}` : x.id, name: x.name, nr: x.nr, cm: x.cm, ...(x.pos === 'TW' && { tw: true }), ...(!neutral && x.aussehen && { aussehen: x.aussehen }) });
 /** Wer auf den Bildern eines Beitrags zu sehen ist: zuerst der Absender oder der Spieler, um den es geht, dahinter Mitspieler. Echte Minderjährige bekommen eine neutrale Figur und stehen nie im Hintergrund. */
 export function leute(w: Welt, b: Beitrag): Person[] {
+  const show = showleute(w, b); if (show) return show;
   const s = b.spieler ? w.spieler[b.spieler] : undefined, eigene = (b.motive ?? []).some(m => VEREINSBILD.has(m));
   const erste: Person[] = b.art === 'ich' && !s && !eigene ? [{ id: 'ich', name: w.nutzer, nr: null, cm: 182, jacke: true }] : s ? [person(s, geschuetzt(w, s))] : b.art === 'trainer' || b.art === 'vorstand' ? [{ id: `p/${b.name}`, name: b.name.split(', ')[0], nr: null, cm: 181, jacke: true }] : b.art === 'fan' || b.art === 'gegner' ? [{ id: `f/${b.name}`, name: '', nr: null, cm: null }] : [];
-  const v = s?.verein ?? b.verein, k = v && b.art !== 'fan' ? kader(w, v).filter(x => x !== s && x.pos !== 'TW' && !geschuetzt(w, x)) : [], z = new Zufall(streuwert(`leute/${b.id}`)); while (erste.length < 4 && k.length) erste.push(person(k.splice(z.zahl(0, k.length - 1), 1)[0]));
+  const v = s?.verein ?? b.verein, k = v && b.art !== 'fan' && b.motive?.[0] !== 'presse' ? kader(w, v).filter(x => x !== s && x.pos !== 'TW' && !geschuetzt(w, x)) : [], z = new Zufall(streuwert(`leute/${b.id}`)); while (erste.length < 4 && k.length) erste.push(person(k.splice(z.zahl(0, k.length - 1), 1)[0]));
   return erste.length ? erste : [{ id: `x/${b.id}`, name: '', nr: null, cm: null }];
 }
 function zeile(w: Welt, b: Beitrag) {
   const n = w.medien!.netz!, id = kontoVon(b), k = konto(w, id) ?? ERSATZ, s = b.spieler ? w.spieler[b.spieler] : undefined, mag = n.mag.includes(b.id), geteilt = n.geteilt.includes(b.id), likes = gewachsen(w, b) + +mag, v = b.verein ? w.vereine[b.verein] : undefined;
   return { id: b.id, konto: k, wann: wann(w, b.datum), tage: tageZwischen(b.datum, w.datum), text: b.text, form: b.form ?? 'text' as const, motive: b.motive ?? [], leute: b.motive?.some(m => IN_3D.has(m)) ? leute(w, b) : [], ort: b.ort ?? null, foto: b.foto ?? null, filter: b.filter ?? 'normal' as Filter, klang: b.klang ?? null, tags: b.tags ?? [], ich: b.art === 'ich', eigener: !!w.verein && b.verein === w.verein, werbung: b.werbung ?? null, bearbeitet: !!b.bearbeitet, highlight: !!b.highlight, viral: !!b.viral, duett: !!b.duett, geruecht: geruechtestand(b),
-    farbe: v?.farbe ?? k.farbe, /** Aufschrift im Bild: Ergebnis oder Name und Nummer auf dem Trikot */ schrift: b.text.match(/\d+:\d+/)?.[0] ?? '', ruecken: s ? { name: nachname(s), nr: s.nr } : null, spieler: s?.id ?? null,
+    farbe: v?.farbe ?? k.farbe, /** Aufschrift im Bild: Ergebnis oder Name und Nummer auf dem Trikot */ schrift: b.text.match(/\d+:\d+/)?.[0] ?? '', ruecken: s ? { name: nachname(s), nr: s.nr } : null, spieler: s?.id ?? null, /** Ausschnitt aus einer Sendung, die sich noch ansehen lässt, und wer darin spricht */ sendung: sendungZu(w, b.sendung)?.id ?? null, sprecher: b.platz ?? null,
     likes, aufrufe: Math.round(likes * (9 + Math.abs(streuwert(String(b.id))) % 14)), geteiltZahl: Math.round(likes * 0.06) + +geteilt, mag, geteilt, gemerkt: n.gemerkt.includes(b.id), gesehen: n.gesehen.includes(b.id), angeheftet: n.angeheftet[netzVon(b)] === b.id,
     kommentare: b.kommentare.map((x, i) => ({ nr: i, konto: konto(w, kommentarkonto(w, b, x)) ?? { ...ERSATZ, name: x.name }, art: x.art, text: x.text, auf: x.auf ?? null, mag: !!x.mag, likes: x.art === 'ich' ? 0 : Math.round(gewachsen(w, b) * 0.02 / (i + 1)) + +!!x.mag })), kommentarZahl: Math.round(gewachsen(w, b) * 0.012) + b.kommentare.length,
     umfrage: b.umfrage ? { ...b.umfrage, frage: b.umfrage.frage || null, meine: b.umfrage.meine ?? null, stimmenZahl: Math.round(gewachsen(w, b) * 1.7) + 1, offen: b.umfrage.meine !== undefined || b.art === 'ich' } : null, zitat: b.zitat ? { ...b.zitat, leute: b.duett ? leute(w, w.medien!.beitraege.find(x => x.id === b.zitat!.id) ?? { ...b, id: b.zitat.id, art: 'fan', name: b.zitat.name, spieler: undefined }) : [] } : null };

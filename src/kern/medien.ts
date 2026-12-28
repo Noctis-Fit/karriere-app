@@ -59,6 +59,8 @@ export function poste(w: Welt, z: Zufall, n: Neu): Beitrag {
   if (v && w.vereine[v]) b.tags = [tag(w.vereine[v].name)];
   m.beitraege.unshift(b); spiegle(w, z, b, n.thema); kuerze(w); return b;
 }
+/** Wie `faellig`, merkt sich aber nichts */
+export const faelligAb = (w: Welt, was: string, tage: number) => { const l = w.medien?.zuletzt[was]; return !l || tageZwischen(l, w.datum) >= tage; };
 /** Darf ein Ereignis dieser Art wieder vorkommen? Merkt sich den Tag. */
 export function faellig(w: Welt, was: string, tage: number) { const l = w.medien!.zuletzt[was]; if (l && tageZwischen(l, w.datum) < tage) return false; w.medien!.zuletzt[was] = w.datum; return true; }
 
