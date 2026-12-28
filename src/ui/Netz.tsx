@@ -5,6 +5,8 @@ import type { Netzbeitrag } from '../netzansichten.ts';
 import type { Netzname } from '../kern/typen.ts';
 import { Verfassen, type Vorgabe } from './Netzpost.tsx';
 import { Avatar, Beitragsbild, Beitragskarte, Haken, Icon, Netzlogo, useMache, zahl, type Iconname, type Wege } from './Netzteile.tsx';
+import { raeumeVideos } from '../speicher/videos.ts';
+import { kern } from './kern.ts';
 import { Fenster, geld, useAnsicht, useApp, Wahl, zeige } from './teile.tsx';
 import { Live, Trakfeed } from './Trak.tsx';
 
@@ -12,6 +14,7 @@ type Ort = { art: 'feed' } | { art: 'suche'; q: string } | { art: 'post'; chat?:
 type D = NonNullable<ReturnType<Ansichten['netz']>>;
 export function Netz({ netz, start }: { netz: Netzname; start?: string }) {
   const d = useAnsicht('netz', netz), mache = useMache(), { melde } = useApp(), [orte, setOrte] = useState<Ort[]>([start ? { art: 'profil', id: start } : { art: 'feed' }]), [schreibt, setSchreibt] = useState<Vorgabe | null>(null), [live, setLive] = useState(false), ort = orte.at(-1)!;
+  useEffect(() => { void kern.videos().then(v => raeumeVideos(v.platz, v.ids)).catch(() => {}); }, []);
   const nach = (o: Ort, frisch = false) => { setOrte(l => frisch ? [o] : [...l, o]); scrollTo(0, 0); };
   if (!d) return null;
   const wege: Wege = { netz, mache, profil: id => nach({ art: 'profil', id }), tag: q => nach({ art: 'suche', q }), zitiere: (b, duett) => d.sperre ? melde(d.sperre) : setSchreibt({ zitat: b, duett }) };
@@ -111,8 +114,8 @@ function Storys({ gruppen, ab, teil = 0, wege, zu }: { gruppen: { konto: Netzbei
   const ende = () => { const ids = gesehen.current; if (ids.length) void wege.mache({ art: 'gesehen', ids }); zu(); }, vor = () => i < l[g].teile.length - 1 ? setI(i + 1) : g < l.length - 1 ? (setG(g + 1), setI(0)) : ende(), zurueck = () => i ? setI(i - 1) : g ? (setG(g - 1), setI(0)) : undefined;
   useEffect(() => { if (!gesehen.current.includes(b.id)) gesehen.current.push(b.id); }, [b.id]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') ende(); if (e.key === 'ArrowRight') vor(); if (e.key === 'ArrowLeft') zurueck(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); });
-  return <div className="storyschau" role="dialog" aria-modal="true" aria-label={`Story von ${l[g].konto.name}`}><div className="buehnenbild" onPointerDown={() => setHalt(true)} onPointerUp={() => setHalt(false)} onPointerCancel={() => setHalt(false)}><Beitragsbild b={b} art="voll" laeuft={!halt} />
-    <div className="balken">{l[g].teile.map((x, k) => <i key={x.id}><b key={`${b.id}/${k}`} className={k < i ? 'voll' : k === i ? 'laeuft' : ''} style={{ animationPlayState: halt ? 'paused' : 'running' }} onAnimationEnd={vor} /></i>)}</div>
+  return <div className="storyschau" role="dialog" aria-modal="true" aria-label={`Story von ${l[g].konto.name}`}><div className="buehnenbild" onPointerDown={() => setHalt(true)} onPointerUp={() => setHalt(false)} onPointerCancel={() => setHalt(false)}><Beitragsbild key={b.id} b={b} art="voll" laeuft={!halt} ton={!!b.video} />
+    <div className="balken">{l[g].teile.map((x, k) => <i key={x.id}><b key={`${b.id}/${k}`} className={k < i ? 'voll' : k === i ? 'laeuft' : ''} style={{ animationPlayState: halt ? 'paused' : 'running', ...(x.video && { animationDuration: `${x.video.dauer}s` }) }} onAnimationEnd={vor} /></i>)}</div>
     <button className="feld-links" aria-label="Zurück" onClick={zurueck} /><button className="feld-rechts" aria-label="Weiter" onClick={vor} /><div className="storykopf"><Avatar k={l[g].konto} /><b>{l[g].konto.name}</b><small>{b.wann}</small><button className="akt" onClick={ende}>Schließen</button></div>
     <div className="storyfuss"><p>{b.text}</p>{b.ich ? <><small>{zahl(aktuell.aufrufe)} Aufrufe</small><button onClick={() => wege.mache({ art: 'highlight', id: b.id })}>{aktuell.highlight ? 'Kein Highlight mehr' : 'Als Highlight speichern'}</button></> : <button aria-pressed={aktuell.mag} onClick={() => wege.mache({ art: 'mag', id: b.id })}><Icon n="boom" voll={aktuell.mag} />Gefällt mir</button>}</div></div></div>;
 }

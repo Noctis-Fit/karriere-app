@@ -8,6 +8,7 @@ import { staerke } from './staerke.ts';
 import type { Spieler, Welt } from './typen.ts';
 import { istU21, zuAltFuerU21 } from './u21.ts';
 import { nachricht, vereinsName } from './welt.ts';
+import { vergiss } from './taktiken.ts';
 
 const KLEINSTER = 18, GROESSTER = 36;
 /** Die andere Mannschaft desselben Vereins, falls beide im Spiel sind. */
@@ -35,7 +36,7 @@ const rang = (k: Spieler[], s: Spieler) => k.filter(x => staerke(x) > staerke(s)
 
 export function verschiebe(w: Welt, s: Spieler) {
   const von = w.vereine[s.verein!], nach = partner(w, von.id)!, t = von.taktik;
-  t.elf = t.elf.map(i => i === s.id ? null : i); t.bank = t.bank.filter(i => i !== s.id); delete t.anweisungen[s.id];
+  t.elf = t.elf.map(i => i === s.id ? null : i); t.bank = t.bank.filter(i => i !== s.id); vergiss(t, s.id);
   const nummern = new Set(kader(w, nach).map(k => k.nr)); if (!s.nr || nummern.has(s.nr)) { s.nr = 2; while (nummern.has(s.nr)) s.nr++; }
   wechsleImSpeicher(s, nach); delete s.versprochen;
   for (const x of w.wechsel) if (!x.vollzogen && x.spieler === s.id) x.von = nach;

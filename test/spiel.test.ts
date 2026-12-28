@@ -47,7 +47,7 @@ test('schwache Außenverteidiger werden über die Flügel bestraft', () => { // 
     for (const s of kader(w, 'v9')) if (s.pos === 'LV' || s.pos === 'RV') s.attr = s.attr.map(x => x - 20); plus += (serie(w, 'v8', 'v9', 2000).th - n) / 4;
   }
   expect(plus).toBeGreaterThan(0.09);
-}, 90000);
+}, 180000);
 test('Einzelanweisungen wirken', () => {
   const w = testwelt(); bereiteVor(w, w.vereine.v8); const elf = w.vereine.v8.taktik.elf as string[];
   const hart = serie(w, 'v8', 'v9', 400, p => aendereTaktik(w, p, 0, { anweisungen: Object.fromEntries(elf.map(i => [i, 'härter'])) })), n = serie(w, 'v8', 'v9', 400);

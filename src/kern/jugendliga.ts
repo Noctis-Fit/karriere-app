@@ -21,7 +21,9 @@ export function jugendtermine(saison: number, anzahl: number, [von, bis]: [strin
   const a = tagIn(saison, von), b = tagIn(saison, bis), pause = [tagIn(saison, '12-20'), tagIn(saison, '01-16')], frei = (d: string) => d < pause[0] || d > pause[1]; let d = a; while (wochentag(d) !== 6 && wochentag(d) !== 0) d = plusTage(d, 1);
   const wochenenden: string[] = [], mittwoche: string[] = []; for (; d <= b; d = plusTage(d, 7)) { if (frei(d)) wochenenden.push(d); const m = plusTage(d, wochentag(d) === 0 ? 3 : 4); if (frei(m) && m < b) mittwoche.push(m); }
   if (anzahl <= wochenenden.length) return Array.from({ length: anzahl }, (_, i) => wochenenden[anzahl === 1 ? 0 : Math.round(i * (wochenenden.length - 1) / (anzahl - 1))]);
-  const n = anzahl - wochenenden.length; if (n > mittwoche.length) throw new Error('Zu viele Spieltage in der Jugend');
+  const n = anzahl - wochenenden.length; 
+  // Ältere Spielstände können zu große Staffeln enthalten. Dann wird an allen Tagen gespielt, notfalls mehrmals am Tag.
+  if (n > mittwoche.length) { const tage: string[] = []; for (let x = a; x <= b; x = plusTage(x, 1)) if (frei(x)) tage.push(x); return Array.from({ length: anzahl }, (_, i) => tage[Math.floor(i * tage.length / anzahl)]); }
   return [...wochenenden, ...Array.from({ length: n }, (_, i) => mittwoche[Math.floor((i + 0.5) * mittwoche.length / n)])].sort();
 }
 /** Erwartete Tore. Im Jugendfußball fallen etwas mehr Tore als bei den Profis. */
