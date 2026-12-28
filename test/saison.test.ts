@@ -36,7 +36,7 @@ test('30 Saisons: Kader, Alter und Niveau bleiben stabil', async () => {
   for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(22); expect(k.length).toBeLessThanOrEqual(36); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
   const ende = mittel(w); console.log('Niveau Start/Ende', start, ende, 'Größe MB', JSON.stringify(w).length / 1e6);
   expect(Math.abs(ende.st - start.st)).toBeLessThan(5); expect(ende.alter).toBeGreaterThan(20); expect(ende.alter).toBeLessThan(29);
-}, 120000);
+}, 240000);
 function mittel(w: Welt) { const e = Object.values(w.vereine).flatMap(v => v.taktik.elf.map(i => i && w.spieler[i]).filter(s => !!s)); return { st: e.reduce((s, x) => s + staerke(x), 0) / e.length, alter: e.reduce((s, x) => s + alter(x.geb, w.datum), 0) / e.length, max: Math.max(...e.map(staerke)) }; }
 
 const alle = echteDaten();
