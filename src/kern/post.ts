@@ -5,6 +5,7 @@
 import { einsatzbereit, kader } from './aufstellung.ts';
 import { antworteVorstand } from './karriere.ts';
 import { zielwunsch } from './aemter.ts';
+import { zielzuschlag } from './vereinswelt.ts';
 import { ueberrede } from './lebenslauf.ts';
 import { lerneMannschaft } from './scouting.ts';
 import { stabmonat } from './stab.ts';
@@ -94,7 +95,7 @@ export function vorbericht(w: Welt) {
 /** Saisonziel des Vorstands: erwarteter Platz nach Kaderstärke, mit etwas Spielraum. */
 export function saisonziel(w: Welt) { const l = meineLiga(w).vereine, r = [...l].sort((a, b) => niveau(w, b) - niveau(w, a)).indexOf(w.verein) + 1; return Math.min(l.length, r === 1 ? 1 : r + 2); }
 export function vorstandsziel(w: Welt, mindestens = 1) {
-  if (!w.verein) return; w.ziel = Math.max(mindestens, Math.min(meineLiga(w).vereine.length, saisonziel(w) + zielwunsch(w))); const { vereine: { length: l }, stufe, land } = meineLiga(w), abstieg = w.ligen.some(x => x.land === land && x.stufe === stufe + 1);
+  if (!w.verein) return; w.ziel = Math.max(mindestens, Math.min(meineLiga(w).vereine.length, saisonziel(w) + zielwunsch(w) + zielzuschlag(w))); const { vereine: { length: l }, stufe, land } = meineLiga(w), abstieg = w.ligen.some(x => x.land === land && x.stufe === stufe + 1);
   nachricht(w, 'Unser Ziel für die Saison', w.ziel === 1 ? 'Wir erwarten die Meisterschaft.' : w.ziel <= 3 && stufe > 1 && !w.vereine[w.verein].hauptverein ? `Wir wollen aufsteigen. Dafür erwarten wir mindestens Platz ${w.ziel}.` : w.ziel >= l - 2 ? abstieg ? 'Wir wollen die Klasse sicher halten. Alles darüber hinaus ist ein Erfolg.' : 'Wir wollen uns weiterentwickeln und möglichst viele Punkte holen.' : `Wir erwarten mindestens Platz ${w.ziel}.`, false, 'Vorstand');
 }
 /** Am Monatsersten: Vorstand, Jugendleiter, Scouts und Trainer. */

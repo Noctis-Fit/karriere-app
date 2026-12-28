@@ -15,6 +15,7 @@ import { ergaenzeScouting } from './scouting.ts';
 import { ergaenzeStab } from './stab.ts';
 import { ergaenzeMedien } from './medien.ts';
 import { vorstandsziel } from './post.ts';
+import { ergaenzeVereinswelt } from './vereinswelt.ts';
 import { ergaenzeJugend } from './jugend.ts';
 import { GAST, neuePokale } from './pokal.ts';
 import { ersteSuperpokale } from './superpokal.ts';
@@ -111,7 +112,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d);
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); ergaenzeMedien(w); ergaenzeVereinswelt(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];

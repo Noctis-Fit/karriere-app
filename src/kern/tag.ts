@@ -7,6 +7,7 @@ import { nachkarriere } from './ehemalige.ts';
 import { absturzwoche, beendeKarriere, karriereentscheidung, nachVerletzung, vereinssuche, verfalle } from './lebenslauf.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
+import { vereinsjahr } from './vereinswelt.ts';
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
@@ -144,12 +145,12 @@ function saisonwechsel(w: Welt, z: Zufall) {
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +((u21Meister(w, l) ?? t[0].verein) === w.verein) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, ...(w.ligen.some(x => x.art) && { meister: Object.fromEntries(w.ligen.flatMap(x => { const m = u21Meister(w, x); return m ? [[x.id, m]] : []; })) }), torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
   const u21 = u21Meister(w, l);
-  const tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger, alt);
+  const ligaVorher = new Map(Object.values(w.vereine).map(v => [v.id, v.liga])), tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger, alt);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
   saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));
   for (const x of tausch) { for (const v of x.auf) ligawechsel(w, v, true); for (const v of x.ab) ligawechsel(w, v, false); }
   for (const s of spaetstarter(w, z)) if (s.verein === w.verein) nachricht(w, `${s.name} überrascht alle`, `${s.name} hat eine starke Saison gespielt und kann noch deutlich besser werden, als wir dachten. Andere Vereine werden das bald bemerken.`, false, 'Scout');
-  w.saison++; w.datum = saisonStart(w.saison);
+  w.saison++; w.datum = saisonStart(w.saison); mitKaderspeicher(() => vereinsjahr(w, tabellen, alt, ligaVorher));
   for (const s of Object.values(w.spieler)) {
     if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...s.stat, saison: alt, verein: s.verein, ...(s.pokal && { pokal: s.pokal }) });
     s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0;
