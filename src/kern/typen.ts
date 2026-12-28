@@ -46,7 +46,7 @@ export interface Spieler {
   zufrieden: number;
   gemeldet?: string; versprochen?: { bis: string; sp: number };
   /** Kennung des Turniers, für das der Spieler gerade abgestellt ist */ abgestellt?: string; /** Länderspiele und Tore für das Nationalteam */ laenderspiele?: number; laendertore?: number;
-  fit: number; form: number;
+  fit: number; form: number; /** Formhoch (kraft über 0) oder Formtief (unter 0), wirkt wie ebenso viele Stärkepunkte */ phase?: { kraft: number; seit: string; bis: string };
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
   stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];

@@ -4,6 +4,7 @@
  * Tore je Mannschaft hängen vom Abstand zwischen Angriff und gegnerischer Abwehr, vom Pressing und vom Heimvorteil ab.
  */
 import { FORMATIONEN } from './formationen.ts';
+import { formwert } from './form.ts';
 import { fertigeMaenner, neuePartie, type Mann, type Partie, type Team } from './spiel.ts';
 import type { EreignisArt, Pos, Spiel, Welt } from './typen.ts';
 import { Zufall } from './zufall.ts';
@@ -15,7 +16,8 @@ const zahlAus = (z: Zufall, erwartet: number) => { let n = 0, p = Math.exp(-erwa
 
 export function berechneKurz(w: Welt, s: Spiel): Partie {
   const p = neuePartie(w, s), z = new Zufall(p.zufall), pos = (t: Team, m: Mann) => FORMATIONEN[t.formation][m.platz].pos;
-  const erwartet = ([0, 1] as const).map(i => { const a = p.teams[i], b = p.teams[1 - i]; return Math.exp(0.334 + (p.neutral ? 0.07 : i ? 0 : 0.143) + (schnitt(a.k.angriff) - schnitt(b.k.abwehr)) * 0.0434 + a.pressing * 0.067 + b.pressing * 0.022); });
+  const erwartet = ([0, 1] as const).map(i => { const a = p.teams[i], b = p.teams[1 - i]; return Math.exp(0.312 + (p.neutral ? 0.07 : i ? 0 : 0.143) + (schnitt(a.k.angriff) - schnitt(b.k.abwehr)) * 0.0434 + a.pressing * 0.067 + b.pressing * 0.022); });
+  const koennen = (m: Mann, attribut: number) => Math.max(5, w.spieler[m.id].attr[attribut] + formwert(w.spieler[m.id]));
   const melde = (min: number, art: EreignisArt, team: 0 | 1, text: string, spieler: string, vorlage?: string) => p.ereignisse.push({ min: `${min}`, art, team, text, spieler, ...(vorlage && { vorlage }) });
   const verschleiss = (t: Team, m: Mann, minuten: number) => { m.fit = Math.max(20, m.fit - minuten * (0.52 - w.spieler[m.id].attr[10] / 330) * (1 + t.pressing * 0.16)); };
   const schrittBei = (min: number) => min <= 45 ? min * 3 : min <= 90 ? p.ende1 + (min - 45) * 3 : p.ende2 + (min - 90) * 3;
@@ -31,7 +33,7 @@ export function berechneKurz(w: Welt, s: Spiel): Partie {
       for (const m of t.elf) verschleiss(t, m, bis - von);
       // Wer führt, verwaltet den Vorsprung.
       for (let n = zahlAus(z, erwartet[i] * laenge * Math.exp(-stand * 0.12)); n > 0; n--) {
-        const m = z.gewichtet(t.elf, x => TORE[pos(t, x)] * (w.spieler[x.id].attr[4] / 60) ** 2 + 0.0001), v = t.elf.length > 1 && z.chance(0.72) ? z.gewichtet(t.elf.filter(x => x !== m), x => VORLAGE[pos(t, x)] * (w.spieler[x.id].attr[2] / 60) ** 2 + 0.0001) : null;
+        const m = z.gewichtet(t.elf, x => TORE[pos(t, x)] * (koennen(x, 4) / 60) ** 2 + 0.0001), v = t.elf.length > 1 && z.chance(0.72) ? z.gewichtet(t.elf.filter(x => x !== m), x => VORLAGE[pos(t, x)] * (koennen(x, 2) / 60) ** 2 + 0.0001) : null;
         p.tore[i]++; p.werte[i].aufsTor++; m.note += 1; if (v) v.note += 0.6; for (const x of e.elf) x.note -= FORMATIONEN[e.formation][x.platz].x < 0.3 ? 0.2 : 0.08; for (const x of t.elf) x.note += 0.07;
         melde(z.zahl(von + 1, bis), 'tor', i, `Tor für ${w.vereine[t.verein].name}.`, m.id, v?.id);
       }

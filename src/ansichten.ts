@@ -1,7 +1,8 @@
 /** Lesende Sichten auf die Spielwelt für die Oberfläche. Hier wird nichts verändert. */
 import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/tag.ts';
-import { einsatzbereit, kader } from './kern/aufstellung.ts';
+import { besteElf, einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, plusTage, tageZwischen } from './kern/datum.ts';
+import { formlage } from './kern/form.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonName, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
@@ -55,7 +56,7 @@ const form = (w: Welt, v: string) => w.spiele.filter(s => s.erg && (s.h === v ||
 const status = (s: Spieler) => s.leiheAn ? `Verliehen an ${s.leiheAn}` : s.verletzt ? `${s.verletzt.art}` : s.sperre ? `Gesperrt (${s.sperre})` : s.abgestellt ? 'Beim Nationalteam' : '';
 /** `staerke` ist bei fremden Spielern geschätzt, `unsicher` gibt die mögliche Abweichung an. */
 const zeile = (w: Welt, s: Spieler, st = schaetzeStaerke(w, s)) => ({
-  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, stil: stilVon(s).name, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: st.wert, unsicher: st.u, fit: Math.round(s.fit), form: Math.round(s.form),
+  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, stil: stilVon(s).name, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: st.wert, unsicher: st.u, fit: Math.round(s.fit), form: Math.round(s.form), phase: formlage(s),
   status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, wert: marktwert(s, w.datum), liste: s.liste, stimmung: s.zufrieden >= 60 ? 'zufrieden' : s.zufrieden >= 40 ? 'unruhig' : 'unzufrieden', leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
 });
 export type KaderZeile = ReturnType<typeof zeile>;
@@ -78,6 +79,12 @@ function schlagzeile(w: Welt) {
   // Der erste Satz wird zur Überschrift. Ein Punkt nach einer Zahl beendet keinen Satz.
   const t = m.text.match(/^(.{14,}?[^\d][.!?])\s+(.+)$/s), titel = (t?.[1] ?? m.text).replace(/([^.])\.$/, '$1');
   return { titel, text: t?.[2] ?? '', von: m.name, datum: m.datum, bild: /Pokal|League|Titel|Meister|Trophäe/.test(m.text) ? 'pokal' as const : /\d+:\d+/.test(m.text) ? m.id % 2 ? 'stadion' as const : 'ball' as const : m.id % 3 ? 'presse' as const : 'stadion' as const };
+}
+/** Güte der voraussichtlichen Elf je Mannschaftsteil. Fremde Spieler zählen mit ihrer geschätzten Stärke. */
+function qualitaet(w: Welt, id: string) {
+  const v = w.vereine[id], k = kader(w, id), pl = FORMATIONEN[v.taktik.formation], elf = (v.taktik.auto || id !== w.verein ? besteElf(k, v.taktik.formation).elf : v.taktik.elf).map((x, i) => ({ s: x ? w.spieler[x] : undefined, pos: pl[i].pos })).filter((x): x is { s: Spieler; pos: Pos } => !!x.s);
+  const mittel = (p: Pos[]) => { const l = elf.filter(x => p.includes(x.pos)).map(x => schaetzeStaerke(w, x.s).wert + staerkeAuf(x.s, x.pos) - staerkeAuf(x.s, x.s.pos)); return l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null; };
+  return { teile: [mittel(['TW']), mittel(['IV', 'LV', 'RV']), mittel(['DM', 'ZM', 'OM']), mittel(['LA', 'RA', 'ST'])], gesamt: mittel(POS_REIHE), hoch: elf.filter(x => formlage(x.s) === 'hoch').length, tief: elf.filter(x => formlage(x.s) === 'tief').length };
 }
 /** Kurzfassung der Karriere für Startbildschirm und Home. Ohne Verein gibt es keine. */
 export function kurzlage(w: Welt) {
@@ -108,10 +115,10 @@ export const ansichten = {
     const n = naechstesSpiel(w), t = ligaTabelle(w, meineLiga(w).id), platz = (v: string) => w.vereine[v].liga === GAST ? null : (w.vereine[v].liga === meineLiga(w).id ? t : ligaTabelle(w, w.vereine[v].liga)).findIndex(z => z.verein === v) + 1, ich = platz(w.verein)! - 1, von = Math.max(0, Math.min(t.length - 5, ich - 2));
     const k = kader(w, w.verein);
     return {
-      lage: kurzlage(w)!, naechstes: n && { ...spielZeile(w, n), platzH: platz(n.h), platzA: platz(n.a), formH: form(w, n.h), formA: form(w, n.a), stadion: platzName(w, n), trainerH: w.vereine[n.h].trainer, trainerA: w.vereine[n.a].trainer },
+      lage: kurzlage(w)!, naechstes: n && { ...spielZeile(w, n), platzH: platz(n.h), platzA: platz(n.a), formH: form(w, n.h), formA: form(w, n.a), stadion: platzName(w, n), trainerH: w.vereine[n.h].trainer, trainerA: w.vereine[n.a].trainer, qualitaetH: qualitaet(w, n.h), qualitaetA: qualitaet(w, n.a) },
       gestartet: t[ich].sp > 0, tabelle: t.slice(von, von + 5).map((z, i) => ({ ...z, platz: von + i + 1, v: vk(w, z.verein) })),
       letzte: w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein)).slice(-4).reverse().map(s => spielZeile(w, s)),
-      ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), angebote: w.angebote.length, muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
+      ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), inForm: k.filter(s => s.phase && !s.leiheAn).sort((a, b) => b.phase!.kraft - a.phase!.kraft).map(s => zeile(w, s)), angebote: w.angebote.length, muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
       post: w.post.slice(0, 5).map(p => ({ id: p.id, von: p.von, titel: p.titel, text: p.text, datum: p.datum, gelesen: p.gelesen, offen: !!p.antworten && p.beantwortet === undefined })), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
     };
   },

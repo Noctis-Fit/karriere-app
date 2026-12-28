@@ -14,7 +14,8 @@ import { Zufall } from '../src/kern/zufall.ts';
 import { testdaten, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 120000 });
-const bis = (w: Welt, datum: string) => { while (w.datum < datum) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); } weiter(w, 'tag'); } };
+/** Der Vorstand bleibt geduldig, denn nach einer zufälligen Entlassung gäbe es keine eigene Jugend mehr. */
+const bis = (w: Welt, datum: string) => { while (w.datum < datum) { if (w.vorstand) w.vorstand.vertrauen = 80; const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); } weiter(w, 'tag'); } };
 const mitEcht = (): Startdaten => ({ ...testdaten(), jugend: { stand: '2026-12-27', spieler: [['v0', 'Echter Junge', 'GER', '2010-05', 'ST'], ['v0', 'Alter Bekannter', 'GER', '2008-02-03', 'TW'], ['v3', 'Fremdes Talent', 'GER', '2009-07', 'OM']], gruppen: { 'GER-U19': [['v0', 'v1', 'v2', 'v3', '~TSV Beispiel'], ['v4', 'v5', 'v6', 'v7'], ['v8', 'v9', 'v10', 'v11'], ['v12', 'v13', 'v14', 'v15']] }, meister: [], rang: [] } });
 
 test('Jeder Verein hat eine U19 und eine U17 mit passenden Jahrgängen, bei jedem Ansehen dieselben Spieler', () => {
