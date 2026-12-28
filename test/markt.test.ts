@@ -78,7 +78,7 @@ test('Spielstand der ersten Version bekommt Markt und Gehälter ergänzt', () =>
 });
 test('Postfach: unzufriedener Spieler, Antwort, gehaltenes und gebrochenes Versprechen', () => {
   const w = testwelt('trainer'); bis(w, '2026-11-01'); const n = w.spiele.filter(x => x.erg && (x.h === 'v0' || x.a === 'v0')).length; expect(n).toBeGreaterThan(5);
-  const s = kader(w, 'v0').filter(x => x.pos !== 'TW').sort((a, b) => b.gehalt - a.gehalt)[0]; s.stat.min = 0; s.stat.sp = 0; s.zufrieden = 30; delete s.gemeldet; s.verletzt = null;
+  const s = kader(w, 'v0').filter(x => x.pos !== 'TW' && !vereinbarung(w, x.id)).sort((a, b) => b.gehalt - a.gehalt)[0]; s.stat.min = 0; s.stat.sp = 0; s.zufrieden = 30; delete s.gemeldet; s.verletzt = null;
   for (let i = 0; i < 12 && !w.post.some(p => p.spieler === s.id && p.antworten); i++) spielerwoche(w, new Zufall(i));
   const p = w.post.find(p => p.spieler === s.id && p.antworten)!; expect(p.von).toBe(s.name); const vor = s.zufrieden; expect(beantwortePost(w, p.id, 0)).toContain('drei Einsätze'); expect(s.zufrieden).toBeGreaterThan(vor); expect(() => beantwortePost(w, p.id, 1)).toThrow('schon');
   const kopie: Welt = JSON.parse(JSON.stringify(w)), t = kopie.spieler[s.id]; t.stat.sp = 5; w.datum = kopie.datum = '2027-03-01'; const z0 = s.zufrieden; spielerwoche(w, new Zufall(1)); spielerwoche(kopie, new Zufall(1)); expect(s.zufrieden).toBeLessThan(z0); expect(t.zufrieden).toBeGreaterThan(z0);

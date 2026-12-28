@@ -3,6 +3,7 @@
 Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig auf dem Gerät, ohne Server und Konto.
 
 - `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
+- `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/stile.ts`: Spielstile, Kürzel für persönliche Stärken und Schwächen
 - `src/ui/buehne.ts`: Bewegungsablauf der 2D-Ansicht, ohne Einfluss auf das Ergebnis
 - `src/kern/kalender.ts`, `src/ui/Kalender.tsx`: Termine des Nutzers und Simulation bis zu einem gewählten Tag. Neue Arten von Fristen oder Terminen in `termine` ergänzen

@@ -1,4 +1,5 @@
 import { FORMATIONEN } from './formationen.ts';
+import { formwert } from './form.ts';
 import { staerkeAuf } from './staerke.ts';
 import type { Spieler, Taktik, Verein, Welt } from './typen.ts';
 
@@ -21,7 +22,7 @@ export function kader(w: Welt, verein: string): Spieler[] {
 export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0 && !s.abgestellt;
 export const BANK = 9;
 
-const wert = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + s.form * 0.4;
+const wert = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + formwert(s) * 1.2;
 
 /** Wählt die bestmögliche Elf: erst gierig, dann durch paarweisen Tausch verbessert. */
 export function besteElf(spieler: Spieler[], formation: string): { elf: (string | null)[]; bank: string[] } {
@@ -87,6 +88,6 @@ export function setzeEin(w: Welt, v: Verein, ziel: { ort: 'elf' | 'bank'; nr: nu
 /** Neue Formation mit denselben elf Spielern, passend verteilt. */
 export function wechsleFormation(w: Welt, v: Verein, formation: string) {
   if (!FORMATIONEN[formation]) throw new Error('Unbekannte Formation.');
-  const t = v.taktik, elf = t.elf.flatMap(i => i && w.spieler[i] ? [{ ...w.spieler[i], fit: 100, form: 0, verletzt: null, sperre: 0, abgestellt: undefined }] : []);
+  const t = v.taktik, elf = t.elf.flatMap(i => i && w.spieler[i] ? [{ ...w.spieler[i], fit: 100, form: 0, phase: undefined, verletzt: null, sperre: 0, abgestellt: undefined }] : []);
   t.formation = formation; t.elf = besteElf(elf, formation).elf;
 }

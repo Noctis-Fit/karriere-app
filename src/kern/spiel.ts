@@ -8,6 +8,7 @@ import { ablaufVon, type Ablauf } from './ablauf.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { abzug, staerke, staerkeAuf } from './staerke.ts';
 import { besteElf, kader } from './aufstellung.ts';
+import { formwert } from './form.ts';
 import { trainerbonus } from './stab.ts';
 import { STILE, stilId } from './stile.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Spiel, Spieler, Taktik, TeamWerte, Verein, Welt } from './typen.ts';
@@ -59,8 +60,11 @@ function hinspiel(w: Welt, s: Spiel): [number, number] {
   const e = w.spiele.find(x => x.liga === s.liga && x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
 }
 const HEIMVORTEIL = 2.5;
-/** Anteil des Stärkeunterschieds, den Außenseiter durch Einsatz und Favoriten durch Schonung ausgleichen. */
-const AUSGLEICH = 0.45;
+/**
+ * Anteil des Stärkeunterschieds, den Außenseiter durch Einsatz und Favoriten durch Schonung ausgleichen. So gewählt, dass die Punkte einer
+ * Bundesligasaison so weit auseinanderliegen wie in den echten Saisons 2023/24 bis 2025/26 (Streuung 16,7 Punkte, ohne den Meister 13,9).
+ */
+const AUSGLEICH = 0.35;
 /** Jeder Verein erwischt bessere und schlechtere Halbserien, unabhängig vom Kader. */
 const SCHWANKUNG = 1.8;
 /** Zählt der ganze Kader, nicht die Elf. Eine schwache Aufstellung oder ein Loch in der Abwehr wird deshalb nicht ausgeglichen. */
@@ -117,7 +121,7 @@ const TEIL: Record<Pos, { aufbau: number; mitte: number; angriff: number; abwehr
 const NORM = { aufbau: 5.8, mitte: 4.35, angriff: 1.55, abwehr: 1.95 };
 
 export function wirksam(s: Spieler, pos: Pos, fit: number, anw?: Anweisung) {
-  return staerkeAuf(s, pos) * (0.72 + 0.28 * Math.min(1, fit / 90)) + s.form * 0.3 + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0);
+  return staerkeAuf(s, pos) * (0.72 + 0.28 * Math.min(1, fit / 90)) + formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0);
 }
 export function kraefte(w: Welt, t: Team): Kraefte {
   const m: Record<string, Koennen> = {}, pl = FORMATIONEN[t.formation], su = { aufbau: 0, mitte: 0, aufbauG: 0, mitteG: 0 };
@@ -144,7 +148,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
   };
 }
 function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, stil: string): Koennen {
-  const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = s.form * 0.3 + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5;
+  const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5;
   const w = (x: number) => Math.round((x * f + plus) * 10) / 10;
   return {
     stil, pass: w(a[2] * 0.55 + a[18] * 0.2 + a[6] * 0.1 + a[16] * 0.15), dribbling: w(a[1] * 0.55 + a[0] * 0.2 + a[12] * 0.25),
@@ -431,7 +435,7 @@ function abschluss(w: Welt, p: Partie, z: Zufall, kraft: number, art: 'pass' | '
   else { ruhenderBall(p, 'abstoss', g, tw1, b === 0 ? 0.95 : 0.05, p.ballY < 0.5 ? 0.42 : 0.58); p.zone = 0; }
 }
 /** Grundwert der Torchance. Zusammen mit Elfmetern und direkten Freistößen ergibt das rund drei Tore je Spiel. */
-const GRUNDCHANCE = -2.4;
+const GRUNDCHANCE = -2.43;
 
 /** `t` ist das Team, das foult. Der Gefoulte bekommt Freistoß oder, im Strafraum, Elfmeter. */
 function foul(w: Welt, p: Partie, z: Zufall, t: 0 | 1) {
@@ -533,7 +537,7 @@ export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Partial<Pick<Ta
   const t = p.teams[i];
   if (neu.formation && neu.formation !== t.formation) {
     if (!FORMATIONEN[neu.formation]) throw new Error('Unbekannte Formation.');
-    const auf = t.elf.map(m => ({ ...w.spieler[m.id], fit: 100, form: 0, verletzt: null, sperre: 0 })), { elf } = besteElf(auf, neu.formation);
+    const auf = t.elf.map(m => ({ ...w.spieler[m.id], fit: 100, form: 0, phase: undefined, verletzt: null, sperre: 0 })), { elf } = besteElf(auf, neu.formation);
     t.formation = neu.formation;
     for (const m of t.elf) m.platz = elf.indexOf(m.id);
     melde(p, 'taktik', i, `${w.vereine[t.verein].name} stellt auf ${neu.formation} um.`);
