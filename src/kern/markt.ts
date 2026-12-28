@@ -212,7 +212,8 @@ export function wechseltag(w: Welt) {
 export function vertragsende(w: Welt) { mitKaderspeicher(() => endeVertraege(w)); }
 function endeVertraege(w: Welt) {
   for (const s of Object.values(w.spieler)) {
-    if (!s.verein) { if (s.vertragBis < plusTage(w.datum, -400)) { if (alter(s.geb, w.datum) > 30) verabschiede(w, s); delete w.spieler[s.id]; } continue; }
+    // Wer eine ganze Saison lang keinen Verein findet, hört auf. Um starke Spieler bemüht sich noch ein zweites Jahr jemand.
+    if (!s.verein) { if (s.vertragBis < plusTage(w.datum, staerke(s) >= TOP ? -400 : -300)) { if (alter(s.geb, w.datum) > 30) verabschiede(w, s); delete w.spieler[s.id]; } continue; }
     if (s.leiheVon || s.vertragBis >= w.datum || vereinbarung(w, s.id)) continue;
     const v = w.vereine[s.verein], k = kader(w, v.id);
     // KI-Vereine behalten so viele Spieler, dass sie antreten können.

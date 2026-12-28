@@ -25,6 +25,10 @@ import { uebernimmTrainer } from './trainertaktik.ts';
 
 export const ERSTE_SAISON = 2026;
 export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0, gelb: 0, rot: 0, note: 0 });
+/** Zwei Nachkommastellen genügen für Noten, Form und Potenzial. Ungerundete Zahlen sind im Spielstand mehr als doppelt so lang. */
+export const kurzeZahl = (x: number) => Math.round(x * 100) / 100;
+/** Werte einer abgeschlossenen Saison für den Lebenslauf. Die Summe der Noten genügt auf eine Stelle. */
+export const saisonwerte = (s: Statistik): Statistik => ({ ...s, note: Math.round(s.note * 10) / 10 });
 
 /** Verteilt eine Gesamtstärke auf einzelne Attribute, passend zu Position und Spielstil. Ohne Vorgabe wird ein Stil ausgelost. */
 export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufall, stil?: string, profil?: Record<string, number>): number[] {
@@ -42,12 +46,14 @@ export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufal
 }
 /** Nennt keine Quelle ein Geburtsdatum, wird eines erfunden. Es gilt überall als geschätzt. */
 const erfundenerTag = (name: string, jahr: number) => { const z = new Zufall(streuwert(`geburtstag/${name}`)); return `${jahr}-0${z.zahl(1, 6)}-${String(z.zahl(1, 28)).padStart(2, '0')}`; };
+/** Kader der U21 bestehen fast nur aus jungen Spielern ohne Rückennummer. Das drückt ihre Stärke hier nicht, denn das Niveau des Vereins meint schon eine U21. */
+const schaetzeU21 = (niveau: number, jahre: number, z: Zufall) => Math.max(38, niveau - 6 + (jahre - 19) * 1.2 + z.normal() * 3);
 function schaetzeStaerke(niveau: number, nr: number, jahre: number, verliehen: boolean, z: Zufall) {
   const rolle = verliehen ? -9 : nr === 0 ? -11 : nr <= 11 ? -3 : nr <= 24 ? -5 : nr <= 33 ? -8 : -12;
   return Math.max(Math.min(42, niveau - 8), Math.min(80, niveau + rolle + (jahre < 21 ? (jahre - 21) * 1.6 : 0) + z.normal() * 1.8));
 }
 export function schaetzePotenzial(staerke: number, jahre: number, z: Zufall) {
-  return Math.min(97, staerke + Math.max(0, 27 - jahre) * Math.max(0, 0.75 + z.normal() * 0.65));
+  return kurzeZahl(Math.min(97, staerke + Math.max(0, 27 - jahre) * Math.max(0, 0.75 + z.normal() * 0.65)));
 }
 
 /**
@@ -90,7 +96,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   for (const s of d.spieler) {
     // Schätzwerte hängen nur am Namen, damit ein Spieler in jedem Spielstand gleich startet.
     const z = new Zufall(streuwert(s.name + s.verein)), geb = s.geb ?? erfundenerTag(s.name, 2026 - (u21.has(s.verein) || s.nr > 33 || !s.nr ? z.zahl(18, 20) : z.zahl(21, 27))), jahre = alter(geb, datum);
-    const st = s.staerke ?? schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z), id = `s${w.zaehler++}`, stil = s.stil && STILE[s.stil] ? s.stil : undefined;
+    const st = s.staerke ?? (u21.has(s.verein) ? schaetzeU21(w.vereine[s.verein].niveau, jahre, z) : schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z)), id = `s${w.zaehler++}`, stil = s.stil && STILE[s.stil] ? s.stil : undefined;
     w.spieler[id] = {
       id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }), ...(s.aussehen && { aussehen: s.aussehen }), ...(s.jugend && { jugendvereine: s.jugend }), ...(s.frueher && { frueher: s.frueher }),
       verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),

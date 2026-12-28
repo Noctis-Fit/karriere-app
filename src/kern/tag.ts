@@ -31,7 +31,7 @@ import { neueSuperpokale, planeSuperpokale, superteilnehmer } from './superpokal
 import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './turnier.ts';
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
-import { attributeFuer, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
+import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, saisonwerte, schaetzePotenzial, vereinsName } from './welt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
 import { Zufall } from './zufall.ts';
 import { altersgrenze, planeU21, u21Meister } from './u21.ts';
@@ -92,8 +92,8 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     })];
     for (const [m, bis] of alle) {
       const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * 0.3));
-      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note += note; x.fit = Math.round(m.fit);
-      x.form = Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6)); nachEinsatz(x, note, w.datum);
+      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note = kurzeZahl(st.note + note); x.fit = Math.round(m.fit);
+      x.form = kurzeZahl(Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6))); nachEinsatz(x, note, w.datum);
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
   }
@@ -154,7 +154,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   for (const s of spaetstarter(w, z)) if (s.verein === w.verein) nachricht(w, `${s.name} überrascht alle`, `${s.name} hat eine starke Saison gespielt und kann noch deutlich besser werden, als wir dachten. Andere Vereine werden das bald bemerken.`, false, 'Scout');
   w.saison++; w.datum = saisonStart(w.saison);
   for (const s of Object.values(w.spieler)) {
-    if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...s.stat, saison: alt, verein: s.verein, ...(s.pokal && { pokal: s.pokal }) });
+    if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...saisonwerte(s.stat), saison: alt, verein: s.verein, ...(s.pokal && { pokal: saisonwerte(s.pokal) }) });
     s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;
     if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; if (!s.leiheEnde && s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + 1); delete s.leiheEnde; } else { delete w.spieler[s.id]; continue; } }
@@ -202,7 +202,7 @@ function erzeuge(w: Welt, verein: string, pos: Pos, z: Zufall, liste: Namen): Sp
   const jahre = z.zahl(17, 19), st = Math.max(40, w.vereine[verein].niveau - 19 + (akademie - 3) * 0.8 + z.normal() * 4), id = `s${w.zaehler++}`;
   const talent = z.next() + (akademie - 3) * 0.006, pot = talent > 0.985 ? 86 + z.next() * 10 : talent > 0.9 ? 78 + z.next() * 8 : schaetzePotenzial(st, jahre, z) + 3;
   const s: Spieler = w.spieler[id] = {
-    id, name, nr: 0, nat: heim, geb: `${w.saison - jahre}-${String(z.zahl(1, 6)).padStart(2, '0')}-${String(z.zahl(1, 28)).padStart(2, '0')}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot,
+    id, name, nr: 0, nat: heim, geb: `${w.saison - jahre}-${String(z.zahl(1, 6)).padStart(2, '0')}-${String(z.zahl(1, 28)).padStart(2, '0')}`, cm: z.zahl(172, 194), pos, attr: attributeFuer(st, pos, jahre, z), pot: kurzeZahl(pot),
     verein, leiheVon: null, leiheAn: null, vertragBis: saisonEnde(w.saison + 2), gehalt: 0, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
     herkunft: { geb: 'erzeugt', pos: 'erzeugt', staerke: 'erzeugt', vertrag: 'erzeugt' },
   };
