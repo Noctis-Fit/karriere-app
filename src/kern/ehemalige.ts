@@ -82,6 +82,8 @@ export function bekannterTrainer(w: Welt, v: Verein, z: Zufall): string | null {
   const hier = l.filter(e => e.vereine.includes(v.id)); if (hier.length && z.chance(0.6)) return z.aus(hier).name;
   const passt = l.filter(e => Math.abs(e.koennen - (v.niveau - 6)) < 5); return passt.length && z.chance(0.12) ? z.aus(passt).name : null;
 }
+/** Frühere Profis warten lieber auf eine passende Stelle, als einen viel kleineren Verein zu trainieren. */
+export const zuGross = (w: Welt, name: string, n: number) => (w.ehemalige ?? []).some(e => e.trainer && e.name === name && e.koennen > n + 8);
 function melde(w: Welt, e: Ehemaliger, wo: string, erstes: boolean) {
   const mein = wo === w.verein, was = EXROLLEN[amtVon(e)!.was]; if (!mein && !e.mein && !(erstes && e.ruf >= 82)) return; const alt = e.vereine.includes(wo);
   if (e.mein && !mein) nachricht(w, `${e.name} hat eine neue Aufgabe`, `Unser früherer Spieler ist jetzt ${was} bei ${vereinsName(w, wo)}.`, false, 'Geschäftsstelle');

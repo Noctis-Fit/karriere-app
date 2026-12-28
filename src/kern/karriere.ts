@@ -13,7 +13,7 @@ import { ligatabelle } from './tabelle.ts';
 import { AEMTER, type Amt, type Job, type Spiel, type Stelle, type TabellenZeile, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { vorstandsziel } from './post.ts';
-import { bekannterTrainer } from './ehemalige.ts';
+import { bekannterTrainer, zuGross } from './ehemalige.ts';
 import type { Zufall } from './zufall.ts';
 
 export const INTERIM = 'Interimstrainer', SCHONFRIST = 8, BEWAEHRUNG = 4;
@@ -177,7 +177,7 @@ function besetze(w: Welt, z: Zufall, tabellen: TabellenZeile[][]) {
       const l = tabellen.flatMap(t => t.slice(0, Math.ceil(t.length / 3))).map(x => x.verein).filter(id => (id !== w.verein || (w.modus === 'sportdirektor' && w.vorstand!.seit < plusTage(w.datum, -120))) && id !== v.id && !w.vereine[id].hauptverein && w.vereine[id].trainer !== INTERIM && niveau(w, id) < n - 1 && niveau(w, id) > n - 9);
       if (l.length) { von = z.aus(l); name = w.vereine[von].trainer; macheFrei(w, von, 'trainer', z.zahl(10, 24)); w.trainerfrei = w.trainerfrei!.filter(x => x !== name); }
     }
-    if (!name && frei.length) { name = z.aus(frei.slice(-40).map(t => ({ t, d: Math.abs(profil(w, t).koennen - (n - 6)) })).sort((a, b) => a.d - b.d).slice(0, 3)).t; w.trainerfrei = frei.filter(x => x !== name); }
+    if (!name && frei.length) { const l = frei.slice(-40).filter(t => !zuGross(w, t, n)); name = !l.length ? '' : z.aus(l.map(t => ({ t, d: Math.abs(profil(w, t).koennen - (n - 6)) })).sort((a, b) => a.d - b.d).slice(0, 3)).t; w.trainerfrei = frei.filter(x => x !== name); }
     if (!name) { s.bis = plusTage(w.datum, 14); w.stellen.push(s); continue; }
     setzeTrainer(w, v, name); w.jobs = w.jobs!.filter(j => j.verein !== v.id || (j.amt ?? w.modus) !== 'trainer');
     if (von === w.verein) nachricht(w, `${name} verlässt uns`, `${v.name} hat unseren Trainer abgeworben. Ein Interimstrainer übernimmt. Suche unter „Personal und Ämter“ einen Nachfolger, sonst entscheidet der Vorstand.`, true, 'Vorstand');

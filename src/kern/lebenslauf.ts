@@ -54,6 +54,7 @@ export function absage(w: Welt, s: Spieler, nach: string): string | null {
   const nachlass = Math.max(0, spaet + 1) * 1.5 + (s.liste ? 2 : 0) + (s.verein ? 0 : Math.max(0, tageZwischen(s.vertragBis, w.datum) / 30 - 1) * 1.5) + (wurf(w, s, `eigenwillig/${w.saison}`) < 0.03 ? 6 : 0);
   if (ziel < anspruch(st) - nachlass) return `${s.name} wechselt nur zu einem Topverein.`;
   if (!s.verein || s.liste || spaet >= 0 || s.zufrieden < 45) return null;
+  if (!abloesefrei(w, s) && w.wechsel.some(x => x.spieler === s.id && x.nach === s.verein && x.termin <= w.datum && x.termin > plusTage(w.datum, -500))) return `${s.name} ist erst seit Kurzem bei ${vereinsName(w, s.verein)} und will sich dort durchsetzen.`;
   if (wichtig && jetzt - ziel > 3) return `${s.name} möchte auf dem bisherigen Niveau weiterspielen.`;
   if (wichtig && ziel < jetzt + 2 && !abloesefrei(w, s) && wurf(w, s, `treu/${w.saison}`) < 0.6) return `${s.name} fühlt sich bei ${vereinsName(w, s.verein)} wohl und will bleiben.`;
   return null;

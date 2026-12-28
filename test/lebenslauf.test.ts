@@ -22,6 +22,8 @@ test('Topspieler lehnen kleinere Vereine ab und reden mit großen', () => {
   const w = testwelt(), s = stark(w, 'v1', 88); expect(staerke(s)).toBeGreaterThanOrEqual(TOP);
   for (const v of ['v8', 'v12', 'v17']) expect(absage(w, s, v)).toContain('Topverein');
   expect(forderung(w, s, 'v12').absage).toBeTruthy(); s.zufrieden = 30; w.vereine.v0.niveau = 90; expect(absage(w, s, 'v0')).toBeNull();
+  // Wer gerade erst gewechselt ist, bleibt vorerst.
+  s.zufrieden = 60; w.datum = '2026-08-01'; vereinbare(w, s, 'v0', { abloese: 0, gehalt: 1e6, handgeld: 0, jahre: 4 }); w.wechsel[0].termin = '2026-07-01'; s.verein = 'v0'; w.vereine.v1.niveau = 99; expect(absage(w, s, 'v1')).toContain('erst seit Kurzem');
   const normal = kader(w, 'v12').find(x => staerke(x) < 74)!; expect(absage(w, normal, 'v13')).toBeNull();
 });
 test('Am Ende der Laufbahn geht es zum Jugendklub, zu früheren Vereinen oder in die Heimat, mit Nachlass beim Gehalt', () => {
