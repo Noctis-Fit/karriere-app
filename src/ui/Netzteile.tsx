@@ -6,7 +6,9 @@ import type { Aktion } from '../kern/netz.ts';
 import type { Konto } from '../kern/netzbasis.ts';
 import type { Netzname } from '../kern/typen.ts';
 import { kern } from './kern.ts';
-import { zeichne, type Szene } from './szenen.ts';
+import { IN_3D } from '../kern/motive.ts';
+import { film, foto, geht3d } from './fotostudio.ts';
+import { farbfilter, misch, zeichne, type Szene } from './szenen.ts';
 import { Fenster, hell, useAnsicht, useApp } from './teile.tsx';
 
 export const zahl = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString('de', { maximumFractionDigits: 1 })} Mio.` : n >= 10_000 ? `${Math.round(n / 1000)} Tsd.` : n.toLocaleString('de');
@@ -37,8 +39,14 @@ export function Bild({ s, laeuft, art = 'quadrat', titel }: { s: Szene; laeuft?:
   const ref = useRef<HTMLCanvasElement>(null), zeit = useRef(0), schluessel = JSON.stringify(s);
   useEffect(() => {
     const k = ref.current!, c = k.getContext('2d')!, szene = JSON.parse(schluessel) as Szene; let bild = 0, letzte = 0, sichtbar = false;
-    const male = (t: number) => { if (!sichtbar) return; const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q); if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; } zeichne(c, b, h, szene, t); };
-    const ruhend = () => male(zeit.current || (STANDBILD[szene.motiv] ?? 1.6)), o = new ResizeObserver(() => { if (!laeuft) ruhend(); }); o.observe(k);
+    const male = (t: number) => { if (!sichtbar) return; const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q); if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; } if (drei() ? !film(c, b, h, aufnahme, t) : (zeichne(c, b, h, szene, t), false)) grund(b, h); else if (drei()) farbfilter(c, b, h, szene.filter); };
+    // Bilder mit Menschen kommen aus dem 3D-Studio. Bis das Bild da ist, steht dort eine ruhige Fläche in Vereinsfarbe.
+    const drei = () => IN_3D.has(szene.motiv) && !!szene.leute?.length && geht3d(), aufnahme = { motiv: szene.motiv, farbe: szene.farbe, saat: szene.saat, leute: szene.leute ?? [] }, grund = (b: number, h: number) => { const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, misch(szene.farbe, -0.55)); v.addColorStop(1, '#0d0e10'); c.fillStyle = v; c.fillRect(0, 0, b, h); };
+    let nr = 0; const standbild = async () => {
+      if (!sichtbar) return; const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q), meine = ++nr; if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; grund(b, h); }
+      const x = await foto(b, h, aufnahme, () => sichtbar && meine === nr); if (sichtbar && meine === nr) { if (x) { c.drawImage(x, 0, 0, b, h); farbfilter(c, b, h, szene.filter); } else if (!geht3d()) zeichne(c, b, h, szene, zeit.current || (STANDBILD[szene.motiv] ?? 1.6)); } x?.close();
+    };
+    const ruhend = () => { if (drei() && !zeit.current) void standbild(); else male(zeit.current || (STANDBILD[szene.motiv] ?? 1.6)); }, o = new ResizeObserver(() => { if (!laeuft) ruhend(); }); o.observe(k);
     // iOS begrenzt den Speicher aller Zeichenflächen zusammen. Nur Bilder in der Nähe des Bildschirms behalten deshalb ihre Fläche.
     const leere = () => { k.width = k.height = 0; };
     // 30 Bilder je Sekunde genügen und schonen den Akku.
@@ -48,10 +56,10 @@ export function Bild({ s, laeuft, art = 'quadrat', titel }: { s: Szene; laeuft?:
   }, [schluessel, laeuft]);
   return <canvas ref={ref} className={`bild ${art}`} role="img" aria-label={titel} />;
 }
-export const szene = (b: Netzbeitrag, i = 0): Szene => ({ motiv: b.motive[i] ?? 'stadion', farbe: b.farbe, saat: b.id * 7 + i, schrift: b.schrift, ruecken: b.ruecken, filter: b.filter });
+export const szene = (b: Netzbeitrag, i = 0): Szene => ({ motiv: b.motive[i] ?? 'stadion', farbe: b.farbe, saat: b.id * 7 + i, leute: b.leute, schrift: b.schrift, ruecken: b.ruecken, filter: b.filter });
 const FILTERCSS = { normal: '', gold: 'sepia(.45) saturate(1.3)', grau: 'grayscale(1) contrast(1.1)', nacht: 'brightness(.7) saturate(.8) hue-rotate(15deg)' };
 export const Foto = ({ src, filter, art = 'quadrat' }: { src: string; filter: Netzbeitrag['filter']; art?: 'quadrat' | 'hoch' | 'voll' | 'breit' }) => <img className={`bild ${art}`} src={src} alt="Dein Foto" style={{ filter: FILTERCSS[filter] || undefined }} />;
-const beschreibung = (b: Netzbeitrag) => `Gezeichnetes Bild zu: ${b.text}`;
+const beschreibung = (b: Netzbeitrag) => `Bild zu: ${b.text}`;
 export const Beitragsbild = ({ b, i = 0, laeuft, art }: { b: Netzbeitrag; i?: number; laeuft?: boolean; art?: 'quadrat' | 'hoch' | 'voll' | 'breit' }) => b.foto && i === 0 ? <Foto src={b.foto} filter={b.filter} art={art} /> : <Bild s={szene(b, i)} laeuft={laeuft} art={art} titel={beschreibung(b)} />;
 /** Mehrere Bilder zum Wischen, dazu Punkte und auf dem iPad Tasten */
 export function Karussell({ b, onDoppelt }: { b: Netzbeitrag; onDoppelt?: () => void }) {
@@ -93,7 +101,7 @@ export function Mehrmenue({ b, wege }: { b: Netzbeitrag; wege: Wege }) {
 const GERUECHT = { offen: 'Gerücht', wahr: 'Gerücht, bestätigt', falsch: 'Falschmeldung' };
 export const Geruechtmarke = ({ g }: { g: Netzbeitrag['geruecht'] }) => g && <small className={`marke-geruecht ${g}`}>{GERUECHT[g]}</small>;
 export const Zitat = ({ b }: { b: Netzbeitrag }) => b.zitat && !b.duett ? <blockquote className="zitat"><b>{b.zitat.name}</b><p>{b.zitat.text}</p></blockquote> : null;
-const Kopf = ({ b, wege }: { b: Netzbeitrag; wege: Wege }) => <header><button className="link konto" onClick={() => b.konto.id && wege.profil(b.konto.id)}><Avatar k={b.konto} /><span><b>{b.konto.name}{b.konto.verifiziert && <Haken />}</b><small>@{b.konto.handle} · {b.werbung ? `Anzeige für ${b.werbung}` : b.wann}{b.bearbeitet ? ' · bearbeitet' : ''}</small></span></button><Mehrmenue b={b} wege={wege} /></header>;
+const Kopf = ({ b, wege }: { b: Netzbeitrag; wege: Wege }) => <header><button className="link konto" onClick={() => b.konto.id && wege.profil(b.konto.id)}><Avatar k={b.konto} /><span><b>{b.konto.name}{b.konto.verifiziert && <Haken />}</b><small>@{b.konto.handle} · {b.ort && !b.werbung ? `${b.ort} · ` : ''}{b.werbung ? `Anzeige für ${b.werbung}` : b.wann}{b.bearbeitet ? ' · bearbeitet' : ''}</small></span></button><Mehrmenue b={b} wege={wege} /></header>;
 
 /** Ein Beitrag auf geWITTER oder SinsterBoom */
 export function Beitragskarte({ b, wege, offen }: { b: Netzbeitrag; wege: Wege; offen?: boolean }) {

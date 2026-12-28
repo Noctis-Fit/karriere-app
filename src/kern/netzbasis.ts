@@ -119,7 +119,7 @@ export function lege(w: Welt, z: Zufall, { laune, ...n }: Neu): Beitrag {
   m.beitraege.unshift(b); return b;
 }
 /** Reichweite eines Vereins oder Spielers als übliche Zahl der Reaktionen */
-const ueblich = (w: Welt, id: string, netz: Netzname) => Math.max(20, follower(w, id, netz) * 0.03);
+export const ueblich = (w: Welt, id: string, netz: Netzname) => Math.max(20, follower(w, id, netz) * 0.03);
 export function alltag(w: Welt, z: Zufall, netz: Netzname, wer: 'verein' | 'spieler' | 'fan', verein = w.verein) {
   const zuletzt = new Set(w.medien!.beitraege.slice(0, 60).map(b => b.text)), l = ALLTAG.filter(x => x.netz === netz && x.wer === wer && !zuletzt.has(x.text)); if (!l.length) return null; const x = z.aus(l), k = wer === 'spieler' ? kader(w, verein) : []; if (wer === 'spieler' && !k.length) return null;
   const s: Spieler | null = wer === 'spieler' ? z.aus(k) : null, name = s?.name ?? (wer === 'verein' ? vereinsName(w, verein) : fanname(z));
