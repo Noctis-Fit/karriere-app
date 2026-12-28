@@ -11,6 +11,7 @@ import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
 import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
+import { ergaenzeTrainerwelt, uebernimmNationaltrainer, uebernimmTrainerdaten } from './kern/trainerwelt.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
@@ -123,7 +124,8 @@ export class Sitzung {
     const g = await this.ablage.erste(platz, b => this.lies(b, () => { umgestellt = true; }), fassung), i = g.inhalt, spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
-    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => uebernimmTrainer(i.welt, d)); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => { uebernimmTrainer(i.welt, d); uebernimmTrainerdaten(i.welt, d); }); ergaenzeNationen(i.welt, d); uebernimmNationaltrainer(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    mitKaderspeicher(() => ergaenzeTrainerwelt(i.welt));
     // Der Stand von vorher bleibt, falls mit der Umstellung oder dem älteren Stand etwas nicht stimmt.
     if (fassung !== undefined) await this.ablage.behalte(platz, undefined, fassung); else if (umgestellt || g.beschaedigt) await this.ablage.behalte(platz, g.fassung);
     this.w = i.welt; this.p = i.partie; this.platz = platz; if (fassung !== undefined) { this.offen = 'alles'; await this.sichereJetzt(); }
