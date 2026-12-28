@@ -4,12 +4,13 @@ import { Szene3D, type Anzeige, type Blick } from './szene.ts';
 
 const BLICKE: [Blick, string][] = [['tv', 'TV'], ['nah', 'Nah dran'], ['tor', 'Am Tor']], LEER: Anzeige = { name: '', text: '', var: false, karte: null };
 /** 3D-Ansicht des laufenden Spiels. Wird erst geladen, wenn sie jemand auswählt. */
-export default function Feld3D({ b, tempo, laeuft, sichtbar, onFehler }: { b: Spielbild; tempo: number; laeuft: boolean; sichtbar: boolean; onFehler: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null), szene = useRef<Szene3D | null>(null), jetzt = useRef({ b, tempo, laeuft, sichtbar }), wecke = useRef(() => {}), [blick, setBlick] = useState<Blick>('tv'), [fehlen, setFehlen] = useState<number | null>(22), [an, setAn] = useState(LEER);
-  jetzt.current = { b, tempo, laeuft, sichtbar };
+export default function Feld3D({ b, tempo, laeuft, sichtbar, onFehler }: { b: Spielbild; tempo: number; laeuft: boolean; sichtbar: boolean; onFehler: (e: unknown) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null), szene = useRef<Szene3D | null>(null), jetzt = useRef({ b, tempo, laeuft, sichtbar }), wecke = useRef(() => {}), [blick, setBlick] = useState<Blick>('tv'), [fehlen, setFehlen] = useState<number | null>(22), [an, setAn] = useState(LEER), [versuch, setVersuch] = useState(0), verluste = useRef<number[]>([]);
+  const blickJetzt = useRef(blick); jetzt.current = { b, tempo, laeuft, sichtbar };
+  // Ab dem zweiten Versuch zeichnet die Ansicht sparsamer.
   useEffect(() => {
-    const c = ref.current!; let id = 0, zuletzt = 0, nachlauf = 0, s: Szene3D, dichte = Math.min(2, devicePixelRatio || 1), bilder = 0, seit = 0, weg = false, wartezeit = 0;
-    try { s = szene.current = new Szene3D(c, jetzt.current.b); } catch { onFehler(); return; }
+    const c = ref.current!, sparsam = versuch > 0; let id = 0, zuletzt = 0, nachlauf = 0, s: Szene3D, dichte = sparsam ? 1 : Math.min(2, devicePixelRatio || 1), bilder = 0, seit = 0, weg = false, wartezeit = 0;
+    try { s = szene.current = new Szene3D(c, jetzt.current.b, sparsam); s.kamera(blickJetzt.current); } catch (e) { if (sparsam) onFehler(e); else setVersuch(1); return; }
     const passe = () => { if (c.clientWidth > 50) s.groesse(c.clientWidth, c.clientHeight, dichte); }; passe(); s.setze(jetzt.current.b);
     const bild = (t: number) => {
       if (weg) return; const j = jetzt.current; if (!j.sichtbar && !s.fehlt) { id = 0; zuletzt = seit = 0; return; } const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, dt = zuletzt ? Math.min(0.1, (t - zuletzt) / 1000) : 0; zuletzt = t;
@@ -21,16 +22,17 @@ export default function Feld3D({ b, tempo, laeuft, sichtbar, onFehler }: { b: Sp
       nachlauf = !offen && (j.laeuft || s.laeuft) ? 0.8 : nachlauf - dt; if (offen) return; if (!ruhig && nachlauf > 0) id = requestAnimationFrame(bild); else { id = 0; zuletzt = seit = 0; }
     };
     wecke.current = () => { if (!id && !weg) id = requestAnimationFrame(bild); }; wecke.current(); const neu = new ResizeObserver(() => { passe(); wecke.current(); }); neu.observe(c);
-    const verloren = (e: Event) => { e.preventDefault(); if (!weg) onFehler(); }; c.addEventListener('webglcontextlost', verloren);
+    // iOS nimmt der Seite den Grafikspeicher manchmal weg, etwa im Hintergrund. Dann entsteht die Ansicht neu, erst nach mehreren Verlusten kurz nacheinander gibt sie auf.
+    const verloren = (e: Event) => { e.preventDefault(); if (weg) return; const t = performance.now(), l = verluste.current = [...verluste.current.filter(x => t - x < 60_000), t]; if (l.length > 2) onFehler(new Error('Der Grafikspeicher des Geräts reicht nicht.')); else setVersuch(v => v + 1); }; c.addEventListener('webglcontextlost', verloren);
     return () => { weg = true; cancelAnimationFrame(id); neu.disconnect(); c.removeEventListener('webglcontextlost', verloren); szene.current = null; s.weg(); };
-  }, [onFehler]);
+  }, [onFehler, versuch]);
   // Verdeckt rechnet 3D nicht mit. Beim Einblenden steht zuerst der Stand davor, dann läuft der Spielzug von Anfang an.
   const letztes = useRef<Spielbild>(b), gezeigt = useRef(b); useEffect(() => {
     const vor = letztes.current; letztes.current = b; if (!sichtbar || gezeigt.current === b) return; const s = szene.current; if (s && gezeigt.current !== vor && vor !== b) s.setze({ ...vor, raffer: true }); s?.setze(b); gezeigt.current = b; wecke.current();
   }, [b, sichtbar]);
   useEffect(() => wecke.current(), [laeuft]);
-  useEffect(() => { szene.current?.kamera(blick); wecke.current(); }, [blick]);
-  return <div className="feld3d"><canvas ref={ref} role="img" aria-label={`Spiel in 3D, ${b.teams[b.besitz].name} am Ball`} />
+  useEffect(() => { blickJetzt.current = blick; szene.current?.kamera(blick); wecke.current(); }, [blick]);
+  return <div className="feld3d"><canvas key={versuch} ref={ref} role="img" aria-label={`Spiel in 3D, ${b.teams[b.besitz].name} am Ball`} />
     {fehlen !== null && <p className="baut">Spieler laufen ein … {22 - Math.min(22, fehlen)} von 22</p>}
     {an.text && <p className={`einblendung ${an.var ? 'var' : ''}`}>{an.text}</p>}
     <div className="fuss3d">{an.name ? <span className="ballname">{an.karte && <i className={an.karte} aria-hidden="true" />}{an.name}</span> : <span />}{b.schritt > 0 && <div className="wahl" role="group" aria-label="Kamera">{BLICKE.map(([k, t]) => <button key={k} aria-pressed={blick === k} className={blick === k ? 'an' : ''} onClick={() => setBlick(k)}>{t}</button>)}</div>}</div>

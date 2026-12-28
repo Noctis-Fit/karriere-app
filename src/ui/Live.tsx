@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Spielbild } from '../ansichten.ts';
 import type { Ereignis } from '../kern/typen.ts';
+import { merkeFehler } from './absturz.ts';
 import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
@@ -8,7 +9,7 @@ import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
-const Feld3D = lazy(() => import('../3d/Feld3D.tsx'));
+type Ansicht3D = typeof import('../3d/Feld3D.tsx').default;
 type Sicht = 'feld' | 'mix' | '3d' | 'ticker';
 const SICHT: [Sicht, string][] = [['feld', '2D'], ['mix', '2D + 3D'], ['3d', '3D'], ['ticker', 'Ticker']], MERK = 'karriere-ansicht';
 const gemerkt = (): Sicht => { try { const s = localStorage.getItem(MERK) as Sicht; return SICHT.some(x => x[0] === s) ? s : 'mix'; } catch { return 'mix'; } };
@@ -31,8 +32,11 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
   const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
   const drei = sicht === '3d' || (sicht === 'mix' && szene3d), dreiJetzt = useRef(drei); dreiJetzt.current = drei;
-  const waehle = useCallback((s: Sicht) => { setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);
-  const ohne3d = useCallback(() => { setSicht('feld'); melde('Die 3D-Ansicht startet auf diesem Gerät gerade nicht. Das Spiel läuft in 2D weiter.'); }, [melde]);
+  const waehle = useCallback((s: Sicht) => { setGrund(''); setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);
+  // Der 3D-Teil wird erst bei Bedarf geladen. Fehlt er oder startet er nicht, geht das Spiel in 2D weiter und der Grund bleibt stehen, bis jemand neu wählt.
+  const [Feld3D, setFeld3D] = useState<Ansicht3D | null>(null), [grund, setGrund] = useState(''), will3d = sicht === '3d' || sicht === 'mix';
+  const ohne3d = useCallback((e: unknown) => { merkeFehler(e); setSicht('feld'); setGrund(`3D startet gerade nicht, das Spiel läuft in 2D weiter. Grund: ${e instanceof Error ? e.message : String(e)}`.slice(0, 220)); }, []);
+  useEffect(() => { if (!will3d || Feld3D) return; let da = true; import('../3d/Feld3D.tsx').then(m => da && setFeld3D(() => m.default), () => da && ohne3d(new Error('Der 3D-Teil ist noch nicht auf diesem Gerät. Schließe die App ganz und öffne sie einmal mit Internet.'))); return () => { da = false; }; }, [will3d, Feld3D, ohne3d]);
   const nimm = useCallback((x: Spielbild | undefined, alles = false) => { if (!x) return; setEv(l => alles ? x.ereignisse : [...l, ...x.ereignisse]); anzahl.current = x.anzahl; setB(x); }, []);
   useEffect(() => { let da = true; tu(kern.liveStart()).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm]);
   useEffect(() => {
@@ -70,11 +74,11 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
         : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? b.naechstes : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
           {b.darf && !b.elfer && <button disabled={will} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
-      <Wahl name="Ansicht" wert={sicht} optionen={SICHT} onWahl={waehle} />
+      <Wahl name="Ansicht" wert={sicht} optionen={SICHT} onWahl={waehle} />{grund && <p className="stufe" role="alert">{grund}</p>}
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
     <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
-      {(sicht === '3d' || sicht === 'mix') && <div hidden={!drei}><Suspense fallback={drei ? <p className="leer">Das Stadion wird aufgebaut …</p> : null}><Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /></Suspense></div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+      {will3d && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }
