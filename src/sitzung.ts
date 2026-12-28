@@ -1,9 +1,10 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, jugendZeile, kurzlage, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
-import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
+import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
+import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Bereich, Modus, Rolle, Schwerpunkt, Startdaten, Strategie, Taktik, Vorschlag, Welt } from './kern/typen.ts';
 import { stelleUm, VERSION } from './kern/version.ts';
 import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
@@ -11,6 +12,7 @@ import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
 import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
+import { ergaenzeWerte } from './kern/marktwert.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
@@ -95,7 +97,7 @@ export class Sitzung {
     try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p })); }
     catch (e) { this.offen = was; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -297,6 +299,13 @@ export class Sitzung {
     const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
     if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
   }
+  /** Analyse vor dem nächsten Spiel, bei schon geladenem Spiel mit der Taktik von dort */
+  async vorbericht(): Promise<Vorbericht> {
+    if (this.jugendspiel) throw new Error('Für Jugendspiele gibt es keine Analyse.');
+    const w = this.arena, s = eigenesSpielHeute(w) ?? eigenesLaenderspiel(this.welt) ?? naechstesSpiel(w); if (!s) throw new Error('Zurzeit steht kein Spiel an.'); return vorbericht(w, s, this.p);
+  }
+  /** Analyse des laufenden Spiels bis zu diesem Augenblick */
+  async liveAnalyse() { return liveanalyse(this.arena, this.partie); }
   /** Als Co-Trainer ist jeder Eingriff nur ein Rat. Lehnt der Cheftrainer ab, erscheint seine Antwort. */
   private async frage(was: Parameters<typeof rate>[3]) { const w = this.arena; if (!istCoTrainer(w) || w.interim) return; const r = rate(w, this.partie, this.partie.teams[0].verein === w.verein ? 0 : 1, was); if (!r.ja) { await this.sichere('spiel'); throw new Error(r.text); } }
   private meins() { const w = this.arena; if (!coacht(w) && !istCoTrainer(w)) throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }

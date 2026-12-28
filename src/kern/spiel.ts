@@ -6,6 +6,7 @@
  */
 import { kulisse, rueckhalt } from './fans.ts';
 import { ablaufVon, type Ablauf } from './ablauf.ts';
+import { beginne, bewerte, erfasse, vorSchritt, type Mitschrift } from './analyse.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { abzug, staerkeAuf } from './staerke.ts';
 import { besteElf, kaderstaerke } from './aufstellung.ts';
@@ -20,7 +21,7 @@ import { spieleDerLiga } from './spielbuch.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
-export interface Mann { id: string; platz: number; fit: number; seit: number; gelb: boolean; note: number }
+export interface Mann { id: string; platz: number; fit: number; seit: number; gelb: boolean; note: number; /** Erwartete Tore und Vorlagen in diesem Spiel */ xg?: number; xa?: number }
 export interface Team {
   verein: string; formation: string; ausrichtung: -1 | 0 | 1; pressing: -1 | 0 | 1;
   elf: Mann[]; bank: string[]; raus: string[]; wechsel: number; ki: boolean; anweisungen: Record<string, Anweisung>;
@@ -40,7 +41,7 @@ export interface Zug {
   team: 0 | 1; von: string; an?: string; gegner?: string; ok: boolean; x: number; y: number; ausgang?: 'tor' | 'gehalten' | 'vorbei' | 'geblockt' | 'pfosten';
   /** Kurzer Pass in einer Ballstafette */ kurz?: boolean; /** Der Gegenspieler geht mit einer Grätsche in den Zweikampf */ graetsche?: boolean;
   /** Der Ball geht ins Seitenaus */ aus?: boolean; /** Schuss vom Elfmeterpunkt */ elfmeter?: boolean; /** Direkter Freistoß aufs Tor */ freistoss?: boolean;
-  /** Der Treffer zählt nicht */ zurueck?: boolean; /** Güte der Chance */ xg?: number; /** Anzeige beim VAR: was geprüft wird und die Entscheidung */ grund?: string; text?: string;
+  /** Der Treffer zählt nicht */ zurueck?: boolean; /** Güte der Chance */ xg?: number; /** Ort des Abschlusses, x und y sind das Ziel */ ab?: [number, number]; /** Anzeige beim VAR: was geprüft wird und die Entscheidung */ grund?: string; text?: string;
 }
 /** Ruhender Ball. `von` führt aus, x und y sind der Ort. `ball` ist der Schiedsrichterball. */
 /** Bei einer Ecke steht in `gegner`, wer den Ball zuletzt berührt hat. */
@@ -58,6 +59,8 @@ export interface Partie {
   /** Vorteil aus der letzten Aktion: 1 nach gewonnenem Dribbling, 2 nach Steilpass hinter die Abwehr */
   frei: 0 | 1 | 2; vorher: string | null; zug: Zug[]; /** Der Gegner setzt nach dem Ballverlust sofort nach: Der nächste Schritt wird schwerer */ hetze?: number;
   tore: [number, number]; hz: [number, number]; werte: [TeamWerte, TeamWerte]; ereignisse: Ereignis[]; zufall: number;
+  /** Kurz berechnet, ohne einzelne Aktionen */ kurz?: true;
+  /** Mitschrift für die Spielanalyse, nur bei Spielen des Nutzers (analyse.ts) */ analyse?: Mitschrift;
 }
 export const MAX_WECHSEL = 5;
 /** In der Verlängerung ist ein sechster Wechsel erlaubt. */
@@ -99,7 +102,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
     besitz: z.chance(0.5) ? 0 : 1, zone: 0, seite: 1, halter: null, ballX: 0.5, ballY: 0.5, konter: false, frei: 0, vorher: null, zug: [],
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
-  p.zufall = z.s;
+  p.zufall = z.s; if (!s.ohneReporter && w.verein && (s.h === w.verein || s.a === w.verein)) p.analyse = beginne();
   const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein, 50)), ausgleich = (x - y) * AUSGLEICH / 2;
   p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.${kulisse(w, s)}`);
@@ -201,9 +204,11 @@ function gegenspieler(w: Welt, p: Partie, z: Zufall, x: number, y: number): stri
 }
 const nummer = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-/** Führt einen Schritt aus. Gibt false zurück, sobald das Spiel beendet ist. */
+/** Führt einen Schritt aus und schreibt ihn für Noten und Analyse mit. Gibt false zurück, sobald das Spiel beendet ist. */
 export function schritt(w: Welt, p: Partie): boolean {
-  if (p.fertig) return false;
+  if (p.fertig) return false; const vor = vorSchritt(p), weiter = rechne(w, p); if (vor) { bewerte(p, vor); if (p.analyse) erfasse(p, p.analyse, vor); } return weiter;
+}
+function rechne(w: Welt, p: Partie): boolean {
   p.zug = []; const ruhe = p.ruhe ?? null, hetze = p.hetze ?? 0; p.ruhe = null; if (hetze) p.hetze = 0;
   if (p.elfer) return elfmeterschuss(w, p);
   if (p.pause) { p.nach = null; p.pause = false; p.besitz = p.besitz ? 0 : 1; p.zone = 0; p.ballX = p.ballY = 0.5; p.halter = null; p.frei = 0; }
@@ -270,7 +275,7 @@ export function schritt(w: Welt, p: Partie): boolean {
   const fertig = () => { zaehlePaesse(p); p.zufall = z.s; return zeitpunkt(w, p, z); };
   if (verletzt) ruhenderBall(p, 'ball', b, h, p.ballX, p.ballY);
   else if (ruhe === 'elfmeter') elfmeter(w, p, z);
-  else if (direkt && Math.abs(by - 0.5) < 0.27 && z.chance(0.55)) abschluss(w, p, z, 'freistoss', 0, chance(p, z, ich, er, 0, 'freistoss', 0));
+  else if (direkt && bx > 0.65 && Math.abs(by - 0.5) < 0.27 && z.chance(0.55)) abschluss(w, p, z, 'freistoss', 0, chance(p, z, ich, er, 0, 'freistoss', 0));
   else if (gefoult) foul(w, p, z, g);
   else if (ruhig) { zurueck(1 + +z.chance(0.5)); if (p.zone === 2 && z.chance(0.35)) p.zone = 1; }
   else if (p.zone === 0) {
@@ -488,7 +493,7 @@ function abschluss(w: Welt, p: Partie, z: Zufall, art: Schussart, frei: 0 | 1 | 
     // Schwache Schützen verziehen weiter.
     p.ballY = ausgang === 'vorbei' ? 0.5 + seite * (0.068 + Math.abs(z.normal()) * (0.05 + Math.max(0, 85 - k.schuss) * 0.0012)) : ausgang === 'pfosten' ? 0.5 + seite * 0.0545 : 0.455 + z.next() * 0.09;
     if (ausgang === 'geblockt') { const e = 0.25 + z.next() * 0.3; p.ballX = sx + (p.ballX - sx) * e; p.ballY = sy + (p.ballY - sy) * e; }
-    p.zug.push({ art: hoch ? 'kopfball' : 'schuss', team: b, von: s.id, ok: ausgang === 'tor', x: p.ballX, y: p.ballY, ausgang, xg, ...(art === 'freistoss' && { freistoss: true }), ...mehr });
+    p.zug.push({ art: hoch ? 'kopfball' : 'schuss', team: b, von: s.id, ok: ausgang === 'tor', x: p.ballX, y: p.ballY, ausgang, xg, ab: [sx, sy], ...(art === 'freistoss' && { freistoss: true }), ...mehr });
   };
   const tw1 = torwart(er), zumTorwart = () => { p.besitz = g; p.zone = 0; p.halter = tw1; };
   /** Freier Ball nach Block, Abpraller oder Pfosten. Der Angreifer kommt mit `eigen` als Erster hin. */

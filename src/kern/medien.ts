@@ -105,12 +105,12 @@ function wechselbeitraege(w: Welt, z: Zufall) {
   for (const x of w.wechsel.filter(x => x.id > stand).sort((a, b) => a.id - b.id)) {
     m.wechsel = Math.max(m.wechsel, x.id); const s = w.spieler[x.spieler]; if (!s) continue; const f: Felder = { s: x.name, x: summe(x) };
     if (w.verein && x.nach === w.verein) {
-      const wert = marktwert(s, w.datum), n = niveau(w, w.verein), teuer = x.abloese > wert * 1.35 && x.abloese > w.vereine[w.verein].einnahmen * 0.05, schwach = staerke(s) < n - 5 && alter(s.geb, w.datum) > 22;
+      const wert = marktwert(w, s), n = niveau(w, w.verein), teuer = x.abloese > wert * 1.35 && x.abloese > w.vereine[w.verein].einnahmen * 0.05, schwach = staerke(s) < n - 5 && alter(s.geb, w.datum) > 22;
       poste(w, z, { thema: 'zugang', art: 'verein', f, s, mixThema: `${teuer ? 'zugangteuer' : schwach ? 'zugangschwach' : 'zugang'}|zugang`, mix: ['fan', 'fan', 'presse', 'spieler'], wucht: 1.6 }); fans(m, teuer ? -2 : schwach ? -1 : staerke(s) >= n ? 3 : 1);
       poste(w, z, { thema: 'zugang', art: 'spieler', s, verein: w.verein, f, mix: ['fan', 'fan', 'spieler'] });
     } else if (w.verein && x.von === w.verein) {
       const star = !!x.stamm && staerke(s) >= niveau(w, w.verein) - 1; poste(w, z, { thema: 'abgang', art: 'verein', s, f: { ...f, g: vereinsName(w, x.nach) }, mixThema: `${star ? 'abgangstar' : 'abgang'}|abgang`, mix: ['fan', 'fan', 'fan', 'presse'], wucht: 1.4 });
-      const gut = !x.leihe && x.abloese > marktwert(s, w.datum) * 1.25; if (!x.leihe) fans(m, star ? gut ? -3 : -7 : gut ? 1 : 0);
+      const gut = !x.leihe && x.abloese > marktwert(w, s) * 1.25; if (!x.leihe) fans(m, star ? gut ? -3 : -7 : gut ? 1 : 0);
       const wort = m.wort.find(y => y.art === 'spieler' && y.wer === s.id && y.bis >= w.datum); if (wort && selbst(w, w.verein)) brich(w, z, wort, `${x.name} sollte bleiben. Das hattest du öffentlich gesagt.`);
     } else if (welt < 2 && !x.leihe && x.von && (x.abloese >= 60e6 || (x.abloese >= 4e6 && x.abloese > w.vereine[x.nach].einnahmen * 0.09 && w.vereine[x.nach].liga === liga.id))) { welt++; poste(w, z, { thema: 'grosstransfer', art: 'presse', gross: x.abloese >= 60e6, verein: x.nach, s, f: { ...f, g: vereinsName(w, x.von) }, mix: x.abloese >= 60e6 ? ['fan', 'fan', 'talk'] : ['fan', 'fan'] }); }
   }
@@ -181,7 +181,7 @@ export const ruhe = (w: Welt) => ['06', '07'].includes(w.datum.slice(5, 7));
 const landDes = (w: Welt, v: string) => w.ligen.find(l => l.id === w.vereine[v].liga)?.land;
 /** Ein Verein, der sportlich und finanziell zu diesem Spieler passt */
 export function interessent(w: Welt, z: Zufall, s: Spieler) {
-  const st = staerke(s), wert = marktwert(s, w.datum), l = w.ligen.flatMap(x => x.vereine).filter(id => id !== s.verein && !w.vereine[id].hauptverein && w.vereine[id].konto > wert * 0.7 && Math.abs(niveau(w, id) - st) < 4);
+  const st = staerke(s), wert = marktwert(w, s), l = w.ligen.flatMap(x => x.vereine).filter(id => id !== s.verein && !w.vereine[id].hauptverein && w.vereine[id].konto > wert * 0.7 && Math.abs(niveau(w, id) - st) < 4);
   return l.length ? z.gewichtet(l, id => landDes(w, id) === landDes(w, s.verein!) ? 3 : 1) : null;
 }
 function eigeneWoche(w: Welt, z: Zufall) {

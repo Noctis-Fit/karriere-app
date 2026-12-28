@@ -4,6 +4,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 
 - `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
 - `src/kern/vereinswelt.ts`: langfristige Entwicklung der Vereine (Tradition, Schwung, Ziele, Investoren, Finanzkrisen), einmal je Sommer. `trageEin` schreibt in die gemeinsame Chronik `w.chronik`, die alle Systeme nutzen
+- `src/kern/fans.ts`, `src/ui/Fans.tsx`: Stimmung, Erwartungen, Fanszenen, Rivalen, Fanfreundschaften und Proteste. Feste Rivalen und Freunde stehen mit Quelle in `src/kern/derbys.ts`, neue entstehen im Spiel. Die Stimmung beim eigenen Verein ist `w.medien.stimmung`, bei allen anderen `v.fans.stimmung`, gelesen wird sie über `stimmung(w, id)`. Namen der Gruppen sind erfunden
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
 - `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr

@@ -7,7 +7,7 @@ import { geld, Karte, useAnsicht, useApp, Wappen, zeige } from './teile.tsx';
 type Lage = NonNullable<NonNullable<ReturnType<Ansichten['kader']>>['fans']>;
 const ART = { 1: 'Nachbarn', 2: 'im Spiel entstanden', 3: 'bekannte Rivalität' };
 function Verhaeltnisse({ f }: { f: Pick<Lage, 'rivalen' | 'freunde'> }) {
-  const { gehe } = useApp(), Klub = ({ v, text }: { v: { id: string; name: string; kurz: string; farbe: string }; text?: string }) => <li><button onClick={() => gehe({ art: 'verein', id: v.id })}><Wappen v={v} /><span>{v.name}</span>{text && <small>{text}</small>}</button></li>;
+  const { gehe } = useApp(), Klub = ({ v, text }: { v: { id: string; name: string; kurz: string; farbe: string }; text?: string }) => <li><button onClick={() => gehe({ art: 'verein', id: v.id })}><span><Wappen v={v} />{v.name}</span>{text && <small>{text}</small>}</button></li>;
   return <><h3>Rivalen</h3>{f.rivalen.length ? <ul className="liste">{f.rivalen.map(v => <Klub key={v.id} v={v} text={ART[v.art]} />)}</ul> : <p className="unter">Zurzeit keine. Enge Titelkämpfe, Abstiegsduelle und Wechsel von Stars können neue Rivalitäten schaffen.</p>}
     {f.freunde.length > 0 && <><h3>Fanfreundschaften</h3><ul className="liste">{f.freunde.map(v => <Klub key={v.id} v={v} />)}</ul></>}</>;
 }
