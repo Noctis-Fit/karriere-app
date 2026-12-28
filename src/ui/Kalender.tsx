@@ -17,7 +17,7 @@ const seite = (t: Termin): Seite | null => t.spiel?.erg ? { art: 'bericht', id: 
 
 type Tempo = 'schnell' | 'woche' | 'tag';
 /** Tage je Schritt und Pause danach in Millisekunden. Ohne Tage rechnet die App so schnell, wie das Gerät kann. */
-const TEMPO: Record<Tempo, { name: string; text: string; tage?: number; pause: number }> = { schnell: { name: 'Schnell', text: 'So schnell, wie dein Gerät rechnet.', pause: 0 }, woche: { name: 'Woche für Woche', text: 'Nach jeder Woche eine kurze Pause, du kannst jederzeit anhalten.', tage: 7, pause: 900 }, tag: { name: 'Tag für Tag', text: 'Jeden Tag siehst du einzeln.', tage: 1, pause: 700 } };
+const TEMPO: Record<Tempo, { name: string; text: string; tage?: number; pause: number }> = { schnell: { name: 'Schnell', text: 'So schnell, wie dein Gerät rechnet.', pause: 0 }, woche: { name: 'Wochenweise', text: 'Nach jeder Woche eine kurze Pause, du kannst jederzeit anhalten.', tage: 7, pause: 900 }, tag: { name: 'Tageweise', text: 'Jeden Tag siehst du einzeln.', tage: 1, pause: 700 } };
 const LEGENDE: [Termin['art'], string][] = [['frist', 'Frist'], ['vielleicht', 'Mögliche Pokalrunde'], ['wechsel', 'Transfer'], ['kader', 'Kader'], ['verein', 'Verein'], ['turnier', 'Turnier'], ['jugend', 'U19 und U17']];
 const ORT = 'karriere-simulation', STANDARD = { spiele: true, nachrichten: true, tempo: 'schnell' as Tempo };
 const lies = (): typeof STANDARD => { try { return { ...STANDARD, ...JSON.parse(localStorage.getItem(ORT) ?? '{}') }; } catch { return STANDARD; } };
