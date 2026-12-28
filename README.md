@@ -21,6 +21,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/fehden.ts`, `fehdentexte.ts`: Beef zwischen zwei Parteien, in den sich der Nutzer einmischen kann
 - `src/kern/u21.ts`: U21-Liga (Premier League 2) mit Teilrunde, Play-offs und Altersgrenze, dazu die Vermittlung von Spielern nach der U19
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
+- `src/kern/youthleague.ts`: wer aus zweiter und erster Mannschaft in der Youth League aushelfen darf (UEFA-Regeln 2026/27)
 - `src/kern/jugendspiel.ts`: Jugendspiele Aktion für Aktion in einer kleinen Spielwelt, zum Ansehen oder, als Jugendtrainer, zum Coachen
 - `src/kern/trainerteam.ts`, `trainerarbeit.ts`: Co-Trainer und Jugendtrainer als Ämter: wer aufstellt, Training, Rat an den Cheftrainer, Empfehlungen, Vertretung als Interimstrainer
 - `src/kern/schutz.ts`: Echte Minderjährige kommen nicht in Gerüchten, Kritik oder Streit vor
