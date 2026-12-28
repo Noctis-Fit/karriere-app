@@ -66,6 +66,7 @@ export const STAB: Record<Rolle, { motiv: string; texte: readonly string[] }> = 
   sportvorstand: { motiv: 'training', texte: ['Ein Verein braucht einen Plan, der länger hält als eine Serie.', 'Besuch im Nachwuchszentrum. Dort wird jeden Tag hart gearbeitet.'] },
   sportdirektor: { motiv: 'stadion', texte: ['Mein Telefon hat heute keine Pause gemacht. Mehr sage ich nicht.', 'Kaderplanung ist Geduldsarbeit.'] },
   cotrainer: { motiv: 'training', texte: ['Hütchen stehen, Bälle sind aufgepumpt. Los geht es.', 'Die Jungs haben heute richtig Tempo gemacht.', 'Sieben gegen sieben, und niemand wollte aufhören.'] },
+  jugendtrainer: { motiv: 'training', texte: ['Erst die Schule, dann der Platz. So bleibt es.', 'Heute viel gelacht und viel gelaufen. Genau so soll es sein.'] },
   torwarttrainer: { motiv: 'training', texte: ['Meine Torhüter haben heute mehr gehalten, als ich schießen konnte.', 'Hundert Flanken, hundert Mal raus. Gute Arbeit.'] },
   athletiktrainer: { motiv: 'training', texte: ['Niemand mag Steigerungsläufe. Alle mögen die 90. Minute.', 'Regeneration ist auch Training.'] },
   analyst: { motiv: 'taktik', texte: ['Vier Stunden Video, drei Erkenntnisse, ein Zettel für den Trainer.', 'Muster gefunden. Verrate ich nicht.'] },

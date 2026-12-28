@@ -17,7 +17,7 @@ export const WEITESTER = 365;
 /** `frist`: Bis dahin wartet eine Entscheidung. `vielleicht`: Pokalrunde, die nur bei einem Weiterkommen stattfindet, der Tag ist der übliche Termin. */
 export type Terminart = 'spiel' | 'vielleicht' | 'frist' | 'wechsel' | 'verein' | 'kader' | 'turnier' | 'jugend';
 export type Terminziel = 'transfers' | 'karriere' | 'personal' | 'medien' | 'finanzen' | 'jugend' | 'nationalteam' | 'netz' | 'spieler';
-export interface Termin { datum: string; art: Terminart; titel: string; text?: string; spiel?: Spiel; ziel?: Terminziel; spieler?: string }
+export interface Termin { datum: string; art: Terminart; titel: string; text?: string; spiel?: Spiel; ziel?: Terminziel; spieler?: string; /** Kennung des Jugendspiels, Alter und eigene Seite */ jugendspiel?: string }
 
 const liste = (l: string[], n = 6) => l.length > n ? `${l.slice(0, n).join(', ')} und ${l.length - n} weitere` : l.join(', ');
 
@@ -51,7 +51,7 @@ export function termine(w: Welt): Termin[] {
     for (const b of w.vereine[v].finanzen?.bau ?? []) neu(b.fertig, 'verein', b.art === 'stadion' ? 'Der Stadionausbau ist fertig' : `Ausbau fertig: ${ANLAGEN[b.art].name}`, { ziel: 'finanzen' });
     if (w.fuehrung?.sponsor) neu(w.fuehrung.sponsor.bis, 'verein', `Der Vertrag mit ${w.fuehrung.sponsor.name} endet`, { ziel: 'personal' });
     if (w.vertrag) neu(w.vertrag.bis, 'verein', 'Dein eigener Vertrag endet', { ziel: 'karriere' });
-    if (w.jugend?.verein) for (const s of eigeneJugendspiele(w)) { const e = w.jugend.spiele[s.id]?.e; neu(s.datum, 'jugend', `${s.alter}: ${s.namen[0]} gegen ${s.namen[1]}`, { text: `${s.wettbewerb}, ${s.runde}${e ? `. Endstand ${e[0]}:${e[1]}` : ''}`, ziel: 'jugend' }); }
+    if (w.jugend?.verein) for (const s of eigeneJugendspiele(w)) { const e = w.jugend.spiele[s.id]?.e; neu(s.datum, 'jugend', `${s.alter}: ${s.namen[0]} gegen ${s.namen[1]}`, { text: `${s.wettbewerb}, ${s.runde}${e ? `. Endstand ${e[0]}:${e[1]}` : ''}`, ziel: 'jugend', jugendspiel: s.id }); }
   }
   for (const j of w.jobs ?? []) frist(j.frist, `Angebot von ${vereinsName(w, j.verein)}`, 'Der Verein wartet auf deine Antwort.', 'karriere');
   for (const a of w.verband?.angebote ?? []) frist(a.frist, `Angebot als Nationaltrainer: ${w.nationen?.[a.land]?.name ?? a.land}`, 'Der Verband wartet auf deine Antwort.', 'karriere');

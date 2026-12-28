@@ -13,11 +13,12 @@ const SCHUETZEN: [keyof Schuetzen, string][] = [['ecke', 'Ecken'], ['freistoss',
 type Ziel = { ort: 'elf' | 'bank'; nr: number };
 
 export function Taktik({ kurz }: { kurz?: boolean } = {}) {
-  const t = useAnsicht('taktik'), { tu, neu, gehe } = useApp(), [z, setZ] = useState<Ziel | null>(null), [teil, setTeil] = useState<Teil>('elf'); if (!t) return null;
+  const t = useAnsicht('taktik'), jugend = useAnsicht('kopf')?.betreut ?? null, { tu, neu, gehe } = useApp(), [z, setZ] = useState<Ziel | null>(null), [teil, setTeil] = useState<Teil>('elf'); if (!t) return null;
   const mach = async (p: Promise<unknown>) => { await tu(p); neu(); };
   const jetzt = z && (z.ort === 'elf' ? t.plaetze[z.nr].spieler : t.bank[z.nr] ?? null), pos = z?.ort === 'elf' ? t.plaetze[z.nr].pos : null;
   const alle = [...t.plaetze.map(p => p.spieler).filter(x => !!x).map(s => ({ ...s, wo: 'Startelf' })), ...t.bank.map(s => ({ ...s, wo: 'Bank' })), ...t.rest.map(s => ({ ...s, wo: '' }))].filter(s => s.id !== jetzt?.id && (!pos || (pos === 'TW') === (s.pos === 'TW'))).sort((a, b) => +(b.pos === pos) - +(a.pos === pos) || b.staerke - a.staerke);
   return <>{!kurz && <h1>{t.darf ? 'Taktik' : 'Aufstellung'}</h1>}
+    {jugend && !kurz && <p className="unter">Aufstellung deiner {jugend}. Fehlen Spieler, hilft die andere Altersklasse aus.</p>}
     {!t.darf && <p className="unter">Trainer {t.trainer} stellt vor jedem Spiel neu auf. So würde die Elf heute aussehen.</p>}
     {t.maengel.length > 0 && t.darf && <p className="warnung">{t.maengel.join(' ')} Vor dem Anpfiff rückt sonst automatisch ein anderer Spieler nach.</p>}
     <Wahl name="Bereich" wert={teil} optionen={TEILE} onWahl={setTeil} />
@@ -37,7 +38,7 @@ export function Taktik({ kurz }: { kurz?: boolean } = {}) {
         <Karte titel="Spielweise"><div className="regler">
           <label className="feld">Formation<select disabled={!t.darf} value={t.formation} onChange={e => mach(kern.taktik({ formation: e.target.value }))}>{t.formationen.map(f => <option key={f}>{f}</option>)}</select></label>
           <div className="feld">Spielidee<button className="breitknopf" onClick={() => setTeil('idee')}>{TAKTIKEN[t.stil]?.name}{t.angepasst ? ', angepasst' : ''}</button></div>
-          {t.darf && <button onClick={() => mach(kern.besteElf())}>Vorschlag des Co-Trainers</button>}</div></Karte>
+          {t.darf && <button onClick={() => mach(kern.besteElf())}>{jugend ? 'Beste Elf aufstellen' : 'Vorschlag des Co-Trainers'}</button>}</div></Karte>
         <Karte titel="Bank" eng><ul className="liste">{t.bank.map((s, i) => <li key={s.id}><button onClick={() => t.darf ? setZ({ ort: 'bank', nr: i }) : gehe({ art: 'spieler', id: s.id })}><span><i className="pos">{s.pos}</i> {s.name} <Phase p={s.phase} /></span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul></Karte>
       </div>
     </div>}

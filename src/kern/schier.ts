@@ -51,7 +51,7 @@ const OFT: Partial<Record<Ereignis['art'], number>> = { anstoss: 1, tor: 1, halb
 const EXPERTENSACHE: Ereignis['art'][] = ['halbzeit', 'rot', 'elfmeter'];
 /** Ergänzt die Ereignisse ab Nummer `ab` um Stimmen. Gleiche Spiele ergeben immer gleiche Stimmen, auch nach dem Laden. */
 export function kommentiere(w: Welt, s: Spiel, alle: Ereignis[], ab = 0): Ereignis[] {
-  if (ab >= alle.length) return []; const { kommentar, experte } = besetzung(w, s), namen = [s.h, s.a].map(v => vereinsName(w, v)), tore = [0, 0], zahl: Record<string, number> = {}, aus: Ereignis[] = [], start = (n: string) => Math.abs(streuwert(`${w.saat}/${w.saison}/${s.id}/${n}`));
+  if (s.ohneReporter) return alle.slice(ab); if (ab >= alle.length) return []; const { kommentar, experte } = besetzung(w, s), namen = [s.h, s.a].map(v => vereinsName(w, v)), tore = [0, 0], zahl: Record<string, number> = {}, aus: Ereignis[] = [], start = (n: string) => Math.abs(streuwert(`${w.saat}/${w.saison}/${s.id}/${n}`));
   alle.forEach((e, i) => {
     let lage: Tickerlage = e.art as Tickerlage; const t = e.team ?? 0, davor = [...tore];
     if (e.art === 'tor') { tore[t]++; lage = davor[t] === davor[1 - t] ? 'fuehrung' : tore[t] === tore[1 - t] ? 'ausgleich' : tore[t] < tore[1 - t] ? 'anschluss' : 'ausbau'; }

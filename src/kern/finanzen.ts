@@ -11,6 +11,7 @@ import { staerke } from './staerke.ts';
 import type { Anlage, Buch, Posten, Projekt, Spiel, Verein, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
 import type { Zufall } from './zufall.ts';
+import { unterChef } from './trainerteam.ts';
 
 const MIO = 1e6, GAST = 'gast';
 export const MAX_STUFE = 6, MAX_PLAETZE = 100_000, ZINS = 0.05, TILGUNG = 0.1;
@@ -117,6 +118,7 @@ export function bauhindernis(w: Welt, v: Verein, p: Plan, kredit: boolean, wunsc
   else if (!ANLAGEN[p.art]) return 'Diese Anlage gibt es nicht.'; else if (x.stufen[p.art] >= MAX_STUFE) return 'Die höchste Stufe ist erreicht.';
   const k = kosten(v, p).kosten, rest = Math.max(0, k - x.ruecklage);
   if (kredit ? rest > kreditrahmen(v) : rest > v.konto) return kredit ? 'So viel Kredit gibt uns die Bank nicht.' : 'Rücklage und Transferbudget reichen dafür nicht.';
+  if (wunsch && unterChef(w)) return 'Darüber entscheidet in deinem Amt jemand anderes.';
   // Als Trainer braucht der Nutzer die Zustimmung des Vorstands.
   if (wunsch) { if ((w.vorstand?.vertrauen ?? 0) < 60) return 'Der Vorstand hört erst auf dich, wenn sein Vertrauen größer ist (mindestens 60 von 100).'; if (rest > 0) return 'Der Vorstand baut nur, wenn die Rücklage reicht.'; }
   return null;

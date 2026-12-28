@@ -2,7 +2,7 @@
  * U19 und U17. Nur der Nachwuchs des eigenen Vereins wird vollständig gespeichert. Alle anderen Jugendspieler entstehen bei Bedarf
  * aus festen Startwerten und sind deshalb bei jedem Ansehen dieselben. Echte Spieler stehen mit wenigen Angaben im Spielstand.
  */
-import { besteElf, kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
+import { besteElf, einsatzbereit, kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage } from './datum.ts';
 import { entwickle } from './entwicklung.ts';
 import { stufe } from './finanzen.ts';
@@ -19,6 +19,8 @@ import { streuwert, Zufall } from './zufall.ts';
 import { vermittler } from './u21.ts';
 import { partner } from './zweite.ts';
 import { vergiss } from './taktiken.ts';
+import { istJugendtrainer, unterChef } from './trainerteam.ts';
+import { trainingserholung } from './trainerarbeit.ts';
 
 export type { Jugendalter };
 export const JAHRGANG = 11, GROESSTE_JUGEND = 30;
@@ -86,7 +88,7 @@ export function ergaenzeJugend(w: Welt, d?: Startdaten) {
 export function uebernimmVerein(w: Welt) {
   const j = w.jugend, neu = jugendverein(w) || ''; if (!j || j.verein === neu) return;
   for (const s of j.kader) if (!s.schluessel) zuDenProfis(w, s, j.verein);
-  j.verein = neu; j.seit = w.datum; j.kader = neu ? [...hole(w, neu, 'U19'), ...hole(w, neu, 'U17')] : [];
+  delete j.taktik; j.verein = neu; j.seit = w.datum; j.kader = neu ? [...hole(w, neu, 'U19'), ...hole(w, neu, 'U17')] : [];
 }
 function zuDenProfis(w: Welt, s: Jugendspieler, verein: string | null) { const { team: _t, schluessel: _s, ...rest } = s; w.spieler[s.id] = { ...rest, verein: null }; wechsleImSpeicher(w.spieler[s.id], verein); return w.spieler[s.id]; }
 
@@ -162,18 +164,25 @@ function neueYouthLeague(w: Welt, meister: [string, string][], rang = w.jugend?.
 
 // ---- Zeitablauf ----
 const plan = new WeakMap<object, { datum: string; verein: string }>();
+/** Einmal am Tag: Nach live gespielten Spielen erholen sich die Talente, Verletzte kommen zurück. */
+function pflege(w: Welt) {
+  const j = w.jugend!, plus = 4.4 + stufe(w, j.verein, 'medizin') * 0.2 + (istJugendtrainer(w) ? trainingserholung(w) : 0); for (const s of j.kader) { if (s.fit < 95) s.fit = Math.min(95, Math.round((s.fit + plus + s.attr[10] / 40) * 10) / 10); if (s.verletzt && s.verletzt.bis <= w.datum) { s.verletzt = null; s.fit = 72; } }
+}
 /** Einmal am Tag: wertet die Jugendspiele des eigenen Vereins vom Vortag. Alle anderen Ergebnisse stehen fest und werden erst beim Ansehen berechnet. */
 export function jugendtag(w: Welt) {
-  const j = w.jugend; if (!j) return; uebernimmVerein(w); if (!j.verein) return; const p = plan.get(j); if (p && p.verein === j.verein && w.datum <= p.datum) return;
+  const j = w.jugend; if (!j) return; uebernimmVerein(w); if (!j.verein) return; pflege(w); const p = plan.get(j); if (p && p.verein === j.verein && w.datum <= p.datum) return;
   const alle = eigeneJugendspiele(w); for (const s of alle) if (!j.spiele[s.id] && s.datum < w.datum && s.datum >= j.seit) spiele(w, s);
   // Bis zum nächsten eigenen Spiel ist nichts zu tun. Neue Phasen werden wöchentlich geprüft.
   const n = alle.find(s => s.datum >= w.datum)?.datum; plan.set(j, { datum: n && n < plusTage(w.datum, 6) ? n : plusTage(w.datum, 6), verein: j.verein });
 }
 const TORE: Record<Pos, number> = { TW: 0, IV: 0.4, RV: 0.4, LV: 0.4, DM: 0.6, ZM: 1, OM: 2, RA: 2.2, LA: 2.2, ST: 4 };
+/** Mannschaft einer Altersklasse. Sind zu wenige gesund, helfen Spieler der anderen aus. */
+export function kaderFuer(w: Welt, a: Jugendalter): Jugendspieler[] {
+  const l = w.jugend!.kader.filter(s => s.team === a); let da = l.filter(einsatzbereit).length; if (da < 11) for (const s of w.jugend!.kader) if (s.team !== a && da < 14 && einsatzbereit(s) && (a === 'U19' || teamFuer(w.saison, jahr(s)) === 'U17')) { l.push(s); da++; } return l;
+}
 /** Wer am Spieltag aufläuft: die Besten, mit etwas Wechsel, damit alle Talente Einsätze sammeln */
 function aufstellung(w: Welt, a: Jugendalter, z: Zufall) {
-  const l = w.jugend!.kader.filter(s => s.team === a); if (l.length < 11) for (const s of w.jugend!.kader) if (s.team !== a && l.length < 14 && (a === 'U19' || teamFuer(w.saison, jahr(s)) === 'U17')) l.push(s);
-  const e = besteElf(l.map(s => ({ ...s, fit: 95, form: z.normal() * 9, verletzt: null, sperre: 0 })), w.vereine[w.jugend!.verein].taktik.formation), finde = (id: string | null) => l.find(s => s.id === id)!; return { elf: e.elf.map(finde).filter(Boolean), bank: e.bank.map(finde).filter(s => s && s.pos !== 'TW').slice(0, 4) };
+  const l = kaderFuer(w, a), e = besteElf(l.map(s => ({ ...s, form: z.normal() * 9 })), w.vereine[w.jugend!.verein].taktik.formation), finde = (id: string | null) => l.find(s => s.id === id)!; return { elf: e.elf.map(finde).filter(Boolean), bank: e.bank.map(finde).filter(s => s && s.pos !== 'TW').slice(0, 4) };
 }
 function spiele(w: Welt, s: Jugendspiel) {
   const j = w.jugend!, z = new Zufall(streuwert(`${w.saat}/${w.saison}/${s.id}/${j.verein}`)), ich = s.h === j.verein ? 0 : 1, { elf, bank } = aufstellung(w, s.alter, z), st: [number, number] = [s.st[0], s.st[1]];
@@ -182,14 +191,19 @@ function spiele(w: Welt, s: Jugendspiel) {
   const sieg = Math.sign(erg[ich] - erg[1 - ich]); for (const [l, min] of [[elf, 80], [bank, 25]] as const) for (const x of l) { x.stat.sp++; x.stat.min += min; x.stat.note += Math.max(3, Math.min(10, 6.4 + sieg * 0.35 + tore.filter(t => t[1] === x.name).length * 0.8 + z.normal() * 0.5)); }
   // Vor dem Entscheid im Elfmeterschießen zählt bei zwei Spielen die Summe.
   const hin = s.hin, gleich = s.ko && (hin ? erg[0] + hin[1] === erg[1] + hin[0] : erg[0] === erg[1]), elfer = gleich ? (z.chance(0.5) ? [z.zahl(4, 5), 3] : [3, z.zahl(4, 5)]) as [number, number] : undefined;
-  j.spiele[s.id] = { e: erg, ...(elfer && { elfer }), tore: tore.sort((x, y) => x[0] - y[0]) };
+  for (const x of j.kader) if (x.sperre > 0 && x.team === s.alter) x.sperre--;
+  j.spiele[s.id] = { e: erg, ...(elfer && { elfer }), tore: tore.sort((x, y) => x[0] - y[0]) }; meldeErgebnis(w, s, erg, elfer, tore);
+}
+/** Über Spiele der K.-o.-Runden und der Youth League berichtet der Jugendleiter. */
+export function meldeErgebnis(w: Welt, s: Jugendspiel, erg: [number, number], elfer: [number, number] | undefined, tore: [number, string, string?][]) {
+  const ich = s.h === w.jugend!.verein ? 0 : 1, sieg = Math.sign(erg[ich] - erg[1 - ich]);
   if (s.ko || s.liga === YL) { const g = s.namen[1 - ich], n = `${erg[0]}:${erg[1]}${elfer ? `, ${elfer[0]}:${elfer[1]} im Elfmeterschießen` : ''}`, d = elfer ? elfer[ich] - elfer[1 - ich] : sieg; nachricht(w, `${s.alter}: ${d > 0 ? 'Sieg' : d < 0 ? 'Niederlage' : 'Remis'} gegen ${g}`, `${s.wettbewerb}, ${s.runde}: ${s.namen[0]} gegen ${s.namen[1]} endet ${n}.${tore.length ? ` Unsere Tore: ${tore.map(t => `${t[1]} (${t[0]}.)`).join(', ')}.` : ''}`, false, 'Jugendleiter'); }
 }
 /** Am Monatsersten: Talente entwickeln sich, der Jugendleiter berichtet. */
 export function jugendmonat(w: Welt, z: Zufall) {
-  const j = w.jugend; if (!j?.verein || !w.verein) return; const training = 0.82 + akademie(w, j.verein) * 0.06; for (const s of j.kader) entwickle(s, w.datum, z, training);
+  const j = w.jugend; if (!j?.verein || !w.verein) return; const training = 0.82 + akademie(w, j.verein) * 0.06 + einfluss(w, j.verein, 'jugendtrainer') * 0.05; for (const s of j.kader) entwickle(s, w.datum, z, training);
   const m = w.datum.slice(5, 7); if (!['10', '01', '04', '05'].includes(m)) return;
-  if (m === '05') { const raus = j.kader.filter(s => jahr(s) < w.saison - 17).sort((a, b) => b.pot - a.pot); if (raus.length) nachricht(w, 'Wer rückt aus der U19 auf?', `Am 30. Juni endet für ${raus.length} Talente die Zeit in der U19. Du kannst sie bis dahin auf der Seite Jugend hochziehen. Am meisten traue ich ${raus.slice(0, 3).map(s => `${s.name} (${s.pos})`).join(', ')} zu. Fehlen uns Spieler, schlage ich im Sommer selbst welche vor. Die übrigen gehen in unsere zweite Mannschaft, falls wir eine haben und sie gut genug sind, oder zu einem anderen Verein.`, true, 'Jugendleiter'); return; }
+  if (m === '05') { const raus = j.kader.filter(s => jahr(s) < w.saison - 17).sort((a, b) => b.pot - a.pot); if (raus.length) nachricht(w, 'Wer rückt aus der U19 auf?', `Am 30. Juni endet für ${raus.length} Talente die Zeit in der U19. Du kannst sie bis dahin auf der Seite Jugend ${unterChef(w) && !w.interim ? 'dem Cheftrainer empfehlen' : 'hochziehen'}. Am meisten traue ich ${raus.slice(0, 3).map(s => `${s.name} (${s.pos})`).join(', ')} zu. Fehlen uns Spieler, schlage ich im Sommer selbst welche vor. Die übrigen gehen in unsere zweite Mannschaft, falls wir eine haben und sie gut genug sind, oder zu einem anderen Verein.`, true, 'Jugendleiter'); return; }
   const gut = [...j.kader].filter(s => s.stat.sp > 3).sort((a, b) => b.stat.note / b.stat.sp - a.stat.note / a.stat.sp)[0], jaeger = [...j.kader].sort((a, b) => b.stat.tore - a.stat.tore)[0], reif = [...j.kader].filter(s => jahr(s) <= w.saison - 16).sort((a, b) => staerke(b) - staerke(a))[0];
   if (gut && jaeger && reif) nachricht(w, 'Bericht aus der Jugend', `${gut.name} (${gut.team}) spielt bisher am besten. ${jaeger.stat.tore ? `Die meisten Tore hat ${jaeger.name} (${jaeger.team}) mit ${jaeger.stat.tore}. ` : ''}Am weitesten für die Profis ist ${reif.name} (${reif.pos}, ${alter(reif.geb, w.datum)}).`, false, 'Jugendleiter');
 }

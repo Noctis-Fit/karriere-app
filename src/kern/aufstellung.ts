@@ -22,13 +22,14 @@ export function kader(w: Welt, verein: string): Spieler[] {
 export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0 && !s.abgestellt;
 export const BANK = 9;
 
-const wert = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + formwert(s) * 1.2;
+/** Was ein Spieler heute auf dieser Position bringt */
+export const guete = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + formwert(s) * 1.2;
 
 /** Wählt die bestmögliche Elf: erst gierig, dann durch paarweisen Tausch verbessert. */
 export function besteElf(spieler: Spieler[], formation: string): { elf: (string | null)[]; bank: string[] } {
   const plaetze = FORMATIONEN[formation], da = spieler.filter(einsatzbereit), n = da.length, elf: number[] = plaetze.map(() => -1);
   // Jeder Wert wird nur einmal berechnet: g[Platz][Spieler]
-  const jePos = new Map<string, number[]>(), g = plaetze.map(p => { let l = jePos.get(p.pos); if (!l) jePos.set(p.pos, l = da.map(s => wert(s, p.pos))); return l; });
+  const jePos = new Map<string, number[]>(), g = plaetze.map(p => { let l = jePos.get(p.pos); if (!l) jePos.set(p.pos, l = da.map(s => guete(s, p.pos))); return l; });
   const paare: { i: number; s: number; w: number }[] = []; for (let i = 0; i < plaetze.length; i++) for (let s = 0; s < n; s++) paare.push({ i, s, w: g[i][s] });
   paare.sort((a, b) => b.w - a.w);
   const drin = new Array<boolean>(n).fill(false);
@@ -42,7 +43,7 @@ export function besteElf(spieler: Spieler[], formation: string): { elf: (string 
       for (let s = 0; s < n; s++) if (!drin[s] && elf[i] >= 0 && g[i][s] > g[i][elf[i]] + 0.01) { drin[elf[i]] = false; elf[i] = s; drin[s] = true; }
     }
   }
-  const rest = da.filter((_, i) => !drin[i]).map(s => ({ s, w: wert(s, s.pos) })).sort((a, b) => b.w - a.w).map(x => x.s);
+  const rest = da.filter((_, i) => !drin[i]).map(s => ({ s, w: guete(s, s.pos) })).sort((a, b) => b.w - a.w).map(x => x.s);
   const tw = rest.find(s => s.pos === 'TW');
   return { elf: elf.map(i => da[i]?.id ?? null), bank: [...(tw ? [tw] : []), ...rest.filter(s => s.pos !== 'TW')].slice(0, BANK).map(s => s.id) };
 }
@@ -65,12 +66,12 @@ export function bereiteVor(w: Welt, v: Verein): Taktik {
   t.elf = plaetze.map((_, i) => { const id = t.elf[i]; if (id && frei.has(id) && !benutzt.has(id)) { benutzt.add(id); return id; } return null; });
   t.elf = t.elf.map((id, i) => {
     if (id) return id;
-    const s = [...frei.values()].filter(x => !benutzt.has(x.id)).sort((a, b) => wert(b, plaetze[i].pos) - wert(a, plaetze[i].pos))[0];
+    const s = [...frei.values()].filter(x => !benutzt.has(x.id)).sort((a, b) => guete(b, plaetze[i].pos) - guete(a, plaetze[i].pos))[0];
     if (s) benutzt.add(s.id); return s?.id ?? null;
   });
   const rest = [...frei.values()].filter(s => !benutzt.has(s.id));
   t.bank = t.bank.filter(id => rest.some(s => s.id === id)).slice(0, BANK);
-  for (const s of rest.sort((a, b) => wert(b, b.pos) - wert(a, a.pos))) if (t.bank.length < BANK && !t.bank.includes(s.id)) t.bank.push(s.id);
+  for (const s of rest.sort((a, b) => guete(b, b.pos) - guete(a, a.pos))) if (t.bank.length < BANK && !t.bank.includes(s.id)) t.bank.push(s.id);
   return t;
 }
 

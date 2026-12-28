@@ -2,13 +2,15 @@
 import { alter } from './kern/datum.ts';
 import { formDer, hochGrund, jahr, jugendverein, mannschaft, teamFuer, ziele } from './kern/jugend.ts';
 import { ligaName, stand, teamName, YL, type JSpiel, type JStand } from './kern/jugendliga.ts';
+import { jugendspieleHeute } from './kern/jugendspiel.ts';
+import { arbeitVon, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
 import { saisonName } from './kern/regeln.ts';
 import { staerke } from './kern/staerke.ts';
 import type { Jugendliga, Pos, Welt } from './kern/typen.ts';
 
 const REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'], nachPos = (a: { pos: Pos; staerke?: number | null }, b: { pos: Pos; staerke?: number | null }) => REIHE.indexOf(a.pos) - REIHE.indexOf(b.pos) || (b.staerke ?? 0) - (a.staerke ?? 0);
-const team = (w: Welt, t: string) => { const v = w.vereine[t]; return v ? { id: t, name: v.name, kurz: v.kurz, farbe: v.farbe } : { id: '', name: teamName(w, t), kurz: teamName(w, t).replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).map(x => x[0]).join('').slice(0, 3).toUpperCase(), farbe: '#5b6470' }; };
-const spielzeile = (w: Welt, liga: string, s: JSpiel) => ({ id: `${liga}/${s.id}`, datum: s.datum, runde: s.runde, h: team(w, s.h), a: team(w, s.a), erg: s.erg, elfer: s.elfer ?? null, tore: w.jugend!.spiele[`${liga}/${s.id}`]?.tore ?? null, eigenes: s.h === w.jugend!.verein || s.a === w.jugend!.verein });
+export const team = (w: Welt, t: string) => { const v = w.vereine[t]; return v ? { id: t, name: v.name, kurz: v.kurz, farbe: v.farbe } : { id: '', name: teamName(w, t), kurz: teamName(w, t).replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).map(x => x[0]).join('').slice(0, 3).toUpperCase(), farbe: '#5b6470' }; };
+const spielzeile = (w: Welt, liga: string, s: JSpiel) => ({ id: `${liga}/${s.id}`, datum: s.datum, runde: s.runde, h: team(w, s.h), a: team(w, s.a), erg: s.erg, elfer: s.elfer ?? null, tore: w.jugend!.spiele[`${liga}/${s.id}`]?.tore ?? null, eigenes: s.h === w.jugend!.verein || s.a === w.jugend!.verein, bericht: !!w.jugend!.spiele[`${liga}/${s.id}`]?.bericht, /** Kann jetzt live angesehen werden */ heute: !s.erg && s.datum === w.datum && jugendspieleHeute(w).some(x => x.id === `${liga}/${s.id}`) });
 const alleSpiele = (s: JStand) => [...s.gruppen.flatMap(g => g.spiele), ...s.ko.flatMap(k => k.spiele)];
 const tabellenplaetze = (w: Welt, g: JStand['gruppen'][0]) => g.tabelle.map((z, i) => ({ ...z, platz: i + 1, v: team(w, z.verein), ich: z.verein === w.jugend!.verein }));
 
@@ -21,7 +23,7 @@ export const jugendansichten = {
       : mannschaft(w, id, a).map(t => ({ id: t.schluessel, name: t.name, pos: t.pos, nat: t.nat, alter: alter(t.geb, w.datum), etwa: !!t.etwa, echt: t.echt, staerke: null, pot: null, sp: 0, tore: 0, vor: 0, note: null, profi: false, hoch: [], team: null, letztesJahr: false }));
     const ligen = [...j.ligen.filter(l => l.alter === a && l.st[id] !== undefined).map(l => ({ id: l.id, name: ligaName(l), s: stand(w, l) })), ...(a === 'U19' && j.yl?.st[id] !== undefined ? [{ id: YL, name: 'UEFA Youth League', s: stand(w, YL) }] : [])];
     const spiele = ligen.flatMap(l => alleSpiele(l.s).filter(s => s.h === id || s.a === id).map(s => ({ ...spielzeile(w, l.id, s), wettbewerb: l.name }))).sort((x, y) => x.datum.localeCompare(y.datum));
-    return { verein: team(w, id), eigener, alter: a, saison: saisonName(w.saison), stand: j.stand ?? null, spieler: spieler.sort(nachPos), echte: spieler.filter(s => s.echt).length,
+    return { verein: team(w, id), eigener, /** Als Co-Trainer oder Jugendtrainer empfiehlt der Nutzer nur */ empfiehlt: unterChef(w) && !w.interim, tauscht: !istCoTrainer(w) || !!w.interim, betreut: eigener && istJugendtrainer(w) && arbeitVon(w).team === a, alter: a, saison: saisonName(w.saison), stand: j.stand ?? null, spieler: spieler.sort(nachPos), echte: spieler.filter(s => s.echt).length,
       ligen: ligen.map(l => { const g = l.s.gruppen.filter(g => g.tabelle.some(t => t.verein === id)).at(-1); return { id: l.id, name: l.name, gruppe: g?.name ?? '', platz: g && g.tabelle.some(t => t.sp) ? g.tabelle.findIndex(t => t.verein === id) + 1 : null, von: g?.tabelle.length ?? 0 }; }),
       letzte: spiele.filter(s => s.erg).slice(-5).reverse(), naechste: spiele.filter(s => !s.erg).slice(0, 3) };
   },

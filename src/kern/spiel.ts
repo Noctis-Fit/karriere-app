@@ -10,6 +10,7 @@ import { abzug, staerke, staerkeAuf } from './staerke.ts';
 import { besteElf, kader } from './aufstellung.ts';
 import { formwert } from './form.ts';
 import { trainerbonus } from './stab.ts';
+import { coacht } from './trainerteam.ts';
 import { stilId } from './stile.ts';
 import { wirkung, type Wirkung } from './taktikwirkung.ts';
 import { rolleAusIdee, eignung, SPIELERROLLEN, spielweise } from './rollen.ts';
@@ -49,6 +50,7 @@ export interface Partie {
   regel?: Ablauf; /** Der nächste Schritt beginnt mit einem ruhenden Ball */ ruhe?: Standard | null;
   /** Unterbrechungen dieses Abschnitts in Sekunden und die angezeigte Nachspielzeit in Minuten */ ausfall?: number; nach?: number | null;
   elfer?: Elfmeterschiessen; /** Letzter Schritt vor dem Elfmeterschießen */ spielende?: number;
+  /** So oft hat der Nutzer als Co-Trainer schon einen Rat gegeben */ rat?: number;
   id: string; teams: [Team, Team]; schritt: number; ende1: number; ende2: number; pause: boolean; fertig: boolean;
   besitz: 0 | 1; zone: 0 | 1 | 2; seite: 0 | 1 | 2; halter: string | null; ballX: number; ballY: number; konter: boolean;
   /** Vorteil aus der letzten Aktion: 1 nach gewonnenem Dribbling, 2 nach Steilpass hinter die Abwehr */
@@ -102,7 +104,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.`);
   return p;
 }
-const istKi = (w: Welt, v: Verein) => w.modus !== 'trainer' || v.id !== w.verein;
+const istKi = (w: Welt, v: Verein) => v.id !== w.verein || !coacht(w);
 
 export function minute(p: Partie): string {
   if (p.elfer) return p.ende3 ? '120' : '90';
@@ -473,6 +475,7 @@ function schussort(z: Zufall, xg: number, art: Schussart, by: number) {
 }
 /** Der Ballhalter schließt ab. `art` ist die Aktion davor, `frei` = 2 heißt: allein auf dem Weg zum Tor. */
 function abschluss(w: Welt, p: Partie, z: Zufall, art: Schussart, frei: 0 | 1 | 2, xg: number) {
+  xg = Math.min(0.9, xg * (p.regel?.tore ?? 1));
   const b = p.besitz, g = (1 - b) as 0 | 1, ich = p.teams[b], er = p.teams[g], hoch = art === 'flanke', allein = frei === 2 && art === 'dribbling', sx = p.ballX, sy = p.ballY;
   const s = w.spieler[p.halter!], k = ich.k.m[s.id], v = p.vorher && p.vorher !== s.id && mann(ich, p.vorher) && z.chance(art === 'fern' ? 0.6 : 0.88) ? w.spieler[p.vorher] : null;
   // Abschlussstärke gegen den passenden Torwartwert.
