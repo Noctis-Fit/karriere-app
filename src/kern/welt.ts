@@ -18,6 +18,7 @@ import { ergaenzeStab } from './stab.ts';
 import { ergaenzeMedien } from './medien.ts';
 import { ergaenzeGeschichte } from './geschichte.ts';
 import { vorstandsziel } from './post.ts';
+import { ergaenzeFans } from './fans.ts';
 import { ergaenzeVereinswelt } from './vereinswelt.ts';
 import { ergaenzeJugend } from './jugend.ts';
 import { GAST, neuePokale } from './pokal.ts';
@@ -123,7 +124,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
     : o.amt === 'cotrainer' ? `Du bist neuer Co-Trainer von ${mein.trainer}. Du leitest das Training und berätst ihn vor und während der Spiele. Beides findest du unter „Team“ und dann „Training“.`
     : o.amt === 'jugendtrainer' ? `Du bist neuer Trainer unserer U19. Unter „Team“ stellst du auf, planst das Training und siehst deinen Kader. Statt der U19 kannst du in den ersten zwei Wochen auch die U17 übernehmen.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); ergaenzeMedien(w); ergaenzeVereinswelt(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d); ergaenzeGeschichte(w);
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); ergaenzeMedien(w); ergaenzeVereinswelt(w); ergaenzeFans(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d); ergaenzeGeschichte(w);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];

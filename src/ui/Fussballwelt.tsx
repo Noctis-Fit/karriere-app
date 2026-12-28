@@ -20,6 +20,7 @@ export function Fussballwelt() {
       <Karte titel="Chronik" eng>{d.chronik.length ? <ul className="jobs">{d.chronik.map(e => <li key={e.id}><b><Verein v={e.verein} /></b><small>{zeige(e.datum)}</small>{e.text}</li>)}</ul> : <p className="leer">Die ersten Einträge kommen nach dieser Saison.</p>}</Karte>
       {d.hoch.length > 0 && <Karte titel="Weit nach oben gekommen" eng><ul className="jobs">{d.hoch.map(v => <li key={v.id}><b>{fahne(v.land)}<Verein v={v} /></b><small>{v.seit}: {v.von}. Heute: {v.liga}.</small></li>)}</ul></Karte>}
       {d.tief.length > 0 && <Karte titel="Tief gefallen" eng><ul className="jobs">{d.tief.map(v => <li key={v.id}><b>{fahne(v.land)}<Verein v={v} /></b><small>{v.seit}: {v.von}. Heute: {v.liga}.</small></li>)}</ul></Karte>}
+      {d.proteste.length > 0 && <Karte titel="Fanproteste" eng><ul className="jobs">{d.proteste.map(v => <li key={v.id}><b>{fahne(v.land)}<Verein v={v} /></b><small>{v.liga}. {v.was}, seit {zeige(v.seit)}.</small></li>)}</ul></Karte>}
       {d.investoren.length > 0 && <Karte titel="Vereine mit Investor" eng><ul className="jobs">{d.investoren.map(v => <li key={v.id}><b>{fahne(v.land)}<Verein v={v} /></b><small>{v.liga}. {v.investor}, seit {v.seit}.</small></li>)}</ul></Karte>}
       {d.umbau.length > 0 && <Karte titel="Vereine im Umbau" eng><ul className="jobs">{d.umbau.map(v => <li key={v.id}><b>{fahne(v.land)}<Verein v={v} /></b><small>{v.liga}. Saniert sich bis Sommer {v.bis}.</small></li>)}</ul></Karte>}
     </div></>;

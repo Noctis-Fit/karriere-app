@@ -4,6 +4,7 @@
  * und der direkte Vergleich mit dem Gegenspieler, zum Beispiel Tempo gegen Tempo beim Steilpass.
  * Live-Ansicht und Sofortberechnung nutzen dieselbe Funktion `schritt`, daher gelten dieselben Regeln.
  */
+import { kulisse, rueckhalt } from './fans.ts';
 import { ablaufVon, type Ablauf } from './ablauf.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { abzug, staerkeAuf } from './staerke.ts';
@@ -46,7 +47,7 @@ export interface Zug {
 export type Standard = 'ecke' | 'einwurf' | 'freistoss' | 'indirekt' | 'abstoss' | 'ball' | 'elfmeter';
 export interface Elfmeterschiessen { schuetzen: [string[], string[]]; serie: [boolean[], boolean[]]; dran: 0 | 1 }
 export interface Partie {
-  /** Auf neutralem Platz gibt es keinen Heimvorteil. */ neutral?: boolean;
+  /** Auf neutralem Platz gibt es keinen Heimvorteil. */ neutral?: boolean; /** Stärke des Heimvorteils durch die Fans, 1 ist normal */ rueckhalt?: number;
   /** Nur in Entscheidungsspielen: Tore beider Vereine aus dem Hinspiel. Bei Gleichstand gibt es Verlängerung. */ hin?: [number, number]; /** Letzter Schritt der ersten und zweiten Hälfte der Verlängerung */ halb3?: number; ende3?: number;
   regel?: Ablauf; /** Der nächste Schritt beginnt mit einem ruhenden Ball */ ruhe?: Standard | null;
   /** Unterbrechungen dieses Abschnitts in Sekunden und die angezeigte Nachspielzeit in Minuten */ ausfall?: number; nach?: number | null;
@@ -94,14 +95,14 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   };
   const regel = ablaufVon(w, s), hin = regel.entscheidung && hinspiel(w, s);
   const p: Partie = {
-    id: s.id, ...(hin && { hin }), ...(s.neutral && { neutral: true }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 141, ende2: 291, regel, ruhe: null, ausfall: 0, pause: false, fertig: false,
+    id: s.id, ...(hin && { hin }), ...(s.neutral ? { neutral: true } : { rueckhalt: rueckhalt(w, s) }), teams: [team(s.h), team(s.a)], schritt: 0, ende1: 141, ende2: 291, regel, ruhe: null, ausfall: 0, pause: false, fertig: false,
     besitz: z.chance(0.5) ? 0 : 1, zone: 0, seite: 1, halter: null, ballX: 0.5, ballY: 0.5, konter: false, frei: 0, vorher: null, zug: [],
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
   p.zufall = z.s;
   const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein, 50)), ausgleich = (x - y) * AUSGLEICH / 2;
   p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
-  melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.`);
+  melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.${kulisse(w, s)}`);
   return p;
 }
 const istKi = (w: Welt, v: Verein) => v.id !== w.verein || !coacht(w);
@@ -211,7 +212,7 @@ export function schritt(w: Welt, p: Partie): boolean {
   p.werte[b].besitz++;
   const verletzt = p.schritt % 3 === 0 && minuteVorbei(w, p, z);
   // Wer führt, verwaltet den Vorsprung. Wer zurückliegt, geht mehr Risiko ein.
-  const stand = nummer(p.tore[b] - p.tore[g], -2, 2), heim = (p.neutral ? 0 : b === 0 ? HEIMVORTEIL : -HEIMVORTEIL) - stand * 4;
+  const stand = nummer(p.tore[b] - p.tore[g], -2, 2), heim = (p.neutral ? 0 : (b === 0 ? HEIMVORTEIL : -HEIMVORTEIL) * (p.rueckhalt ?? 1)) - stand * 4;
   // Angaben zum Ort gelten hier aus Sicht des angreifenden Teams und werden für die Ansicht umgerechnet.
   const ort = (x: number, y: number) => { p.ballX = b === 0 ? x : 1 - x; p.ballY = b === 0 ? y : 1 - y; };
   const zug = (art: Zug['art'], ok: boolean, von: string, x: number, y: number, mehr: Partial<Zug> = {}) => { ort(x, y); p.zug.push({ art, team: b, von, ok, x: p.ballX, y: p.ballY, ...mehr }); };

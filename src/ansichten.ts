@@ -2,6 +2,7 @@
 import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/tag.ts';
 import { besteElf, einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, plusTage, tageZwischen } from './kern/datum.ts';
+import { erwartungen, fahrtkosten, fanhindernis, type Fanschritt, freunde, protesttext, rivalen, rueckhalt, stimmung, szene, WESEN } from './kern/fans.ts';
 import { INVESTOREN, lage, ZIELE } from './kern/vereinswelt.ts';
 import { amtVon, EXROLLEN } from './kern/ehemalige.ts';
 import { formlage } from './kern/form.ts';
@@ -14,6 +15,7 @@ import { besetzung, kommentiere } from './kern/schier.ts';
 import { rohwert, staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilId, stilVon } from './kern/stile.ts';
 import { ligatabelle } from './kern/tabelle.ts';
+import { spieleVonVerein } from './kern/spielbuch.ts';
 import { AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
@@ -55,6 +57,12 @@ function profil(w: Welt, id: string) {
   return { ziel: ZIELE[g.ziel].name, text: ZIELE[g.ziel].text, seit: g.zielSeit, lage: lage(v), rang: d > 3 ? 'Großer Name, der bessere Zeiten kannte' : d < -3 ? 'Aufsteiger der letzten Jahre' : null,
     investor: g.investor ? { name: g.investor.name, art: INVESTOREN[g.investor.art], seit: g.investor.seit } : null, umbauBis: g.umbau ? g.umbau.bis + 1 : null,
     verlauf: [...g.verlauf].reverse().map(([s, l, p]) => ({ saison: saisonName(s), liga: w.ligen.find(x => x.id === l)?.name ?? '', platz: p })), ereignisse: (w.chronik ?? []).filter(e => e.verein === id).slice(0, 8).map(e => ({ id: e.id, datum: e.datum, text: e.text })) };
+}
+/** Fans eines Vereins: Stimmung, Erwartung, Fanszene, Rivalen und Freunde. Fehlt bei Zweitvertretungen und Gastvereinen. */
+function fanlage(w: Welt, id: string) {
+  const v = w.vereine[id], f = v?.fans; if (!f) return null; const l = w.ligen.find(x => x.id === v.liga)!, t = ligatabelle(l, w.spiele), x = szene(v), p = f.protest;
+  return { stimmung: Math.round(stimmung(w, id)), erwartet: erwartungen(w, l).get(id)!, platz: t[0]?.sp ? t.findIndex(z => z.verein === id) + 1 : null, szene: x && { name: x.name, mitglieder: x.mitglieder, wesen: WESEN[x.art].name, text: WESEN[x.art].text }, beirat: !!f.beirat,
+    protest: p ? { text: protesttext(w, id)!, grund: p.grund, stufe: p.stufe, seit: p.seit } : null, rivalen: rivalen(w, id).slice(0, 8).map(r => ({ ...vk(w, r.id), art: r.art })), freunde: freunde(w, id).map(r => vk(w, r)) };
 }
 const imAmt = (w: Welt, id: string) => (w.ehemalige ?? []).flatMap(e => { const a = amtVon(e); return a?.verein === id ? [{ name: e.name, was: EXROLLEN[a.was], hier: e.vereine.includes(id) }] : []; });
 
@@ -154,7 +162,7 @@ export const ansichten = {
   kader(w: Welt, id: string = w.verein) {
     const v = w.vereine[id], alle = Object.values(w.spieler).filter(s => s.verein === id);
     return { verein: { ...vk(w, id), stadion: v.stadion, kapazitaet: v.kapazitaet, trainer: v.trainer, formation: v.taktik.formation, quelle: v.quelle, taktik: trainertaktik(w, v) }, eigener: id === w.verein, besuch: (s => s && { ...spielZeile(w, s), geplant: w.scouting?.reise === s.id })(w.verein ? besuchbar(w, id) : null), beobachtet: w.scouting?.scouts.some(c => c.auftrag?.art === 'verein' && c.auftrag.ziel === id) ?? false, partner: partner(w, id) ? vk(w, partner(w, id)!) : null, ligaName: w.ligen.find(l => l.id === v.liga)?.name ?? 'Gastverein im Pokal',
-      profil: profil(w, id), ehemalige: imAmt(w, id), spieler: zeilen(w, alle.filter(s => !s.leiheAn)), verliehen: zeilen(w, alle.filter(s => s.leiheAn)) };
+      profil: profil(w, id), fans: fanlage(w, id), ehemalige: imAmt(w, id), spieler: zeilen(w, alle.filter(s => !s.leiheAn)), verliehen: zeilen(w, alle.filter(s => s.leiheAn)) };
   },
   /** Chronik der Fußballwelt, dazu die Vereine, die sich in den letzten Jahren am stärksten verändert haben. */
   fussballwelt(w: Welt, nur: 'alle' | 'land' = 'alle') {
@@ -164,6 +172,7 @@ export const ansichten = {
     const sprung = weg.flatMap(v => { const a = v.weg!.verlauf[0], von = a && w.ligen.find(l => l.id === a[1]); return von ? [{ ...kurz(v), von: von.name, seit: saisonName(a[0]), d: von.stufe - ligen.get(v.liga)!.stufe, n: v.niveau }] : []; });
     return { land, chronik: (w.chronik ?? []).filter(e => hier(e.verein) && (nur === 'land' || (e.art !== 'ziel' && (e.gewicht > 1 || w.vereine[e.verein].liga === meineLiga(w).id)))).slice(0, 80).map(e => ({ id: e.id, datum: e.datum, art: e.art, text: e.text, verein: vk(w, e.verein) })),
       hoch: sprung.filter(x => x.d > 0).sort((a, b) => b.d - a.d || b.n - a.n).slice(0, 8), tief: sprung.filter(x => x.d < 0).sort((a, b) => a.d - b.d || b.n - a.n).slice(0, 8),
+      proteste: weg.filter(v => v.fans?.protest).sort((a, b) => b.fans!.protest!.stufe - a.fans!.protest!.stufe || b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), was: protesttext(w, v.id)!, seit: v.fans!.protest!.seit })),
       investoren: weg.filter(v => v.weg!.investor).sort((a, b) => b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), investor: v.weg!.investor!.name, seit: v.weg!.investor!.seit })), umbau: weg.filter(v => v.weg!.umbau).sort((a, b) => b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), bis: v.weg!.umbau!.bis + 1 })) };
   },
   /** Frühere Spieler und was sie heute im Fußball machen: alle des eigenen Vereins und die bekanntesten der übrigen. */
@@ -276,6 +285,13 @@ export const ansichten = {
       stadion: { name: v.stadion || 'Stadion', kapazitaet: v.kapazitaet, offen: plaetze(v), schnitt: heim.length ? Math.round(heim.reduce((n, s) => n + s.zuschauer!, 0) / heim.length) : null, interesse: Math.round(x.nachfrage / x.preis), ausbau: plan({ art: 'stadion', plaetze: plaetzeNeu }) },
       anlagen: ARTEN.map(a => ({ art: a, name: ANLAGEN[a].name, wirkung: ANLAGEN[a].wirkung, stufe: x.stufen[a], max: MAX_STUFE, ausbau: x.stufen[a] < MAX_STUFE ? { ...plan({ art: a }), unterhalt: unterhalt(a, x.stufen[a] + 1) - unterhalt(a, x.stufen[a]) } : null })),
       bau: x.bau.map(b => ({ ...b, name: b.art === 'stadion' ? `Stadionausbau um ${b.plaetze!.toLocaleString('de')} Plätze` : ANLAGEN[b.art].name })) };
+  },
+  /** Fanszene des eigenen Vereins mit allem, was der Nutzer für sie tun kann */
+  fans(w: Welt) {
+    const v = w.vereine[w.verein], f = v && fanlage(w, v.id); if (!f) return null; const heim = spieleVonVerein(w, v.id).find(s => !s.erg && s.h === v.id && !s.neutral), fest = w.spiele.filter(s => s.h === v.id && s.erg && s.zuschauer && !s.neutral);
+    return { ...f, name: v.name, chef: w.modus === 'sportdirektor', ziel: w.ziel ?? null, preis: v.finanzen!.preis, auslastung: fest.length ? Math.round(fest.reduce((n, s) => n + s.zuschauer!, 0) / fest.length / v.kapazitaet * 100) : null,
+      heimspiel: heim ? { gegner: vk(w, heim.a), datum: heim.datum, rueckhalt: Math.round(rueckhalt(w, heim) * 100) } : null, fahrtkosten: fahrtkosten(v), schritte: Object.fromEntries((['gespraech', 'hart', 'preise', 'fahrt', 'beirat'] as const).map(x => [x, fanhindernis(w, x)])) as Record<Fanschritt, string | null>,
+      chronik: (w.chronik ?? []).filter(e => ['protest', 'rivalitaet', 'fanfreundschaft'].includes(e.art) && w.vereine[e.verein]?.liga === v.liga).slice(0, 8).map(e => ({ id: e.id, datum: e.datum, text: e.text })) };
   },
   /** Scoutingabteilung: Scouts, Aufträge, Beobachtungsliste und Berichte. */
   scouting(w: Welt) {

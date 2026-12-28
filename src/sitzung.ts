@@ -20,6 +20,7 @@ import { beauftrage, beobachte, brichAb, entlasse, ergaenzeScouting, plane, stel
 import { aendereRahmen, aktuell, AMTSNAME, bewirbIntern, delegiere, entscheideFreigabe, holeInvestor, setzeAnspruch, setzeStrategie, unterschreibeSponsor } from './kern/aemter.ts';
 import { besetzeRolle, entlasseTrainer, ergaenzeStab, verpflichteTrainer } from './kern/stab.ts';
 import { ergaenzeGeschichte } from './kern/geschichte.ts';
+import { ergaenzeFans, fanschritt, type Fanschritt } from './kern/fans.ts';
 import { ergaenzeVereinswelt } from './kern/vereinswelt.ts';
 import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from './kern/medien.ts';
 import { handle, type Aktion } from './kern/netz.ts';
@@ -94,7 +95,7 @@ export class Sitzung {
     try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p })); }
     catch (e) { this.offen = was; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -239,6 +240,7 @@ export class Sitzung {
   private bauherr() { const w = this.ohneSpiel(); if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); return w; }
   async baue(p: Plan, kredit = false) { const w = this.bauherr(); baue(w, w.vereine[w.verein], p, kredit && w.modus === 'sportdirektor'); medienthema(w, 'ausbau', { x: p.art === 'stadion' ? 'Der Stadionausbau' : `Der Ausbau (${ANLAGEN[p.art].name})` }); await this.sichere(); }
   async eintritt(preis: number) { const w = this.chef(); if (!PREISE.includes(preis)) throw new Error('Diesen Preis gibt es nicht.'); const f = w.vereine[w.verein].finanzen!, alt = f.preis; f.preis = preis; if (preis !== alt) medienthema(w, preis > alt ? 'preis' : 'preisrunter'); await this.sichere(); }
+  async fans(was: Fanschritt) { const t = fanschritt(this.ohneSpiel(), was); await this.sichere(); return t; }
   async umschichten(betrag: number) { const w = this.chef(); schichteUm(w.vereine[w.verein], betrag); await this.sichere(); }
   async tilge(betrag: number) { const w = this.chef(); tilge(w.vereine[w.verein], betrag); await this.sichere(); }
   async medienantwort(id: number, nr: number) { const t = beantworteFrage(this.ohneSpiel(), id, nr); await this.sichere(); return t; }

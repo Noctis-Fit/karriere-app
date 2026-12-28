@@ -98,7 +98,7 @@ export interface Verein {
   konto: number; einnahmen: number; lohnrahmen: number;
   /** Lage des Heimatorts (Breite, Länge), für die Einteilung in regionale Staffeln */
   ort?: [number, number];
-  finanzen?: Finanzen; /** Fehlt bei Zweitvertretungen und Gastvereinen */ weg?: Vereinsweg;
+  finanzen?: Finanzen; /** Fehlt bei Zweitvertretungen und Gastvereinen */ weg?: Vereinsweg; /** Fehlt wie `weg` bei Zweitvertretungen und Gastvereinen */ fans?: Fanlage;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
   /** Land eines Gastvereins, der nur in Pokalen vorkommt (Liga `gast`) */
@@ -117,7 +117,14 @@ export interface Vereinsweg {
   /** Saison, in der der Umbau nach einer Finanzkrise begann, und die letzte Saison des Umbaus */ umbau?: { seit: number; bis: number };
   /** Letzte Saisons: Saison, Liga, Platz */ verlauf: [saison: number, liga: string, platz: number][];
 }
-export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation';
+export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation' | 'protest' | 'rivalitaet' | 'fanfreundschaft';
+export type Protestgrund = 'trainer' | 'spieler' | 'vorstand' | 'preise' | 'investor';
+/** `stufe`: 1 Spruchbänder, 2 Stimmungsboykott, 3 leere Blöcke. `wer`: Name des Trainers oder Kennung des Spielers */
+export interface Fanprotest { grund: Protestgrund; seit: string; stufe: 1 | 2 | 3; wer?: string }
+/** Fans eines Vereins (fans.ts). Beim Verein des Nutzers gilt statt `stimmung` der Wert in `Medien`. `trainer`: bekannter Trainer und seit wann, `ruhe`: vorher kein neuer Protest */
+export interface Fanlage { stimmung: number; trainer: [name: string, seit: string]; protest?: Fanprotest; ruhe?: string; /** Fanbeirat im Verein */ beirat?: true; /** Nächstes Treffen und nächste bezahlte Fahrt frühestens an diesem Tag */ gespraech?: string; fahrtAb?: string; /** Auswärtsspiel, zu dem der Verein die Fahrt bezahlt */ fahrt?: string }
+/** `hitze`: wie aufgeheizt das Verhältnis zweier Fanlager ist, Schlüssel `a/b`. `freunde`: im Spiel entstandene, `getrennt`: zerbrochene Freundschaften, `wechsel`: letzter ausgewerteter Wechsel */
+export interface Fankultur { hitze: Record<string, number>; freunde: string[]; getrennt: string[]; wechsel: number }
 /** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
 export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; verein: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
@@ -331,6 +338,7 @@ export interface Welt {
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
+  /** Rivalitäten und Freundschaften, die im Spiel entstehen (fans.ts) */ fankultur?: Fankultur;
   /** Wichtige Ereignisse der Fußballwelt, das jüngste zuerst (vereinswelt.ts) */ chronik?: Weltereignis[];
   /** Spieler, die ihre Karriere beendet haben (ehemalige.ts) */ ehemalige?: Ehemaliger[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
