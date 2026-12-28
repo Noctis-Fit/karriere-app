@@ -5,8 +5,9 @@ let a: Worker | null = null, nr = 0; const offen = new Map<number, [(x: any) => 
 function arbeiter() {
   if (a) return a;
   a = new Arbeiter();
-  a.onmessage = e => { if (e.data.speicherfehler) { merkeFehler(`Speichern: ${e.data.speicherfehler}`); beiSpeicherfehler(e.data.speicherfehler); return; } const [ok, nein] = offen.get(e.data.nr)!; offen.delete(e.data.nr); 'fehler' in e.data ? nein(new Error(e.data.fehler)) : ok(e.data.wert); };
-  a.onerror = e => { for (const [, nein] of offen.values()) nein(new Error(`Interner Fehler: ${e.message || 'Rechen-Thread nicht erreichbar'}`)); offen.clear(); };
+  a.onmessage = e => { if (e.data.speicherfehler) { merkeFehler(`Speichern: ${e.data.speicherfehler}`); beiSpeicherfehler(e.data.speicherfehler); return; } const wer = offen.get(e.data.nr); if (!wer) return; const [ok, nein] = wer; offen.delete(e.data.nr); if (e.data.spur) merkeFehler(e.data.spur); 'fehler' in e.data ? nein(new Error(e.data.fehler)) : ok(e.data.wert); };
+  // Ein neuer Rechen-Thread kennt keine offene Karriere. Die Oberfläche kehrt dann zum Startbildschirm zurück, gespeichert ist alles bis auf die letzten Sekunden.
+  a.onerror = e => { merkeFehler(`Rechen-Thread: ${e.message || 'nicht erreichbar'}`); a?.terminate(); a = null; for (const [, nein] of offen.values()) nein(new Error(`Interner Fehler: ${e.message || 'Rechen-Thread nicht erreichbar'}`)); offen.clear(); };
   return a;
 }
 let beiSpeicherfehler = (_: string) => {}; export const meldeSpeicherfehler = (f: (t: string) => void) => { beiSpeicherfehler = f; };

@@ -1,25 +1,45 @@
 import { merkeStand } from './saisonwerte.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { formwert } from './form.ts';
-import { staerkeAuf } from './staerke.ts';
+import { staerke, staerkeAuf } from './staerke.ts';
 import type { Spieler, Taktik, Verein, Welt } from './typen.ts';
 
 /**
- * Zwischenspeicher für Kader. Er gilt nur innerhalb von `mitKaderspeicher`, also während eines Spieltags oder einer
- * Marktwoche. Wechselt dabei ein Spieler den Verein, muss das über `wechsleImSpeicher` geschehen.
+ * Zwischenspeicher für Kader. Er gilt nur innerhalb von `mitKaderspeicher`, also während die Zeit läuft. Wechselt dabei ein Spieler den Verein, muss das über `wechsleImSpeicher` geschehen. Fähigkeiten der Profis
+ * dürfen sich darin nur ändern, wenn danach `baueKaderspeicher` oder `verwirfKaderspeicher` folgt, denn auch die Stärken je Verein werden gemerkt.
  */
 let speicher: Map<string, Spieler[]> | null = null;
-export function mitKaderspeicher<T>(f: () => T): T { if (speicher) return f(); speicher = new Map(); try { return f(); } finally { speicher = null; } }
+/** Stärken je Verein, absteigend. Entsteht bei Bedarf und verfällt mit jedem Wechsel. */
+let gemerkt = new Map<string, number[]>();
+export function mitKaderspeicher<T>(f: () => T): T { if (speicher) return f(); speicher = new Map(); try { return f(); } finally { speicher = null; gemerkt = new Map(); } }
+/** Nach Änderungen, die am Zwischenspeicher vorbeigehen. Beim nächsten Zugriff entsteht er neu. */
+export function verwirfKaderspeicher() { if (speicher) { speicher = new Map(); gemerkt = new Map(); } }
+const lege = (m: Map<string, Spieler[]>, s: Spieler) => { if (!s.verein || s.leiheAn) return; const k = m.get(s.verein); if (k) k.push(s); else m.set(s.verein, [s]); };
+/** Baut den Zwischenspeicher nebenbei neu auf, wenn ohnehin alle Spieler durchlaufen werden. Die Rückgabe nimmt jeden Spieler einmal entgegen. */
+export function baueKaderspeicher(): (s: Spieler) => void { if (!speicher) return () => {}; const m = speicher = new Map(); gemerkt = new Map(); return s => lege(m, s); }
 /** Vereinswechsel eines Spielers im Zwischenspeicher nachführen, statt alles neu zu lesen. */
 export function wechsleImSpeicher(s: Spieler, nach: string | null) {
+  if (s.verein) gemerkt.delete(s.verein); if (nach) gemerkt.delete(nach);
   const alt = s.verein && speicher?.get(s.verein), i = alt ? alt.indexOf(s) : -1; if (i >= 0) (alt as Spieler[]).splice(i, 1);
   if (s.verein !== nach) merkeStand(s); s.verein = nach; if (nach && speicher?.size && !s.leiheAn) { const k = speicher.get(nach); if (k) k.push(s); else speicher.set(nach, [s]); }
 }
 export function kader(w: Welt, verein: string): Spieler[] {
   if (!speicher) return Object.values(w.spieler).filter(s => s.verein === verein && !s.leiheAn);
-  if (!speicher.size) for (const s of Object.values(w.spieler)) if (s.verein && !s.leiheAn) { const k = speicher.get(s.verein); if (k) k.push(s); else speicher.set(s.verein, [s]); }
+  if (!speicher.size) for (const s of Object.values(w.spieler)) lege(speicher, s);
   return (speicher.get(verein) ?? []).slice();
 }
+/** Stärken aller Spieler eines Vereins, die stärkste zuerst. Nur lesen, die Liste gehört dem Zwischenspeicher. */
+export function staerken(w: Welt, verein: string): readonly number[] {
+  let l = speicher ? gemerkt.get(verein) : undefined;
+  if (!l) { l = kader(w, verein).map(staerke).sort((a, b) => b - a); if (speicher) gemerkt.set(verein, l); }
+  return l;
+}
+/** Mittel der 14 stärksten Spieler, `leer` für Vereine ohne Kader. */
+export function kaderstaerke(w: Welt, verein: string, leer: number): number {
+  const l = staerken(w, verein), n = Math.min(14, l.length); if (!n) return leer; let summe = 0; for (let i = 0; i < n; i++) summe += l[i]; return summe / n;
+}
+/** So viele Mitspieler sind stärker. 0 heißt, niemand im Kader ist besser. */
+export function rangImKader(w: Welt, s: Spieler): number { const l = staerken(w, s.verein!), n = staerke(s); let i = 0; while (i < l.length && l[i] > n) i++; return i; }
 export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0 && !s.abgestellt;
 export const BANK = 9;
 
