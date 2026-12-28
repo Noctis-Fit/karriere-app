@@ -98,7 +98,7 @@ export interface Verein {
   konto: number; einnahmen: number; lohnrahmen: number;
   /** Lage des Heimatorts (Breite, Länge), für die Einteilung in regionale Staffeln */
   ort?: [number, number];
-  finanzen?: Finanzen;
+  finanzen?: Finanzen; /** Fehlt bei Zweitvertretungen und Gastvereinen */ weg?: Vereinsweg;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
   /** Land eines Gastvereins, der nur in Pokalen vorkommt (Liga `gast`) */
@@ -106,6 +106,20 @@ export interface Verein {
   taktik: Taktik;
   quelle: { seite: string; kaderStand: string | null; abruf: string } | null;
 }
+/** Langfristiges Ziel eines Vereins. Es bestimmt, wie er einkauft und wie viel Geduld er mit Trainern hat. */
+export type Vereinsziel = 'titel' | 'europa' | 'aufstieg' | 'etablieren' | 'klasse' | 'talente' | 'sanieren';
+export type Investorart = 'goenner' | 'fonds' | 'konzern';
+/** `kraft`: Haushalt, auf den der Investor den Verein bringen will, `geduld`: Saisons, bis er Erfolge sehen will */
+export interface Investor { name: string; art: Investorart; seit: number; kraft: number; geduld: number }
+/** Langfristige Entwicklung eines Vereins (vereinswelt.ts). `tradition`: über Jahrzehnte gewachsener Rang auf der Skala des Vereinsniveaus, `schwung`: -1 Abwärtstrend bis 1 Aufschwung */
+export interface Vereinsweg {
+  tradition: number; ziel: Vereinsziel; /** Saison, in der das Ziel ausgegeben wurde */ zielSeit: number; schwung: number; investor?: Investor;
+  /** Saison, in der der Umbau nach einer Finanzkrise begann, und die letzte Saison des Umbaus */ umbau?: { seit: number; bis: number };
+  /** Letzte Saisons: Saison, Liga, Platz */ verlauf: [saison: number, liga: string, platz: number][];
+}
+export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation';
+/** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
+export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; verein: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
 export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'betrieb' | 'zinsen' | 'bau';
 export type Buch = Record<Posten, number>;
@@ -194,7 +208,8 @@ export type Netzname = 'gewitter' | 'boom' | 'trak';
 export interface Eigenvideo { id: string; von: number; dauer: number }
 export type Form = 'text' | 'foto' | 'karussell' | 'story' | 'video';
 export type Motiv = 'tafel' | 'jubel' | 'tor' | 'kurve' | 'stadion' | 'training' | 'trick' | 'kabine' | 'tanz' | 'trikot' | 'portrait' | 'taktik' | 'bus' | 'pokal' | 'torte' | 'reha' | 'bau'
-  | /** Urlaub, Alltag und Fehltritte */ 'strand' | 'pool' | 'berge' | 'schnee' | 'flug' | 'stadt' | 'cafe' | 'kueche' | 'grill' | 'zocken' | 'hund' | 'golf' | 'fitness' | 'lager' | 'nacht' | 'auto';
+  | /** Urlaub, Alltag und Fehltritte */ 'strand' | 'pool' | 'berge' | 'schnee' | 'flug' | 'stadt' | 'cafe' | 'kueche' | 'grill' | 'zocken' | 'hund' | 'golf' | 'fitness' | 'lager' | 'nacht' | 'auto'
+  | /** Talkshows und Pressekonferenz */ 'talk' | 'show' | 'presse';
 export type Filter = 'normal' | 'gold' | 'grau' | 'nacht';
 /** `auf`: Name, auf dessen Kommentar geantwortet wird */
 export interface Kommentar { name: string; art: Stimme; text: string; auf?: string; mag?: boolean }
@@ -205,13 +220,14 @@ export interface Beitrag {
   /** Zitierter Beitrag oder Vorlage eines Duetts, als Auszug, damit er das Original überlebt */ zitat?: { id: number; name: string; text: string; motiv?: Motiv; farbe?: string }; duett?: boolean;
   /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch'; /** Nummer des Streits, zu dem der Beitrag gehört */ fehde?: number;
   /** Ortsangabe unter dem Namen */ ort?: string; werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;
+  /** Ausschnitt aus einer Talkshow oder Pressekonferenz: Nummer der Sendung und Platz des Sprechenden */ sendung?: number; platz?: number;
 }
 /** Medienhäuser (medienhaeuser.ts) */
 export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mord1' | 'bambizimo';
 export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
 /** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
 export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; /** Reporter von Schier Sports, der es gemeldet hat */ von?: string; ausgang?: 'wahr' | 'falsch' }
-export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews' | /** Jemand widerspricht einer steilen These von Didi Hähnchen */ 'hottake';
+export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews' | /** Jemand widerspricht einer steilen These von Didi Hähnchen */ 'hottake' | /** Zoff nach einer Talkshow */ 'talk';
 /** `wechsel`: Der Spieler zieht gerade zu diesem Verein um */
 export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
 /** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
@@ -234,7 +250,21 @@ export type Fragenart = 'geruecht' | 'forderung' | 'krise' | 'trainer' | 'diszip
 export interface Medienfrage { id: number; art: Fragenart; datum: string; frist: string; name: string; text: string; spieler?: string; zweiter?: string; antworten: string[]; gewaehlt?: number; folge?: string }
 /** Zusage in der Öffentlichkeit: Ein Spieler oder der Trainer bleibt. */
 export interface Wort { art: 'spieler' | 'trainer'; wer: string; bis: string }
+export type Showname = 'triplepass' | 'atsiski';
+export type Gastart = 'gastgeber' | 'experte' | 'presse' | 'trainer' | 'spieler' | 'funktionaer' | 'ich';
+export interface Showgast { art: Gastart; name: string; rolle: string; verein?: string; spieler?: string }
+/** `wirkung` je Antwort auf Fans, Vorstand und Mannschaft. Die Antworten stehen in der Reihenfolge sachlich, mit Gefühl, provokant. `richtig` nur bei Quizfragen, `echo`: Erwiderung je Antwort */
+export interface Showfrage { text: string; antworten: string[]; wirkung: [number, number, number][]; richtig?: number; echo?: string[]; gewaehlt?: number }
+/** `wer`: Platz in der Gästeliste. `frage`: An dieser Stelle antwortet der Nutzer, `echo`: hier steht die Erwiderung darauf. `heiss`: dieser Satz macht Schlagzeilen, `quak`: der Phrasenfrosch */
+export interface Wortmeldung { wer: number; text: string; frage?: number; echo?: number; heiss?: true; quak?: true }
+export interface Kapitel { titel: string; ab: number }
+/** Eine Talkshow oder Pressekonferenz zum Ansehen */
+export interface Sendung { id: number; art: Showname | 'presse'; nr: number; datum: string; titel: string; gaeste: Showgast[]; zeilen: Wortmeldung[]; kapitel: Kapitel[]; zuschauer: number; fragen?: Showfrage[]; /** Fragen warten noch auf den Nutzer */ offen?: true; /** Verein, dessen Farbe der Hintergrund trägt */ verein?: string; spiel?: string; wann?: 'vor' | 'nach' }
+/** `status`: Bei `vertreter` geht ein Mitarbeiter */
+export interface Einladung { show: Showname; datum: string; status: 'offen' | 'ich' | 'vertreter' | 'abgesagt'; vertreter?: string }
+export interface Shows { nr: Record<Showname, number>; sendungen: Sendung[]; presse: Sendung[]; einladung?: Einladung; /** Euro im Phrasenfrosch, je Saison */ frosch: { saison: number; summe: number }; /** Kennungen der zuletzt gesagten Sätze */ gesagt: number[]; /** Wirkung auf Vorstand und Mannschaft in dieser Woche, damit viele Auftritte nicht alles verschieben */ woche: { ab: string; vorstand: number; team: number } }
 export interface Medien {
+  /** Talkshows und Pressekonferenzen (shows.ts, presse.ts) */ shows?: Shows;
   /** Verein, auf den sich die Stimmung bezieht */ verein: string; nr: number; beitraege: Beitrag[]; fragen: Medienfrage[];
   /** Stimmung der Fans und Glaubwürdigkeit des Nutzers, 0 bis 100 */ stimmung: number; glaube: number;
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
@@ -313,6 +343,7 @@ export interface Welt {
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
+  /** Wichtige Ereignisse der Fußballwelt, das jüngste zuerst (vereinswelt.ts) */ chronik?: Weltereignis[];
   /** Spieler, die ihre Karriere beendet haben (ehemalige.ts) */ ehemalige?: Ehemaliger[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }

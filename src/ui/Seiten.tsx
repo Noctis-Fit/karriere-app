@@ -1,3 +1,4 @@
+import { Vereinsprofil } from './Fussballwelt.tsx';
 import { Trainertaktik } from './Spielidee.tsx';
 import { Fragment, useState } from 'react';
 import { Analyse } from './Analyse.tsx';
@@ -9,6 +10,7 @@ import { Kenntnis, Losschicken } from './Scouting.tsx';
 import { Verhandlung } from './Transfers.tsx';
 import { Ehren } from './Geschichte.tsx';
 import { TurnierSeite } from './Turnier.tsx';
+import { Pressehinweis } from './Sendung.tsx';
 import { Netzkacheln } from './Netzteile.tsx';
 import { Vorberichtfenster } from './Vorbericht.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
@@ -36,6 +38,7 @@ export function Zentrale() {
     </section>}
     {k.freigaben > 0 && <button className="hinweisband" onClick={() => gehe({ art: 'personal' })}>{k.freigaben === 1 ? 'Ein Transfer wartet' : `${k.freigaben} Transfers warten`} auf deine Freigabe</button>}
     {d.angebote > 0 && k.modus === 'sportdirektor' && <button className="hinweisband" onClick={() => gehe({ art: 'transfers' })}>{d.angebote === 1 ? 'Ein Angebot für einen deiner Spieler' : `${d.angebote} Angebote für deine Spieler`} ansehen</button>}
+    <Pressehinweis />
     {k.arbeit && <button className="hinweisband" onClick={() => gehe({ art: k.interim ? 'taktik' : 'training' })}>{k.interim ? 'Du bist Interimstrainer: Aufstellung und Taktik festlegen' : k.arbeit === 'cotrainer' ? 'Training planen und den Cheftrainer beraten' : 'Training deiner Mannschaft planen'}</button>}
     <NaechsteTermine />
     <Uebersicht l={d.lage} spiel={false} alle={() => gehe({ art: 'liga' })} /><TopNews l={d.lage} alle={() => gehe({ art: 'medien' })} />
@@ -61,6 +64,7 @@ export function Kader({ id }: { id?: string }) {
     <Wahl name="Spalten" wert={sicht} optionen={[['jetzt', 'Zustand'], ['vertrag', 'Vertrag'], ['saison', 'Saisonwerte']]} onWahl={setSicht} />
     <Karte eng><table className="tab klick"><thead><tr><th>Pos.</th><th className="name">Name</th><th>Alter</th><th>Stärke</th>{sicht === 'jetzt' ? <><th>Fitness</th><th>Stimmung</th></> : sicht === 'vertrag' ? <><th>Bis 30.6.</th><th>Wert (€)</th></> : <><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Note</th></>}</tr></thead><tbody>{d.spieler.map(Reihe)}</tbody></table></Karte>
     <p className="hinweis">Stärke, Marktwert und Vertragsende sind Schätzwerte. Bei fremden Spielern steht eine Spanne, bis ein Scout sie beobachtet hat. Ein ~ markiert ein geschätztes Alter.</p>
+    {d.profil && <Vereinsprofil p={d.profil} />}
     {d.verein.taktik && <Karte titel={`Taktik von ${d.verein.trainer}`}><Trainertaktik t={d.verein.taktik} /></Karte>}
     {d.verliehen.length > 0 && <Karte titel="Verliehen" eng><table className="tab klick"><tbody>{d.verliehen.map(Reihe)}</tbody></table></Karte>}
     {d.ehemalige.length > 0 && <Karte titel="Ehemalige Spieler im Amt"><dl>{d.ehemalige.map(e => <FeldZeile key={e.name} n={e.name} w={`${e.was}${e.hier ? ', spielte früher hier' : ''}`} />)}</dl></Karte>}</>;
@@ -139,12 +143,12 @@ export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: 
 }
 export function Bericht({ id }: { id: string }) {
   const d = useAnsicht('bericht', id), [sicht, setSicht] = useState<'verlauf' | 'analyse'>('verlauf'); if (!d) return null;
-  return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.pokal && `${d.pokal}, `}{d.runde}, {zeigeMitTag(d.datum)}, {d.stadion}{d.zuschauer && `, ${d.zuschauer.toLocaleString('de')} Zuschauer`}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}{d.verlaengert && ', nach Verlängerung'}{d.elfer && `, Elfmeterschießen ${d.elfer[0]}:${d.elfer[1]}`}</p>
+  return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.pokal && `${d.pokal}, `}{d.runde}, {zeigeMitTag(d.datum)}, {d.stadion}{d.zuschauer && `, ${d.zuschauer.toLocaleString('de')} Zuschauer`}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}{d.verlaengert && ', nach Verlängerung'}{d.elfer && `, Elfmeterschießen ${d.elfer[0]}:${d.elfer[1]}`}</p><Pressehinweis spiel={id} />
     {d.analyse && <div className="mitte"><Wahl name="Bericht" wert={sicht} optionen={[['verlauf', 'Überblick'], ['analyse', 'Analyse']]} onWahl={setSicht} /></div>}
     {d.analyse && sicht === 'analyse' ? <Analyse d={d.analyse} h={d.h} a={d.a} /> : <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für Spiele, die du angesehen oder geleitet hast.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div>}</>;
 }
 export function Mehr({ zu, frei }: { zu: () => void; frei: boolean }) {
-  const { gehe } = useApp(), p: [Parameters<typeof gehe>[0], string][] = [[{ art: 'kalender' }, 'Kalender'], [{ art: 'medien' }, 'Medien'], [{ art: 'netz', id: 'gewitter' }, 'geWITTER'], [{ art: 'netz', id: 'boom' }, 'SinsterBoom'], [{ art: 'netz', id: 'trak' }, 'Tik Trak'], ...(frei ? [] : [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'karriere' }, 'Meine Karriere'], [{ art: 'spielplan' }, 'Spielplan']] as [Parameters<typeof gehe>[0], string][]), [{ art: 'jugendliga', id: '' }, 'Jugendligen und Youth League'], [{ art: 'geschichte' }, 'Fußballgeschichte'], [{ art: 'ehemalige' }, 'Ehemalige Spieler'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'post' }, 'Nachrichten'], [{ art: 'archiv' }, 'Frühere Saisons'], [{ art: 'daten' }, 'Datenstand und Quellen']];
+  const { gehe } = useApp(), p: [Parameters<typeof gehe>[0], string][] = [[{ art: 'kalender' }, 'Kalender'], [{ art: 'medien' }, 'Medien'], [{ art: 'netz', id: 'gewitter' }, 'geWITTER'], [{ art: 'netz', id: 'boom' }, 'SinsterBoom'], [{ art: 'netz', id: 'trak' }, 'Tik Trak'], ...(frei ? [] : [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'karriere' }, 'Meine Karriere'], [{ art: 'spielplan' }, 'Spielplan']] as [Parameters<typeof gehe>[0], string][]), [{ art: 'jugendliga', id: '' }, 'Jugendligen und Youth League'], [{ art: 'geschichte' }, 'Fußballgeschichte'], [{ art: 'fussballwelt' }, 'Fußballwelt'], [{ art: 'ehemalige' }, 'Ehemalige Spieler'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'post' }, 'Nachrichten'], [{ art: 'archiv' }, 'Frühere Saisons'], [{ art: 'daten' }, 'Datenstand und Quellen']];
   return <><h1>Mehr</h1><Karte eng><ul className="liste">{p.map(([s, t]) => <li key={t}><button onClick={() => gehe(s)}><span>{t}</span><small>›</small></button></li>)}</ul></Karte><button onClick={zu}>Speichern und zur Karriereauswahl</button><p className="hinweis">Das Spiel speichert nach jedem Schritt von selbst.</p></>;
 }
 export function Archiv() { const d = useAnsicht('archiv'); return d && <><h1>Frühere Saisons</h1><Karte eng>{d.length ? <table className="tab"><thead><tr><th className="name">Saison</th><th>Platz</th><th>Punkte</th><th className="name">Meister</th></tr></thead><tbody>{d.map(a => <tr key={a.saison}><td className="name">{a.saison}<small>{a.verein ? `${a.verein}, ${a.liga}` : 'Ohne Verein'}</small>{a.titel.map(t => <small key={t}>Sieger: {t}</small>)}</td><td>{a.platz ?? '–'}</td><td>{a.punkte ?? '–'}</td><td className="name">{a.meister}{a.jaeger && <small>{a.jaeger.name}, {a.jaeger.tore} Tore</small>}{a.pokale.map(p => <small key={p.name}>{p.name}: {p.sieger}</small>)}</td></tr>)}</tbody></table> : <p className="leer">Hier erscheinen abgeschlossene Saisons.</p>}</Karte></>; }
