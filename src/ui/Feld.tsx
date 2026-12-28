@@ -54,6 +54,9 @@ function zeichne(c: HTMLCanvasElement, g: CanvasRenderingContext2D, s: Buehne, b
     const [x, y] = p(f), v = Math.hypot(f.vx, f.vy), am = f.id === s.besitzer;
     // Bei schnellen Läufen zieht der Spieler eine kurze Spur.
     if (v > 9) { const [hx, hy] = p({ x: f.x - f.vx * 0.13, y: f.y - f.vy * 0.13 }); g.strokeStyle = farben[f.team]; g.globalAlpha = Math.min(0.5, (v - 9) / 22); g.lineWidth = gr * 1.3; g.beginPath(); g.moveTo(hx, hy); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; }
+    // Bei einer Grätsche liegt der Spieler lang auf dem Rasen und zieht eine helle Spur.
+    const rut = s.rutschen.get(f.id);
+    if (rut) { const [hx, hy] = p({ x: f.x - rut.x * 3.2, y: f.y - rut.y * 3.2 }), [vx, vy] = p({ x: f.x + rut.x * 1.7, y: f.y + rut.y * 1.7 }); g.strokeStyle = 'rgba(214,226,200,.4)'; g.lineWidth = gr * 0.9; g.beginPath(); g.moveTo(hx, hy); g.lineTo(x, y); g.stroke(); g.strokeStyle = farben[f.team]; g.lineWidth = gr * 1.05; g.beginPath(); g.moveTo(x, y); g.lineTo(vx, vy); g.stroke(); }
     g.beginPath(); g.arc(x, y, gr, 0, 7); g.fillStyle = farben[f.team]; g.fill(); g.lineWidth = am ? 2.5 : 1; g.strokeStyle = am ? '#e3bd72' : 'rgba(255,255,255,.3)'; g.stroke();
     g.fillStyle = hell(farben[f.team]) ? '#111' : '#fff'; g.font = `600 ${gr}px -apple-system, system-ui, sans-serif`; g.fillText(f.m.nr ? String(f.m.nr) : f.m.pos, x, y + 0.5);
     // Verwarnte Spieler tragen die Karte klein am Trikot, die gerade gezeigte Karte steht groß darüber. Behandelte Spieler bekommen ein Kreuz.

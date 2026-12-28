@@ -116,7 +116,7 @@ export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verle
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Schier Sports dazu */ stimme?: { name: string; text: string } }
 /** Wer ein Spiel für Schier Sports begleitet (schier.ts) */
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
-export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number }
+export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number; /** Gespielte und angekommene Pässe */ paesse?: number; angekommen?: number; graetschen?: number; /** Vom Gegner geblockte Schüsse */ geblockt?: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage;
   erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
@@ -172,6 +172,8 @@ export interface Scouting { /** Verein, zu dem die Abteilung gehört */ verein: 
 export type Stimme = 'fan' | 'gegner' | 'presse' | 'talk' | 'spieler' | 'vorstand' | 'verein' | 'trainer' | 'ich';
 /** Die drei simulierten Netzwerke. Beiträge ohne Angabe gehören zu geWITTER. */
 export type Netzname = 'gewitter' | 'boom' | 'trak';
+/** Nummer der Datei auf dem Gerät und der gezeigte Ausschnitt in Sekunden */
+export interface Eigenvideo { id: string; von: number; dauer: number }
 export type Form = 'text' | 'foto' | 'karussell' | 'story' | 'video';
 export type Motiv = 'tafel' | 'jubel' | 'tor' | 'kurve' | 'stadion' | 'training' | 'trick' | 'kabine' | 'tanz' | 'trikot' | 'portrait' | 'taktik' | 'bus' | 'pokal' | 'torte' | 'reha' | 'bau'
   | /** Urlaub, Alltag und Fehltritte */ 'strand' | 'pool' | 'berge' | 'schnee' | 'flug' | 'stadt' | 'cafe' | 'kueche' | 'grill' | 'zocken' | 'hund' | 'golf' | 'fitness' | 'lager' | 'nacht' | 'auto';
@@ -181,7 +183,7 @@ export interface Kommentar { name: string; art: Stimme; text: string; auf?: stri
 export interface Umfrage { frage?: string; optionen: string[]; /** Endstand in Prozent */ stimmen: number[]; meine?: number }
 export interface Beitrag {
   id: number; datum: string; name: string; art: Stimme; verein?: string; spieler?: string; text: string; /** Endstand, die Ansicht lässt die Zahl über einige Tage wachsen */ likes: number; kommentare: Kommentar[];
-  netz?: Netzname; form?: Form; motive?: Motiv[]; /** Eigenes Foto als JPEG in einer Daten-Adresse */ foto?: string; filter?: Filter; /** Nummer des Klangs */ klang?: number; tags?: string[]; umfrage?: Umfrage;
+  netz?: Netzname; form?: Form; motive?: Motiv[]; /** Eigenes Foto als JPEG in einer Daten-Adresse */ foto?: string; /** Eigenes Video, die Datei liegt außerhalb des Spielstands */ video?: Eigenvideo; filter?: Filter; /** Nummer des Klangs */ klang?: number; tags?: string[]; umfrage?: Umfrage;
   /** Zitierter Beitrag oder Vorlage eines Duetts, als Auszug, damit er das Original überlebt */ zitat?: { id: number; name: string; text: string; motiv?: Motiv; farbe?: string }; duett?: boolean;
   /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch'; /** Nummer des Streits, zu dem der Beitrag gehört */ fehde?: number;
   /** Ortsangabe unter dem Namen */ ort?: string; werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;

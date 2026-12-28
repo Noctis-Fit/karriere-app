@@ -1,8 +1,10 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { spielbild } from '../src/ansichten.ts';
 import { neuePartie, schritt } from '../src/kern/spiel.ts';
 import { Buehne, hoechsttempo, LAENGE, zeiten } from '../src/ui/buehne.ts';
 import { testwelt } from './hilfe.ts';
+
+vi.setConfig({ testTimeout: 60000 }); // Hier laufen ganze Spiele Bild für Bild
 
 test('2D-Ansicht: alle sind in Bewegung, niemand springt, der Ball landet bei Toren im Netz', () => {
   const w = testwelt(), s = w.spiele[0], dt = 1 / 40; let tore = 0, weg = 0, zeit = 0, spieler = 0, still = 0, bilder = 0, zuSchnell = 0, draussen = 0, ballsprung = 0;
@@ -44,4 +46,21 @@ test('Elfmeterschießen: nur Schütze und Torwart stehen am Tor, alle anderen am
     expect(netz).toBe(z.ausgang !== 'gehalten'); nr++;
   }
   expect(nr).toBeGreaterThan(5);
+});
+test('Bei Ecken und Freistößen halten die Gegner Abstand, bis der Ball gespielt ist', () => {
+  const w = testwelt(), s = w.spiele[0], nah: Record<string, number[]> = { ecke: [], freistoss: [] };
+  for (let k = 0; k < 4; k++) {
+    const p = neuePartie(w, s), b = new Buehne(); p.zufall += k; b.setze(spielbild(w, p)); let da = true;
+    while (da) { const ruhe = p.ruhe; da = schritt(w, p); const bild = spielbild(w, p); b.setze(bild); for (let t = 0; t < zeiten(bild).dauer; t += 0.025) { const x = b.sperre; b.schritt(0.025); if (x && !b.sperre && ruhe && nah[ruhe]) nah[ruhe].push(Math.min(...[...b.figuren.values()].filter(f => f.team !== x.team && !f.geht).map(f => Math.hypot(f.x - x.ort.x, f.y - x.ort.y)))); } }
+  }
+  expect(nah.ecke.length).toBeGreaterThan(20); expect(Math.min(...nah.ecke)).toBeGreaterThan(9.15); expect(nah.freistoss.length).toBeGreaterThan(20); expect(Math.min(...nah.freistoss)).toBeGreaterThan(8.5);
+});
+test('Grätschen und Taktik sind in der 2D-Ansicht zu sehen', () => {
+  const w = testwelt(), s = w.spiele[0]; let rutscht = 0; const hoehe = [0, 0], breite = [0, 0];
+  for (const [i, linie] of ([-1, 1] as const).entries()) {
+    const p = neuePartie(w, s), b = new Buehne(); p.teams[1].vorgaben = { ...p.teams[1].vorgaben, linie, breite: linie }; b.setze(spielbild(w, p)); let da = true, n = 0;
+    while (da) { da = schritt(w, p); const bild = spielbild(w, p); b.setze(bild); const alt = new Set<string>(); for (let t = 0; t < zeiten(bild).dauer; t += 0.05) { b.schritt(0.05); for (const id of b.rutschen.keys()) if (!alt.has(id)) { alt.add(id); rutscht++; } } const l = [...b.figuren.values()].filter(f => f.team === 1 && !f.geht && f.m.pos !== 'TW' && f.m.x < 0.36); if (l.length) { hoehe[i] += l.reduce((q, f) => q + LAENGE - f.x, 0) / l.length; breite[i] += Math.max(...l.map(f => f.y)) - Math.min(...l.map(f => f.y)); n++; } }
+    hoehe[i] /= n; breite[i] /= n;
+  }
+  console.log({ rutscht, hoehe, breite }); expect(rutscht).toBeGreaterThan(10); expect(hoehe[1] - hoehe[0]).toBeGreaterThan(4); expect(breite[1]).toBeGreaterThan(breite[0]);
 });
