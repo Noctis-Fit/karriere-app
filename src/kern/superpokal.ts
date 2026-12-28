@@ -7,6 +7,7 @@ import { zeige } from './datum.ts';
 import { buche } from './finanzen.ts';
 import { freierTermin, inSaison, pokalLiga } from './pokal.ts';
 import { siegerVon } from './relegation.ts';
+import { sortiereSpiele, spieleDerLiga } from './spielbuch.ts';
 import type { Pokal, Spiel, Startdaten, TabellenZeile, Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
 
@@ -83,13 +84,12 @@ function ansetzen(w: Welt, p: Pokal, s: Ansetzung, i: number, runde: string, ech
   w.spiele.push(spiel);
   if (s.h === w.verein || s.a === w.verein) nachricht(w, `${p.name}: ${runde}`, `Am ${zeige(datum)} spielen wir gegen ${vereinsName(w, s.h === w.verein ? s.a : s.h)}${neutral ? ` (${ort ?? 'neutraler Platz'})` : s.h === w.verein ? ' zu Hause' : ' auswärts'} um den Superpokal.${x.verlaengerung ? '' : ' Bei Gleichstand nach 90 Minuten folgt sofort das Elfmeterschießen.'}`, false, 'Geschäftsstelle');
 }
-const sortiere = (w: Welt) => w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
 
 /** Erste Saison: echte Ansetzungen aus der Kaderdatei. Fehlt ein Verein in der Spielwelt, entfällt der Wettbewerb. */
 export function ersteSuperpokale(w: Welt, d: Pick<Startdaten, 'superpokale'>) {
   w.pokale ??= [];
   for (const s of d.superpokale ?? []) if (SUPERPOKALE[s.land] && s.spiele.every(x => w.vereine[x.h] && w.vereine[x.a]) && (s.land === UEFA || w.ligen.some(l => l.land === s.land))) lege(w, s.land, s.spiele, true, s.finale, s.ort);
-  sortiere(w);
+  sortiereSpiele(w);
 }
 /** Neue Saison, aufzurufen nach dem Auslosen der übrigen Pokale. */
 export function neueSuperpokale(w: Welt, feld: Record<string, string[]>) {
@@ -99,16 +99,16 @@ export function neueSuperpokale(w: Welt, feld: Record<string, string[]>) {
     if (f.length === 4) lege(w, land, [{ datum, h: f[0], a: f[1] }, { datum: nach(datum, 1), h: f[2], a: f[3] }], false, nach(datum, x.finale!), ort);
     else lege(w, land, [x.heim === 'gegner' ? { datum, h: f[1], a: f[0] } : { datum, h: f[0], a: f[1] }], false, undefined, ort);
   }
-  sortiere(w);
+  sortiereSpiele(w);
 }
 const nach = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 
 /** Prüft täglich, ob das Finale angesetzt oder der Sieger geehrt werden kann. */
 export function planeSuperpokale(w: Welt) {
   for (const p of w.pokale ?? []) {
-    if (!istSuperpokal(p) || p.sieger) continue; const l = w.spiele.filter(s => s.liga === pokalLiga(p.id) && s.paar?.startsWith(`${p.runde}-`)); if (!l.length || l.some(s => !s.erg)) continue;
+    if (!istSuperpokal(p) || p.sieger) continue; const l = spieleDerLiga(w.spiele, pokalLiga(p.id)).filter(s => s.paar?.startsWith(`${p.runde}-`)); if (!l.length || l.some(s => !s.erg)) continue;
     const sieger = l.map(s => siegerVon([s], 1)!);
-    if (sieger.length > 1) { p.runde++; ansetzen(w, p, { datum: p.finale!, h: sieger[0], a: sieger[1] }, 0, 'Finale', true); sortiere(w); continue; }
+    if (sieger.length > 1) { p.runde++; ansetzen(w, p, { datum: p.finale!, h: sieger[0], a: sieger[1] }, 0, 'Finale', true); sortiereSpiele(w); continue; }
     const v = p.sieger = sieger[0], wir = v === w.verein; buche(w.vereine[v], 'praemien', SUPERPOKALE[landVon(p)].geld * 0.5);
     if (wir || p.teilnehmer.includes(w.verein) || w.ligen.some(x => x.land === p.land && x.id === w.vereine[w.verein]?.liga) || p.land === UEFA) nachricht(w, wir ? `Wir gewinnen: ${p.name}!` : `${p.name}: ${vereinsName(w, v)} holt den Titel`, wir ? 'Ein weiterer Pokal steht in der Vitrine. Glückwunsch!' : `${vereinsName(w, v)} gewinnt das Finale.`, wir, wir ? 'Vorstand' : 'Geschäftsstelle');
   }

@@ -6,4 +6,5 @@ const nachladbares = (): Plugin => ({ name: 'nachladbares', transformIndexHtml: 
 // Bilder stecken im Skript, damit die App ohne Internet und als einzelne Vorschaudatei vollständig ist.
 // Relative Pfade, damit die App unter jeder Adresse läuft (GitHub Pages liegt in einem Unterordner).
 // Mit `--mode vorschau` landet alles in einem einzigen Skript, siehe werkzeug/vorschau.mjs.
-export default defineConfig(({ mode }) => ({ base: './', plugins: [react(), nachladbares()], build: { target: 'es2022', assetsInlineLimit: 200_000, chunkSizeWarningLimit: 6000, ...(mode === 'vorschau' && { outDir: 'dist-vorschau', rollupOptions: { output: { inlineDynamicImports: true } } }) }, publicDir: 'public', test: { include: ['test/**/*.test.ts'] } }));
+// Der Zeitpunkt des Bauens steht im Fehlerprotokoll, damit klar ist, mit welcher Fassung ein Fehler auftrat.
+export default defineConfig(({ mode }) => ({ base: './', define: { 'import.meta.env.VITE_STAND': JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) }, plugins: [react(), nachladbares()], build: { target: 'es2022', assetsInlineLimit: 200_000, chunkSizeWarningLimit: 6000, ...(mode === 'vorschau' && { outDir: 'dist-vorschau', rollupOptions: { output: { inlineDynamicImports: true } } }) }, publicDir: 'public', test: { include: ['test/**/*.test.ts'] } }));

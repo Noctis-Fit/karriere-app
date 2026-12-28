@@ -9,6 +9,7 @@ import { neuer } from './meldungen.ts';
 import { kuerze, lege, ueblich } from './netzbasis.ts';
 import { geschuetzt } from './schutz.ts';
 import { staerke } from './staerke.ts';
+import { spieleVonVerein } from './spielbuch.ts';
 import type { Beitrag, Motiv, Netzname, Skandal, Spieler, Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import type { Zufall } from './zufall.ts';
@@ -16,7 +17,7 @@ import type { Zufall } from './zufall.ts';
 /** Privates und Skandale gibt es nur von Erwachsenen. */
 export const privat = (w: Welt, s: Spieler) => !geschuetzt(w, s) && alter(s.geb, w.datum) >= 18;
 /** Tage seit dem letzten und bis zum nächsten Spiel */
-function abstand(w: Welt, v: string) { let vor = 999, nach = 999; for (const s of w.spiele) if (s.h === v || s.a === v) { const d = tageZwischen(s.datum, w.datum); if (d > 0) vor = Math.min(vor, d); else if (d <= 0 && !s.erg) nach = Math.min(nach, -d); } return { vor, nach }; }
+function abstand(w: Welt, v: string) { let vor = 999, nach = 999; for (const s of spieleVonVerein(w, v)) { const d = tageZwischen(s.datum, w.datum); if (d > 0) vor = Math.min(vor, d); else if (d <= 0 && !s.erg) nach = Math.min(nach, -d); } return { vor, nach }; }
 /** In welcher Zeit des Jahres ein Verein gerade steckt. `null` heißt: Heute ist Spieltag oder die Vorbereitung darauf. */
 export function zeitraum(w: Welt, v: string): Zeitraum | null {
   const { vor, nach } = abstand(w, v), monat = w.datum.slice(5, 7), tag = +w.datum.slice(8);

@@ -1,8 +1,9 @@
 import { hauptrunde, teilung } from './regeln.ts';
+import { spieleDerLiga } from './spielbuch.ts';
 import type { Liga, Spiel, TabellenZeile } from './typen.ts';
 
 /** Reihenfolge wie in der Bundesliga: Punkte, Tordifferenz, Tore, direkter Vergleich, Auswärtstore. */
-export function tabelle(vereine: string[], spiele: Spiel[]): TabellenZeile[] {
+export function tabelle(vereine: string[], spiele: readonly Spiel[]): TabellenZeile[] {
   const z = new Map(vereine.map(v => [v, { verein: v, sp: 0, s: 0, u: 0, n: 0, tore: 0, gegen: 0, punkte: 0 } as TabellenZeile]));
   const auswaerts = new Map<string, number>();
   const gespielt = spiele.filter(s => s.erg && z.has(s.h) && z.has(s.a));
@@ -22,7 +23,7 @@ export function tabelle(vereine: string[], spiele: Spiel[]): TabellenZeile[] {
 }
 /** Tabelle einer Liga. Nach einer Teilung bleibt jede Gruppe unter sich, auch wenn eine untere Gruppe mehr Punkte holt. */
 export function ligatabelle(l: Liga, spiele: Spiel[]): TabellenZeile[] {
-  const alle = spiele.filter(s => s.liga === l.id), t = teilung(l), ganz = tabelle(l.vereine, alle), n = t ? hauptrunde(t) : 0;
+  const alle = spieleDerLiga(spiele, l.id), t = teilung(l), ganz = tabelle(l.vereine, alle), n = t ? hauptrunde(t) : 0;
   if (!t || !alle.some(s => s.tag > n)) return ganz;
   const haupt = tabelle(l.vereine, alle.filter(s => s.tag <= n)).map(z => z.verein); let ab = 0;
   return t.gruppen.flatMap(g => { const v = new Set(haupt.slice(ab, ab += g.plaetze)); return ganz.filter(z => v.has(z.verein)); });
