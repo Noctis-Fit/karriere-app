@@ -15,7 +15,7 @@ import type { Pos, Spiel, Stufe, Verein, Welt } from './typen.ts';
 export const PROBEN = 60;
 /** Ab diesem Abstand der erwarteten Tore gilt eine Mannschaft als klar stärker. */
 const KLAR = 0.45;
-export interface Vorschlag { titel: string; text: string; hebel?: Hebel; /** Einzelanweisung „defensiver“ für diesen Spieler */ anweisung?: string }
+export interface Taktikvorschlag { titel: string; text: string; hebel?: Hebel; /** Einzelanweisung „defensiver“ für diesen Spieler */ anweisung?: string }
 export interface Seitenwert { links: number; mitte: number; rechts: number }
 
 /** Kleine Welt mit Kopien der beiden Vereine und ihrer Spieler. Läuft das Spiel schon, gelten Aufstellung und Taktik von dort. */
@@ -70,9 +70,9 @@ export type Vorbericht = ReturnType<typeof vorbericht>;
  * Höchstens zwei Vorschläge. Welche Vorgabe in welcher Lage hilft, ist mit je 700 Spielen gemessen (test/vorbericht.test.ts prüft es nach):
  * Außenseiter fahren tief stehend besser, Favoriten mit schnellem Umschalten oder mehr Risiko, bei gleich starken Teams lohnt Pressing mit ausdauernden Spielern.
  */
-function vorschlaege(v: Verein, elf: { s: Welt['spieler'][string]; pos: Pos; fit: number }[], abstand: number, seite: Seitenwert, spiel: number): Vorschlag[] {
-  const t = v.taktik, vg = vorgabenVon(t), l: Vorschlag[] = [], hoch = (x: Stufe) => Math.min(1, x + 1) as Stufe, runter = (x: Stufe) => Math.max(-1, x - 1) as Stufe, frisch = elf.reduce((n, x) => n + x.fit, 0) / elf.length;
-  const tief: Vorschlag | null = vg.linie > -1 ? { titel: 'Tiefer stehen', text: 'Weniger Raum hinter der Abwehr nimmt dem Gegner seine besten Chancen. Nach vorn geht dann etwas weniger.', hebel: { feld: 'linie', wert: runter(vg.linie) } } : t.ausrichtung > -1 ? { titel: 'Vorsichtiger ausrichten', text: 'Mehr Spieler bleiben hinter dem Ball.', hebel: { feld: 'ausrichtung', wert: runter(t.ausrichtung) } } : null;
+function vorschlaege(v: Verein, elf: { s: Welt['spieler'][string]; pos: Pos; fit: number }[], abstand: number, seite: Seitenwert, spiel: number): Taktikvorschlag[] {
+  const t = v.taktik, vg = vorgabenVon(t), l: Taktikvorschlag[] = [], hoch = (x: Stufe) => Math.min(1, x + 1) as Stufe, runter = (x: Stufe) => Math.max(-1, x - 1) as Stufe, frisch = elf.reduce((n, x) => n + x.fit, 0) / elf.length;
+  const tief: Taktikvorschlag | null = vg.linie > -1 ? { titel: 'Tiefer stehen', text: 'Weniger Raum hinter der Abwehr nimmt dem Gegner seine besten Chancen. Nach vorn geht dann etwas weniger.', hebel: { feld: 'linie', wert: runter(vg.linie) } } : t.ausrichtung > -1 ? { titel: 'Vorsichtiger ausrichten', text: 'Mehr Spieler bleiben hinter dem Ball.', hebel: { feld: 'ausrichtung', wert: runter(t.ausrichtung) } } : null;
   if (abstand <= -KLAR) { if (tief) l.push({ ...tief, titel: `Gegen einen stärkeren Gegner: ${tief.titel.toLowerCase()}` }); }
   else if (abstand >= KLAR) {
     if (vg.umschalten < 1 && eignung(elf, 'umschalten+') > -0.3) l.push({ titel: 'Als Favorit schnell umschalten', text: 'Nach Ballgewinnen sofort nach vorn, bevor sich der Gegner ordnet.', hebel: { feld: 'umschalten', wert: hoch(vg.umschalten) } });

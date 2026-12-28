@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Hebel } from '../kern/analyse.ts';
 import type { Anweisung } from '../kern/typen.ts';
-import type { Seitenwert, Vorbericht, Vorschlag } from '../kern/vorbericht.ts';
+import type { Seitenwert, Vorbericht, Taktikvorschlag } from '../kern/vorbericht.ts';
 import { hebeltext } from './Analyse.tsx';
 import { kern } from './kern.ts';
 import { Fenster, useAnsicht, useApp } from './teile.tsx';
@@ -17,12 +17,12 @@ export function Vorberichtfenster({ zu, live }: { zu: () => void; live?: Live })
   const { tu, neu, melde } = useApp(), k = useAnsicht('kopf'), [d, setD] = useState<Vorbericht | null>(null), [rechnet, setRechnet] = useState(true);
   const lade = useCallback(async () => { setRechnet(true); const x = await tu(kern.vorbericht()); if (x) setD(x); setRechnet(false); }, [tu]);
   useEffect(() => { lade(); }, [lade]);
-  const setze = async (v: Vorschlag) => {
+  const setze = async (v: Taktikvorschlag) => {
     const ok = v.hebel ? live ? await live.setze(vorgabe(v.hebel)) : await tu(kern.taktik(vorgabe(v.hebel) as Parameters<typeof kern.taktik>[0]).then(() => true))
       : live ? await live.setze({ anweisungen: { ...live.anweisungen, [v.anweisung!]: 'defensiver' } }) : await tu(kern.anweisung(v.anweisung!, 'defensiver').then(() => true));
     if (!ok) return; melde(v.hebel ? `Ab jetzt gilt ${hebeltext(v.hebel)}.` : 'Die Anweisung „defensiver“ gilt ab jetzt.'); if (!live) neu(); await lade();
   };
-  const darf = live ? true : k?.modus === 'trainer';
+  const darf = !!live || !!k?.coacht;
   return <Fenster titel="Analyse vor dem Spiel" zu={zu}>{!d ? <p className="leer">{rechnet ? 'Das Spiel wird zur Probe durchgerechnet …' : 'Die Analyse ist gerade nicht möglich.'}</p> : <div className="vorbericht" aria-busy={rechnet}>
     <h3>Aussichten nach 90 Minuten</h3><Aussicht c={d.chancen} />
     <p>Erwartete Tore: wir {komma(d.xg[0])}, {d.gegner.name} {komma(d.xg[1])}</p>

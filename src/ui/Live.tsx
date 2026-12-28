@@ -32,7 +32,8 @@ const TEMPO: [number, string][] = [[1, '1×'], [2, '2×'], [4, '4×'], [10, '10�
 const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
   1: { ab: 0, lauf: 1, text: 'Das ganze Spiel' }, 2: { ab: 2, lauf: 1.1, text: 'Alle Abschlüsse, Karten und Standards' }, 4: { ab: 3, lauf: 1, text: 'Gute Chancen und wichtige Szenen' }, 10: { ab: 4, lauf: 1, text: 'Nur Schlüsselszenen' },
 };
-export function Live({ fertig }: { fertig: (id: string | null) => void }) {
+/** `spiel`: ein bestimmtes Jugendspiel ansehen statt des eigenen Spiels */
+export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; spiel?: string }) {
   const ende = useRef(fertig); ende.current = fertig; // Lässt sich das Spiel nicht starten, geht es zurück statt in einer leeren Seite zu enden.
   const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false), [vorher, setVorher] = useState(false), [analyse, setAnalyse] = useState<Analyseansicht | null>(null);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
@@ -44,7 +45,7 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
   useEffect(schliesseFotostudio, []);
   useEffect(() => { if (!will3d || Feld3D) return; let da = true; import('../3d/Feld3D.tsx').then(m => da && setFeld3D(() => m.default), () => da && ohne3d(new Error('Der 3D-Teil ist noch nicht auf diesem Gerät. Schließe die App ganz und öffne sie einmal mit Internet.'))); return () => { da = false; }; }, [will3d, Feld3D, ohne3d]);
   const nimm = useCallback((x: Spielbild | undefined, alles = false) => { if (!x) return; setEv(l => alles ? x.ereignisse : [...l, ...x.ereignisse]); anzahl.current = x.anzahl; setB(x); }, []);
-  useEffect(() => { let da = true; tu(kern.liveStart()).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm]);
+  useEffect(() => { let da = true; tu(kern.liveStart(spiel)).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm, spiel]);
   useEffect(() => {
     if (!laeuft || !b || b.fertig) return;
     const warte = b.schritt ? dauer(b, drei, lauf).dauer * 1000 : 0;
@@ -57,7 +58,7 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
       const x = folge.current.shift(); beschaeftigt.current = false; if (x) setSzene3d([x, ...folge.current.slice(0, ANLAUF)].some(y => y.gewicht >= WICHTIG)); nimm(x);
       if (!x) return setLaeuft(false);
       if (x.pause || x.fertig) setLaeuft(false);
-      const eig = eigenes(x); if (eig && x.darf) { setLaeuft(false); melde(eig.text); }
+      const eig = eigenes(x); if (eig && (x.darf || x.rat)) { setLaeuft(false); melde(eig.text); }
     }, warte);
     return () => clearTimeout(u);
   }, [laeuft, b, lauf, stufe.ab, tu, nimm, melde, halt, sicht, will]);
@@ -79,12 +80,12 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
     <div className="steuer">
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
         : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? b.naechstes : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
-          {b.darf && !b.elfer && <button disabled={will} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}{b.schritt === 0 && <button onClick={() => setVorher(true)}>Analyse</button>}{/* Nur in Pausen: Während des Spiels ist der Kern schon ein paar Szenen weiter als das Bild. */}{b.pause && j === b && <button onClick={async () => { const x = await tu(kern.liveAnalyse()); if (x) setAnalyse(x); else melde('Für dieses Spiel wurde noch nichts mitgeschrieben.'); }}>Analyse</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
+          {(b.darf || b.rat !== null) && !b.elfer && <button disabled={will || b.rat === 0 || (b.rat !== null && !b.schritt)} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : b.rat !== null ? `Rat geben (${b.rat})` : 'Eingreifen'}</button>}{b.schritt === 0 && b.reportage && <button onClick={() => setVorher(true)}>Analyse</button>}{/* Nur in Pausen: Während des Spiels ist der Kern schon ein paar Szenen weiter als das Bild. */}{b.pause && j === b && b.reportage && <button onClick={async () => { const x = await tu(kern.liveAnalyse()); if (x) setAnalyse(x); else melde('Für dieses Spiel wurde noch nichts mitgeschrieben.'); }}>Analyse</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
       <Wahl name="Ansicht" wert={sicht} optionen={SICHT} onWahl={waehle} />{grund && <p className="stufe" role="alert">{grund}</p>}
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
     <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
-      {will3d && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+      {will3d && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker">{b.reportage && <Mikrofon r={b.reportage} />}<Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {vorher && <Vorberichtfenster zu={() => setVorher(false)} live={b.darf ? { anweisungen: ich.anweisungen, setze: x => eingriff(kern.liveTaktik(x, b.anzahl)) } : undefined} />}
     {analyse && <Fenster titel="Analyse bis hierher" zu={() => setAnalyse(null)}><Analyse d={analyse} h={h} a={a} live /></Fenster>}
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
@@ -106,12 +107,13 @@ function Punkte({ e, h, a }: { e: NonNullable<Spielbild['elfer']>; h: string; a:
 }
 function Eingriff({ b, ich, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][0]; zu: () => void; mach: (p: Promise<Spielbild>) => Promise<boolean> }) {
   const [raus, setRaus] = useState<string | null>(null), s = ich.elf.find(m => m.id === raus), n = b.anzahl;
-  return <Fenster titel={s ? s.name : 'Eingreifen'} zu={zu}>{s ? <>
+  return <Fenster titel={s ? s.name : b.rat !== null ? 'Rat an den Cheftrainer' : 'Eingreifen'} zu={zu}>{s ? <>
     <button className="zurueck" onClick={() => setRaus(null)}>‹ Zur Elf</button>
     <div className="feld">Einzelanweisung<Wahl name="Einzelanweisung" wert={ich.anweisungen[s.id] ?? 'keine'} optionen={ANWEISUNGEN} onWahl={a => { const x = { ...ich.anweisungen }; if (a === 'keine') delete x[s.id]; else x[s.id] = a; mach(kern.liveTaktik({ anweisungen: x }, n)); }} /></div>
     <details className="auf"><summary>Rolle: {rollenname(s.rolle) ?? 'Freies Spiel'}{ich.rollen[s.id] ? '' : ' (automatisch)'}</summary><RollenWahl rolle={ich.rollen[s.id] ?? null} auto={ich.rollen[s.id] ? null : s.rolle} rollen={s.rollen} onWahl={r => { const x = { ...ich.rollen }; if (r) x[s.id] = r; else delete x[s.id]; mach(kern.liveTaktik({ rollen: x }, n)); }} /></details>
     <h3>Auswechseln gegen</h3>{ich.wechselFrei === 0 ? <p>Alle Wechsel sind aufgebraucht.</p> : <ul className="liste">{ich.bank.map(x => <li key={x.id}><button onClick={async () => { if (await mach(kern.liveWechsel(s.id, x.id, n))) setRaus(null); }}><span><i className="pos">{x.pos}</i> {x.name}<small>{x.stil}</small></span><Fit n={x.fit} /><Staerke n={x.staerke} /></button></li>)}</ul>}
   </> : <>
+    {b.rat !== null && <p className="unter">{b.rat ? `Der Cheftrainer hört dir noch ${b.rat === 1 ? 'einmal' : `${b.rat}-mal`} zu. Ob er deinem Rat folgt, entscheidet er selbst.` : 'Der Cheftrainer hat heute genug gehört.'}</p>}
     <div className="regler"><label className="feld">Formation<select value={ich.formation} onChange={e => mach(kern.liveTaktik({ formation: e.target.value }, n))}>{b.formationen.map(f => <option key={f}>{f}</option>)}</select></label>
       <div className="feld">Ausrichtung<Wahl name="Ausrichtung" wert={ich.ausrichtung} optionen={AUSRICHTUNG} onWahl={x => mach(kern.liveTaktik({ ausrichtung: x }, n))} /></div>
       <div className="feld">Pressing<Wahl name="Pressing" wert={ich.pressing} optionen={PRESSING} onWahl={x => mach(kern.liveTaktik({ pressing: x }, n))} /></div></div>

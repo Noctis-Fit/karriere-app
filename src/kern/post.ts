@@ -8,6 +8,7 @@ import { zielwunsch } from './aemter.ts';
 import { ueberrede } from './lebenslauf.ts';
 import { lerneMannschaft } from './scouting.ts';
 import { stabmonat } from './stab.ts';
+import { istCheftrainer, istJugendtrainer, unterChef } from './trainerteam.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './markt.ts';
 import { kraefte, type Team } from './spiel.ts';
@@ -34,7 +35,7 @@ function einsatz(w: Welt, s: Spieler) { const n = spieleVonVerein(w, s.verein!).
 export function spielerwoche(w: Welt, z: Zufall) {
   if (!w.verein) return;
   if (w.datum.slice(5, 7) === '06' || w.datum.slice(5, 7) === '07') return; // Sommerpause
-  const k = kader(w, w.verein), reihe = [...k].sort((a, b) => staerke(b) - staerke(a)); let briefe = 0;
+  const k = kader(w, w.verein), reihe = [...k].sort((a, b) => staerke(b) - staerke(a)); let briefe = unterChef(w) && !w.interim ? 2 : 0; // Mit Sorgen gehen Spieler zum Cheftrainer.
   for (const s of k) {
     const { n, anteil } = einsatz(w, s), rang = s.pos === 'TW' ? (k.some(x => x.pos === 'TW' && staerke(x) > staerke(s)) ? 99 : 0) : reihe.indexOf(s) + (alter(s.geb, w.datum) < 19 ? 6 : 0), soll = rang < 11 ? 0.65 : rang < 16 ? 0.35 : rang < 22 ? 0.12 : 0;
     s.zufrieden += (70 - s.zufrieden) * 0.02;
@@ -80,7 +81,7 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
 
 /** Zwei Tage vor dem eigenen Spiel: Gegneranalyse des Co-Trainers und Hinweis der Physiotherapeuten. */
 export function vorbericht(w: Welt) {
-  const in2 = plusTage(w.datum, 2), s = spieleAm(w, in2).find(x => !x.erg && (x.h === w.verein || x.a === w.verein)); if (!s) return; lerneMannschaft(w, s.h === w.verein ? s.a : s.h);
+  const in2 = plusTage(w.datum, 2), s = spieleAm(w, in2).find(x => !x.erg && (x.h === w.verein || x.a === w.verein)); if (!s || istJugendtrainer(w)) return; lerneMannschaft(w, s.h === w.verein ? s.a : s.h);
   const g = w.vereine[s.h === w.verein ? s.a : s.h], t = g.taktik, elf = t.elf.flatMap((id, platz) => id && w.spieler[id] ? [{ id, platz, fit: 95, seit: 0, gelb: false, note: 6 }] : []);
   if (elf.length < 11) return;
   const k = kraefte(w, { formation: t.formation, elf, ausrichtung: 0, pressing: t.pressing, ki: true, stil: t.stil, vorgaben: vorgabenVon(t), rollen: {}, schuetzen: {}, anweisungen: {} } as unknown as Team), ab = k.abwehr, an = k.angriff, min = ab.indexOf(Math.min(...ab)), max = an.indexOf(Math.max(...an));
@@ -102,7 +103,7 @@ export function vorstandsziel(w: Welt, mindestens = 1) {
 export function monatspost(w: Welt, z: Zufall) {
   if (!w.verein) return; stabmonat(w, z);
   const m = w.datum.slice(5, 7), v = w.vereine[w.verein], l = meineLiga(w), k = kader(w, v.id);
-  if (['11', '02', '04'].includes(m)) {
+  if (['11', '02', '04'].includes(m) && (!unterChef(w) || w.interim)) {
     const t = ligatabelle(l, w.spiele), platz = t.findIndex(x => x.verein === v.id) + 1;
     if (t[0].sp > 3 && w.ziel) nachricht(w, platz <= w.ziel ? 'Der Vorstand ist zufrieden' : platz <= w.ziel + 3 ? 'Der Vorstand erwartet mehr' : 'Der Vorstand ist unzufrieden', `Wir stehen auf Platz ${platz}, das Ziel ist ${w.ziel === 1 ? 'die Meisterschaft' : `Platz ${w.ziel}`}. ${platz <= w.ziel ? 'Weiter so.' : platz <= w.ziel + 3 ? 'Wir sind noch in Reichweite, brauchen jetzt aber Ergebnisse.' : 'So erreichen wir unser Ziel nicht. Wir erwarten eine schnelle Wende.'}`, platz > w.ziel + 3, 'Vorstand');
   }
@@ -112,7 +113,7 @@ export function monatspost(w: Welt, z: Zufall) {
     const b = trainerwuensche(w)[0];
     if (b) { nachricht(w, `Ich brauche Verstärkung: ${b.pos}`, `Auf dieser Position sind wir zu dünn besetzt. Passen würden ${b.spieler.map(s => `${s.name} (Stärke ${staerke(s)})`).join(', ')}. Das Budget liegt bei ${zeigeGeld(v.konto)}.`, false, `Trainer ${v.trainer}`); w.post[0].spieler = b.spieler[0].id; }
   }
-  if (w.modus === 'trainer' && ['10', '05'].includes(m)) nachricht(w, 'Welche Spieler wünschst du dir?', 'Wir bereiten die nächsten Transfers vor. Merke bis zu drei Wunschspieler vor, dann versuche ich, sie zu holen.', false, 'Sportdirektor');
+  if (istCheftrainer(w) && ['10', '05'].includes(m)) nachricht(w, 'Welche Spieler wünschst du dir?', 'Wir bereiten die nächsten Transfers vor. Merke bis zu drei Wunschspieler vor, dann versuche ich, sie zu holen.', false, 'Sportdirektor');
   const leihe = Object.values(w.spieler).filter(s => s.leiheVon === v.id && s.verein);
   if (leihe.length && z.chance(0.5)) { const s = z.aus(leihe); nachricht(w, `Leihspieler ${s.name}`, `${s.name} kommt bei ${w.vereine[s.verein!].name} auf ${s.stat.sp} Einsätze und ${s.stat.tore} Tore.`, false, 'Chefscout'); w.post[0].spieler = s.id; }
 }

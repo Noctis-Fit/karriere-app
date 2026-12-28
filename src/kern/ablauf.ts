@@ -4,6 +4,7 @@ import type { Spiel, Welt } from './typen.ts';
 export interface Ablauf {
   /** Bei Gleichstand (mit Hinspiel) muss ein Sieger feststehen. */ entscheidung: boolean;
   verlaengerung: boolean; elfmeter: boolean; var: boolean;
+  /** Faktor für die Güte der Chancen. In der Jugend fallen mehr Tore als bei gleich starken Erwachsenen. */ tore?: number;
 }
 /** Unterste Liga eines Landes mit Video-Assistent, Saison 2026/27. Länder ohne Eintrag spielen ohne VAR. */
 const VAR_LIGA: Record<string, number> = { GER: 2, ENG: 1, ESP: 2, ITA: 2, FRA: 1, NED: 1, POR: 1, BEL: 1, AUT: 1, SUI: 1, GRE: 1, KSA: 1,
