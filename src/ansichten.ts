@@ -2,6 +2,7 @@
 import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/tag.ts';
 import { besteElf, einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, plusTage, tageZwischen } from './kern/datum.ts';
+import { INVESTOREN, lage, ZIELE } from './kern/vereinswelt.ts';
 import { amtVon, EXROLLEN } from './kern/ehemalige.ts';
 import { formlage } from './kern/form.ts';
 import { WARUM } from './kern/lebenslauf.ts';
@@ -48,6 +49,13 @@ const trainertaktik = (w: Welt, v: Welt['vereine'][string]) => { const x = vorli
 
 /** Namen der Vereine, soweit sie im Spiel vorkommen, ohne Doppelte */
 const namen = (w: Welt, l?: string[]) => [...new Set((l ?? []).flatMap(id => w.vereine[id]?.name ?? []))];
+/** Langfristige Lage eines Vereins für seine Seite. Fehlt bei Zweitvertretungen und Gastvereinen. */
+function profil(w: Welt, id: string) {
+  const v = w.vereine[id], g = v.weg; if (!g) return null; const d = g.tradition - v.niveau;
+  return { ziel: ZIELE[g.ziel].name, text: ZIELE[g.ziel].text, seit: g.zielSeit, lage: lage(v), rang: d > 3 ? 'Großer Name, der bessere Zeiten kannte' : d < -3 ? 'Aufsteiger der letzten Jahre' : null,
+    investor: g.investor ? { name: g.investor.name, art: INVESTOREN[g.investor.art], seit: g.investor.seit } : null, umbauBis: g.umbau ? g.umbau.bis + 1 : null,
+    verlauf: [...g.verlauf].reverse().map(([s, l, p]) => ({ saison: saisonName(s), liga: w.ligen.find(x => x.id === l)?.name ?? '', platz: p })), ereignisse: (w.chronik ?? []).filter(e => e.verein === id).slice(0, 8).map(e => ({ id: e.id, datum: e.datum, text: e.text })) };
+}
 const imAmt = (w: Welt, id: string) => (w.ehemalige ?? []).flatMap(e => { const a = amtVon(e); return a?.verein === id ? [{ name: e.name, was: EXROLLEN[a.was], hier: e.vereine.includes(id) }] : []; });
 
 export const POS_REIHE: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
@@ -146,7 +154,17 @@ export const ansichten = {
   kader(w: Welt, id: string = w.verein) {
     const v = w.vereine[id], alle = Object.values(w.spieler).filter(s => s.verein === id);
     return { verein: { ...vk(w, id), stadion: v.stadion, kapazitaet: v.kapazitaet, trainer: v.trainer, formation: v.taktik.formation, quelle: v.quelle, taktik: trainertaktik(w, v) }, eigener: id === w.verein, besuch: (s => s && { ...spielZeile(w, s), geplant: w.scouting?.reise === s.id })(w.verein ? besuchbar(w, id) : null), beobachtet: w.scouting?.scouts.some(c => c.auftrag?.art === 'verein' && c.auftrag.ziel === id) ?? false, partner: partner(w, id) ? vk(w, partner(w, id)!) : null, ligaName: w.ligen.find(l => l.id === v.liga)?.name ?? 'Gastverein im Pokal',
-      ehemalige: imAmt(w, id), spieler: zeilen(w, alle.filter(s => !s.leiheAn)), verliehen: zeilen(w, alle.filter(s => s.leiheAn)) };
+      profil: profil(w, id), ehemalige: imAmt(w, id), spieler: zeilen(w, alle.filter(s => !s.leiheAn)), verliehen: zeilen(w, alle.filter(s => s.leiheAn)) };
+  },
+  /** Chronik der Fußballwelt, dazu die Vereine, die sich in den letzten Jahren am stärksten verändert haben. */
+  fussballwelt(w: Welt, nur: 'alle' | 'land' = 'alle') {
+    const land = meineLiga(w).land, da = w.ligen.filter(l => l.art !== 'u21' && (nur === 'alle' || l.land === land)), ligen = new Map(da.map(l => [l.id, l])), hier = (id: string) => ligen.has(w.vereine[id]?.liga ?? '');
+    const weg = da.flatMap(l => l.vereine).map(id => w.vereine[id]).filter(v => v.weg), kurz = (v: Welt['vereine'][string]) => ({ ...vk(w, v.id), liga: ligen.get(v.liga)!.name, land: ligen.get(v.liga)!.land });
+    // Sprünge zählen in Ligen: Ein Aufstieg ist mehr wert als jeder Tabellenplatz.
+    const sprung = weg.flatMap(v => { const a = v.weg!.verlauf[0], von = a && w.ligen.find(l => l.id === a[1]); return von ? [{ ...kurz(v), von: von.name, seit: saisonName(a[0]), d: von.stufe - ligen.get(v.liga)!.stufe, n: v.niveau }] : []; });
+    return { land, chronik: (w.chronik ?? []).filter(e => hier(e.verein) && (nur === 'land' || (e.art !== 'ziel' && (e.gewicht > 1 || w.vereine[e.verein].liga === meineLiga(w).id)))).slice(0, 80).map(e => ({ id: e.id, datum: e.datum, art: e.art, text: e.text, verein: vk(w, e.verein) })),
+      hoch: sprung.filter(x => x.d > 0).sort((a, b) => b.d - a.d || b.n - a.n).slice(0, 8), tief: sprung.filter(x => x.d < 0).sort((a, b) => a.d - b.d || b.n - a.n).slice(0, 8),
+      investoren: weg.filter(v => v.weg!.investor).sort((a, b) => b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), investor: v.weg!.investor!.name, seit: v.weg!.investor!.seit })), umbau: weg.filter(v => v.weg!.umbau).sort((a, b) => b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), bis: v.weg!.umbau!.bis + 1 })) };
   },
   /** Frühere Spieler und was sie heute im Fußball machen: alle des eigenen Vereins und die bekanntesten der übrigen. */
   ehemalige(w: Welt) {

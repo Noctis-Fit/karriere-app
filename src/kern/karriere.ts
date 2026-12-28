@@ -13,6 +13,7 @@ import { ligatabelle } from './tabelle.ts';
 import { AEMTER, type Amt, type Job, type Spiel, type Stelle, type TabellenZeile, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { vorstandsziel } from './post.ts';
+import { haltung } from './vereinswelt.ts';
 import { bekannterTrainer, zuGross } from './ehemalige.ts';
 import type { Zufall } from './zufall.ts';
 import { leereTaktik } from './taktiken.ts';
@@ -167,7 +168,7 @@ function oeffne(w: Welt, z: Zufall, tabellen: Tabellen) {
   for (const [l, t] of tabellen) {
     if (t[0].sp < SCHONFRIST) continue; const r = [...l.vereine].map(id => [id, niveau(w, id)] as const).sort((a, b) => b[1] - a[1]).map(x => x[0]);
     t.forEach((x, i) => {
-      const eigener = x.verein === w.verein; if (eigener && (!unterChef(w) || w.interim)) return; const zuTief = i - r.indexOf(x.verein), p = (zuTief >= 5 ? (zuTief - 3) * 0.007 : 0) + (sommer ? 0.012 : 0), name = w.vereine[x.verein].trainer;
+      const eigener = x.verein === w.verein; if (eigener && (!unterChef(w) || w.interim)) return; const zuTief = i - r.indexOf(x.verein), p = (zuTief >= 5 ? (zuTief - 3) * 0.007 * haltung(w, x.verein).druck : 0) + (sommer ? 0.012 : 0), name = w.vereine[x.verein].trainer;
       if (z.chance(p) && !w.stellen!.some(s => s.verein === x.verein && s.amt === 'trainer')) {
         if (eigener) nachricht(w, `Trennung von ${name}`, `Wir stehen auf Platz ${i + 1} und wollen einen Neuanfang.${istJugendtrainer(w) ? ' Bis ein Nachfolger gefunden ist, übernimmt ein Interimstrainer. Für die Jugend ändert sich nichts.' : ''}`, true, 'Vorstand');
         macheFrei(w, x.verein, 'trainer', z.zahl(12, 28)); if (!eigener && l === meineLiga(w)) nachricht(w, `${vereinsName(w, x.verein)} entlässt ${name}`, `Der Verein steht auf Platz ${i + 1}. Bis ein Nachfolger gefunden ist, übernimmt ein Interimstrainer.`, false, 'Liga');

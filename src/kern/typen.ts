@@ -98,7 +98,7 @@ export interface Verein {
   konto: number; einnahmen: number; lohnrahmen: number;
   /** Lage des Heimatorts (Breite, Länge), für die Einteilung in regionale Staffeln */
   ort?: [number, number];
-  finanzen?: Finanzen;
+  finanzen?: Finanzen; /** Fehlt bei Zweitvertretungen und Gastvereinen */ weg?: Vereinsweg;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
   /** Land eines Gastvereins, der nur in Pokalen vorkommt (Liga `gast`) */
@@ -106,6 +106,20 @@ export interface Verein {
   taktik: Taktik;
   quelle: { seite: string; kaderStand: string | null; abruf: string } | null;
 }
+/** Langfristiges Ziel eines Vereins. Es bestimmt, wie er einkauft und wie viel Geduld er mit Trainern hat. */
+export type Vereinsziel = 'titel' | 'europa' | 'aufstieg' | 'etablieren' | 'klasse' | 'talente' | 'sanieren';
+export type Investorart = 'goenner' | 'fonds' | 'konzern';
+/** `kraft`: Haushalt, auf den der Investor den Verein bringen will, `geduld`: Saisons, bis er Erfolge sehen will */
+export interface Investor { name: string; art: Investorart; seit: number; kraft: number; geduld: number }
+/** Langfristige Entwicklung eines Vereins (vereinswelt.ts). `tradition`: über Jahrzehnte gewachsener Rang auf der Skala des Vereinsniveaus, `schwung`: -1 Abwärtstrend bis 1 Aufschwung */
+export interface Vereinsweg {
+  tradition: number; ziel: Vereinsziel; /** Saison, in der das Ziel ausgegeben wurde */ zielSeit: number; schwung: number; investor?: Investor;
+  /** Saison, in der der Umbau nach einer Finanzkrise begann, und die letzte Saison des Umbaus */ umbau?: { seit: number; bis: number };
+  /** Letzte Saisons: Saison, Liga, Platz */ verlauf: [saison: number, liga: string, platz: number][];
+}
+export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation';
+/** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
+export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; verein: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
 export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'betrieb' | 'zinsen' | 'bau';
 export type Buch = Record<Posten, number>;
@@ -317,6 +331,7 @@ export interface Welt {
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
+  /** Wichtige Ereignisse der Fußballwelt, das jüngste zuerst (vereinswelt.ts) */ chronik?: Weltereignis[];
   /** Spieler, die ihre Karriere beendet haben (ehemalige.ts) */ ehemalige?: Ehemaliger[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }

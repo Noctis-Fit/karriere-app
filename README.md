@@ -3,6 +3,7 @@
 Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig auf dem Gerät, ohne Server und Konto.
 
 - `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
+- `src/kern/vereinswelt.ts`: langfristige Entwicklung der Vereine (Tradition, Schwung, Ziele, Investoren, Finanzkrisen), einmal je Sommer. `trageEin` schreibt in die gemeinsame Chronik `w.chronik`, die alle Systeme nutzen
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
 - `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
