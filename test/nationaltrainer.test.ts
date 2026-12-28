@@ -1,3 +1,5 @@
+import 'fake-indexeddb/auto';
+import { Ablage } from '../src/speicher/ablage.ts';
 import { describe, expect, it } from 'vitest';
 import { ansichten } from '../src/ansichten.ts';
 import { nimmAn, tritZurueck } from '../src/kern/karriere.ts';
@@ -12,7 +14,7 @@ import { Sitzung } from '../src/sitzung.ts';
 import { nationendaten } from './hilfe.ts';
 
 /** Speicher ohne Datenbank */
-const ablage = () => { const m = new Map<string, { meta: any; text: string }>(); let d: unknown = nationendaten(); return { uebersicht: async () => [...m.values()].map(x => x.meta), daten: async () => d, setzeDaten: async (x: unknown) => { d = x; }, lade: async (p: string) => ({ text: m.get(p)!.text, beschaedigt: false }), speichere: async (meta: any, text: string) => { m.set(meta.platz, { meta, text }); }, loesche: async (p: string) => { m.delete(p); } }; };
+const ablage = async () => { const a = await Ablage.oeffne('nation'), d = nationendaten(); await a.setzeDaten(d, null); return a; };
 const frei = (modus: Modus = 'trainer') => { const w = neueWelt(nationendaten(), { id: 't', name: 'T', nutzer: 'Ich', modus, verein: 'v0', saat: 7 }); tritZurueck(w); return w; };
 const nimm = (w: Welt, land: string) => { w.verband = { stellen: [], angebote: [{ id: 999, land, jahre: 2, gehalt: 1e6, frist: '2099-01-01' }] }; uebernimmLand(w, 999); };
 
@@ -28,7 +30,7 @@ describe('Nationaltrainer', () => {
     expect(w.nationaltrainer).toBeUndefined(); expect(w.verein).toBe('v3'); expect(w.laufbahn!.map(l => l.land ?? l.verein)).toEqual(['v0', 'NGA', 'v3']); expect(w.laufbahn![1].grund).toContain('Verein'); expect(ansichten.karriere(w).laufbahn[1].amtsname).toBe('Nationaltrainer');
   });
   it('benennt den Kader, spielt live, übersteht das Laden und schließt das Turnier ab', async () => {
-    const speicher = ablage(), s = new Sitzung(speicher as any, () => 7); await s.neu({ platz: 'trainer-1', verein: 'v0', nutzer: 'Ich' }); const w = () => (s as any).w as Welt;
+    const speicher = await ablage(), s = new Sitzung(speicher, () => 7); await s.neu({ platz: 'trainer-1', verein: 'v0', nutzer: 'Ich' }); const w = () => (s as any).w as Welt;
     await s.ruecktritt(); w().turniere = []; nimm(w(), 'USA'); w().datum = '2027-01-10'; w().spiele = w().spiele.filter(x => x.erg);
     let halt = 0; while (!eigenesTurnier(w()) && halt++ < 40) await s.weiter('spiel'); const t = eigenesTurnier(w())!; expect(t.id).toBe('gold2027'); expect(w().datum).toBe('2027-06-03');
     const d = await s.zeige('nationalteam'); expect(d!.darf).toBe(true); const raus = d!.kader.find(x => x.pos === 'ST')!;
