@@ -311,7 +311,7 @@ export interface Startdaten {
   /** Übliche Taktik echter Trainer, nach Namen */
   trainer?: Record<string, Trainertaktik>;
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];
-  spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
+  spieler: { name: string; nr: number; nat: string; geb: string | null; /** Nur der Jahrgang ist belegt, der Tag erfunden */ gebStatus?: Herkunft; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
     stil?: string; profil?: Record<string, number>; aussehen?: Aussehen; /** Kennungen der Jugendklubs und früheren Vereine, soweit sie im Spiel vorkommen */ jugend?: string[]; frueher?: string[] }[];
 }
