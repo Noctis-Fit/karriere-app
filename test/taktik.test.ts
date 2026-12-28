@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { ansichten } from '../src/ansichten.ts';
 import { FORMATIONEN } from '../src/kern/formationen.ts';
 import { besteRolle, eignung, rollenFuer, SPIELERROLLEN, spielweise } from '../src/kern/rollen.ts';
 import { aendereTaktik, neuePartie, passePartieAn, schritt } from '../src/kern/spiel.ts';
@@ -67,4 +68,10 @@ test('Verlässt ein Spieler den Verein, verliert er Rolle und Standards', () => 
 test('Die Trainerdaten der echten Kaderdatei sind gültig', () => {
   const d = echteDaten(); if (!d?.trainer) return; expect(Object.keys(d.trainer).length).toBeGreaterThan(200);
   for (const [n, t] of Object.entries(d.trainer)) { for (const f of [t.formation, ...(t.andere ?? [])]) expect(FORMATIONEN[f], `${n} ${f}`).toBeTruthy(); expect(TAKTIKEN[t.stil], `${n} ${t.stil}`).toBeTruthy(); if (t.belegt) expect(t.quelle, n).toMatch(/^https:/); }
+});
+test('Die Taktikseite zeigt, wie gut die gesetzten Vorgaben zur Elf passen', () => {
+  const w = testwelt(), t = w.vereine[w.verein].taktik, abwehr = () => FORMATIONEN[t.formation].flatMap((p, i) => ['IV', 'RV', 'LV'].includes(p.pos) ? [w.spieler[t.elf[i]!]] : []), tempo = (n: number) => { for (const s of abwehr()) for (const a of ['Geschwindigkeit', 'Beschleunigung'] as const) s.attr[ATTRIBUTE.indexOf(a)] = n; };
+  setzeIdee(t, 'ausgewogen'); t.pressing = 0; expect(ansichten.taktik(w).passt).toEqual({});
+  setzeVorgaben(t, { linie: 1 }); tempo(95); const schnell = ansichten.taktik(w).passt['linie+']; tempo(15); const langsam = ansichten.taktik(w).passt['linie+']; expect(schnell).toBeGreaterThan(0.5); expect(langsam).toBeLessThan(-0.5);
+  t.pressing = 1; expect(ansichten.taktik(w).passt).toHaveProperty('pressing+'); t.elf[3] = null; expect(() => ansichten.taktik(w)).not.toThrow();
 });

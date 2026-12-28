@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { ansichten } from '../ansichten.ts';
 import { SPIELERROLLEN } from '../kern/rollen.ts';
+import { ANFORDERUNG } from '../kern/taktikwirkung.ts';
 import { TAKTIKEN, VORGABEN, type Gruppe } from '../kern/taktiken.ts';
 import type { Vorgaben } from '../kern/typen.ts';
 import { Fenster, Wahl } from './teile.tsx';
@@ -19,9 +20,14 @@ export function IdeeWahl({ stil, angepasst, darf, onWahl, zurueck }: { stil: str
       <b>{x.name}</b><span>{x.text}</span><small>Bekannt durch: {x.bekannt}. Üblich im {x.formationen.join(', ')}</small><Merkmale v={x.vorgaben} /></button>{x.quelle && <a href={x.quelle} target="_blank" rel="noreferrer">Quelle: Wikipedia</a>}</li>)}</ul></section>)}
       <p className="hinweis">Die Beschreibungen folgen den verlinkten Quellen. Die Umrechnung in Stufen ist geschätzt.</p></Fenster>}</div>;
 }
+/** Wie gut eine gesetzte Vorgabe zur Startelf passt und worauf es dabei ankommt. Ohne Anforderung an die Spieler steht hier nichts. */
+export function Passt({ id, wert, passt }: { id: string; wert: number; passt?: Record<string, number> }) {
+  const k = `${id}${wert > 0 ? '+' : '-'}`, n = wert ? passt?.[k] : undefined, a = ANFORDERUNG[k]; if (n === undefined || !a) return null;
+  return <small><b className={`passt vorn ${eignungsKlasse(n)}`}>{n >= 0.6 ? 'Wie gemacht für deine Elf' : n >= 0.2 ? 'Passt gut zu deiner Elf' : n >= -0.2 ? 'Geht mit deiner Elf' : n >= -0.55 ? 'Liegt deiner Elf nicht' : 'Überfordert deine Elf'}</b> Wichtig: {a.attr.join(', ')}</small>;
+}
 /** Alle Vorgaben nach Spielphase */
-export function VorgabenWahl({ v, darf, onWahl }: { v: Vorgaben; darf: boolean; onWahl: (n: Partial<Vorgaben>) => void }) {
-  return <>{PHASEN.map(p => <section key={p} className="phase-block"><h3>{p}</h3>{VORGABEN.filter(d => d.phase === p).map(d => <div key={d.id} className="feld">{d.name}<Wahl name={d.name} aus={!darf} wert={v[d.id] as number} optionen={d.stufen} onWahl={x => onWahl({ [d.id]: x })} /><small>{d.text}</small></div>)}</section>)}</>;
+export function VorgabenWahl({ v, passt, darf, onWahl }: { v: Vorgaben; passt?: Record<string, number>; darf: boolean; onWahl: (n: Partial<Vorgaben>) => void }) {
+  return <>{PHASEN.map(p => <section key={p} className="phase-block"><h3>{p}</h3>{VORGABEN.filter(d => d.phase === p).map(d => <div key={d.id} className="feld">{d.name}<Wahl name={d.name} aus={!darf} wert={v[d.id] as number} optionen={d.stufen} onWahl={x => onWahl({ [d.id]: x })} /><small>{d.text}</small><Passt id={d.id} wert={v[d.id] as number} passt={passt} /></div>)}</section>)}</>;
 }
 type Rollen = { id: string; passt: number }[];
 export const eignungsText = (n: number) => n >= 0.6 ? 'wie gemacht dafür' : n >= 0.2 ? 'passt gut' : n >= -0.2 ? 'geht' : n >= -0.55 ? 'liegt ihm nicht' : 'passt nicht';
