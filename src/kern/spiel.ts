@@ -150,7 +150,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
   return {
     aufbau: mittel(su.aufbau, su.aufbauG, NORM.aufbau, 1) + n, mitte: mittel(su.mitte, su.mitteG, NORM.mitte, 3) + n,
     angriff: [0, 1, 2].map(c => mittel(an[c], anG[c], NORM.angriff * (c === 1 ? 1.25 : 0.8), 3) + a * 8.5 + n) as [number, number, number],
-    abwehr: [0, 1, 2].map(c => mittel(ab[c], abG[c], NORM.abwehr * (c === 1 ? 1.35 : 0.65), 3) - a * 7.5 + n) as [number, number, number],
+    abwehr: [0, 1, 2].map(c => mittel(ab[c], abG[c], NORM.abwehr * (c === 1 ? 1.35 : 0.65), 3) - a * 9 + n) as [number, number, number],
     tw, m, w: wi,
   };
 }
@@ -319,7 +319,7 @@ export function schritt(w: Welt, p: Partie): boolean {
       : art === 'dribbling' ? (k.dribbling + k.tempo) / 2 - (e.zweikampf + e.tempo) / 2 - ABSTAND.dribblingVorn : k.schuss - e.stellung - ABSTAND.fern;
     const kraft = (ich.k.angriff[p.seite] - er.k.abwehr[2 - p.seite]) * (aussen ? 1.5 : 0.58) + heim * 1.4 + duell * (art === 'dribbling' || aussen ? 0.68 : 0.7);
     const gr = art === 'dribbling' && rutscht(d, 0.2), mehr: Partial<Zug> = gr ? { graetsche: true } : {};
-    if (z.chance(sig(-0.66 + kraft / 43 + (p.konter ? 0.4 : 0) + (frei === 2 ? 0.45 : frei ? 0.15 : 0) + (aussen ? we.aussenOffen : we.mitteOffen) - we.block * 0.6 - hetze * 0.5))) {
+    if (z.chance(sig(-0.66 + kraft / 36 + (p.konter ? 0.4 : 0) + (frei === 2 ? 0.45 : frei ? 0.15 : 0) + (aussen ? we.aussenOffen : we.mitteOffen) - we.block * 0.6 - hetze * 0.5))) {
       // Der Ort des Abschlusses passt zur Güte der Chance: Gute Chancen entstehen nah am Tor, schwache weit weg oder aus spitzem Winkel.
       const c = chance(p, z, ich, er, kraft, art, gr ? 2 : frei), o = schussort(z, c, art, by);
       if (art === 'pass' || art === 'flanke') { zug(art, true, h, o.x, o.y, { an }); bekommt(an); } else if (art === 'dribbling') zug('dribbling', true, h, o.x, o.y, { an: h, gegner: d, ...mehr }); else ort(o.x, o.y);
@@ -532,7 +532,7 @@ function abschluss(w: Welt, p: Partie, z: Zufall, art: Schussart, frei: 0 | 1 | 
   schuss('vorbei'); ruhenderBall(p, 'abstoss', g, tw1, b === 0 ? 0.95 : 0.05, p.ballY < 0.5 ? 0.42 : 0.58); p.zone = 0;
 }
 /** Grundwert der Torchance. Zusammen mit Elfmetern und direkten Freistößen ergibt das rund drei Tore je Spiel. */
-const GRUNDCHANCE = -2.54;
+const GRUNDCHANCE = -2.56;
 
 /** `t` ist das Team, das foult. Der Gefoulte bekommt Freistoß oder, im Strafraum, Elfmeter. */
 function foul(w: Welt, p: Partie, z: Zufall, t: 0 | 1, taeter?: string) {

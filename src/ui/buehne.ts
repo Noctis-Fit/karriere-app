@@ -22,7 +22,7 @@ interface Abschnitt {
 }
 type Ton = 'normal' | 'var';
 /** Zusätzliche Sekunden für alles, was das Spiel unterbricht. */
-const PAUSE: Partial<Record<Spielbild['zug'][0]['art'], number>> = { ecke: 1.5, einwurf: 0.7, freistoss: 1, indirekt: 1, abstoss: 0.8, ball: 1, elfmeter: 1.7, abseits: 1.2, gelb: 1.2, rot: 1.6, behandlung: 2, var: 3 };
+const PAUSE: Partial<Record<Spielbild['zug'][0]['art'], number>> = { ecke: 1.5, einwurf: 0.7, freistoss: 1.25, indirekt: 1.25, abstoss: 0.8, ball: 1, elfmeter: 1.7, abseits: 1.2, gelb: 1.2, rot: 1.6, behandlung: 2, var: 3 };
 const EINBLENDUNG: Partial<Record<Spielbild['zug'][0]['art'], string>> = { ecke: 'Ecke', freistoss: 'Freistoß', indirekt: 'Indirekter Freistoß', ball: 'Schiedsrichterball', elfmeter: 'Elfmeter' };
 /** Mindestabstand der Gegner nach den Spielregeln: 9,15 m bei Ecken und Freistößen, 2 m beim Einwurf. Beim Abstoß bleiben sie außerhalb des Strafraums. */
 export const ABSTAND: Partial<Record<Spielbild['zug'][0]['art'], number>> = { ecke: 9.15, freistoss: 9.15, indirekt: 9.15, einwurf: 2, abstoss: 17 };
