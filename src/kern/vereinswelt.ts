@@ -153,7 +153,7 @@ function auffaellig(w: Welt, z: Zufall, v: Verein, platz: number, erwartet: numb
   const h = v.weg!.verlauf.map(x => ligen.get(x[1])?.stufe ?? 9), jetzt = ligen.get(v.liga)!, davor = h.at(-2), stufe = l.stufe; let e: Weltereignis | null = null;
   if (jetzt.stufe < stufe && davor !== undefined && stufe < davor) e = trageEin(w, 'durchmarsch', v.id, `${v.name} steigt zum zweiten Mal in Folge auf und spielt jetzt in der ${jetzt.name}.`, gewicht(v, 8));
   else if (jetzt.stufe > stufe && davor !== undefined && stufe > davor) e = trageEin(w, 'absturz', v.id, `${v.name} steigt zum zweiten Mal in Folge ab und spielt jetzt in der ${jetzt.name}.`, gewicht(v, 6));
-  else if (jetzt.stufe === 1 && stufe > 1 && h.length >= 3 && h.slice(-3).every(s => s > 1) && v.weg!.tradition > v.niveau + 1) e = trageEin(w, 'rueckkehr', v.id, `${v.name} ist nach langer Zeit zurück in der ${jetzt.name}.`, gewicht(v, 4));
+  else if (jetzt.stufe === 1 && stufe > 1 && h.length >= 3 && h.slice(-3).every(s => s > 1) && v.weg!.tradition > v.niveau + 1) e = trageEin(w, 'rueckkehr', v.id, `${v.name} ist nach Jahren zurück in der ${jetzt.name}.`, gewicht(v, 4));
   else if (stufe === 1 && platz < 4 && erwartet - platz >= Math.max(5, l.vereine.length * 0.35)) e = trageEin(w, 'sensation', v.id, platz ? `${v.name} überrascht alle und beendet die Saison in der ${l.name} auf Platz ${platz + 1}.` : `${v.name} ist sensationell Meister der ${l.name}.`, gewicht(v, platz ? 4 : 12));
   if (e) melde(w, z, e, { durchmarsch: 'Zweiter Aufstieg in Folge', absturz: 'Zweiter Abstieg in Folge', rueckkehr: 'Zurück in der ersten Liga', sensation: 'Eine Sensation' }[e.art as string]!, '');
 }
