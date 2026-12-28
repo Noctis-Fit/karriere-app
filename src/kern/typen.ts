@@ -34,7 +34,7 @@ export const GRUPPEN: { name: string; von: number; bis: number }[] = [
   { name: 'Technik', von: 0, bis: 8 }, { name: 'Athletik', von: 8, bis: 14 }, { name: 'Mentalität', von: 14, bis: 23 }, { name: 'Torhüter', von: 23, bis: 29 },
 ];
 
-export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number }
+export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number; /** Erwartete Tore und Vorlagen, nur aus Aktion für Aktion berechneten Spielen */ xg?: number; xa?: number }
 /** Äußere Merkmale für die 3D-Ansicht. Stehen nur bei Spielern, für die sie in der Kaderdatei hinterlegt sind. */
 export interface Aussehen { haut?: number; frisur?: string | null; haarfarbe?: string; brauenfarbe?: string; stoppeln?: number; bart?: 'keiner' | 'stoppeln' | 'schnurrbart' | 'kinnbart' | 'voll'; augen?: string; brauen?: number; falten?: number; sommersprossen?: number; statur?: number; schuhe?: string; gesicht?: Partial<Record<'breite' | 'laenge' | 'kiefer' | 'wangen' | 'kinn' | 'nase' | 'nasenruecken' | 'mund' | 'lippen' | 'brauen' | 'augen' | 'abstand' | 'nasenlaenge' | 'ohren' | 'fuelle' | 'stirn', number>> }
 export interface Spieler {
@@ -139,7 +139,19 @@ export interface Reportage { kommentar: string; experte: string; analyse?: { nam
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number; /** Gespielte und angekommene Pässe */ paesse?: number; angekommen?: number; graetschen?: number; /** Vom Gegner geblockte Schüsse */ geblockt?: number }
 export interface Spiel {
   id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage; /** Jugendspiele laufen ohne Kommentatoren, damit niemand über Minderjährige urteilt */ ohneReporter?: boolean;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean; tore?: number }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean; tore?: number }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte]; /** Nur bei Spielen des Nutzers */ analyse?: Spielanalyse;
+}
+/** Ein Spieler in der Spielanalyse. `w`: Werte in der Reihenfolge von WERTE (analyse.ts), `heat`: je Feld des Rasters ein Zeichen, `mit` und `ohne`: mittlerer Ort bei eigenem und gegnerischem Ballbesitz. */
+export interface Analysemann { id: string; name: string; nr: number; pos: Pos; team: 0 | 1; min: number; /** Eingewechselt */ ein?: true; note: number; fit: number; w: number[]; heat: string; mit: [number, number]; ohne: [number, number] }
+/** Abgelegte Analyse eines Spiels. Spieler stehen als Nummer in `leute`, Orte in Prozent des Felds aus Sicht der angreifenden Mannschaft (100 ist das gegnerische Tor). */
+export interface Spielanalyse {
+  leute: Analysemann[]; /** Letzter Schritt der ersten Hälfte und des Spiels */ ende: [number, number];
+  /** Schritt, Minute, Team, Schütze, x, y, xG in Tausendstel, Ausgang, Entstehung, Seite (0 links bis 2 rechts), Vorbereiter oder -1 */
+  schuesse: [number, string, 0 | 1, number, number, number, number, number, number, number, number][];
+  /** Pässe zwischen zwei Spielern, in beide Richtungen zusammen */ netz: [number, number, number][];
+  /** Spieler, Art (0 Lauf in die Tiefe, 1 Dribbling), von x, y nach x, y, gelungen */ laeufe: [number, 0 | 1, number, number, number, number, 0 | 1][];
+  /** Je Team: Ballverluste in der eigenen Hälfte und das xG des Gegners unmittelbar danach in Tausendstel */ verluste: [[number, number], [number, number]];
+  /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */

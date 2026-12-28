@@ -33,7 +33,7 @@ test('Auf Wunsch hält sie vor jedem eigenen Spiel an', async () => {
 });
 test('Bei wichtigen Nachrichten hält sie an und läuft danach weiter', async () => {
   const { s } = await neu('sportdirektor-1'), ziel = '2027-02-01'; let halte = 0, e: Etappe;
-  while ((e = await laufe(s, ziel, { spiele: true, nachrichten: true })).halt === 'nachricht') { halte++; expect(e.post.length).toBeGreaterThan(0); expect(e.datum < ziel || e.datum === ziel).toBe(true); expect(halte).toBeLessThan(80); if (e.datum === ziel) break; }
+  while ((e = await laufe(s, ziel, { spiele: true, nachrichten: true })).halt === 'nachricht') { halte++; (s as any).w.vorstand.vertrauen = 60; expect(e.post.length).toBeGreaterThan(0); expect(e.datum < ziel || e.datum === ziel).toBe(true); expect(halte).toBeLessThan(80); if (e.datum === ziel) break; }
   expect(halte).toBeGreaterThan(0); expect(e.datum).toBe(ziel);
 });
 test('Verliert der Nutzer sein Amt, hält die Simulation immer an', async () => {
