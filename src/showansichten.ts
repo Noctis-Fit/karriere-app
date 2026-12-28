@@ -2,7 +2,7 @@
 import type { Person } from './3d/studio.ts';
 import { plusTage, tageZwischen } from './kern/datum.ts';
 import { faelligAb } from './kern/medien.ts';
-import { pressetermin } from './kern/presse.ts';
+import { aufPodium, pressetermin } from './kern/presse.ts';
 import { SHOWNAMEN, SHOWS } from './kern/showdaten.ts';
 import { mitarbeiterliste, naechsterTermin, offeneFrage, OHNE } from './kern/shows.ts';
 import type { Beitrag, Sendung, Showgast, Welt } from './kern/typen.ts';
@@ -23,7 +23,7 @@ const kurz = (s: Sendung) => ({ id: s.id, art: s.art, nr: s.nr, datum: s.datum, 
 export const showansichten = {
   shows(w: Welt) {
     const sh = w.medien?.shows, e = sh?.einladung, an = pressetermin(w), offen = sh?.presse.find(p => p.offen);
-    return { dabei: !!w.verein, sendungen: (sh?.sendungen ?? []).map(kurz), presse: (sh?.presse ?? []).map(kurz), termin: offen ? { id: offen.id, titel: offen.titel, spiel: offen.spiel! } : an ? { id: null, titel: `${an.wann === 'vor' ? 'Vor' : 'Nach'} dem Spiel gegen ${vereinsName(w, an.spiel.h === w.verein ? an.spiel.a : an.spiel.h)}`, spiel: an.spiel.id } : null, frosch: sh?.frosch.saison === w.saison ? sh.frosch.summe : 0,
+    return { dabei: aufPodium(w), sendungen: (sh?.sendungen ?? []).map(kurz), presse: (sh?.presse ?? []).map(kurz), termin: offen ? { id: offen.id, titel: offen.titel, spiel: offen.spiel! } : an ? { id: null, titel: `${an.wann === 'vor' ? 'Vor' : 'Nach'} dem Spiel gegen ${vereinsName(w, an.spiel.h === w.verein ? an.spiel.a : an.spiel.h)}`, spiel: an.spiel.id } : null, frosch: sh?.frosch.saison === w.saison ? sh.frosch.summe : 0,
       einladung: e && e.status !== 'abgesagt' ? { ...e, name: SHOWS[e.show].name, gastgeber: SHOWS[e.show].gastgeber, wann: SHOWS[e.show].wann, vertreter: e.vertreter ?? null } : null, vertretung: mitarbeiterliste(w).map(g => ({ name: g.name, rolle: g.rolle })),
       programm: SHOWNAMEN.map(id => ({ id, name: SHOWS[id].name, bio: SHOWS[id].bio, wann: SHOWS[id].wann, farbe: SHOWS[id].farbe, kurz: SHOWS[id].kurz, naechste: naechsterTermin(id, plusTage(w.datum, 1)), anfragbar: !!w.verein && (!e || e.status === 'abgesagt') && faelligAb(w, `anfrage/${id}`, SHOWS[id].pause) && !['06', '07'].includes(naechsterTermin(id, plusTage(w.datum, 1)).slice(5, 7)) })) };
   },

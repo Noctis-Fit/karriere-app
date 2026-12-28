@@ -16,6 +16,7 @@ import type { Beitrag, Fragenart, Haus, Kommentar, Medien, Spiel, Spieler, Netzn
 import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
+import { unterChef } from './trainerteam.ts';
 
 const INTERIM = 'Interimstrainer', NORMAL = 60, FRIST = 14;
 export const klemme = (x: number, a = 0, b = 100) => Math.min(b, Math.max(a, x));
@@ -170,7 +171,7 @@ const FRAGEN: Record<Fragenart, string[]> = {
 };
 const offeneFragen = (w: Welt) => w.medien!.fragen.filter(f => f.gewaehlt === undefined);
 export function frage(w: Welt, z: Zufall, art: Fragenart, text: string, extra: { spieler?: string; zweiter?: string } = {}) {
-  const m = w.medien!, name = reporter(w, z); if (offeneFragen(w).length >= 2) return;
+  if (unterChef(w) && !w.interim) return; const m = w.medien!, name = reporter(w, z); if (offeneFragen(w).length >= 2) return;
   m.fragen.unshift({ id: m.nr++, art, datum: w.datum, frist: plusTage(w.datum, FRIST), name, text, antworten: FRAGEN[art], ...extra });
   nachricht(w, 'Die Medien wollen eine Antwort', `${name}, fragt: „${text}“ Antworten kannst du unter „Medien“ bis zum ${zeige(plusTage(w.datum, FRIST))}.`, false, 'Medienabteilung');
 }

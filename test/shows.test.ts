@@ -3,8 +3,9 @@ import { ansichten } from '../src/ansichten.ts';
 import { kader } from '../src/kern/aufstellung.ts';
 import { wochentag } from '../src/kern/datum.ts';
 import { FRAGEBOGEN, CHATFRAGEN } from '../src/kern/pressetexte.ts';
-import { antwortePresse, haltePresse, pressetermin } from '../src/kern/presse.ts';
-import { antworteShow, beantworteEinladung, frageAn, kurzzitat, mitarbeiterliste, naechsterTermin, offeneFrage, showtag } from '../src/kern/shows.ts';
+import { aufPodium, antwortePresse, haltePresse, pressetermin } from '../src/kern/presse.ts';
+import { antworteShow, beantworteEinladung, frageAn, ichGast, kurzzitat, mitarbeiterliste, naechsterTermin, offeneFrage, showtag } from '../src/kern/shows.ts';
+import { setzeAmt } from '../src/kern/aemter.ts';
 import { sprecher } from '../src/kern/medienhaeuser.ts';
 import { SCHIERTEAM } from '../src/kern/schierteam.ts';
 import { SHOWS } from '../src/kern/showdaten.ts';
@@ -63,4 +64,8 @@ test('alte Spielstände bekommen die Shows nachträglich, die übrige Spielwelt 
 });
 test('Texte: drei Antworten je Frage, Zitate kurz genug', () => {
   for (const l of [...Object.values(FRAGEBOGEN), CHATFRAGEN]) for (const v of l) { expect(v.antworten.length).toBe(3); for (const a of v.antworten) expect(Math.abs(a[1])).toBeLessThanOrEqual(2); } expect(kurzzitat('Durch. Ich sage es, wie es ist: Das war es. ' + 'x'.repeat(140) + '.')).toBe('Durch. Ich sage es, wie es ist: Das war es.'); expect(SCHIERTEAM.length).toBe(20); expect(kader).toBeTruthy();
+});
+test('Co-Trainer und Jugendtrainer überlassen dem Cheftrainer das Podium, Interimstrainer nicht', () => {
+  for (const amt of ['cotrainer', 'jugendtrainer'] as const) { const w = testwelt('trainer', 4); let n = 0; bis(w, '2026-08-20'); for (const s of w.spiele.filter(s => !s.erg && (s.h === w.verein || s.a === w.verein)).slice(0, 5)) { w.datum = s.datum; expect(pressetermin(w)).not.toBeNull(); setzeAmt(w, amt); n += +!!pressetermin(w); setzeAmt(w, 'trainer'); } setzeAmt(w, amt); expect(n).toBe(0); expect(ansichten.shows(w).dabei).toBe(false); expect(ichGast(w).rolle).toMatch(amt === 'cotrainer' ? /^Co-Trainer / : /^Jugendtrainer /); }
+  const w = testwelt('trainer', 4); setzeAmt(w, 'cotrainer'); w.interim = { seit: w.datum }; expect(aufPodium(w)).toBe(true); expect(ichGast(w).rolle).toMatch(/^Trainer /);
 });

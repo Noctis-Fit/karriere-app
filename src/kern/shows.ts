@@ -13,6 +13,7 @@ import { sprecher } from './medienhaeuser.ts';
 import { lege, melde, ueblich } from './netzbasis.ts';
 import { CHATFRAGEN, FRAGEBOGEN, type Fragevorlage, type Lage } from './pressetexte.ts';
 import { DIDI, REPORTER, SCHIERTEAM } from './schierteam.ts';
+import { coacht } from './trainerteam.ts';
 import { geschuetzt } from './schutz.ts';
 import { SHOWS, SHOWNAMEN } from './showdaten.ts';
 import * as T from './showtexte.ts';
@@ -50,7 +51,7 @@ export function mitarbeiterliste(w: Welt): Showgast[] {
   if (w.scouting?.verein === w.verein) for (const s of w.scouting.scouts) l.push({ art: 'funktionaer', name: s.name, rolle: `Scout ${name}`, verein: w.verein });
   return l;
 }
-export const ichGast = (w: Welt): Showgast => ({ art: 'ich', name: w.nutzer, rolle: `${w.modus === 'trainer' ? 'Trainer' : ROLLEN[(w.amt === 'trainer' ? 'sportdirektor' : w.amt) as Rolle]?.name ?? 'Sportdirektor'} ${vereinsName(w, w.verein)}`, verein: w.verein });
+export const ichGast = (w: Welt): Showgast => ({ art: 'ich', name: w.nutzer, rolle: `${coacht(w) ? 'Trainer' : ROLLEN[(w.amt === 'trainer' ? 'sportdirektor' : w.amt) as Rolle]?.name ?? 'Sportdirektor'} ${vereinsName(w, w.verein)}`, verein: w.verein });
 function trainerauswahl(w: Welt, z: Zufall, ausser: Set<string>): Showgast | null {
   const l = [...meineLiga(w).vereine.filter(v => v !== w.verein && !w.vereine[v].hauptverein && sprecher(w, v)).map(v => trainergast(w, v)), ...(w.trainerfrei ?? []).filter(n => n !== w.nutzer).slice(0, 5).map((name): Showgast => ({ art: 'trainer', name, rolle: 'Trainer, zurzeit ohne Verein' }))].filter(g => !ausser.has(g.name)); return l.length ? z.aus(l) : null;
 }

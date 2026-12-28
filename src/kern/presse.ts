@@ -11,6 +11,7 @@ import { kontoname, reporter, sprecher } from './medienhaeuser.ts';
 import { lege, ueblich } from './netzbasis.ts';
 import { GAST } from './pokal.ts';
 import { FRAGEBOGEN, PK_BEGINN, PK_ENDE, PK_ERSATZ, PK_GEGNER, PK_NACHBAR, PK_ZEILE, type Fragevorlage, type Lage } from './pressetexte.ts';
+import { coacht } from './trainerteam.ts';
 import { mitarbeiter } from './schierteam.ts';
 import { geschuetzt } from './schutz.ts';
 import { alsFrage, ergaenzeShows, frageIch, fuelle, ichGast, kurzzitat, offeneFrage, satz, wirke, type Bau, type Felder } from './shows.ts';
@@ -23,8 +24,10 @@ const MERKE = 8, JE_RUNDE = 3, WIRKUNG = 0.5;
 const gegnerVon = (w: Welt, s: Spiel) => s.h === w.verein ? s.a : s.h;
 const ligaspiel = (w: Welt, s: Spiel) => s.liga === meineLiga(w).id;
 /** Zu welchem Spiel gerade eine Pressekonferenz ansteht: am Tag davor und am Spieltag, danach bis zum folgenden Tag */
+/** Wer unter einem Cheftrainer arbeitet, überlässt ihm das Podium. Als Interimstrainer sitzt der Nutzer selbst dort. */
+export const aufPodium = (w: Welt) => !!w.verein && (coacht(w) || w.modus === 'sportdirektor');
 export function pressetermin(w: Welt): { spiel: Spiel; wann: 'vor' | 'nach' } | null {
-  if (!w.verein) return null; const da = new Set((w.medien?.shows?.presse ?? []).map(p => `${p.spiel}/${p.wann}`)), nach = eigeneSpiele(w).at(-1), vor = w.spiele.find(s => !s.erg && (s.h === w.verein || s.a === w.verein));
+  if (!aufPodium(w)) return null; const da = new Set((w.medien?.shows?.presse ?? []).map(p => `${p.spiel}/${p.wann}`)), nach = eigeneSpiele(w).at(-1), vor = w.spiele.find(s => !s.erg && (s.h === w.verein || s.a === w.verein));
   if (nach && tageZwischen(nach.datum, w.datum) <= 1 && !da.has(`${nach.id}/nach`)) return { spiel: nach, wann: 'nach' };
   return vor && tageZwischen(w.datum, vor.datum) <= 1 && !da.has(`${vor.id}/vor`) ? { spiel: vor, wann: 'vor' } : null;
 }
@@ -78,5 +81,5 @@ export function pressetag(w: Welt) {
   const sh = ergaenzeShows(w); for (const s of sh.presse) if (s.offen && s.datum < w.datum) { for (const q of s.fragen!) q.gewaehlt ??= -1; schliesse(w, s); } if (!w.verein) return;
   const morgen = plusTage(w.datum, 1), gestern = plusTage(w.datum, -1), z = wuerfel(w, 'pressetag'), clip = (name: string, verein: string, text: string) => { const netz = z.aus(['trak', 'boom'] as const); lege(w, z, { netz, name, art: 'trainer', verein, text, motive: ['presse'], laune: 'neutral', likes: ueblich(w, `v/${verein}`, netz) * 0.4 }); };
   const vor = w.spiele.find(s => !s.erg && s.datum === morgen && (s.h === w.verein || s.a === w.verein)), g = vor && gegnerVon(w, vor), t = g && sprecher(w, g); if (t && z.chance(0.45)) clip(`${t}, Trainer ${vereinsName(w, g)}`, g, fuelle(satz(sh, z, PK_GEGNER), { v: vereinsName(w, w.verein) }));
-  const nach = w.spiele.find(s => s.erg && s.datum === gestern && (s.h === w.verein || s.a === w.verein)), co = w.stab?.verein === w.verein ? w.stab.personen.cotrainer : undefined; if (nach && w.modus === 'trainer' && co && !sh.presse.some(p => p.spiel === nach.id && p.wann === 'nach') && z.chance(0.2)) clip(`${co.name}, Co-Trainer ${vereinsName(w, w.verein)}`, w.verein, satz(sh, z, PK_ERSATZ));
+  const nach = w.spiele.find(s => s.erg && s.datum === gestern && (s.h === w.verein || s.a === w.verein)), co = w.stab?.verein === w.verein ? w.stab.personen.cotrainer : undefined; if (nach && coacht(w) && co && !sh.presse.some(p => p.spiel === nach.id && p.wann === 'nach') && z.chance(0.2)) clip(`${co.name}, Co-Trainer ${vereinsName(w, w.verein)}`, w.verein, satz(sh, z, PK_ERSATZ));
 }
