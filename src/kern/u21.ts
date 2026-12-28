@@ -9,6 +9,7 @@ import { GAST } from './pokal.ts';
 import { saisonEnde, U21_SPIELE } from './regeln.ts';
 import { siegerVon } from './relegation.ts';
 import { paarungen } from './spielplan.ts';
+import { sortiereSpiele, spieleDerLiga } from './spielbuch.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
 import type { Liga, Spiel, Spieler, Welt } from './typen.ts';
@@ -42,20 +43,20 @@ export const zuAltFuerU21 = (w: Welt, s: Spieler) => +s.geb.slice(0, 4) < w.sais
 
 // ---- Play-offs ----
 const RUNDEN = ['Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'], TERMINE = ['04-24', '05-01', '05-08', '05-17'], kennung = (l: Liga) => `rel-${l.id}`;
-const runde = (w: Welt, l: Liga, i: number) => w.spiele.filter(s => s.liga === kennung(l) && s.paar?.startsWith(`p${i}-`));
+const runde = (w: Welt, l: Liga, i: number) => spieleDerLiga(w.spiele, kennung(l)).filter(s => s.paar?.startsWith(`p${i}-`));
 /** Setzt die nächste Runde an, sobald die vorige gespielt ist: der Beste gegen den Sechzehnten und so weiter, Heimrecht hat der besser Platzierte. */
 export function planeU21(w: Welt) {
   const heute = w.datum.slice(5); if (heute < '03-20' || heute > '06-20') return;
   for (const l of w.ligen) {
     if (l.art !== 'u21') continue; const i = RUNDEN.findIndex((_, n) => !runde(w, l, n).length); if (i < 0) continue;
-    const vor = i ? runde(w, l, i - 1) : w.spiele.filter(s => s.liga === l.id); if (vor.some(s => !s.erg)) continue;
+    const vor = i ? runde(w, l, i - 1) : spieleDerLiga(w.spiele, l.id); if (vor.some(s => !s.erg)) continue;
     const reihe = ligatabelle(l, w.spiele).map(z => z.verein), da = i ? vor.map(s => siegerVon([s], 1)!).sort((a, b) => reihe.indexOf(a) - reihe.indexOf(b)) : reihe.slice(0, 16), zahl = 16 / 2 ** i; if (da.length < zahl) continue;
     const plan = `${w.saison + 1}-${TERMINE[i]}`, datum = plan > w.datum ? plan : plusTage(w.datum, 4);
     for (let k = 0; k < zahl / 2; k++) {
       const h = da[k], a = da[zahl - 1 - k]; w.spiele.push({ id: `${kennung(l)}-${w.saison}-${i}-${k}`, liga: kennung(l), paar: `p${i}-${k}`, tag: 2, runde: `Play-offs, ${RUNDEN[i]}`, datum, h, a, erg: null });
       if (h === w.verein || a === w.verein) nachricht(w, `Play-offs: ${RUNDEN[i]}`, `Es geht ${h === w.verein ? 'daheim ' : 'auswärts '}gegen ${vereinsName(w, h === w.verein ? a : h)}. Wer verliert, ist ausgeschieden.`, true, 'Vorstand');
     }
-    w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
+    sortiereSpiele(w);
   }
 }
 /** Meister ist, wer das Finale der Play-offs gewinnt. */

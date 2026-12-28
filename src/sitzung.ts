@@ -136,14 +136,14 @@ export class Sitzung {
     const e: Etappe = { datum: w.datum, halt: null, spiele: [], post: [] }, beginn = Date.now(), amt = () => `${w.verein}/${w.nationaltrainer?.land ?? ''}/${aktuell(w)}`, vorher = amt();
     this.gesichert ??= w.datum;
     try {
-      while (!e.halt) {
+      mitKaderspeicher(() => { while (!e.halt) {
         if (w.datum >= bis) { e.halt = 'ziel'; break; } const neu = w.zaehler, heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w);
         if (heute) { if (!o.spiele) { e.halt = 'spiel'; break; } this.rechneSpiel(); e.spiele.push(spielZeile(w, heute)); }
         if (amt() === vorher) weiter(w, 'tag');
         const post = w.post.filter(n => n.id >= neu && n.wichtig).reverse(); if (amt() !== vorher) e.halt = 'amt'; else if (o.nachrichten && post.length) e.halt = 'nachricht';
         if (e.halt) e.post = post.map(n => ({ id: n.id, von: n.von ?? 'Geschäftsstelle', titel: n.titel, text: n.text }));
         if (Date.now() - beginn > ETAPPE) break;
-      }
+      } });
       // Am Zieltag ist das Ziel erreicht, auch wenn die Zeit der Etappe gerade ablief.
       if (!e.halt && w.datum >= bis) e.halt = 'ziel';
     } finally { e.datum = w.datum; if (e.halt) await this.simulationEnde(); else if (tageZwischen(this.gesichert!, w.datum) >= SICHERN) { await this.sichere(); this.gesichert = w.datum; } }
@@ -258,7 +258,8 @@ export class Sitzung {
   private werte() { const w = this.welt, p = this.partie, l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }
   async sofort() { const id = this.rechneSpiel(); await this.sichere(); return id; }
   /** Berechnet das heutige oder schon laufende eigene Spiel bis zum Ende, ohne zu speichern. */
-  private rechneSpiel() {
+  private rechneSpiel() { return mitKaderspeicher(() => this.rechne()); }
+  private rechne() {
     const w = this.welt, a = this.arena; if (this.p) { while (schritt(a, this.p)); return this.werte(); }
     const l = eigenesLaenderspiel(w); if (l) { vorDemSpiel(a, l); this.p = berechneKomplett(a, l); return this.werte(); }
     const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');

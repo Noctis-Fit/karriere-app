@@ -14,6 +14,7 @@ import { stilId } from './stile.ts';
 import { wirkung, type Wirkung } from './taktikwirkung.ts';
 import { rolleAusIdee, eignung, SPIELERROLLEN, spielweise } from './rollen.ts';
 import { kiPlan, NEUTRAL, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
+import { spieleDerLiga } from './spielbuch.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
@@ -64,7 +65,7 @@ export function hinspielTore(w: Welt, s: Spiel): [number, number] | null {
   return hinspiel(w, s);
 }
 function hinspiel(w: Welt, s: Spiel): [number, number] {
-  const e = w.spiele.find(x => x.liga === s.liga && x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
+  const e = spieleDerLiga(w.spiele, s.liga).find(x => x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
 }
 const HEIMVORTEIL = 2.5;
 /**
