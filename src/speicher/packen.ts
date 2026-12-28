@@ -30,7 +30,9 @@ const JE_ZEILE = 400, GROSS = ['spieler', 'spiele', 'vereine'] as const;
 export interface Inhalt { welt: Welt; partie: Partie | null }
 /** Schreibt einen Spielstand Zeile für Zeile. Die erste enthält alles Übrige, jede weitere ein Stück einer großen Liste. */
 export function* schreibeZeilen({ welt, partie }: Inhalt): Generator<string> {
-  yield JSON.stringify({ zeilen: 1, partie, welt: { ...welt, spieler: {}, spiele: [], vereine: {} } });
+  yield JSON.stringify({ zeilen: 1, partie, welt: { ...welt, spieler: {}, spiele: [], vereine: {}, ...(welt.geschichte && { geschichte: {} }) } });
+  // Die Fußballgeschichte wächst über Jahrzehnte. Jeder ihrer Teile bekommt eine eigene Zeile, Reihenfolge und Inhalt bleiben gleich.
+  for (const [k, v] of Object.entries(welt.geschichte ?? {})) if (v !== undefined) yield JSON.stringify(['geschichte', { [k]: v }]);
   for (const g of GROSS) {
     const l = g === 'spiele' ? welt.spiele : Object.entries<unknown>(welt[g]);
     for (let i = 0; i < l.length; i += JE_ZEILE) { const t = l.slice(i, i + JE_ZEILE); yield JSON.stringify([g, g === 'spiele' ? t : Object.fromEntries((t as [string, unknown][]).map(([id, x]) => [id, g === 'spieler' ? kurz(x as Spieler) : x]))]); }

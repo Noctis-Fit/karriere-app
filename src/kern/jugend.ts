@@ -3,6 +3,7 @@
  * aus festen Startwerten und sind deshalb bei jedem Ansehen dieselben. Echte Spieler stehen mit wenigen Angaben im Spielstand.
  */
 import { besteElf, kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
+import { saisoneintraege } from './saisonwerte.ts';
 import { alter, plusTage } from './datum.ts';
 import { entwickle } from './entwicklung.ts';
 import { stufe } from './finanzen.ts';
@@ -211,7 +212,7 @@ export interface Nachschub { eigen(verein: string, pos: Pos | null): Spieler | n
 export function jugendwechsel(w: Welt): Nachschub {
   const j = w.jugend; if (!j) return { eigen: () => null, fremd: () => null }; const vorrat = new Map<string, Talent[]>();
   for (const s of [...j.kader]) {
-    s.hist.push(...(s.stat.sp ? [{ ...s.stat, saison: w.saison - 1, verein: j.verein }] : [])); s.stat = leereStatistik(); if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison);
+    s.hist.push(...saisoneintraege(s, w.saison - 1)); s.stat = leereStatistik(); delete s.pokal; delete s.teile; if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison);
     const t = teamFuer(w.saison, jahr(s)); if (t) { if (s.team === 'U17') s.team = t; continue; } if (!s.schluessel) { j.kader = j.kader.filter(x => x !== s); zuDenProfis(w, s, j.verein); }
   }
   const pool = (haupt: string) => { let l = vorrat.get(haupt); if (!l) vorrat.set(haupt, l = talente(w, haupt, w.saison - 19).sort((a, b) => b.pot + b.st - a.pot - a.st)); return l; };
