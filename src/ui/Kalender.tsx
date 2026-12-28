@@ -5,7 +5,7 @@ import { wochentag } from '../kern/datum.ts';
 import type { Etappe } from '../sitzung.ts';
 import { kern } from './kern.ts';
 import { Block } from './Zuhause.tsx';
-import { Karte, Spielzeile, tageZwischen, useAnsicht, useApp, Wappen, zeige, zeigeMitTag, type Seite } from './teile.tsx';
+import { Karte, Spielzeile, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag, type Seite } from './teile.tsx';
 
 type Termin = ReturnType<Ansichten['kalender']>['termine'][number];
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -15,8 +15,11 @@ const tageIm = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 
 const abstand = (von: string, bis: string) => { const n = tageZwischen(von, bis); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n === -1 ? 'Gestern' : n > 0 ? `In ${n} Tagen` : `Vor ${-n} Tagen`; };
 const seite = (t: Termin): Seite | null => t.spiel?.erg ? { art: 'bericht', id: t.spiel.id } : t.spiel ? t.spiel.gegner.id ? { art: 'verein', id: t.spiel.gegner.id } : null : t.spieler ? { art: 'spieler', id: t.spieler } : t.ziel === 'netz' ? { art: 'netz', id: 'gewitter' } : t.ziel && t.ziel !== 'spieler' ? { art: t.ziel } : null;
 
+type Tempo = 'schnell' | 'woche' | 'tag';
+/** Tage je Schritt und Pause danach in Millisekunden. Ohne Tage rechnet die App so schnell, wie das Gerät kann. */
+const TEMPO: Record<Tempo, { name: string; text: string; tage?: number; pause: number }> = { schnell: { name: 'Schnell', text: 'So schnell, wie dein Gerät rechnet.', pause: 0 }, woche: { name: 'Wochenweise', text: 'Nach jeder Woche eine kurze Pause, du kannst jederzeit anhalten.', tage: 7, pause: 900 }, tag: { name: 'Tageweise', text: 'Jeden Tag siehst du einzeln.', tage: 1, pause: 700 } };
 const LEGENDE: [Termin['art'], string][] = [['frist', 'Frist'], ['vielleicht', 'Mögliche Pokalrunde'], ['wechsel', 'Transfer'], ['kader', 'Kader'], ['verein', 'Verein'], ['turnier', 'Turnier'], ['jugend', 'U19 und U17']];
-const ORT = 'karriere-simulation', STANDARD = { spiele: true, nachrichten: true };
+const ORT = 'karriere-simulation', STANDARD = { spiele: true, nachrichten: true, tempo: 'schnell' as Tempo };
 const lies = (): typeof STANDARD => { try { return { ...STANDARD, ...JSON.parse(localStorage.getItem(ORT) ?? '{}') }; } catch { return STANDARD; } };
 
 function Zeile({ t, datum }: { t: Termin; datum?: boolean }) {
@@ -50,6 +53,7 @@ export function Kalender() {
       <p className="kallegende">{LEGENDE.filter(([a]) => d.termine.some(t => t.art === a && t.datum.startsWith(m))).map(([a, t]) => <span key={a}><i className={`marke-${a}`} />{t}</span>)}</p></section>
     <div><section className="karte tagkarte"><h2>{zeigeMitTag(wahl)}</h2><p className="unter">{abstand(d.heute, wahl)}</p>
       {frei && <><div className="simleiste"><button className="haupt breitknopf" onClick={() => setZiel(wahl)}>Bis {zeigeMitTag(wahl)} simulieren</button></div>
+        <div className="tempowahl"><Wahl name="Tempo der Simulation" optionen={(Object.keys(TEMPO) as Tempo[]).map(t => [t, TEMPO[t].name])} wert={o.tempo} onWahl={t => setze({ tempo: t })} /><p className="unter">{(TEMPO[o.tempo] ?? TEMPO.schnell).text}</p></div>
         <label className="schalter"><input type="checkbox" checked={o.spiele} onChange={e => setze({ spiele: e.target.checked })} /><span>Eigene Spiele unterwegs berechnen<small>{o.spiele ? unterwegs ? `${unterwegs === 1 ? 'Ein Spiel wird' : `${unterwegs} Spiele werden`} mindestens berechnet.` : 'Bis dahin ist kein eigenes Spiel angesetzt.' : 'Die Simulation hält vor jedem eigenen Spiel an.'}</small></span></label>
         <label className="schalter"><input type="checkbox" checked={o.nachrichten} onChange={e => setze({ nachrichten: e.target.checked })} /><span>Bei wichtigen Nachrichten anhalten<small>Zum Beispiel bei Angeboten für dich oder deine Spieler.</small></span></label></>}
       {hier.length ? <ul className="termine">{hier.map((t, i) => <Zeile key={i} t={t} />)}</ul> : <p className="keine">An diesem Tag steht nichts an.</p>}
@@ -61,10 +65,10 @@ export function Kalender() {
 
 /** Läuft Etappe für Etappe bis zum Ziel, zeigt den Fortschritt und danach, was passiert ist. */
 function Lauf({ bis, o, zu }: { bis: string; o: typeof STANDARD; zu: () => void }) {
-  const { tu, neu, gehe } = useApp(), k = useAnsicht('kopf'), [e, setE] = useState<Etappe | null>(null), [alle, setAlle] = useState<Etappe['spiele']>([]), [von, setVon] = useState<string>(), [laeuft, setLaeuft] = useState(false), stopp = useRef(false), rechnet = useRef(false);
+  const { tu, neu, gehe } = useApp(), k = useAnsicht('kopf'), [e, setE] = useState<Etappe | null>(null), [alle, setAlle] = useState<Etappe['spiele']>([]), [von, setVon] = useState<string>(), [laeuft, setLaeuft] = useState(false), stopp = useRef(false), rechnet = useRef(false), tempo = TEMPO[o.tempo] ?? TEMPO.schnell;
   const los = async () => {
     if (rechnet.current) return; rechnet.current = true; stopp.current = false; setLaeuft(true); let x: Etappe | undefined;
-    do { x = await tu(kern.simuliere(bis, o)); if (!x) break; const y = x; setE(y); setVon(v => v ?? y.datum); if (y.spiele.length) setAlle(l => [...l, ...y.spiele]); } while (!x.halt && !stopp.current);
+    do { x = await tu(kern.simuliere(bis, { spiele: o.spiele, nachrichten: o.nachrichten, tage: tempo.tage })); if (!x) break; const y = x; setE(y); setVon(v => v ?? y.datum); if (y.spiele.length) setAlle(l => [...l, ...y.spiele]); if (!y.halt && tempo.pause) await new Promise(r => setTimeout(r, tempo.pause)); } while (!x.halt && !stopp.current);
     if (x && !x.halt) await tu(kern.simulationEnde()); rechnet.current = false; setLaeuft(false); neu(); if (!x) zu();
   };
   useEffect(() => { void los(); }, []);

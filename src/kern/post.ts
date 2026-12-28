@@ -14,6 +14,7 @@ import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './mark
 import { kraefte, type Team } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
+import { spieleAm, spieleVonVerein } from './spielbuch.ts';
 import type { Antwort, Spieler, Welt } from './typen.ts';
 import { meineLiga, nachricht } from './welt.ts';
 import type { Zufall } from './zufall.ts';
@@ -28,7 +29,7 @@ const lange = (w: Welt, s: Spieler, tage: number) => !s.gemeldet || tageZwischen
 /** Einsätze und Minuten in allen Wettbewerben */
 const gesamt = (s: Spieler) => ({ sp: s.stat.sp + (s.pokal?.sp ?? 0), min: s.stat.min + (s.pokal?.min ?? 0) });
 /** Anteil der möglichen Minuten in dieser Saison und bisherige Ligaspiele des Vereins. */
-function einsatz(w: Welt, s: Spieler) { const n = w.spiele.filter(x => x.erg && (x.h === s.verein || x.a === s.verein)).length; return { n, anteil: n ? Math.max(gesamt(s).min / (n * 90), gesamt(s).sp / n * 0.5) : 0 }; }
+function einsatz(w: Welt, s: Spieler) { const n = spieleVonVerein(w, s.verein!).filter(x => x.erg).length; return { n, anteil: n ? Math.max(gesamt(s).min / (n * 90), gesamt(s).sp / n * 0.5) : 0 }; }
 
 /** Einmal pro Woche: Stimmung anpassen und höchstens zwei Spieler sich melden lassen. */
 export function spielerwoche(w: Welt, z: Zufall) {
@@ -80,7 +81,7 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
 
 /** Zwei Tage vor dem eigenen Spiel: Gegneranalyse des Co-Trainers und Hinweis der Physiotherapeuten. */
 export function vorbericht(w: Welt) {
-  const in2 = plusTage(w.datum, 2), s = w.spiele.find(x => !x.erg && x.datum === in2 && (x.h === w.verein || x.a === w.verein)); if (!s) return; lerneMannschaft(w, s.h === w.verein ? s.a : s.h);
+  const in2 = plusTage(w.datum, 2), s = spieleAm(w, in2).find(x => !x.erg && (x.h === w.verein || x.a === w.verein)); if (!s) return; lerneMannschaft(w, s.h === w.verein ? s.a : s.h);
   const g = w.vereine[s.h === w.verein ? s.a : s.h], t = g.taktik, elf = t.elf.flatMap((id, platz) => id && w.spieler[id] ? [{ id, platz, fit: 95, seit: 0, gelb: false, note: 6 }] : []);
   if (elf.length < 11) return;
   const k = kraefte(w, { formation: t.formation, elf, ausrichtung: 0, pressing: t.pressing, ki: true, stil: t.stil, vorgaben: vorgabenVon(t), rollen: {}, schuetzen: {}, anweisungen: {} } as unknown as Team), ab = k.abwehr, an = k.angriff, min = ab.indexOf(Math.min(...ab)), max = an.indexOf(Math.max(...an));
