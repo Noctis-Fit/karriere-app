@@ -6,6 +6,7 @@ import { formwoche, nachEinsatz } from './form.ts';
 import { nachkarriere } from './ehemalige.ts';
 import { absturzwoche, beendeKarriere, karriereentscheidung, nachVerletzung, vereinssuche, verfalle } from './lebenslauf.ts';
 import { FORMATIONEN } from './formationen.ts';
+import { analysiereSpiel } from './analyse.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
@@ -80,21 +81,20 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   const elfer = elferstand(p); if (elfer) s.elfer = elfer; else entscheideRueckspiel(w, s, z);
   if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `${s.verlaengert ? 'Auch nach der Verlängerung' : 'Nach 90 Minuten'} gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
   if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; mitKaderspeicher(() => begleite(w, s)); }
+  // Genau berechnete Spiele bewerten Pässe, Zweikämpfe und Vorarbeit mit, deshalb bleibt dort weniger dem Zufall überlassen.
+  const noten = new Map<string, number>(), streuung = p.kurz ? 0.3 : 0.24;
   for (const i of [0, 1] as const) {
     const t = p.teams[i], sieg = Math.sign(p.tore[i] - p.tore[1 - i]);
     werteTaktik(w, w.vereine[t.verein], sieg > 0 ? 'S' : sieg ? 'N' : 'U');
     for (const x of kader(w, t.verein)) if (x.sperre > 0) x.sperre--;
-    const alle: [Mann, number][] = [...t.elf.map(m => [m, p.spielende ?? p.schritt] as [Mann, number]), ...fertigeMaenner(t).map(m => {
-      const e = p.ereignisse.find(e => (e.art === 'rot' && e.spieler === m.id) || (e.art === 'wechsel' && e.text.endsWith(`für ${w.spieler[m.id].name}.`)) || (e.art === 'verletzung' && e.spieler === m.id));
-      return [m, schrittAus(p, e?.min)] as [Mann, number];
-    })];
-    for (const [m, bis] of alle) {
-      const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * 0.3));
-      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note += note; x.fit = Math.round(m.fit);
+    for (const [m, bis] of einsaetze(w, p, i)) {
+      const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * streuung)), min = gespielteMinuten(p, m, bis); noten.set(m.id, note);
+      const st = stat(x); st.sp++; st.min += min; if (!p.kurz) { st.xg = rund((st.xg ?? 0) + (m.xg ?? 0)); st.xa = rund((st.xa ?? 0) + (m.xa ?? 0)); } st.note += note; x.fit = Math.round(m.fit);
       x.form = Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6)); nachEinsatz(x, note, w.datum);
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
   }
+  if (eigenes) s.analyse = analysiereSpiel(w, p, einsatzminuten(w, p), noten);
   for (const e of p.ereignisse) {
     const x = e.spieler ? w.spieler[e.spieler] : null; if (!x) continue;
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
@@ -107,6 +107,16 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   }
   if (eigenes) { mitKaderspeicher(() => { medienspiel(w, s); analysebeitrag(w, s); }); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
 }
+/** Alle eingesetzten Spieler eines Teams mit dem Schritt, in dem ihr Einsatz endete */
+function einsaetze(w: Welt, p: Partie, i: 0 | 1): [Mann, number][] {
+  const t = p.teams[i]; return [...t.elf.map(m => [m, p.spielende ?? p.schritt] as [Mann, number]), ...fertigeMaenner(t).map(m => {
+    const e = p.ereignisse.find(e => (e.art === 'rot' && e.spieler === m.id) || (e.art === 'wechsel' && e.text.endsWith(`für ${w.spieler[m.id].name}.`)) || (e.art === 'verletzung' && e.spieler === m.id));
+    return [m, schrittAus(p, e?.min)] as [Mann, number];
+  })];
+}
+/** Einsatzminuten je Spieler */
+export const einsatzminuten = (w: Welt, p: Partie) => new Map(([0, 1] as const).flatMap(i => einsaetze(w, p, i).map(([m, bis]) => [m.id, gespielteMinuten(p, m, bis)] as const)));
+const rund = (x: number) => Math.round(x * 100) / 100;
 /** Rechnet eine Minutenangabe wie "67" oder "45+2" in einen Spielschritt zurück. */
 function schrittAus(p: Partie, min?: string) {
   if (!min) return p.spielende ?? p.schritt;

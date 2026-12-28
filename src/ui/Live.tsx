@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Spielbild } from '../ansichten.ts';
+import type { Analyseansicht, Spielbild } from '../ansichten.ts';
 import type { Ereignis } from '../kern/typen.ts';
 import { merkeFehler } from './absturz.ts';
+import { Analyse } from './Analyse.tsx';
 import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
@@ -32,7 +33,7 @@ const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
 };
 export function Live({ fertig }: { fertig: (id: string | null) => void }) {
   const ende = useRef(fertig); ende.current = fertig; // Lässt sich das Spiel nicht starten, geht es zurück statt in einer leeren Seite zu enden.
-  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
+  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false), [analyse, setAnalyse] = useState<Analyseansicht | null>(null);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
   const drei = sicht === '3d' || (sicht === 'mix' && szene3d), dreiJetzt = useRef(drei); dreiJetzt.current = drei;
   const waehle = useCallback((s: Sicht) => { setGrund(''); setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);
@@ -77,12 +78,13 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
     <div className="steuer">
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
         : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? b.naechstes : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
-          {b.darf && !b.elfer && <button disabled={will} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
+          {b.darf && !b.elfer && <button disabled={will} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}{/* Nur in Pausen: Während des Spiels ist der Kern schon ein paar Szenen weiter als das Bild. */}{b.pause && j === b && <button onClick={async () => { const x = await tu(kern.liveAnalyse()); if (x) setAnalyse(x); else melde('Für dieses Spiel wurde noch nichts mitgeschrieben.'); }}>Analyse</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
       <Wahl name="Ansicht" wert={sicht} optionen={SICHT} onWahl={waehle} />{grund && <p className="stufe" role="alert">{grund}</p>}
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
     <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
       {will3d && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+    {analyse && <Fenster titel="Analyse bis hierher" zu={() => setAnalyse(null)}><Analyse d={analyse} h={h} a={a} live /></Fenster>}
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }

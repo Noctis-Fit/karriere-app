@@ -1,8 +1,9 @@
 /** Lesende Sichten auf die Spielwelt für die Oberfläche. Hier wird nichts verändert. */
-import { aufstellungsMaengel, eigenesSpielHeute, naechstesSpiel } from './kern/tag.ts';
+import { aufstellungsMaengel, eigenesSpielHeute, einsatzminuten, naechstesSpiel } from './kern/tag.ts';
 import { besteElf, einsatzbereit, kader } from './kern/aufstellung.ts';
 import { alter, plusTage, tageZwischen } from './kern/datum.ts';
 import { amtVon, EXROLLEN } from './kern/ehemalige.ts';
+import { analysiereSpiel, schwaechen, type Hebel } from './kern/analyse.ts';
 import { formlage } from './kern/form.ts';
 import { WARUM } from './kern/lebenslauf.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
@@ -13,7 +14,7 @@ import { besetzung, kommentiere } from './kern/schier.ts';
 import { staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilId, stilVon } from './kern/stile.ts';
 import { ligatabelle } from './kern/tabelle.ts';
-import { AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
+import { AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
 import { siegerVon } from './kern/relegation.ts';
@@ -109,6 +110,15 @@ export type Kurzlage = NonNullable<ReturnType<typeof kurzlage>>;
 
 const weltrang = (w: Welt, land: string) => 1 + Object.values(w.nationen!).filter(n => n.punkte > w.nationen![land].punkte).length;
 const nationalamt = (w: Welt) => { const n = w.nationaltrainer; return n ? { land: n.land, name: vk(w, n.land).name, rang: weltrang(w, n.land), vertrauen: Math.round(n.vertrauen), bis: n.bis, gehalt: n.gehalt, s: n.s, u: n.u, n: n.n, naechstes: naechstes(w), ziel: turnierziel(w) } : null; };
+/** Analyse eines Spiels mit den Schwächen beider Teams. Ein Ratschlag für die eigene Mannschaft lässt sich übernehmen, solange die Taktik ihn noch nicht enthält. */
+function spielanalyse(w: Welt, a: Spielanalyse, h: string, g: string) {
+  const mein: 0 | 1 | null = h === w.verein || h === w.nationaltrainer?.land ? 0 : g === w.verein || g === w.nationaltrainer?.land ? 1 : null, v = w.verein && mein !== null && w.modus === 'trainer' ? w.vereine[w.verein] : null;
+  const jetzt = (x: Hebel) => v && (x.feld === 'pressing' || x.feld === 'ausrichtung' ? v.taktik[x.feld] : vorgabenVon(v.taktik)[x.feld]);
+  return { ...a, mein, schwaechen: ([0, 1] as const).map(t => schwaechen(a, t).map(b => ({ ...b, stand: !b.hebel || !v || t !== mein ? null : jetzt(b.hebel) === b.hebel.wert ? 'gesetzt' as const : 'offen' as const }))) };
+}
+/** Zwischenstand der Analyse für die Pause */
+export const liveanalyse = (w: Welt, p: Partie) => { const a = analysiereSpiel(w, p, einsatzminuten(w, p)); return a ? spielanalyse(w, a, p.teams[0].verein, p.teams[1].verein) : null; };
+export type Analyseansicht = ReturnType<typeof spielanalyse>;
 export const ansichten = {
   /** Die Nationalmannschaft des Nutzers: Kader und, vor der Abreise, die Auswahl zum Tauschen. Ohne benannten Kader die stärksten Spieler des Landes. */
   nationalteam(w: Welt) {
@@ -202,9 +212,9 @@ export const ansichten = {
   spielplan(w: Welt) { return w.spiele.filter(s => s.h === w.verein || s.a === w.verein).map(s => spielZeile(w, s)); },
   bericht(w: Welt, id: string) {
     const l = w.turniere?.flatMap(t => t.spiele).find(x => x.id === id);
-    if (l?.erg) return { ...spielZeile(w, l), pokal: w.turniere!.find(t => t.spiele.includes(l))!.name, runde: l.runde!, hz: l.hz ?? null, reportage: l.reportage ?? null, ereignisse: l.ereignisse ?? [], werte: l.werte ?? null, zuschauer: null, stadion: l.ort ?? (l.neutral ? 'Neutraler Platz' : `Heimspiel für ${vk(w, l.h).name}`), andere: [] };
+    if (l?.erg) return { ...spielZeile(w, l), pokal: w.turniere!.find(t => t.spiele.includes(l))!.name, runde: l.runde!, hz: l.hz ?? null, reportage: l.reportage ?? null, ereignisse: l.ereignisse ?? [], werte: l.werte ?? null, analyse: l.analyse ? spielanalyse(w, l.analyse, l.h, l.a) : null, zuschauer: null, stadion: l.ort ?? (l.neutral ? 'Neutraler Platz' : `Heimspiel für ${vk(w, l.h).name}`), andere: [] };
     const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
-    return { ...spielZeile(w, s), hz: s.hz ?? null, reportage: s.reportage ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
+    return { ...spielZeile(w, s), hz: s.hz ?? null, reportage: s.reportage ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, analyse: s.analyse ? spielanalyse(w, s.analyse, s.h, s.a) : null, zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
   },
   post(w: Welt) { return w.post.map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
   /** Spielersuche auf dem Transfermarkt. */

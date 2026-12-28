@@ -43,9 +43,9 @@ describe('Kaufen', () => {
 });
 test('ablösefrei: Vorvertrag ab 1. Januar mit höherem Handgeld, Wechsel am 1. Juli', () => {
   const w = testwelt(); reich(w); const s = ziel(w, 'v4'); s.vertragBis = '2027-06-30'; const vorher = forderung(w, s, 'v0').handgeld;
-  bis(w, '2027-01-01', () => { s.vertragBis = '2027-06-30'; }); const konto = w.vereine.v4.konto, f = forderung(w, s, 'v0'); expect(f.handgeld).toBeGreaterThan(vorher * 2);
+  bis(w, '2027-01-01', () => { s.vertragBis = '2027-06-30'; w.vorstand!.vertrauen = 60; }); const konto = w.vereine.v4.konto, f = forderung(w, s, 'v0'); expect(f.handgeld).toBeGreaterThan(vorher * 2);
   expect(bieteSpieler(w, s.id, { ...f, jahre: 3 }).ok).toBe(true); expect(w.vereine.v4.konto).toBe(konto); expect(s.verein).toBe('v4'); expect(vereinbarung(w, s.id)).toMatchObject({ termin: '2027-07-01', abloese: 0, vertragBis: '2030-06-30' });
-  bis(w, '2027-07-01'); expect(s.verein).toBe('v0'); expect(s.vertragBis).toBe('2030-06-30');
+  bis(w, '2027-07-01', () => { w.vorstand!.vertrauen = 60; }); expect(w.verein).toBe('v0'); expect(s.verein).toBe('v0'); expect(s.vertragBis).toBe('2030-06-30'); // Nach einer Entlassung käme der Spieler nicht mehr.
 }, 20000);
 test('Leihe endet am 30. Juni und der Spieler kehrt zurück', () => {
   const w = testwelt(); reich(w); const s = kader(w, 'v3').filter(x => x.pos !== 'TW' && x.vertragBis > '2028-01-01').sort((a, b) => a.gehalt - b.gehalt)[0], ende = s.vertragBis;

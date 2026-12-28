@@ -1,5 +1,5 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, kurzlage, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -247,6 +247,8 @@ export class Sitzung {
     const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
     if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
   }
+  /** Analyse des laufenden Spiels bis zu diesem Augenblick */
+  async liveAnalyse() { return liveanalyse(this.arena, this.partie); }
   private meins() { const w = this.arena; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
   async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.arena, this.partie, this.meins(), raus, rein); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
