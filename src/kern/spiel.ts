@@ -12,7 +12,7 @@ import { formwert } from './form.ts';
 import { trainerbonus } from './stab.ts';
 import { STILE, stilId } from './stile.ts';
 import { rolleAusIdee, eignung, SPIELERROLLEN } from './rollen.ts';
-import { setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
+import { kiPlan, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
@@ -82,7 +82,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   const team = (id: string): Team => {
     const v = w.vereine[id], t = v.taktik;
     return {
-      verein: id, formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, ki: istKi(w, v), anweisungen: { ...t.anweisungen }, ...(t.stil && { stil: t.stil }), vorgaben: vorgabenVon(t), rollen: { ...t.rollen }, schuetzen: { ...t.schuetzen }, ...(t.plan && { plan: { ...t.plan } }),
+      verein: id, formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, ki: istKi(w, v), anweisungen: { ...t.anweisungen }, ...(t.stil && { stil: t.stil }), vorgaben: vorgabenVon(t), rollen: { ...t.rollen }, schuetzen: { ...t.schuetzen }, ...(t.plan ? { plan: { ...t.plan } } : istKi(w, v) && { plan: kiPlan(t.stil) }),
       elf: t.elf.flatMap((sid, platz) => sid ? [{ id: sid, platz, fit: w.spieler[sid].fit, seit: 0, gelb: false, note: 6.4 }] : []),
       bank: [...t.bank], raus: [], wechsel: 0, k: null as unknown as Kraefte,
     };
@@ -152,7 +152,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
   };
 }
 function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, stil: string, t: Team): Koennen {
-  const gewollt = t.rollen?.[s.id], rolle = gewollt && SPIELERROLLEN[gewollt]?.pos.includes(pos) ? gewollt : t.ki ? rolleAusIdee(s, t.stil, pos, stil) : undefined, passt = rolle ? eignung(s, rolle, pos, stil) : 0;
+  const gewollt = t.rollen?.[s.id], rolle = gewollt && SPIELERROLLEN[gewollt]?.pos.includes(pos) ? gewollt : rolleAusIdee(s, t.stil, pos, stil), passt = rolle ? eignung(s, rolle, pos, stil) : 0;
   const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5 + passt * 2;
   const w = (x: number) => Math.round((x * f + plus) * 10) / 10;
   return {
