@@ -79,15 +79,18 @@ export function uebernimmNationaltrainer(w: Welt, d: Startdaten) {
 }
 
 /* ---------- Protokoll ---------- */
-const bedeutung = (n: number): 1 | 2 | 3 => n >= 84 ? 3 : n >= 79 ? 2 : 1;
+/** Ab dieser Stärke eines Vereins oder Landes steht ein Trainerwechsel in der gemeinsamen Chronik. */
+const WELTWEIT = 84;
 /** Hält Bewegungen fest, die über den Verein hinaus interessieren. */
 function notiere(w: Welt, x: Omit<Trainerwechsel, 'datum'>) {
   const t = welt(w), v = x.verein ? w.vereine[x.verein] : undefined, n = v ? niveau(w, v.id) : x.land ? landesstaerke(w, x.land) : rufVon(w, x.trainer); if (n < 68 && !(v && (v.id === w.verein || v.liga === meineLiga(w).id))) return;
-  t.wechsel.unshift({ datum: w.datum, ...x }); if (t.wechsel.length > PROTOKOLL) t.wechsel.length = PROTOKOLL; const g = bedeutung(n);
-  if (x.art === 'neu' && v) trageEin(w, 'trainer', v.id, `${x.trainer} ist neuer Trainer von ${v.name}${x.woher ? ` und kommt von ${vereinsName(w, x.woher)}` : ''}.`, g);
-  else if ((x.art === 'entlassen' || x.art === 'zurueck') && v && g > 1) trageEin(w, 'trainer', v.id, x.art === 'entlassen' ? `${v.name} entlässt ${x.trainer}.` : `${x.trainer} tritt bei ${v.name} zurück.`, (g - 1) as 1 | 2);
-  else if (x.art === 'ruhestand' && v && g > 1) trageEin(w, 'trainer', v.id, `${x.trainer} beendet die Trainerlaufbahn.`, g);
-  else if ((x.art === 'verband' || x.art === 'verbandsende') && x.land) trageEin(w, 'nationaltrainer', '', x.art === 'verband' ? `${x.trainer} ist neuer Nationaltrainer: ${landname(w, x.land)}.` : `${x.trainer} ist nicht mehr Nationaltrainer: ${landname(w, x.land)}.`, g).land = x.land;
+  t.wechsel.unshift({ datum: w.datum, ...x }); if (t.wechsel.length > PROTOKOLL) t.wechsel.length = PROTOKOLL; if (n < WELTWEIT) return;
+  // Die gemeinsame Chronik nimmt nur das auf, was weltweit auffällt. Alles andere steht im Protokoll der Trainerwelt.
+  if (v && x.art === 'neu') trageEin(w, 'trainer', v.id, `${x.trainer} ist neuer Trainer von ${v.name}${x.woher ? ` und kommt von ${vereinsName(w, x.woher)}` : ''}.`, 2);
+  else if (v && x.art === 'entlassen') trageEin(w, 'trainer', v.id, `${v.name} entlässt ${x.trainer}.`, 1);
+  else if (v && x.art === 'zurueck') trageEin(w, 'trainer', v.id, `${x.trainer} tritt bei ${v.name} zurück.`, 1);
+  else if (v && x.art === 'ruhestand') trageEin(w, 'trainer', v.id, `${x.trainer} beendet die Trainerlaufbahn.`, 2);
+  else if (x.art === 'verband' && x.land) trageEin(w, 'nationaltrainer', '', `${x.trainer} ist neuer Nationaltrainer: ${landname(w, x.land)}.`, 2).land = x.land;
 }
 /** Text zum Abschied eines Trainers für die Netzwerke. Leer bei einer gewöhnlichen Entlassung. */
 export function abschiedstext(w: Welt, verein: string, name: string): string {
@@ -123,7 +126,7 @@ export function abgang(w: Welt, z: Zufall, l: Lage): Abgang | null {
   const v = w.vereine[l.verein], name = v.trainer; if (!echter(w, name)) return null; const p = profil(w, name), n = niveau(w, v.id), ruf = rufVon(w, name), serie = v.taktik.serie ?? '', krise = serie.length === 5 && [...serie].reduce((a, c) => a + PUNKTE[c], 0) <= 2 && l.zuTief >= 1;
   if (!l.selbst) {
     // Bekannte Vereine stehen stärker unter Beobachtung und handeln schneller.
-    const eile = klemme((n - 55) / 13, 0.45, 2.1), q = ((l.zuTief >= 3 ? (l.zuTief - 2) * 0.0055 : 0) + (krise ? 0.03 : 0)) * l.druck * eile;
+    const eile = klemme((n - 55) / 12, 0.45, 2.6), q = ((l.zuTief >= 3 ? (l.zuTief - 2) * 0.0055 : 0) + (krise ? 0.03 : 0)) * l.druck * eile;
     if (z.chance(q)) return z.chance(0.13) ? { art: 'zurueck', grund: 'Als Grund gilt die sportliche Lage.' } : { art: 'entlassen' };
   }
   if (v.weg?.umbau?.seit === w.saison && z.chance(0.004)) return { art: 'zurueck', grund: 'Über den Sparkurs gab es keine Einigung.' };
@@ -159,8 +162,8 @@ export function findeNachfolger(w: Welt, z: Zufall, v: Verein, seit: string, umw
   const passt = (name: string, ruf: number) => { const p = profil(w, name); return Math.exp(-(((ruf - ziel) / breite) ** 2) + klemme(p.koennen - (n - 6), -12, 12) * 0.05 + (talente ? (p.jugend - 55) * 0.02 : 0)) * reiselust(p.nat, land, n); };
   const zuletzt = new Set((w.trainerwelt?.wechsel ?? []).filter(x => x.verein === v.id && x.art !== 'neu' && tageZwischen(x.datum, w.datum) < 900).map(x => x.trainer));
   for (const name of new Set(w.trainerfrei)) if (echter(w, name) && !zuletzt.has(name)) l.push([{ name }, passt(name, rufVon(w, name))]);
-  for (const u of umworben) if (u.verein !== v.id && u.n < n - 1 && u.n > n - 14 && !zuletzt.has(u.name)) { const g = passt(u.name, Math.max(rufVon(w, u.name), ziel - 4)) * (sommer ? 0.7 : 0.12) * klemme((n - u.n) / 5, 0.3, 1.2); if (g > 0.01) l.push([{ name: u.name, von: u.verein }, g]); }
-  for (const x of Object.values(w.trainerwelt?.national ?? {})) if (x.trainer && x.seit < plusTage(w.datum, -400) && echter(w, x.trainer)) { const g = passt(x.trainer, rufVon(w, x.trainer)) * 0.06; if (g > 0.01) l.push([{ name: x.trainer }, g]); }
+  for (const u of umworben) if (u.verein !== v.id && u.n < n - 1 && u.n > n - 14 && !zuletzt.has(u.name)) { const g = passt(u.name, Math.max(rufVon(w, u.name), ziel - 7)) * (sommer ? 0.7 : 0.12) * klemme((n - u.n) / 5, 0.3, 1.2); if (g > 0.01) l.push([{ name: u.name, von: u.verein }, g]); }
+  for (const x of Object.values(w.trainerwelt?.national ?? {})) if (x.trainer && x.seit < plusTage(w.datum, -400) && echter(w, x.trainer)) { const g = passt(x.trainer, rufVon(w, x.trainer)) * 0.15; if (g > 0.01) l.push([{ name: x.trainer }, g]); }
   l.push([null, n >= 78 ? 0.01 + wartet / 2000 : n >= 70 ? 0.08 + wartet / 600 : 0.6 + wartet / 150]);
   const wahl = z.gewichtet(l, x => x[1])[0]; if (wahl) return wahl; const neu = neuling(w, z, land, n); return neu ? { name: neu } : null;
 }
@@ -242,7 +245,7 @@ export function verbaendewoche(w: Welt) {
     if (w.nationaltrainer?.land === land) continue; const x = t.national[land] ??= { seit: w.datum, bis: w.datum };
     if (x.trainer) { if (!beschaeftigt(w, land) && z.chance(0.0045 + Math.max(0, traineralter(w, x.trainer).jahre - 68) * 0.004)) verlasseLand(w, land, true); continue; }
     if ((x.bis ?? '') > w.datum || beschaeftigt(w, land) || w.verband?.stellen.some(s => s.land === land && s.antwortAm) || w.verband?.angebote.some(a => a.land === land)) continue;
-    const n = klemme(landesstaerke(w, land), 42, 92), l: [string | null, string | undefined, number][] = [], passt = (name: string) => { const p = profil(w, name); return Math.exp(-(((rufVon(w, name) - n) / 5) ** 2)) * (p.nat === land ? 1.6 : nah(p.nat, land) ? 0.4 : 0.2) * (traineralter(w, name).jahre > 45 ? 1.3 : 0.7); };
+    const n = klemme(landesstaerke(w, land), 42, 92), l: [string | null, string | undefined, number][] = [], passt = (name: string) => { const p = profil(w, name); return Math.exp(-(((rufVon(w, name) - n) / 5) ** 2)) * (p.nat === land ? 1.6 : nah(p.nat, land) ? 0.4 : 0.2) * klemme((traineralter(w, name).jahre - 38) / 14, 0.15, 1.3); };
     for (const name of new Set(w.trainerfrei)) if (echter(w, name)) l.push([name, undefined, passt(name)]);
     if (sommer) { umworben ??= Object.values(w.vereine).filter(v => echter(w, v.trainer) && v.liga !== GAST && v.id !== w.verein && !v.hauptverein).map(v => ({ name: v.trainer, verein: v.id, n: 0, land: null })); for (const u of umworben) if (w.vereine[u.verein].trainer === u.name && w.trainer?.[u.name]?.nat === land && !w.trainer[u.name].natGeschaetzt) { const g = passt(u.name) * 0.05; if (g > 0.01) l.push([u.name, u.verein, g]); } }
     l.push([null, undefined, n < 65 ? 0.8 : 0.25]); const [name, von] = z.gewichtet(l, y => y[2]);
