@@ -1,3 +1,4 @@
+import { Trainertaktik } from './Spielidee.tsx';
 import { Fragment, useState } from 'react';
 import type { KaderZeile } from '../ansichten.ts';
 import type { Ereignis } from '../kern/typen.ts';
@@ -55,6 +56,7 @@ export function Kader({ id }: { id?: string }) {
     <Wahl name="Spalten" wert={sicht} optionen={[['jetzt', 'Zustand'], ['vertrag', 'Vertrag'], ['saison', 'Saisonwerte']]} onWahl={setSicht} />
     <Karte eng><table className="tab klick"><thead><tr><th>Pos.</th><th className="name">Name</th><th>Alter</th><th>Stärke</th>{sicht === 'jetzt' ? <><th>Fitness</th><th>Stimmung</th></> : sicht === 'vertrag' ? <><th>Bis 30.6.</th><th>Wert (€)</th></> : <><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Note</th></>}</tr></thead><tbody>{d.spieler.map(Reihe)}</tbody></table></Karte>
     <p className="hinweis">Stärke, Marktwert und Vertragsende sind Schätzwerte. Bei fremden Spielern steht eine Spanne, bis ein Scout sie beobachtet hat. Ein ~ markiert ein geschätztes Alter.</p>
+    {d.verein.taktik && <Karte titel={`Taktik von ${d.verein.trainer}`}><Trainertaktik t={d.verein.taktik} /></Karte>}
     {d.verliehen.length > 0 && <Karte titel="Verliehen" eng><table className="tab klick"><tbody>{d.verliehen.map(Reihe)}</tbody></table></Karte>}</>;
 }
 const FELD = { geb: 'Geburtsdatum', pos: 'Position', staerke: 'Stärke und Attribute', vertrag: 'Vertragsende, Gehalt' } as const;
