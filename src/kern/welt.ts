@@ -95,7 +95,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
       id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }), ...(s.aussehen && { aussehen: s.aussehen }), ...(s.jugend && { jugendvereine: s.jugend }), ...(s.frueher && { frueher: s.frueher }),
       verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),
       gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
-      herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
+      herkunft: { geb: s.geb && s.gebStatus !== 'geschätzt' ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
     };
   }
   const da = new Map<string, number>(), tw = new Map<string, number>(); for (const s of d.spieler) if (!s.leiheAn) { da.set(s.verein, (da.get(s.verein) ?? 0) + 1); if (s.pos === 'TW') tw.set(s.verein, (tw.get(s.verein) ?? 0) + 1); }

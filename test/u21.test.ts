@@ -49,3 +49,9 @@ test('Eigene U19: Übriggebliebene gehen in die U21 oder zu einem anderen Verein
   const da = Object.values(w.spieler).filter(s => gehen.includes(s.name + s.geb)); expect(da.length).toBeGreaterThan(gehen.length / 2); expect(da.every(s => s.verein)).toBe(true); expect(da.some(s => s.verein === 'v0u')).toBe(true); expect(da.filter(s => !['v0', 'v0u'].includes(s.verein!)).every(s => s.ausbildung === 'v0')).toBe(true);
   expect(w.post.some(p => p.titel === 'Abschied aus der U19' || p.titel === 'Neue Spieler aus der Jugend')).toBe(true);
 });
+
+test('nur der Jahrgang bekannt: das Geburtsdatum gilt als geschätzt und der Spieler bleibt bis 21 geschützt', () => {
+  const d = testdaten(), [a, b] = d.spieler.filter(s => s.verein === 'v0'); a.geb = b.geb = '2006-03-04'; a.gebStatus = 'geschätzt';
+  const w = neueWelt(d, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', verein: 'v0', saat: 5 }), hier = (n: string) => Object.values(w.spieler).find(s => s.name === n && s.verein === 'v0')!;
+  expect(hier(a.name).geb).toBe('2006-03-04'); expect(hier(a.name).herkunft.geb).toBe('geschätzt'); expect(geschuetzt(w, hier(a.name))).toBe(true); expect(geschuetzt(w, hier(b.name))).toBe(false);
+});
