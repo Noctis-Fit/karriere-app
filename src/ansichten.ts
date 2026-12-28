@@ -22,6 +22,7 @@ import { siegerVon } from './kern/relegation.ts';
 import { darfNominieren, eigenesLaenderspiel, eigenesTurnier, landesstaerke, naechstes, turnierziel, verbandschance } from './kern/nationaltrainer.ts';
 import { abstellGrund, BUCHSTABEN, farbe, gruppentabelle, kandidaten, NOMINIERUNG, ABREISE, schuetzen } from './kern/turnier.ts';
 import { ausgaben, WETTKAMPF } from './kern/turnierdaten.ts';
+import { EINFLUESSE, runde, schaetzung, vertragsaufschlag, type Einfluss } from './kern/marktwert.ts';
 import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, niveau, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
 
 import { ANLAGEN, ARTEN, bauhindernis, jahresgehalt, jeBesucher, kosten, kreditrahmen, MAX_STUFE, plaetze, unterhalt, type Plan } from './kern/finanzen.ts';
@@ -87,7 +88,7 @@ const status = (s: Spieler) => s.leiheAn ? `Verliehen an ${s.leiheAn}` : s.verle
 /** `staerke` ist bei fremden Spielern geschätzt, `unsicher` gibt die mögliche Abweichung an. */
 const zeile = (w: Welt, s: Spieler, st = schaetzeStaerke(w, s)) => ({
   id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, stil: stilVon(s).name, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: st.wert, unsicher: st.u, fit: Math.round(s.fit), form: Math.round(s.form), phase: formlage(s), phaseSeit: s.phase?.seit ?? null,
-  status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, wert: marktwert(s, w.datum), liste: s.liste, stimmung: s.zufrieden >= 60 ? 'zufrieden' : s.zufrieden >= 40 ? 'unruhig' : 'unzufrieden', leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
+  status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, wert: marktwert(w, s), liste: s.liste, stimmung: s.zufrieden >= 60 ? 'zufrieden' : s.zufrieden >= 40 ? 'unruhig' : 'unzufrieden', leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
 });
 export type KaderZeile = ReturnType<typeof zeile>;
 const sortiert = (l: Spieler[]) => l.sort((a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos) || staerke(b) - staerke(a));
@@ -126,6 +127,10 @@ export type Kurzlage = NonNullable<ReturnType<typeof kurzlage>>;
 
 const weltrang = (w: Welt, land: string) => 1 + Object.values(w.nationen!).filter(n => n.punkte > w.nationen![land].punkte).length;
 const nationalamt = (w: Welt) => { const n = w.nationaltrainer; return n ? { land: n.land, name: vk(w, n.land).name, rang: weltrang(w, n.land), vertrauen: Math.round(n.vertrauen), bis: n.bis, gehalt: n.gehalt, s: n.s, u: n.u, n: n.n, naechstes: naechstes(w), ziel: turnierziel(w) } : null; };
+/** Was den Marktwert spürbar hebt oder senkt, das Stärkste zuerst. Das Potenzial fremder Spieler bleibt verborgen, bis wir sie gut kennen. */
+function einfluesse(w: Welt, s: Spieler, k: number) {
+  return (Object.entries(schaetzung(w, s).einfluss) as [Einfluss, number][]).filter(([n, f]) => Math.abs(f - 1) >= 0.02 && (n !== 'perspektive' || k >= 90)).sort((a, b) => Math.abs(Math.log(b[1])) - Math.abs(Math.log(a[1]))).map(([n, f]) => ({ name: EINFLUESSE[n], prozent: Math.round((f - 1) * 100) }));
+}
 /** Analyse eines Spiels mit den Schwächen beider Teams. Ein Ratschlag für die eigene Mannschaft lässt sich übernehmen, solange die Taktik ihn noch nicht enthält. */
 function spielanalyse(w: Welt, a: Spielanalyse, h: string, g: string) {
   const mein: 0 | 1 | null = h === w.verein || h === w.nationaltrainer?.land ? 0 : g === w.verein || g === w.nationaltrainer?.land ? 1 : null, v = w.verein && mein !== null && coacht(w) ? w.vereine[w.verein] : null;
@@ -185,6 +190,7 @@ export const ansichten = {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
     const v = vereinbarung(w, s.id), andere = s.verein && partner(w, s.verein), unsere = !!andere && (s.verein === w.verein || andere === w.verein), k = kenntnis(w, s), ca = (x: number, name: string) => { const e = schaetze(w, s, x, name, k, 12); return { name, wert: e.wert, u: e.u }; };
     return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, ausbildung: s.ausbildung ? w.vereine[s.ausbildung]?.name ?? null : null, jugendvereine: namen(w, s.jugendvereine), frueher: namen(w, s.frueher), karriereende: s.karriereende ?? null, absturz: s.absturz?.gemeldet ? { seit: s.absturz.seit, vorher: s.absturz.vorher, vorbei: !!s.absturz.ende } : null, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, bestimmt: !unterChef(w) || !!w.interim, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
+      werte: s.werte ?? [], einfluesse: einfluesse(w, s, k),
       kenntnis: Math.round(k), pot: schaetzePotenzial(w, s, k), gutachten: gutachten(w, s), beobachtet: w.scouting?.liste.includes(s.id) ?? false, scout: w.scouting?.scouts.find(c => c.auftrag?.art === 'spieler' && c.auftrag.ziel === s.id)?.name ?? null,
       gruppen: GRUPPEN.filter(g => (g.name === 'Torhüter') === (s.pos === 'TW') || (g.name !== 'Torhüter' && g.name !== 'Technik') || s.pos !== 'TW').filter(g => g.name !== 'Torhüter' || s.pos === 'TW').map(g => ({ name: g.name, werte: ATTRIBUTE.slice(g.von, g.bis).map((n, i) => ca(s.attr[g.von + i], n)) })),
       andere: POS_REIHE.filter(p => p !== s.pos).map(p => ({ pos: p, wert: Math.round(staerkeAuf(s, p)) + schaetzeStaerke(w, s, k).wert - staerke(s) })).filter(x => x.wert >= schaetzeStaerke(w, s, k).wert - 9).sort((a, b) => b.wert - a.wert),
@@ -254,7 +260,7 @@ export const ansichten = {
   markt(w: Welt, f: { pos?: string; art?: 'alle' | 'frei' | 'liste'; maxAlter?: number; maxWert?: number; name?: string } = {}) {
     const n = (f.name ?? '').trim().toLocaleLowerCase('de');
     const l = Object.values(w.spieler).filter(s => s.verein !== w.verein && !s.leiheAn && (!f.pos || s.pos === f.pos) && (!f.maxAlter || alter(s.geb, w.datum) <= f.maxAlter) && (!n || s.name.toLocaleLowerCase('de').includes(n))
-      && (f.art === 'frei' ? abloesefrei(w, s) : f.art === 'liste' ? s.liste : true) && (!f.maxWert || marktwert(s, w.datum) <= f.maxWert) && !vereinbarung(w, s.id)).map(s => ({ s, st: schaetzeStaerke(w, s) })).sort((a, b) => b.st.wert - a.st.wert);
+      && (f.art === 'frei' ? abloesefrei(w, s) : f.art === 'liste' ? s.liste : true) && (!f.maxWert || marktwert(w, s) <= f.maxWert) && !vereinbarung(w, s.id)).map(s => ({ s, st: schaetzeStaerke(w, s) })).sort((a, b) => b.st.wert - a.st.wert);
     return { anzahl: l.length, spieler: l.slice(0, 60).map(({ s, st }) => ({ ...zeile(w, s, st), v: s.verein ? vk(w, s.verein) : null, frei: abloesefrei(w, s) })) };
   },
   transfers(w: Welt) {
@@ -268,7 +274,7 @@ export const ansichten = {
   verhandlung(w: Welt, id: string) {
     const s = w.spieler[id], eigener = s.verein === w.verein, e = einigung(w, id), frei = !eigener && abloesefrei(w, s), leihe = !!e?.leihe && !frei, v = w.vereine[w.verein], f = forderung(w, s, w.verein, leihe);
     return { ...zeile(w, s), eigener, frei, einigung: e, leihe, verein: s.verein ? w.vereine[s.verein].name : null, forderung: f, gehalt: s.gehalt, konto: v.konto, lohnFrei: v.lohnrahmen - geplanterLohn(w, w.verein), abfindung: eigener ? abfindung(w, s) : 0,
-      hindernis: eigener ? (s.leiheVon ? `${s.name} ist nur ausgeliehen.` : vereinbarung(w, id) ? `${s.name} hat bereits bei einem anderen Verein unterschrieben.` : null) : hindernis(w, s, w.verein), vorschlag: marktwert(s, w.datum), text: zeigeGeld(s.gehalt) };
+      hindernis: eigener ? (s.leiheVon ? `${s.name} ist nur ausgeliehen.` : vereinbarung(w, id) ? `${s.name} hat bereits bei einem anderen Verein unterschrieben.` : null) : hindernis(w, s, w.verein), vorschlag: s.verein && !frei ? runde(marktwert(w, s) * vertragsaufschlag(s, w.datum)) : marktwert(w, s), text: zeigeGeld(s.gehalt) };
   },
   archiv(w: Welt) {
     return w.archiv.map(a => {

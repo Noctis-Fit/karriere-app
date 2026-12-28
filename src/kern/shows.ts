@@ -57,7 +57,7 @@ function trainerauswahl(w: Welt, z: Zufall, ausser: Set<string>): Showgast | nul
 }
 function spielergast(w: Welt, z: Zufall, ausser: Set<string>): Showgast | null {
   const l = meineLiga(w).vereine.flatMap(v => kader(w, v)).filter(s => !geschuetzt(w, s) && !s.leiheAn && !ausser.has(s.name)); if (!l.length) return null;
-  const s = z.gewichtet(l, s => (marktwert(s, w.datum) / 1e6 + 0.05) * (s.verein === w.verein ? 3 : 1)); return { art: 'spieler', name: s.name, rolle: vereinsName(w, s.verein!), verein: s.verein!, spieler: s.id };
+  const s = z.gewichtet(l, s => (marktwert(w, s) / 1e6 + 0.05) * (s.verein === w.verein ? 3 : 1)); return { art: 'spieler', name: s.name, rolle: vereinsName(w, s.verein!), verein: s.verein!, spieler: s.id };
 }
 /** Letzte Auftritte, damit nicht jede Woche dieselben Leute am Tisch sitzen */
 const zuletztDa = (sh: Shows, show: Showname, n: number) => new Set(sh.sendungen.filter(s => s.art === show).slice(0, n).flatMap(s => s.gaeste.filter(g => g.art !== 'gastgeber' && g.art !== 'experte').map(g => g.name)));

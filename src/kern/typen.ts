@@ -53,6 +53,8 @@ export interface Spieler {
   /** Einsätze im Europapokal in dieser Saison. Ab drei darf er nicht mehr in der Youth League spielen. */ europa?: number;
   /** Jahresgehalt in Euro */
   gehalt: number;
+  /** Zuletzt veröffentlichter Marktwert in Euro und frühere Werte `[Tag, Wert]` (marktwert.ts) */
+  wert?: number; werte?: [string, number][];
   /** Steht zum Verkauf */
   liste: boolean;
   leiheEnde?: string;
