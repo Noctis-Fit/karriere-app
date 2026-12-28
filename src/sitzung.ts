@@ -20,7 +20,7 @@ import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
 import { beantwortePost } from './kern/post.ts';
-import { Ablage, entpackeZeilen, type Meta } from './speicher/ablage.ts';
+import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
@@ -45,7 +45,7 @@ export class Sitzung {
   /** Die Welt des laufenden Spiels: bei Länderspielen eine kleine Welt mit beiden Mannschaften, sonst der ganze Spielstand. */
   private a: { id: string; welt: Welt } | null = null;
   private get arena(): Welt { const w = this.welt, l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
-  private get welt() { if (!this.w) throw new Error('Kein Spielstand geladen.'); return this.w; }
+  private get welt() { if (!this.w) throw new Error(KEIN_STAND); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
   /**
@@ -102,7 +102,9 @@ export class Sitzung {
     await this.ablage.speichere(this.meta(platz, i.welt), schreibeZeilen(i));
   }
 
-  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(name === 'taktik' ? this.feld : this.welt, ...a); }
+  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { const w = name === 'taktik' ? this.feld : this.welt; const f = () => (ansichten[name] as any)(w, ...a);
+    // Die Ansicht des Nationalteams mischt zwei Spielwelten, dort gilt der Zwischenspeicher nicht.
+    return name === 'nationalteam' ? f() : mitKaderspeicher(f); }
   async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
   async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
 

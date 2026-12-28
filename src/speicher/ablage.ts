@@ -7,6 +7,8 @@ export interface Meta { /** Fehlt bei Ständen aus älteren Fassungen der App */
 export interface Geladen<T> { inhalt: T; fassung: number; beschaedigt: number }
 export type Text = string | Iterable<string>;
 const FASSUNGEN = 3;
+/** Meldung, wenn keine Karriere geöffnet ist. Die Oberfläche kehrt dann zum Startbildschirm zurück. */
+export const KEIN_STAND = 'Kein Spielstand geladen.';
 
 function pruefsumme(b: Uint8Array) { let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619); return h >>> 0; }
 /** Komprimiert Zeile für Zeile. Im Speicher liegt immer nur ein kleines Stück Text, nie der ganze Spielstand. */

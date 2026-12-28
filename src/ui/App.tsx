@@ -16,6 +16,7 @@ import { Start } from './Start.tsx';
 import { Zeichen, type Zeichenname } from './Symbole.tsx';
 import { Taktik } from './Taktik.tsx';
 import { Transfers } from './Transfers.tsx';
+import { KEIN_STAND } from '../speicher/ablage.ts';
 import { Kontext, useAnsicht, useApp, Wahl, Wappen, zeigeMitTag, type Seite, type Steuerung } from './teile.tsx';
 
 /** Fängt Fehler einer Seite ab. Ohne das verschwände bei jedem Anzeigefehler die ganze App. */
@@ -29,12 +30,12 @@ export function App() {
   const [offen, setOffen] = useState(false), [live, setLive] = useState(false), [seiten, setSeiten] = useState<Seite[]>([{ art: 'zentrale' }]), [meldung, setMeldung] = useState(''), [stand, setStand] = useState(0);
   const uhr = useRef(0);
   const melde = useCallback((t: string) => { setMeldung(t); clearTimeout(uhr.current); uhr.current = window.setTimeout(() => setMeldung(''), 4000); }, []);
-  const tu = useCallback(async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { melde((e as Error).message); return undefined; } }, [melde]);
+  const tu = useCallback(async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { const t = (e as Error).message; if (t === KEIN_STAND) { setOffen(false); setLive(false); } melde(t); return undefined; } }, [melde]);
   const st = useMemo<Steuerung>(() => ({ melde, tu, stand, neu: () => setStand(s => s + 1), gehe: s => { setSeiten(l => ['jugendverein', 'jugendliga', 'medien', 'netz', 'karriere', 'finanzen', 'scouting', 'personal', 'verein', 'spieler', 'bericht', 'daten', 'archiv', 'vereine', 'spielplan', 'post'].includes(s.art) ? [...l, s] : [s]); scrollTo(0, 0); }, zurueck: () => setSeiten(l => l.length > 1 ? l.slice(0, -1) : l) }), [melde, tu, stand]);
   useEffect(() => meldeSpeicherfehler(t => melde(`Speichern hat nicht geklappt: ${t}`)), [melde]);
   const auf = (l: boolean, hinweis?: string | null, ziel?: Seite) => { setSeiten(ziel?.art === 'medien' ? [{ art: 'zentrale' }, ziel] : [ziel ?? { art: 'zentrale' }]); setLive(l); setOffen(true); setStand(s => s + 1); if (hinweis) melde(hinweis); };
   return <Kontext.Provider value={st}>
-    <Netzboden zurueck={() => { setLive(false); setSeiten([{ art: 'zentrale' }]); setStand(s => s + 1); }}>{!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); st.gehe({ art: 'bericht', id }); }} />
+    <Netzboden zurueck={() => { setLive(false); setSeiten([{ art: 'zentrale' }]); setStand(s => s + 1); }}>{!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); if (id) st.gehe({ art: 'bericht', id }); }} />
       : <Rahmen seiten={seiten} live={() => setLive(true)} zu={async () => { await tu(kern.schliesse()); setOffen(false); }} />}</Netzboden>
     {meldung && <div className="meldung" role="status" onClick={() => setMeldung('')}>{meldung}</div>}
   </Kontext.Provider>;

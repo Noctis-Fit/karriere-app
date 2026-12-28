@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
 import { abstuerze } from './absturz.ts';
@@ -21,7 +21,7 @@ export async function gibDatei(name: string, inhalt: Uint8Array) {
 export const DateiKnopf = ({ text, onDatei, haupt }: { text: string; onDatei: (f: File) => void; haupt?: boolean }) => <label className={haupt ? 'knopf haupt' : 'knopf'}>{text}<input type="file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onDatei(f); }} /></label>;
 
 export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, ziel?: Seite) => void }) {
-  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, setEinst] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false);
+  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, setEinst] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
   const hole = useCallback(async () => {
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
@@ -35,8 +35,8 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
   if (!l) return <p className="leer">Lädt …</p>;
   const fehler = einst ? abstuerze() : [];
   const frisch = () => setAnsicht(n => n + 1);
-  const lade = async (p: string, ziel?: Seite) => { const r = await tu(kern.lade(p)); if (r) auf(r.live, r.hinweis, ziel); };
-  const daten = async (f: File) => { await tu(kern.ladeDaten(f).then(() => melde('Kaderdatei geladen.'))); frisch(); };
+  const lade = async (p: string, ziel?: Seite) => { if (beschaeftigt.current) return; beschaeftigt.current = true; setLaedt('Karriere wird geladen …'); const r = await tu(kern.lade(p)); beschaeftigt.current = false; setLaedt(''); if (r) auf(r.live, r.hinweis, ziel); };
+  const daten = async (f: File) => { setLaedt('Kaderdatei wird geladen …'); await tu(kern.ladeDaten(f).then(() => melde('Kaderdatei geladen.'))); setLaedt(''); frisch(); };
   const z = l.plaetze.find(p => p.platz === l.zuletzt)?.stand, lage = z?.lage ?? null;
   return <div className="start">
     <Held gruss={z ? 'Willkommen zurück,' : 'Willkommen im'} name={z ? z.name : 'Karrieremodus'}><div className="kopfzeile"><Logo /><span>Karriere<br />Modus</span><button aria-label="Einstellungen" onClick={() => setEinst(true)}><Zeichen n="zahnrad" /></button></div></Held>
@@ -54,6 +54,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
     {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
       <h3>Karrieren sichern</h3><p className="unter">Öffne Sportdirektor oder Cheftrainer und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p>
       {fehler.length > 0 && <><h3>Letzte Abstürze</h3><p className="unter">Beendet sich die App unerwartet, steht hier der letzte Schritt. Die Liste bleibt auf diesem Gerät. Ein Bildschirmfoto davon hilft bei der Fehlersuche.</p><ul className="abstuerze">{fehler.map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt}</li>)}</ul></>}</Fenster>}
+    {laedt && <div className="laedt" role="status">{laedt}</div>}
     {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}
     {weg && <Verwalten platz={weg} name={l.plaetze.find(p => p.platz === weg)!.stand!.vereinName} zu={() => { setWeg(null); frisch(); }} />}
   </div>;
@@ -69,7 +70,7 @@ function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => 
   const v = l.daten!.vereine.filter(x => wort ? glatt(x.name).includes(wort) : x.liga === liga).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const [unten, setUnten] = useState<'heim' | 'alle'>('heim'), [umfang, setUmfang] = useState<Umfang>('grosse'), [eigene, setEigene] = useState<string[]>(GROSSE), landVon = (x: string) => l.daten!.ligen.find(y => y.id === l.daten!.vereine.find(v => v.id === x)?.liga)?.land ?? '';
   const laender = [...new Set(l.daten!.ligen.map(x => x.land))].sort((a, b) => (LAND[a] ?? a).localeCompare(LAND[b] ?? b, 'de')), heim = landVon(verein), dabei = laender.filter(x => umfang === 'alle' || x === heim || (umfang === 'eigene' ? eigene : GROSSE).includes(x)), spielt = (x: { land: string; stufe: number }) => dabei.includes(x.land) && (x.land === heim || unten === 'alle' || !untereLiga(x)), mit = new Set(l.daten!.ligen.filter(spielt).map(x => x.id)), zahl = l.daten!.vereine.filter(v => mit.has(v.liga)).length, tief = l.daten!.ligen.some(untereLiga);
-  const los = async () => { if (await tu(kern.neu({ platz, verein, nutzer: name.trim(), ...(mit.size < l.daten!.ligen.length && { laender: dabei, unten: unten === 'alle' }) }).then(() => true))) auf(); };
+  const [baut, setBaut] = useState(false), los = async () => { setBaut(true); const gut = await tu(kern.neu({ platz, verein, nutzer: name.trim(), ...(mit.size < l.daten!.ligen.length && { laender: dabei, unten: unten === 'alle' }) }).then(() => true)); setBaut(false); if (gut) auf(); };
   const datei = async (f: File) => { if (await tu(f.arrayBuffer().then(b => kern.importiere(platz, new Uint8Array(b))).then(() => true))) { melde('Spielstand geladen.'); zu(); frisch(); } };
   return <Fenster titel={`Neue Karriere als ${MODI[modus][0]}`} zu={zu}>
     <label className="feld">Dein Name<input value={name} maxLength={40} autoComplete="off" onChange={e => setName(e.target.value)} /></label>
@@ -78,7 +79,7 @@ function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => 
       {tief && <><h3>Untere Ligen</h3><Wahl name="Untere Ligen" wert={unten} optionen={[['heim', 'Nur im eigenen Land'], ['alle', 'In allen Ländern']]} onWahl={setUnten} /></>}
       <p className="unter">{dabei.length} Länder mit {zahl} Vereinen{heim ? ', das Land deines Vereins ist immer dabei' : ''}. {zahl > HOECHSTENS ? `Das sind zu viele für ein iPhone, möglich sind ${HOECHSTENS}. Wähle weniger Länder oder die unteren Ligen nur im eigenen Land.` : zahl > 1200 ? 'Bei so vielen Vereinen dauert jeder Spieltag auf dem iPhone deutlich länger.' : 'Mehr Vereine heißt auch längere Rechenzeit.'} Später ändern lässt sich die Auswahl nicht. Aus den anderen Ländern spielen nur die Vereine im Europapokal mit.</p>
       {umfang === 'eigene' && <div className="laenderwahl">{laender.map(x => <button key={x} aria-pressed={dabei.includes(x)} disabled={x === heim} onClick={() => setEigene(e => e.includes(x) ? e.filter(y => y !== x) : [...e, x])}>{FLAGGE[x] ? `${FLAGGE[x]} ` : ''}{LAND[x] ?? x}</button>)}</div>}</>}
-    <div className="fuss"><button className="haupt" disabled={!verein || !name.trim() || zahl > HOECHSTENS} onClick={los}>Am 1. Juli 2026 beginnen</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
+    <div className="fuss"><button className="haupt" disabled={!verein || !name.trim() || zahl > HOECHSTENS || baut} onClick={los}>{baut ? 'Karriere wird angelegt …' : 'Am 1. Juli 2026 beginnen'}</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
   </Fenster>;
 }
 function Verwalten({ platz, name, zu }: { platz: string; name: string; zu: () => void }) {
