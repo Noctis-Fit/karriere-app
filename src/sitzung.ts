@@ -1,5 +1,5 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, kurzlage, spielbild, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, kurzlage, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -20,6 +20,8 @@ import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
 import { beantwortePost } from './kern/post.ts';
+import { plusTage, tageZwischen } from './kern/datum.ts';
+import { WEITESTER } from './kern/kalender.ts';
 import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
@@ -30,6 +32,11 @@ const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stan
 type Datenkurz = ReturnType<typeof fasseKurz>;
 /** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
 export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
+
+/** Zwischenstand beim Simulieren. `halt` fehlt, solange es weitergeht. */
+export interface Etappe { datum: string; halt: null | 'ziel' | 'spiel' | 'nachricht' | 'amt'; spiele: ReturnType<typeof spielZeile>[]; post: { id: number; von: string; titel: string; text: string }[] }
+/** So lange rechnet eine Etappe höchstens (Millisekunden), danach erfährt die Oberfläche den Stand und kann anhalten. */
+const ETAPPE = 150, /** Nach so vielen Tagen wird zwischendurch gespeichert */ SICHERN = 30;
 
 export function pruefeStartdaten(d: any): Startdaten {
   if (d?.format !== 1 || !Array.isArray(d.vereine) || !Array.isArray(d.spieler) || !Array.isArray(d.wettbewerbe)) throw new Error('Das ist keine gültige Kaderdatei.');
@@ -107,6 +114,33 @@ export class Sitzung {
     return name === 'nationalteam' ? f() : mitKaderspeicher(f); }
   async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
   async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
+
+  /**
+   * Rechnet eine Etappe auf dem Weg zum Tag `bis`. Die Oberfläche ruft sie auf, bis `halt` gesetzt ist, und beendet eine vom Nutzer abgebrochene Simulation mit `simulationEnde`.
+   * Am Zieltag ist es Morgen: Ein eigenes Spiel an diesem Tag ist noch nicht gespielt. `spiele`: eigene Spiele unterwegs berechnen statt davor anzuhalten. `nachrichten`: bei wichtigen Nachrichten anhalten.
+   * Verliert oder wechselt der Nutzer sein Amt, hält die Simulation immer an.
+   */
+  async simuliere(bis: string, o: { spiele: boolean; nachrichten: boolean }): Promise<Etappe> {
+    const w = this.ohneSpiel(); if (!/^\d{4}-\d\d-\d\d$/.test(bis) || bis > plusTage(w.datum, WEITESTER)) throw new Error('So weit lässt sich nicht vorausrechnen.');
+    const e: Etappe = { datum: w.datum, halt: null, spiele: [], post: [] }, beginn = Date.now(), amt = () => `${w.verein}/${w.nationaltrainer?.land ?? ''}/${aktuell(w)}`, vorher = amt();
+    this.gesichert ??= w.datum;
+    try {
+      while (!e.halt) {
+        if (w.datum >= bis) { e.halt = 'ziel'; break; } const neu = w.zaehler, heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w);
+        if (heute) { if (!o.spiele) { e.halt = 'spiel'; break; } this.rechneSpiel(); e.spiele.push(spielZeile(w, heute)); }
+        if (amt() === vorher) weiter(w, 'tag');
+        const post = w.post.filter(n => n.id >= neu && n.wichtig).reverse(); if (amt() !== vorher) e.halt = 'amt'; else if (o.nachrichten && post.length) e.halt = 'nachricht';
+        if (e.halt) e.post = post.map(n => ({ id: n.id, von: n.von ?? 'Geschäftsstelle', titel: n.titel, text: n.text }));
+        if (Date.now() - beginn > ETAPPE) break;
+      }
+      // Am Zieltag ist das Ziel erreicht, auch wenn die Zeit der Etappe gerade ablief.
+      if (!e.halt && w.datum >= bis) e.halt = 'ziel';
+    } finally { e.datum = w.datum; if (e.halt) await this.simulationEnde(); else if (tageZwischen(this.gesichert!, w.datum) >= SICHERN) { await this.sichere(); this.gesichert = w.datum; } }
+    return e;
+  }
+  private gesichert: string | null = null;
+  /** Speichert den Stand einer beendeten oder angehaltenen Simulation. */
+  async simulationEnde() { this.gesichert = null; this.offen = 'alles'; await this.sichereJetzt(); }
 
   private chef() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Das entscheidet die Vereinsführung.'); return w; }
   private haendler() { const w = this.chef(); if (w.fuehrung?.delegiert) throw new Error('Transfers und Verträge führt zurzeit dein Sportdirektor.'); return w; }
@@ -202,11 +236,14 @@ export class Sitzung {
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
-  async liveAbschluss() { const w = this.welt, p = this.partie, l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; await this.sichere(); return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); await this.sichere(); return s.id; }
-  async sofort() {
-    const w = this.welt, a = this.arena; if (this.p) { while (schritt(a, this.p)); return this.liveAbschluss(); }
-    const l = eigenesLaenderspiel(w); if (l) { vorDemSpiel(a, l); this.p = berechneKomplett(a, l); return this.liveAbschluss(); }
+  async liveAbschluss() { const id = this.werte(); await this.sichere(); return id; }
+  private werte() { const w = this.welt, p = this.partie, l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }
+  async sofort() { const id = this.rechneSpiel(); await this.sichere(); return id; }
+  /** Berechnet das heutige oder schon laufende eigene Spiel bis zum Ende, ohne zu speichern. */
+  private rechneSpiel() {
+    const w = this.welt, a = this.arena; if (this.p) { while (schritt(a, this.p)); return this.werte(); }
+    const l = eigenesLaenderspiel(w); if (l) { vorDemSpiel(a, l); this.p = berechneKomplett(a, l); return this.werte(); }
     const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
-    vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); spieleDesTages(w); await this.sichere(); return s.id;
+    vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); spieleDesTages(w); return s.id;
   }
 }

@@ -4,7 +4,7 @@ import type { Ansichten } from '../ansichten.ts';
 import type { Netzname } from '../kern/typen.ts';
 import { kern } from './kern.ts';
 
-export type Seite = { art: 'zentrale' | 'nationalteam' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' | 'finanzen' | 'scouting' | 'personal' | 'medien' | 'jugend' } | { art: 'verein' | 'spieler' | 'bericht' | 'jugendverein' | 'jugendliga'; id: string } | { art: 'netz'; id: Netzname; konto?: string };
+export type Seite = { art: 'zentrale' | 'nationalteam' | 'kader' | 'taktik' | 'liga' | 'spielplan' | 'post' | 'mehr' | 'vereine' | 'daten' | 'archiv' | 'transfers' | 'karriere' | 'finanzen' | 'scouting' | 'personal' | 'medien' | 'jugend' | 'kalender' } | { art: 'verein' | 'spieler' | 'bericht' | 'jugendverein' | 'jugendliga'; id: string } | { art: 'netz'; id: Netzname; konto?: string };
 export interface Steuerung { gehe: (s: Seite) => void; zurueck: () => void; melde: (t: string) => void; tu: <T>(p: Promise<T>) => Promise<T | undefined>; stand: number; neu: () => void }
 export const Kontext = createContext<Steuerung>(null!);
 export const useApp = () => useContext(Kontext);
@@ -45,7 +45,7 @@ export function Fenster({ titel, zu, children }: { titel: string; zu: () => void
 type SZ = { id: string; tag: number; pokal: string | null; runde: string; elfer: [number, number] | null; verlaengert: boolean; datum: string; h: any; a: any; erg: [number, number] | null; bericht: boolean; eigenes: boolean };
 export function Spielzeile({ s, tag }: { s: SZ; tag?: boolean }) {
   const { gehe } = useApp();
-  const innen = <>{tag && <span className="wann">{s.pokal ? `${s.pokal}, ${s.runde}` : s.runde}<br />{zeigeMitTag(s.datum)}</span>}<span className="heim">{s.h.name}<Wappen v={s.h} /></span><b className="erg">{s.erg ? `${s.erg[0]}:${s.erg[1]}${s.elfer ? ' i.E.' : s.verlaengert ? ' n.V.' : ''}` : tag ? '–:–' : zeige(s.datum).slice(0, -4)}</b><span className="gast"><Wappen v={s.a} />{s.a.name}</span></>;
+  const innen = <>{tag && <span className="wann">{s.pokal ? `${s.pokal}, ${s.runde}` : s.runde}{' '}<br />{zeigeMitTag(s.datum)}</span>}<span className="heim">{s.h.name}<Wappen v={s.h} /></span><b className="erg">{s.erg ? `${s.erg[0]}:${s.erg[1]}${s.elfer ? ' i.E.' : s.verlaengert ? ' n.V.' : ''}` : tag ? '–:–' : zeige(s.datum).slice(0, -4)}</b><span className="gast"><Wappen v={s.a} />{s.a.name}</span></>;
   const k = `spielzeile${tag ? ' mit' : ''}${s.eigenes && !tag ? ' ich' : ''}`;
   return s.erg ? <button className={k} onClick={() => gehe({ art: 'bericht', id: s.id })}>{innen}</button> : <div className={k}>{innen}</div>;
 }
