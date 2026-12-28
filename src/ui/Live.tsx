@@ -5,10 +5,12 @@ import { merkeFehler } from './absturz.ts';
 import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
+import { schliesse as schliesseFotostudio } from './fotostudio.ts';
 import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ideeText, IdeeWahl, RollenWahl, rollenname, VorgabenWahl } from './Spielidee.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
+
 
 type Ansicht3D = typeof import('../3d/Feld3D.tsx').default;
 type Sicht = 'feld' | 'mix' | '3d' | 'ticker';
@@ -37,6 +39,7 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
   // Der 3D-Teil wird erst bei Bedarf geladen. Fehlt er oder startet er nicht, geht das Spiel in 2D weiter und der Grund bleibt stehen, bis jemand neu wählt.
   const [Feld3D, setFeld3D] = useState<Ansicht3D | null>(null), [grund, setGrund] = useState(''), will3d = sicht === '3d' || sicht === 'mix';
   const ohne3d = useCallback((e: unknown) => { merkeFehler(e); setSicht('feld'); setGrund(`3D startet gerade nicht, das Spiel läuft in 2D weiter. Grund: ${e instanceof Error ? e.message : String(e)}`.slice(0, 220)); }, []);
+  useEffect(schliesseFotostudio, []);
   useEffect(() => { if (!will3d || Feld3D) return; let da = true; import('../3d/Feld3D.tsx').then(m => da && setFeld3D(() => m.default), () => da && ohne3d(new Error('Der 3D-Teil ist noch nicht auf diesem Gerät. Schließe die App ganz und öffne sie einmal mit Internet.'))); return () => { da = false; }; }, [will3d, Feld3D, ohne3d]);
   const nimm = useCallback((x: Spielbild | undefined, alles = false) => { if (!x) return; setEv(l => alles ? x.ereignisse : [...l, ...x.ereignisse]); anzahl.current = x.anzahl; setB(x); }, []);
   useEffect(() => { let da = true; tu(kern.liveStart()).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm]);

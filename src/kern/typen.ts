@@ -171,7 +171,8 @@ export type Stimme = 'fan' | 'gegner' | 'presse' | 'talk' | 'spieler' | 'vorstan
 /** Die drei simulierten Netzwerke. Beiträge ohne Angabe gehören zu geWITTER. */
 export type Netzname = 'gewitter' | 'boom' | 'trak';
 export type Form = 'text' | 'foto' | 'karussell' | 'story' | 'video';
-export type Motiv = 'tafel' | 'jubel' | 'tor' | 'kurve' | 'stadion' | 'training' | 'trick' | 'kabine' | 'tanz' | 'trikot' | 'portrait' | 'taktik' | 'bus' | 'pokal' | 'torte' | 'reha' | 'bau';
+export type Motiv = 'tafel' | 'jubel' | 'tor' | 'kurve' | 'stadion' | 'training' | 'trick' | 'kabine' | 'tanz' | 'trikot' | 'portrait' | 'taktik' | 'bus' | 'pokal' | 'torte' | 'reha' | 'bau'
+  | /** Urlaub, Alltag und Fehltritte */ 'strand' | 'pool' | 'berge' | 'schnee' | 'flug' | 'stadt' | 'cafe' | 'kueche' | 'grill' | 'zocken' | 'hund' | 'golf' | 'fitness' | 'lager' | 'nacht' | 'auto';
 export type Filter = 'normal' | 'gold' | 'grau' | 'nacht';
 /** `auf`: Name, auf dessen Kommentar geantwortet wird */
 export interface Kommentar { name: string; art: Stimme; text: string; auf?: string; mag?: boolean }
@@ -181,7 +182,7 @@ export interface Beitrag {
   netz?: Netzname; form?: Form; motive?: Motiv[]; /** Eigenes Foto als JPEG in einer Daten-Adresse */ foto?: string; filter?: Filter; /** Nummer des Klangs */ klang?: number; tags?: string[]; umfrage?: Umfrage;
   /** Zitierter Beitrag oder Vorlage eines Duetts, als Auszug, damit er das Original überlebt */ zitat?: { id: number; name: string; text: string; motiv?: Motiv; farbe?: string }; duett?: boolean;
   /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch'; /** Nummer des Streits, zu dem der Beitrag gehört */ fehde?: number;
-  werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;
+  /** Ortsangabe unter dem Namen */ ort?: string; werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;
 }
 /** Medienhäuser (medienhaeuser.ts) */
 export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mord1' | 'bambizimo';
@@ -193,6 +194,8 @@ export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' 
 export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
 /** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
 export interface Fehde { id: number; art: Fehdenart; a: Partei; b: Partei; datum: string; naechste: string; runde: number; runden: number; /** 0 bis 100 */ hitze: number; e?: string; letzter?: number; gewaehlt?: string; /** Umstrittenes Gerücht und ob es schon abgerechnet ist */ geruecht?: number; fazit?: boolean; ende?: 'versöhnt' | 'verpufft' }
+/** Bericht über den Fehltritt eines Spielers. `stufe`: 0 enthüllt, 1 Reaktionen, 3 abgeschlossen. `wahr`: Stimmte die Geschichte? */
+export interface Skandal { id: number; art: string; spieler: string; verein: string; haus: Haus; datum: string; naechste: string; stufe: number; wahr: boolean; beitrag: number }
 export interface Chatzeile { datum: string; ich: boolean; text: string }
 export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** Unbeantwortete Absicht des Nutzers */ offen?: string; neu?: boolean }
 export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
@@ -216,7 +219,7 @@ export interface Medien {
   wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
   /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string; netz?: Netzname }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
   /** Letzter Siegertipp von Didi Hähnchen, bis das Spiel vorbei ist */ tipp?: { spiel: string; verein: string; beitrag: number };
-  fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus und je Reporter: richtig und falsch */ quoten?: Partial<Record<string, [number, number]>>;
+  skandale?: Skandal[]; fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus und je Reporter: richtig und falsch */ quoten?: Partial<Record<string, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }
 /** Verein (oder `~Name` für Vereine außerhalb des Spiels) je Gruppe, `st`: Stärke der Mannschaften in dieser Saison */
