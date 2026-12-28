@@ -2,9 +2,9 @@ export type Pos = 'TW' | 'RV' | 'IV' | 'LV' | 'DM' | 'ZM' | 'OM' | 'RA' | 'LA' |
 export type Herkunft = 'bestätigt' | 'vorläufig' | 'geschätzt' | 'unbekannt' | 'erzeugt';
 export type Modus = 'trainer' | 'sportdirektor';
 /** Ämter des Nutzers, von unten nach oben */
-export const AEMTER = ['trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
+export const AEMTER = ['jugendtrainer', 'cotrainer', 'trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
 export type Amt = (typeof AEMTER)[number];
-export type Rolle = Exclude<Amt, 'trainer'> | 'cotrainer' | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
+export type Rolle = Exclude<Amt, 'trainer'> | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
 export interface Person { name: string; koennen: number; gehalt: number; /** Hinweis auf die Zeit als Spieler */ frueher?: string }
 /** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
 export interface Stab { verein: string; norm: number; grundgehalt: number; personen: Partial<Record<Rolle, Person>> }
@@ -12,6 +12,13 @@ export interface Stab { verein: string; norm: number; grundgehalt: number; perso
 export interface Trainertaktik { formation: string; andere?: string[]; stil: string; pressing: Stufe; vorgaben?: Partial<Vorgaben>; belegt: boolean; quelle?: string }
 /** Zur Taktik kommen Können und Arbeit mit Talenten, beide geschätzt. `flexibel`: 0 bleibt bei seinem System, 1 stellt oft um. */
 export interface Trainerprofil { formation: string; pressing: Stufe; koennen: number; jugend: number; andere?: string[]; stil?: string; vorgaben?: Partial<Vorgaben>; belegt?: boolean; quelle?: string; flexibel?: number }
+/** Schwerpunkt des Trainings (trainerteam.ts) */
+export type Schwerpunkt = 'ausgewogen' | 'technik' | 'athletik' | 'kopf' | 'erholung';
+export type Bereich = 'technik' | 'athletik' | 'kopf' | 'tor';
+/** Was der Co-Trainer dem Cheftrainer für das nächste Spiel vorgeschlagen hat. `ja`: angenommen */
+export interface Vorschlag { spiel: string; art: 'spieler' | 'formation' | 'idee'; wert: string; ja: boolean; text: string }
+/** Arbeit als Co-Trainer oder Jugendtrainer. `foerdern`: Spieler mit Einzeltraining und ihre Stärke bei Beginn, `team`: vom Jugendtrainer betreute Mannschaft, `aufgerueckt`: Talente, die auf seine Empfehlung zu den Profis kamen */
+export interface Trainerarbeit { verein: string; amt: Amt; seit: string; schwerpunkt: Schwerpunkt; foerdern: { id: string; bereich: Bereich; ab: number }[]; vorschlaege?: Vorschlag[]; team: 'U19' | 'U17'; aufgerueckt: number; /** Abschluss der letzten Jugendsaison */ saison?: { platz: number; ziel: number; titel: boolean } }
 export type Strategie = 'ausgewogen' | 'jugend' | 'titel' | 'sparen';
 export interface Freigabe { id: number; spieler: string; nach: string; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string }
 export interface Fuehrung { strategie: Strategie; anspruch: -1 | 0 | 1; /** Der Sportdirektor führt die Transfers */ delegiert: boolean; freigaben: Freigabe[]; /** Saison der letzten Änderung am Gehaltsrahmen */ rahmen?: number; sponsor?: { name: string; faktor: number; bonus: number; bis: string }; /** Tag des letzten Einstiegs */ investor?: string }
@@ -43,6 +50,7 @@ export interface Spieler {
   /** An einen Verein außerhalb des Spiels verliehen. */
   leiheAn: string | null;
   vertragBis: string;
+  /** Einsätze im Europapokal in dieser Saison. Ab drei darf er nicht mehr in der Youth League spielen. */ europa?: number;
   /** Jahresgehalt in Euro */
   gehalt: number;
   /** Steht zum Verkauf */
@@ -130,8 +138,8 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number; /** Gespielte und angekommene Pässe */ paesse?: number; angekommen?: number; graetschen?: number; /** Vom Gegner geblockte Schüsse */ geblockt?: number }
 export interface Spiel {
-  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage; /** Jugendspiele laufen ohne Kommentatoren, damit niemand über Minderjährige urteilt */ ohneReporter?: boolean;
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean; tore?: number }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
@@ -247,9 +255,9 @@ export type Jugendangabe = [name: string, nat: string, geb: string, pos: Pos];
 export interface Jugend {
   /** Verein, dessen Nachwuchs vollständig gespeichert ist, und seit wann */ verein: string; seit: string; kader: Jugendspieler[];
   /** Echte Talente je Verein */ echt: Record<string, Jugendangabe[]>; /** Schlüssel der Talente, die schon bei den Profis sind */ weg: string[]; /** `Vorname|Nachname` je Land */ namen: Record<string, string[]>; stand?: string;
-  ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][] }>;
+  ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][]; /** Nur wenn das Spiel Aktion für Aktion berechnet wurde */ bericht?: { datum: string; tag: number; runde: string; wettbewerb: string; alter: 'U19' | 'U17'; h: string; a: string; hz: [number, number]; ereignisse: Ereignis[]; werte: [TeamWerte, TeamWerte] } }>;
   titel: { saison: number; meister: Record<string, string> }[]; /** Die Besten je Land am Saisonende, für die Youth League */ folge?: Record<string, string[]>;
-  yl?: { teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
+  /** Taktik des Nutzers als Jugendtrainer */ taktik?: Taktik; yl?: { /** Die Kader enthalten Verstärkung aus U21 und erster Mannschaft */ verstaerkt?: boolean; teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
 }
 export interface Welt {
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
@@ -264,6 +272,7 @@ export interface Welt {
   berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null; /** Gesuchtes Amt */ amt?: Amt }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
   scouting?: Scouting; stab?: Stab; /** Profile nach Namen */ trainer?: Record<string, Trainerprofil>;
   /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Modus; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
+  /** Arbeit als Co-Trainer oder Jugendtrainer */ arbeit?: Trainerarbeit; /** Der Co-Trainer vertritt den entlassenen Cheftrainer */ interim?: { seit: string; gefragt?: boolean };
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];

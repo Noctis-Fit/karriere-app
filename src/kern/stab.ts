@@ -27,11 +27,14 @@ export const ROLLEN: Record<Rolle, { name: string; aufgabe: string; lohn: number
   athletiktrainer: { name: 'Athletiktrainer', aufgabe: 'Steuert die Belastung. Die Spieler erholen sich schneller.', lohn: 55_000, rang: -1 },
   analyst: { name: 'Spielanalyst', aufgabe: 'Wertet eigene Spiele aus und lernt den nächsten Gegner kennen.', lohn: 50_000, rang: -1 },
   jugendleiter: { name: 'Jugendleiter', aufgabe: 'Führt die Akademie. Jeden Sommer rücken bessere Talente auf.', lohn: 70_000, rang: 0 },
+  jugendtrainer: { name: 'U19-Trainer', aufgabe: 'Trainiert die U19 und die U17. Talente entwickeln sich schneller.', lohn: 45_000, rang: 0 },
   arzt: { name: 'Mannschaftsarzt', aufgabe: 'Stellt Diagnosen. Verletzungen dauern kürzer.', lohn: 90_000, rang: 0 },
   physio: { name: 'Physiotherapeut', aufgabe: 'Baut verletzte Spieler wieder auf. Sie kommen fitter zurück.', lohn: 45_000, rang: 0 },
 };
-export const ROLLENLISTE = Object.keys(ROLLEN) as Rolle[];
-export const amtRang = (a: Amt) => AEMTER.indexOf(a);
+/** Der U19-Trainer kam später dazu und steht hinten, damit die übrigen Personen in bestehenden Karrieren dieselben bleiben. */
+export const ROLLENLISTE = [...(Object.keys(ROLLEN) as Rolle[]).filter(r => r !== 'jugendtrainer'), 'jugendtrainer'] as Rolle[];
+/** Der Cheftrainer steht auf 0, Co-Trainer und Jugendtrainer darunter. */
+export const amtRang = (a: Amt) => AEMTER.indexOf(a) - AEMTER.indexOf('trainer');
 /** Nicht jeder Verein hat einen Präsidenten. Bei Werksvereinen und Kapitalgesellschaften führt ein Aufsichtsrat. */
 export const hatPraesident = (w: Welt, id: string) => { const v = w.vereine[id]; return !v.hauptverein && !/Leverkusen|Wolfsburg/.test(v.name) && !['ENG', 'KSA'].includes(w.ligen.find(l => l.id === v.liga)?.land ?? ''); };
 const besetzbar = (w: Welt, id: string, r: Rolle) => r !== 'praesident' || hatPraesident(w, id);
@@ -45,7 +48,10 @@ const person = (z: Zufall, l: Namen, r: Rolle, mitte: number, streuung: number):
 export function ergaenzeStab(w: Welt) {
   w.amt ??= w.modus; w.start ??= w.modus;
   if (!w.trainer) { w.trainer = {}; for (const v of Object.values(w.vereine)) { if (!v.trainer || v.trainer === INTERIM || v.trainer === w.nutzer) continue; w.trainer[v.trainer] ??= neuesProfil(v.trainer, v.niveau, v.taktik.formation); if (v.taktik.formation === w.trainer[v.trainer].formation) grundtaktik(w, v); } }
-  if (w.stab?.verein === w.verein) return;
+  if (w.stab?.verein === w.verein) {
+    if (w.verein && !w.stab.personen.jugendtrainer && w.amt !== 'jugendtrainer') { const p = w.stab.personen.jugendtrainer = person(new Zufall(streuwert(`${w.saat}/${w.verein}/u19`)), namen(w), 'jugendtrainer', w.stab.norm, 8); w.stab.grundgehalt += p.gehalt; }
+    return;
+  }
   w.fuehrung = { strategie: 'ausgewogen', anspruch: 0, delegiert: amtRang(w.amt) >= 3, freigaben: [] };
   if (!w.verein) { w.stab = { verein: '', norm: 60, grundgehalt: 0, personen: {} }; return; }
   const z = new Zufall(streuwert(`${w.saat}/${w.datum}/${w.verein}/stab`)), l = namen(w), n = norm(w, w.verein), personen: Partial<Record<Rolle, Person>> = {};

@@ -1,10 +1,10 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, kurzlage, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, jugendZeile, kurzlage, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
-import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
+import type { Amt, Anweisung, Bereich, Modus, Rolle, Schwerpunkt, Startdaten, Strategie, Taktik, Vorschlag, Welt } from './kern/typen.ts';
 import { stelleUm, VERSION } from './kern/version.ts';
 import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
@@ -24,6 +24,10 @@ import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from '.
 import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
+import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
+import { berechneJugendspiel, betreutesSpielHeute, jugendspieleHeute, jugendwelt, vorJugendspiel, werteJugendspiel } from './kern/jugendspiel.ts';
+import { betreue, empfehle, foerdere, rate, schlageVor, setzeSchwerpunkt } from './kern/trainerarbeit.ts';
+import { arbeitVon, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
 import { beantwortePost } from './kern/post.ts';
 import { plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
@@ -67,7 +71,10 @@ export class Sitzung {
   constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0, planer: Planer | null = null) { this.ablage = ablage; this.saat = saat; this.planer = planer; }
   /** Die Welt des laufenden Spiels: bei Länderspielen eine kleine Welt mit beiden Mannschaften, sonst der ganze Spielstand. */
   private a: { id: string; welt: Welt } | null = null;
-  private get arena(): Welt { const w = this.welt, l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
+  /** Das laufende Jugendspiel. Seine Kennung enthält anders als bei allen übrigen Spielen einen Schrägstrich. */
+  private get jugendspiel(): Jugendspiel | null { const id = this.p?.id; return id?.includes('/') ? eigeneJugendspiele(this.welt).find(s => s.id === id) ?? null : null; }
+  private jugendarena(s: Jugendspiel): Welt { const w = this.welt; if (this.a?.id !== s.id || this.a.welt.id !== w.id) this.a = { id: s.id, welt: jugendwelt(w, s.alter, s) }; return this.a.welt; }
+  private get arena(): Welt { const w = this.welt, j = this.jugendspiel; if (j) return this.jugendarena(j); const l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
   private get welt() { if (!this.w) throw new Error(KEIN_STAND); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
@@ -101,15 +108,15 @@ export class Sitzung {
   /** Nimmt die Datei selbst entgegen, damit ihr Text nicht zusätzlich in der Oberfläche liegt. */
   async ladeDaten(datei: string | Blob) { let d; try { d = JSON.parse(typeof datei === 'string' ? datei : await datei.text()); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } pruefeStartdaten(d); await this.ablage.setzeDaten(d, fasseKurz(d)); }
   /** `laender`: Diese Länder spielt die App vollständig mit. Ohne Angabe sind es alle. */
-  async neu(o: { platz: string; verein: string; nutzer: string; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
+  async neu(o: { platz: string; verein: string; nutzer: string; /** Nur im Trainermodus: Beginn als Co-Trainer oder Jugendtrainer */ amt?: 'trainer' | 'cotrainer' | 'jugendtrainer'; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
+    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
   }
   /** `fassung`: genau diese ältere Sicherung zurückholen. Der bisherige Stand bleibt dabei als Sicherung erhalten. */
   async lade(platz: string, fassung?: number) {
-    await this.sichereJetzt(); this.w = this.p = null; let umgestellt = false;
+    await this.sichereJetzt(); this.w = this.p = this.a = null; let umgestellt = false;
     const g = await this.ablage.erste(platz, b => this.lies(b, () => { umgestellt = true; }), fassung), i = g.inhalt, spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
@@ -159,8 +166,8 @@ export class Sitzung {
     const e: Etappe = { datum: w.datum, halt: null, spiele: [], post: [] }, beginn = Date.now(), amt = () => `${w.verein}/${w.nationaltrainer?.land ?? ''}/${aktuell(w)}`, vorher = amt();
     this.gesichert ??= w.datum; const stopp = o.tage ? plusTage(w.datum, o.tage) : bis;
     await this.sicher(() => mitKaderspeicher(() => { while (!e.halt) {
-        if (w.datum >= bis) { e.halt = 'ziel'; break; } const neu = w.zaehler, heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w);
-        if (heute) { if (!o.spiele) { e.halt = 'spiel'; break; } this.rechneSpiel(); e.spiele.push(spielZeile(w, heute)); }
+        if (w.datum >= bis) { e.halt = 'ziel'; break; } const neu = w.zaehler, heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w), jung = heute ? null : betreutesSpielHeute(w);
+        if (heute || jung) { if (!o.spiele) { e.halt = 'spiel'; break; } this.rechneSpiel(); e.spiele.push(heute ? spielZeile(w, heute) : jugendZeile(w, jung!)); }
         if (amt() === vorher) weiter(w, 'tag');
         const post = w.post.filter(n => n.id >= neu && n.wichtig).reverse(); if (amt() !== vorher) e.halt = 'amt'; else if (o.nachrichten && post.length) e.halt = 'nachricht';
         if (e.halt) e.post = post.map(n => ({ id: n.id, von: n.von ?? 'Geschäftsstelle', titel: n.titel, text: n.text }));
@@ -182,14 +189,21 @@ export class Sitzung {
   async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number) { const r = beantworte(this.haendler(), id, wie); await this.sichere(); return r; }
   async transferliste(id: string, an: boolean) { const s = this.haendler().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); s.liste = an; await this.sichere(); }
   async vertragAufloesen(id: string) { loeseAuf(this.haendler(), id); await this.sichere(); }
+  private bestimmt() { const w = this.welt; if (unterChef(w) && !w.interim) throw new Error('Das entscheidet der Cheftrainer.'); }
+  /** Als Co-Trainer oder Jugendtrainer: ein Talent für die Profis vorschlagen */
+  async empfehle(id: string, verein?: string) { const r = empfehle(this.ohneSpiel(), id, verein); await this.sichere(); return r; }
+  async schwerpunkt(s: Schwerpunkt) { setzeSchwerpunkt(this.ohneSpiel(), s); await this.sichere(); }
+  async foerdere(id: string, bereich: Bereich | null) { foerdere(this.ohneSpiel(), id, bereich); await this.sichere(); }
+  async schlageVor(art: Vorschlag['art'], wert: string) { const r = schlageVor(this.ohneSpiel(), art, wert); await this.sichere(); return r; }
+  async betreue(team: 'U19' | 'U17') { betreue(this.ohneSpiel(), team); await this.sichere(); }
   /** Zwischen erster und zweiter Mannschaft darf in beiden Modi jederzeit gewechselt werden. */
-  async verschiebe(id: string) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const s = this.welt.spieler[id], g = verschiebeGrund(this.welt, s); if (g) throw new Error(g); verschiebe(this.welt, s); await this.sichere(); }
+  async verschiebe(id: string) { this.bestimmt(); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const s = this.welt.spieler[id], g = verschiebeGrund(this.welt, s); if (g) throw new Error(g); verschiebe(this.welt, s); await this.sichere(); }
   /** Zwischen Jugend und Profis wechselt ein Talent jederzeit ohne Transfer, in beiden Modi. */
-  async jugendHoch(id: string, verein?: string) { const s = ziehHoch(this.ohneSpiel(), id, verein); await this.sichere(); return s.id; }
-  async jugendRunter(id: string) { schickRunter(this.ohneSpiel(), id); await this.sichere(); }
-  async jugendTeam(id: string) { wechsleTeam(this.ohneSpiel(), id); await this.sichere(); }
+  async jugendHoch(id: string, verein?: string) { this.bestimmt(); const s = ziehHoch(this.ohneSpiel(), id, verein); await this.sichere(); return s.id; }
+  async jugendRunter(id: string) { this.bestimmt(); schickRunter(this.ohneSpiel(), id); await this.sichere(); }
+  async jugendTeam(id: string) { if (!istJugendtrainer(this.welt)) this.bestimmt(); wechsleTeam(this.ohneSpiel(), id); await this.sichere(); }
   async wunsch(id: string, an: boolean) {
-    const w = this.welt; if (w.modus !== 'trainer') throw new Error('Wunschspieler nennt der Trainer.'); w.wuensche = w.wuensche.filter(i => i !== id && w.spieler[i]);
+    const w = this.welt; if (!istCheftrainer(w)) throw new Error('Wunschspieler nennt der Cheftrainer.'); w.wuensche = w.wuensche.filter(i => i !== id && w.spieler[i]);
     if (an) { if (w.wuensche.length >= MAX_WUENSCHE) throw new Error(`Du kannst höchstens ${MAX_WUENSCHE} Wunschspieler nennen.`); if (w.spieler[id]?.verein === w.verein) throw new Error('Dieser Spieler ist schon im Verein.'); w.wuensche.push(id); } await this.sichere();
   }
   private ohneSpiel() { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); return this.welt; }
@@ -231,8 +245,8 @@ export class Sitzung {
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   /** Als Nationaltrainer arbeitet die Aufstellung in der kleinen Welt des Turniers. Die Taktik selbst liegt im Spielstand. */
-  private get feld(): Welt { const w = this.welt; if (w.verein || !w.nationaltrainer) return w; const k = teamwelt(w); if (!k) throw new Error('Zurzeit steht kein Turnier an.'); return k; }
-  private eigeneTaktik(w = this.feld) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
+  private get feld(): Welt { const w = this.welt; if (istJugendtrainer(w)) { if (!w.jugend?.verein) throw new Error('Zu diesem Verein gibt es keine Jugendmannschaften.'); const heute = betreutesSpielHeute(w); return jugendwelt(w, arbeitVon(w).team, heute?.liga === YL ? heute : undefined); } if (w.verein || !w.nationaltrainer) return w; const k = teamwelt(w); if (!k) throw new Error('Zurzeit steht kein Turnier an.'); return k; }
+  private eigeneTaktik(w = this.feld) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (!coacht(w)) throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
   async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { const w = this.feld; setzeEin(w, this.eigeneTaktik(w), ziel, id); await this.sichere(); }
   async besteElf() { const w = this.feld, v = this.eigeneTaktik(w); Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); await this.sichere(); }
   async taktik(n: Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing' | 'stil' | 'vorgaben' | 'plan' | 'schuetzen'>>) {
@@ -249,8 +263,12 @@ export class Sitzung {
   async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
 
   /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
-  async liveStart(): Promise<Spielbild> {
-    if (this.p) return spielbild(this.arena, this.p); const w = this.arena;
+  async liveStart(id?: string): Promise<Spielbild> {
+    if (this.p) return spielbild(this.arena, this.p);
+    // Ohne Kennung beginnt das eigene Spiel, mit Kennung ein Spiel der U19 oder U17.
+    const j = id ? jugendspieleHeute(this.welt).find(s => s.id === id) : betreutesSpielHeute(this.welt); if (id && !j) throw new Error('Dieses Jugendspiel ist heute nicht mehr offen.');
+    if (j) { this.a = null; const klein = this.jugendarena(j); vorJugendspiel(klein); this.p = neuePartie(klein, klein.spiele[0]); await this.sichere(); return spielbild(klein, this.p); }
+    const w = this.arena;
     const s = eigenesSpielHeute(w) ?? eigenesLaenderspiel(this.welt); if (!s) throw new Error('Heute ist kein Spiel.');
     vorDemSpiel(w, s); this.p = neuePartie(w, s); await this.sichere(); return spielbild(w, this.p);
   }
@@ -269,21 +287,24 @@ export class Sitzung {
     const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
     if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
   }
-  private meins() { const w = this.arena; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
-  async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.arena, this.partie, this.meins(), raus, rein); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
+  /** Als Co-Trainer ist jeder Eingriff nur ein Rat. Lehnt der Cheftrainer ab, erscheint seine Antwort. */
+  private async frage(was: Parameters<typeof rate>[3]) { const w = this.arena; if (!istCoTrainer(w) || w.interim) return; const r = rate(w, this.partie, this.partie.teams[0].verein === w.verein ? 0 : 1, was); if (!r.ja) { await this.sichere('spiel'); throw new Error(r.text); } }
+  private meins() { const w = this.arena; if (!coacht(w) && !istCoTrainer(w)) throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
+  async liveWechsel(raus: string, rein: string, ab = 0) { await this.frage({ raus, rein }); wechsle(this.arena, this.partie, this.meins(), raus, rein); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
-    if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.');
+    if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.'); await this.frage(n);
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
   async liveAbschluss() { const id = await this.sicher(() => this.werte()); await this.sichere(); return id; }
-  private werte() { const w = this.welt, p = this.partie, l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }
+  private werte() { const w = this.welt, p = this.partie, j = this.jugendspiel; if (j) { werteJugendspiel(w, j, p); this.p = this.a = null; return j.id; } const l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }
   async sofort() { const id = await this.sicher(() => this.rechneSpiel()); await this.sichere(); return id; }
   /** Berechnet das heutige oder schon laufende eigene Spiel bis zum Ende, ohne zu speichern. */
   private rechneSpiel() { return mitKaderspeicher(() => this.rechne()); }
   private rechne() {
     const w = this.welt, a = this.arena; if (this.p) { while (schritt(a, this.p)); return this.werte(); }
     const l = eigenesLaenderspiel(w); if (l) { vorDemSpiel(a, l); this.p = berechneKomplett(a, l); return this.werte(); }
+    const j = betreutesSpielHeute(w); if (j) { this.a = null; this.p = berechneJugendspiel(this.jugendarena(j)); return this.werte(); }
     const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
     vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); spieleDesTages(w); return s.id;
   }

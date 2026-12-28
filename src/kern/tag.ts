@@ -24,7 +24,7 @@ import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Ma
 import { spieleAm, spieleVonVerein } from './spielbuch.ts';
 import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
-import { GAST, istLigaspiel, neuePokale, planePokale } from './pokal.ts';
+import { GAST, istLigaspiel, neuePokale, planePokale, pokalLiga } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
 import { eigenesLaenderspiel } from './nationaltrainer.ts';
 import { nachBesuch, scoutwoche } from './scouting.ts';
@@ -34,34 +34,39 @@ import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, saisonwerte, schaetzePotenzial, vereinsName } from './welt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
+import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
+import { haltJugendsaisonFest, setzeWunschspieler, setzeWunschsystem, trainingserholung, trainingsmonat } from './trainerarbeit.ts';
+import { betreutesSpielHeute, jugendspieleHeute } from './jugendspiel.ts';
 import { Zufall } from './zufall.ts';
 import { altersgrenze, planeU21, u21Meister } from './u21.ts';
 import { betreueZweite } from './zweite.ts';
 import { jugendabschluss, jugendmonat, jugendneustart, jugendtag, jugendwechsel, type Nachschub } from './jugend.ts';
 
-export type Ziel = 'tag' | 'woche' | 'spiel' | 'ereignis';
+/** `jugend`: hält auch vor dem nächsten Spiel der eigenen U19 oder U17 an, um es anzusehen */
+export type Ziel = 'tag' | 'woche' | 'spiel' | 'ereignis' | 'jugend';
 export type Halt = 'spiel' | 'ereignis' | 'ziel';
 
-export const eigenesSpielHeute = (w: Welt) => spieleAm(w, w.datum).find(s => !s.erg && (s.h === w.verein || s.a === w.verein)) ?? null;
+/** Heutiges Spiel der Profis. Der Jugendtrainer hat dort nichts zu tun, für ihn läuft es im Hintergrund. */
+export const eigenesSpielHeute = (w: Welt) => istJugendtrainer(w) ? null : spieleAm(w, w.datum).find(s => !s.erg && (s.h === w.verein || s.a === w.verein)) ?? null;
 export const naechstesSpiel = (w: Welt, verein = w.verein) => spieleVonVerein(w, verein).find(s => !s.erg) ?? null;
 
 /** Lässt die Zeit laufen und hält vor eigenen Spielen und nach wichtigen Ereignissen an. */
 export const weiter = (w: Welt, ziel: Ziel): Halt => mitKaderspeicher(() => laufe(w, ziel));
 function laufe(w: Welt, ziel: Ziel): Halt {
-  if (eigenesSpielHeute(w) || eigenesLaenderspiel(w)) return 'spiel';
+  const heute = () => !!eigenesSpielHeute(w) || !!eigenesLaenderspiel(w) || !!betreutesSpielHeute(w); if (heute()) return 'spiel';
   const bis = ziel === 'tag' ? 1 : ziel === 'woche' ? 7 : 400;
   for (let i = 0; i < bis; i++) {
     const vorher = w.zaehler;
     spieleDesTages(w);
     naechsterTag(w);
-    if (eigenesSpielHeute(w) || eigenesLaenderspiel(w)) return 'spiel';
+    if (heute() || (ziel === 'jugend' && jugendspieleHeute(w).length)) return 'spiel';
     if (w.post.some(n => n.id >= vorher && n.wichtig)) return 'ereignis';
   }
   return 'ziel';
 }
 
 /** Vor dem eigenen Spiel: prüft die Aufstellung und stellt den Gegner auf. */
-export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { rufeZurueck(w, kader(w, v)); waehleTaktik(w, w.vereine[v], s); bereiteVor(w, w.vereine[v]); } }
+export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { const x = w.vereine[v]; rufeZurueck(w, kader(w, v)); waehleTaktik(w, x, s); setzeWunschsystem(w, x, s); bereiteVor(w, x); setzeWunschspieler(w, x, s); } }
 export const aufstellungsMaengel = (w: Welt) => !w.verein || w.vereine[w.verein].taktik.auto ? [] : maengel(w, w.vereine[w.verein]);
 
 export function spieleDesTages(w: Welt, ausser?: string) {
@@ -78,7 +83,7 @@ export const VERLETZUNGEN: [string, number, number, number][] = [
 export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.');
   if (!p.fertig) throw new Error('Das Spiel läuft noch.');
-  const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
+  const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), europa = !!w.pokale?.some(q => q.art === 'europa' && pokalLiga(q.id) === s.liga), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
   s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true;
   const elfer = elferstand(p); if (elfer) s.elfer = elfer; else entscheideRueckspiel(w, s, z);
   if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `${s.verlaengert ? 'Auch nach der Verlängerung' : 'Nach 90 Minuten'} gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
@@ -93,7 +98,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     })];
     for (const [m, bis] of alle) {
       const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * 0.3));
-      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note = kurzeZahl(st.note + note); x.fit = Math.round(m.fit);
+      const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note = kurzeZahl(st.note + note); x.fit = Math.round(m.fit); if (europa) x.europa = (x.europa ?? 0) + 1;
       x.form = kurzeZahl(Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6))); nachEinsatz(x, note, w.datum);
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
@@ -124,17 +129,17 @@ function naechsterTag(w: Welt) {
   const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
   if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) wechseltag(w);
   planeGruppen(w); planeRelegation(w); planeU21(w); planePokale(w); planeSuperpokale(w); turnierkalender(w); baufortschritt(w);
-  const erholung = new Map<string | null, number>(), merke = baueKaderspeicher();
+  const erholung = new Map<string | null, number>(), merke = baueKaderspeicher(w);
   for (const s of Object.values(w.spieler)) {
     merke(s);
     if (s.fit >= 99 && !s.verletzt && !monat) continue;
-    let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3);
+    let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3 + (s.verein === w.verein && istCoTrainer(w) ? trainingserholung(w) : 0));
     if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40) * 10) / 10);
     if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72 + einfluss(w, s.verein, 'physio') * 6; }
     if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }
   mitKaderspeicher(() => {
-    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
+    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
     if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); netztag(w);
   });
@@ -143,7 +148,7 @@ function naechsterTag(w: Welt) {
 
 /** Abschluss einer Saison am 30. Juni und Start der nächsten am 1. Juli. */
 function saisonwechsel(w: Welt, z: Zufall) {
-  jugendabschluss(w); const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
+  haltJugendsaisonFest(w); jugendabschluss(w); const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +((u21Meister(w, l) ?? t[0].verein) === w.verein) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, ...(w.ligen.some(x => x.art) && { meister: Object.fromEntries(w.ligen.flatMap(x => { const m = u21Meister(w, x); return m ? [[x.id, m]] : []; })) }), torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
@@ -156,7 +161,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   w.saison++; w.datum = saisonStart(w.saison); mitKaderspeicher(() => vereinsjahr(w, tabellen, alt, ligaVorher));
   for (const s of Object.values(w.spieler)) {
     if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...saisonwerte(s.stat), saison: alt, verein: s.verein, ...(s.pokal && { pokal: saisonwerte(s.pokal) }) });
-    s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0;
+    s.stat = leereStatistik(); delete s.pokal; delete s.europa; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;
     if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; if (!s.leiheEnde && s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + 1); delete s.leiheEnde; } else { delete w.spieler[s.id]; continue; } }
     beendeKarriere(w, s);

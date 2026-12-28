@@ -30,7 +30,7 @@ test('Kaderspeicher stimmt nach Wechseln und nach dem Neuaufbau mit der Spielerl
   const w = testwelt(), frisch = (v: string) => Object.values(w.spieler).filter(s => s.verein === v), gleich = () => { for (const v of ['v0', 'v1', 'v2']) {
     expect(new Set(kader(w, v))).toEqual(new Set(frisch(v))); const st = frisch(v).map(staerke).sort((a, b) => b - a); expect([...staerken(w, v)]).toEqual(st); for (const s of frisch(v)) expect(rangImKader(w, s)).toBe(st.filter(x => x > staerke(s)).length);
   } };
-  mitKaderspeicher(() => { gleich(); const vorher = kaderstaerke(w, 'v1', 0), s = kader(w, 'v0').sort((a, b) => staerke(b) - staerke(a))[0]; wechsleImSpeicher(s, 'v1'); gleich(); expect(kaderstaerke(w, 'v1', 0)).not.toBe(vorher); wechsleImSpeicher(s, null); gleich(); const lege = baueKaderspeicher(); for (const x of Object.values(w.spieler)) if (x.verein) lege(x); gleich(); });
+  mitKaderspeicher(() => { gleich(); const vorher = kaderstaerke(w, 'v1', 0), s = kader(w, 'v0').sort((a, b) => staerke(b) - staerke(a))[0]; wechsleImSpeicher(s, 'v1'); gleich(); expect(kaderstaerke(w, 'v1', 0)).not.toBe(vorher); wechsleImSpeicher(s, null); gleich(); const lege = baueKaderspeicher(w); for (const x of Object.values(w.spieler)) if (x.verein) lege(x); gleich(); });
 });
 test('Lebensläufe überstehen das Speichern, Unbekanntes bleibt ungekürzt', async () => {
   const w = testwelt(), l = Object.values(w.spieler), e = { saison: 2020, verein: 'v3', sp: 30, min: 2500, tore: 4, vor: 2, gelb: 3, rot: 0, note: 7.1 };

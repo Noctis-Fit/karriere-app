@@ -37,7 +37,8 @@ class Lauf {
   constructor(w: Welt, id: string, st: Record<string, number>, heute: string) { this.w = w; this.id = id; this.st = st; this.heute = heute; }
   z(was: string) { return new Zufall(streuwert(`${this.w.saat}/${this.w.saison}/${this.id}/${was}`)); }
   werte(s: JSpiel) {
-    if (s.datum >= this.heute) return s; const eigenes = this.w.jugend!.spiele[`${this.id}/${s.id}`]; if (eigenes) { s.erg = eigenes.e; if (eigenes.elfer) s.elfer = eigenes.elfer; return s; }
+    // Ein heute live gespieltes Ergebnis zählt sofort, alle anderen erst am nächsten Tag.
+    const eigenes = this.w.jugend!.spiele[`${this.id}/${s.id}`]; if (eigenes) { s.erg = eigenes.e; if (eigenes.elfer) s.elfer = eigenes.elfer; return s; } if (s.datum >= this.heute) return s;
     const z = this.z(s.id), [a, b] = erwartet([this.st[s.h], this.st[s.a]], s.neutral); s.erg = [toreAus(z, a), toreAus(z, b)];
     if (s.paar && s.hin !== null && (s.hin ? s.erg[0] + s.hin[1] === s.erg[1] + s.hin[0] : s.erg[0] === s.erg[1])) s.elfer = z.chance(0.5) ? [z.zahl(4, 5), 3] : [3, z.zahl(4, 5)]; return s;
   }
