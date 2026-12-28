@@ -22,12 +22,16 @@ import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } 
 import { beantwortePost } from './kern/post.ts';
 import { plusTage, tageZwischen } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
-import { Ablage, entpacke, verpacke, type Meta } from './speicher/ablage.ts';
-import { entpackeWelt, packeWelt } from './speicher/packen.ts';
+import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
+import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
-interface Inhalt { welt: Welt; partie: Partie | null }
-const schreibe = (i: Inhalt) => JSON.stringify({ ...i, welt: packeWelt(i.welt) });
+/** Das Wenige aus der Kaderdatei, das der Startbildschirm braucht. Die Fassung steigt, wenn sich der Aufbau ändert. */
+const KURZFASSUNG = 1;
+const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
+type Datenkurz = ReturnType<typeof fasseKurz>;
+/** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
+export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
 
 /** Zwischenstand beim Simulieren. `halt` fehlt, solange es weitergeht. */
 export interface Etappe { datum: string; halt: null | 'ziel' | 'spiel' | 'nachricht' | 'amt'; spiele: ReturnType<typeof spielZeile>[]; post: { id: number; von: string; titel: string; text: string }[] }
@@ -43,49 +47,71 @@ export function pruefeStartdaten(d: any): Startdaten {
 export class Sitzung {
   private w: Welt | null = null; private p: Partie | null = null; private platz = '';
   private ablage: Ablage; private saat: () => number;
-  constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0) { this.ablage = ablage; this.saat = saat; }
+  private planer: Planer | null; private offen: 'nein' | 'spiel' | 'alles' = 'nein'; private dauer = 0;
+  constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0, planer: Planer | null = null) { this.ablage = ablage; this.saat = saat; this.planer = planer; }
   /** Die Welt des laufenden Spiels: bei Länderspielen eine kleine Welt mit beiden Mannschaften, sonst der ganze Spielstand. */
   private a: { id: string; welt: Welt } | null = null;
   private get arena(): Welt { const w = this.welt, l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
-  private get welt() { if (!this.w) throw new Error('Kein Spielstand geladen.'); return this.w; }
+  private get welt() { if (!this.w) throw new Error(KEIN_STAND); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
   private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
-  private async sichere() { await this.ablage.speichere(this.meta(this.platz, this.welt), schreibe({ welt: this.welt, partie: this.p })); }
-  private lies(text: string): Inhalt { const d = JSON.parse(text); const welt = stelleUm(entpackeWelt(d.welt)); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, d.partie ?? null) }; }
+  /**
+   * Merkt vor, dass sich etwas geändert hat. Mit Planer wird gesammelt und erst nach einer Pause gesichert, denn ein großer Spielstand
+   * kostet auf dem iPhone mehrere Sekunden und viel Arbeitsspeicher. Im laufenden Spiel ändert sich nur die Partie, dann genügt sie.
+   */
+  private async sichere(was: 'spiel' | 'alles' = 'alles') {
+    if (this.offen !== 'alles') this.offen = was; if (this.planer) this.planer(() => this.sichereJetzt(), this.dauer); else await this.sichereJetzt();
+  }
+  /** Schreibt vorgemerkte Änderungen. Die Oberfläche ruft das auch auf, bevor die App in den Hintergrund geht. */
+  async sichereJetzt() {
+    const was = this.offen; if (!this.w || was === 'nein') return; this.offen = 'nein'; const t = Date.now();
+    try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p })); }
+    catch (e) { this.offen = was; throw e; } this.dauer = Date.now() - t;
+  }
+  private async lies(b: Uint8Array): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)), welt = stelleUm(roh); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async datenKurz(): Promise<Datenkurz | null> {
+    const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
+    const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
+  }
 
   async start() {
-    const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.ablage.daten<Startdaten>();
+    const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.datenKurz();
     // Der Startbildschirm zeigt die zuletzt gespielte Karriere. Ältere Stände haben noch keine Kurzfassung, dann wird sie einmal berechnet.
     const zuletzt = [...m.values()].sort((a, b) => b.gespeichert.localeCompare(a.gespeichert))[0] as Meta | undefined;
-    if (zuletzt && zuletzt.lage === undefined) try { zuletzt.lage = kurzlage(this.lies((await this.ablage.lade(zuletzt.platz)).text).welt); } catch { /* Beim Öffnen erscheint die Fehlermeldung. */ }
+    if (zuletzt && zuletzt.lage === undefined) try { zuletzt.lage = kurzlage((await this.lies((await this.ablage.gepackt(zuletzt.platz)).inhalt)).welt); } catch { /* Beim Öffnen erscheint die Fehlermeldung. */ }
     return { zuletzt: zuletzt?.platz ?? null, plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
-      daten: d && { stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) } };
+      daten: d };
   }
-  async ladeDaten(text: string) { let d; try { d = JSON.parse(text); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } await this.ablage.setzeDaten(pruefeStartdaten(d)); }
+  /** Nimmt die Datei selbst entgegen, damit ihr Text nicht zusätzlich in der Oberfläche liegt. */
+  async ladeDaten(datei: string | Blob) { let d; try { d = JSON.parse(typeof datei === 'string' ? datei : await datei.text()); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } pruefeStartdaten(d); await this.ablage.setzeDaten(d, fasseKurz(d)); }
   /** `laender`: Diese Länder spielt die App vollständig mit. Ohne Angabe sind es alle. */
   async neu(o: { platz: string; verein: string; nutzer: string; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.p = null; this.platz = o.platz; await this.sichere();
+    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
   }
   async lade(platz: string) {
-    const g = await this.ablage.lade(platz), i = this.lies(g.text); this.w = i.welt; this.p = i.partie; this.platz = platz;
-    // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt.
-    const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); ergaenzeNationen(i.welt, d); } ergaenzeJugend(i.welt, d ?? undefined);
+    await this.sichereJetzt(); this.w = this.p = null; const g = await this.ablage.gepackt(platz), i = await this.lies(g.inhalt), spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
+    // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
+    const kennung = (await this.datenKurz())?.kennung;
+    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    this.w = i.welt; this.p = i.partie; this.platz = platz;
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }
-  async schliesse() { if (this.w) await this.sichere(); this.w = this.p = null; }
-  async loesche(platz: string) { await this.ablage.loesche(platz); if (this.platz === platz) this.w = this.p = null; }
-  async exportiere(platz: string) { const m = (await this.ablage.uebersicht()).find(x => x.platz === platz); return { name: `karriere-${m?.verein}-${m?.datum}.karriere`, inhalt: await verpacke((await this.ablage.lade(platz)).text) }; }
+  async schliesse() { if (this.w) { this.offen = 'alles'; await this.sichereJetzt(); } this.w = this.p = null; }
+  async loesche(platz: string) { if (this.platz === platz) { this.w = this.p = null; this.offen = 'nein'; } await this.ablage.loesche(platz); }
+  async exportiere(platz: string) { await this.sichereJetzt(); const m = (await this.ablage.uebersicht()).find(x => x.platz === platz); return { name: `karriere-${m?.verein}-${m?.datum}.karriere`, inhalt: (await this.ablage.gepackt(platz)).inhalt }; }
   async importiere(platz: string, b: Uint8Array) {
-    const i = this.lies(await entpacke(b)), ort = PLAETZE.find(p => p.platz === platz)!;
+    const i = await this.lies(b), ort = PLAETZE.find(p => p.platz === platz)!;
     if ((await this.ablage.uebersicht()).some(m => m.platz === platz)) throw new Error('Dieser Speicherplatz ist belegt.');
     const beginn = i.welt.start ?? i.welt.modus; if (beginn !== ort.modus) throw new Error(`Diese Karriere gehört in den Modus ${beginn === 'trainer' ? 'Trainer' : 'Sportdirektor'}.`);
-    await this.ablage.speichere(this.meta(platz, i.welt), schreibe(i));
+    await this.ablage.speichere(this.meta(platz, i.welt), schreibeZeilen(i));
   }
 
-  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { return (ansichten[name] as any)(name === 'taktik' ? this.feld : this.welt, ...a); }
+  async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { const w = name === 'taktik' ? this.feld : this.welt; const f = () => (ansichten[name] as any)(w, ...a);
+    // Die Ansicht des Nationalteams mischt zwei Spielwelten, dort gilt der Zwischenspeicher nicht.
+    return name === 'nationalteam' ? f() : mitKaderspeicher(f); }
   async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
   async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
 
@@ -114,7 +140,7 @@ export class Sitzung {
   }
   private gesichert: string | null = null;
   /** Speichert den Stand einer beendeten oder angehaltenen Simulation. */
-  async simulationEnde() { this.gesichert = null; await this.sichere(); }
+  async simulationEnde() { this.gesichert = null; this.offen = 'alles'; await this.sichereJetzt(); }
 
   private chef() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Das entscheidet die Vereinsführung.'); return w; }
   private haendler() { const w = this.chef(); if (w.fuehrung?.delegiert) throw new Error('Transfers und Verträge führt zurzeit dein Sportdirektor.'); return w; }
@@ -190,7 +216,7 @@ export class Sitzung {
   }
   async liveSchritt(n = 1, ab = 0): Promise<Spielbild> {
     const p = this.partie, w = this.arena; for (let i = 0; i < n && schritt(w, p); i++) if (p.pause) break;
-    if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere(); return spielbild(w, p, ab);
+    if (p.pause || p.fertig || p.schritt % 30 === 0) await this.sichere('spiel'); return spielbild(w, p, ab);
   }
   /**
    * Rechnet bis zur nächsten Szene ab der Wichtigkeit `ab` (siehe `gewicht`) und liefert die Bilder dazu: zuerst den Stand vor der Szene,
@@ -200,14 +226,14 @@ export class Sitzung {
     const p = this.partie, w = this.arena; let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
     do { schritt(w, p); const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; } } while (!wichtig && !p.pause && !p.fertig);
     if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };
-    let n = anzahl; l = l.map(b => { const e = p.ereignisse.slice(n, b.anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
-    if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere(); return l;
+    const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
+    if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
   }
   private meins() { const w = this.arena; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }
-  async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.arena, this.partie, this.meins(), raus, rein); await this.sichere(); return spielbild(this.arena, this.partie, ab); }
+  async liveWechsel(raus: string, rein: string, ab = 0) { wechsle(this.arena, this.partie, this.meins(), raus, rein); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
     if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.');
-    aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere(); return spielbild(this.arena, this.partie, ab);
+    aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
   async liveAbschluss() { const id = this.werte(); await this.sichere(); return id; }

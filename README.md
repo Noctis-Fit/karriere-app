@@ -12,6 +12,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/ui/bilder`: selbst gezeichnete Bilder, erzeugt mit `werkzeug/bilder.mjs`. Keine echten Wappen, Pokale oder fremden Fotos
 - `src/kern/netz*.ts`, `src/ui/Netz*.tsx`, `src/ui/Trak.tsx`: die simulierten Netzwerke geWITTER, SinsterBoom und Tik Trak, ohne Verbindung nach außen
 - `src/kern/medienhaeuser.ts`, `geruechte.ts`, `meldungen.ts`: erfundene Medienhäuser, Gerüchte mit Klärung, tägliche Beiträge aller Beteiligten
+- `src/kern/schierteam.ts`, `schier.ts`, `schiertexte.ts`: Reporter, Kommentatoren und Experten von Schier Sports, Stimmen im Live-Ticker und Analysen
 - `src/kern/fehden.ts`, `fehdentexte.ts`: Beef zwischen zwei Parteien, in den sich der Nutzer einmischen kann
 - `src/kern/u21.ts`: U21-Liga (Premier League 2) mit Teilrunde, Play-offs und Altersgrenze, dazu die Vermittlung von Spielern nach der U19
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat

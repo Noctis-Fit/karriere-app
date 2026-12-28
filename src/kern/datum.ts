@@ -1,6 +1,11 @@
 /** Datumsangaben sind Texte im Format JJJJ-MM-TT und damit direkt vergleichbar. */
 const ms = (d: string) => Date.parse(d + 'T00:00:00Z');
-export const plusTage = (d: string, n: number) => new Date(ms(d) + n * 864e5).toISOString().slice(0, 10);
+/** Dieselben Rechnungen fallen je Spieltag tausendfach an, deshalb werden Ergebnisse gemerkt. */
+const gemerkt = new Map<string, string>();
+export function plusTage(d: string, n: number): string {
+  const k = `${d}${n}`; let r = gemerkt.get(k); if (r) return r;
+  if (gemerkt.size > 5000) gemerkt.clear(); r = new Date(ms(d) + n * 864e5).toISOString().slice(0, 10); gemerkt.set(k, r); return r;
+}
 export const tageZwischen = (a: string, b: string) => Math.round((ms(b) - ms(a)) / 864e5);
 /** 0 = Sonntag bis 6 = Samstag */
 export const wochentag = (d: string) => new Date(ms(d)).getUTCDay();

@@ -1,3 +1,4 @@
+import type { Partie } from '../kern/spiel.ts';
 import type { Spieler, Statistik, Welt } from '../kern/typen.ts';
 /**
  * Kürzere Schreibweise der Spieler für den Speicher. Bei großen Spielwelten machen sie fast den ganzen Spielstand aus.
@@ -23,6 +24,26 @@ function kurz(s: Spieler): Kurz {
 }
 function lang(id: string, k: Kurz): Spieler {
   const { a, h, ...rest } = k; return { ...NORMAL, stat: { ...NULL }, hist: [], ...rest, id, attr: langAttr(a as string), herkunft: typeof h === 'string' ? Object.fromEntries(HERKUNFT.map((f, i) => [f, ARTEN[+h[i]]])) : h } as unknown as Spieler;
+}
+/** Listen, die mit der Zahl der Vereine wachsen. Sie stehen in eigenen Zeilen, damit nie der ganze Spielstand auf einmal als Text im Speicher liegt. */
+const JE_ZEILE = 400, GROSS = ['spieler', 'spiele', 'vereine'] as const;
+export interface Inhalt { welt: Welt; partie: Partie | null }
+/** Schreibt einen Spielstand Zeile für Zeile. Die erste enthält alles Übrige, jede weitere ein Stück einer großen Liste. */
+export function* schreibeZeilen({ welt, partie }: Inhalt): Generator<string> {
+  yield JSON.stringify({ zeilen: 1, partie, welt: { ...welt, spieler: {}, spiele: [], vereine: {} } });
+  for (const g of GROSS) {
+    const l = g === 'spiele' ? welt.spiele : Object.entries<unknown>(welt[g]);
+    for (let i = 0; i < l.length; i += JE_ZEILE) { const t = l.slice(i, i + JE_ZEILE); yield JSON.stringify([g, g === 'spiele' ? t : Object.fromEntries((t as [string, unknown][]).map(([id, x]) => [id, g === 'spieler' ? kurz(x as Spieler) : x]))]); }
+  }
+}
+/** Liest beide Schreibweisen: Zeilen und den einteiligen Text älterer Fassungen. */
+export async function liesZeilen(zeilen: AsyncIterable<string>): Promise<Inhalt> {
+  let d: any = null;
+  for await (const z of zeilen) {
+    const x = JSON.parse(z); if (!d) { d = x; continue; }
+    const [g, t] = x; if (g === 'spiele') for (const s of t) d.welt.spiele.push(s); else for (const [id, s] of Object.entries<any>(t)) d.welt[g][id] = g === 'spieler' ? lang(id, s) : s;
+  }
+  if (!d) throw new Error('Der Spielstand ist leer.'); if (!d.zeilen) entpackeWelt(d.welt); return { welt: d.welt, partie: d.partie ?? null };
 }
 export const packeWelt = (w: Welt): unknown => ({ ...w, spieler: Object.fromEntries(Object.entries(w.spieler).map(([id, s]) => [id, kurz(s)])) });
 export function entpackeWelt(d: any): any { for (const [id, s] of Object.entries<any>(d.spieler)) if (!s.attr) d.spieler[id] = lang(id, s); return d; }

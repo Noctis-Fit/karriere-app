@@ -4,7 +4,7 @@ import type { Ereignis } from '../kern/typen.ts';
 import { zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
-import { Spielwerte, Ticker } from './Seiten.tsx';
+import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
@@ -16,11 +16,12 @@ const TEMPO: [number, string][] = [[1, '1×'], [2, '2×'], [4, '4×'], [10, '10�
 const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
   1: { ab: 0, lauf: 1, text: 'Das ganze Spiel' }, 2: { ab: 2, lauf: 1.1, text: 'Alle Abschlüsse, Karten und Standards' }, 4: { ab: 3, lauf: 1, text: 'Gute Chancen und wichtige Szenen' }, 10: { ab: 4, lauf: 1, text: 'Nur Schlüsselszenen' },
 };
-export function Live({ fertig }: { fertig: (id: string) => void }) {
+export function Live({ fertig }: { fertig: (id: string | null) => void }) {
+  const ende = useRef(fertig); ende.current = fertig; // Lässt sich das Spiel nicht starten, geht es zurück statt in einer leeren Seite zu enden.
   const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<'feld' | 'ticker'>('feld'), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
   const nimm = useCallback((x: Spielbild | undefined, alles = false) => { if (!x) return; setEv(l => alles ? x.ereignisse : [...l, ...x.ereignisse]); anzahl.current = x.anzahl; setB(x); }, []);
-  useEffect(() => { let da = true; tu(kern.liveStart()).then(x => da && nimm(x, true)); return () => { da = false; }; }, [tu, nimm]);
+  useEffect(() => { let da = true; tu(kern.liveStart()).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm]);
   useEffect(() => {
     if (!laeuft || !b || b.fertig) return;
     const warte = b.schritt ? zeiten(b).dauer * 1000 / lauf : 0;
@@ -56,7 +57,7 @@ export function Live({ fertig }: { fertig: (id: string) => void }) {
       <div className="nurklein"><Wahl name="Ansicht" wert={sicht} optionen={[['feld', '2D'], ['ticker', 'Ticker']]} onWahl={setSicht} /></div>
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
-    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={lauf} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={lauf} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }

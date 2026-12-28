@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import { expect, test } from 'vitest';
 import { eigenesSpielHeute, weiter } from '../src/kern/tag.ts';
-import { entpackeWelt, packeWelt } from '../src/speicher/packen.ts';
+import { entpackeWelt, liesZeilen, packeWelt, schreibeZeilen } from '../src/speicher/packen.ts';
 import { Sitzung } from '../src/sitzung.ts';
-import { Ablage, entpacke, verpacke } from '../src/speicher/ablage.ts';
+import { Ablage, entpacke, entpackeZeilen, verpacke } from '../src/speicher/ablage.ts';
 import { testdaten, testwelt } from './hilfe.ts';
 
 let n = 0;
@@ -80,4 +80,20 @@ test('Schnelle Stufen: Szenen kommen lückenlos im Ticker an und enden an Pausen
     expect(texte.length).toBe(b.anzahl); const id = await s.liveAbschluss(), bericht = await s.zeige('bericht', id); expect(bericht.ereignisse.map(e => e.min + e.text)).toEqual(texte);
     if (ab === 0) expect(gezeigt).toBe(bilder); else expect(gezeigt).toBeLessThan(ab === 4 ? 40 : 110);
   }
+});
+
+test('Mit Planer wird gesammelt gesichert, im laufenden Spiel nur die Partie', async () => {
+  const a = await Ablage.oeffne(`t${n++}`); let faellig: (() => Promise<void>) | null = null; const s = new Sitzung(a, () => 5, f => { faellig = f; });
+  await s.ladeDaten(new Blob([JSON.stringify(testdaten())])); await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); expect(await a.uebersicht()).toEqual([]);
+  await s.weiter('tag'); await faellig!(); expect((await a.uebersicht())[0]).toMatchObject({ datum: '2026-07-02', fassungen: [1] });
+  while ((await s.weiter('spiel')) !== 'spiel'); await s.liveStart(); await s.sichereJetzt(); let b = await s.liveSchritt(60); await s.liveWechsel(b.teams[b.mein].elf[5].id, b.teams[b.mein].bank[2].id); await s.sichereJetzt();
+  expect((await a.uebersicht())[0].fassungen).toEqual([1, 2]); // keine neue Fassung, nur das laufende Spiel
+  const zwei = new Sitzung(a); expect((await zwei.lade('trainer-1')).live).toBe(true); b = await zwei.liveStart(); expect(b.schritt).toBe(60); expect(b.teams[b.mein].wechselFrei).toBe(4);
+  await zwei.liveSchritt(20); const id = await zwei.sofort(); expect((await zwei.zeige('bericht', id)).erg).not.toBeNull(); expect((await new Sitzung(a).lade('trainer-1')).live).toBe(false);
+});
+test('Zeilen und der einteilige Text älterer Fassungen ergeben dieselbe Spielwelt', async () => {
+  const w = testwelt(); for (let i = 0; i < 8; i++) weiter(w, 'woche'); const soll = JSON.parse(JSON.stringify(w)), alt = JSON.stringify({ welt: packeWelt(w), partie: null });
+  const neu = await verpacke(schreibeZeilen({ welt: w, partie: null })); expect((await liesZeilen(entpackeZeilen(neu))).welt).toEqual(soll); expect((await liesZeilen(entpackeZeilen(await verpacke(alt)))).welt).toEqual(soll);
+  expect([...schreibeZeilen({ welt: w, partie: null })].length).toBeGreaterThan(3);
+  expect(Object.keys((await liesZeilen(entpackeZeilen(neu))).welt.spieler)).toEqual(Object.keys(w.spieler));
 });
