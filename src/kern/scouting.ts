@@ -149,7 +149,7 @@ function punkte(w: Welt, s: Spieler, art: 'sofort' | 'talent') { const k = kennt
 /** Je Woche bis zu zwei neue Kandidaten. Gute Scouts greifen seltener daneben. */
 function finde(w: Welt, c: Scout, z: Zufall): Spieler[] {
   const o = c.auftrag!, q = o.suche!, da = new Set(o.funde), n = niveau(w, w.verein), ziele = new Set(w.ligen.filter(l => !q.land || l.land === q.land).flatMap(l => l.vereine)), blick = q.art === 'talent' ? c.talent : c.urteil;
-  return Object.values(w.spieler).filter(s => s.pos === q.pos && !da.has(s.id) && s.verein !== w.verein && (s.verein ? ziele.has(s.verein) : !q.land) && alter(s.geb, w.datum) <= q.alter && staerke(s) <= n + 8 && (!q.wert || abloesefrei(w, s) || marktwert(s, w.datum) <= q.wert))
+  return Object.values(w.spieler).filter(s => s.pos === q.pos && !da.has(s.id) && s.verein !== w.verein && (s.verein ? ziele.has(s.verein) : !q.land) && alter(s.geb, w.datum) <= q.alter && staerke(s) <= n + 8 && (!q.wert || abloesefrei(w, s) || marktwert(w, s) <= q.wert))
     .map(s => ({ s, x: (q.art === 'talent' ? s.pot + staerke(s) * 0.2 : staerke(s)) + z.normal() * (100 - blick) / 9 })).sort((a, b) => b.x - a.x).slice(0, 25).map(x => x.s).filter(s => !hindernis(w, s, w.verein) && !forderung(w, s, w.verein).absage).slice(0, 2);
 }
 function ablegen(w: Welt, c: Scout, art: Auftrag['art'], funde: string[], o?: Auftrag) {
@@ -157,7 +157,7 @@ function ablegen(w: Welt, c: Scout, art: Auftrag['art'], funde: string[], o?: Au
 }
 function spielerbericht(w: Welt, c: Scout, s: Spieler) {
   const p = schaetzePotenzial(w, s); ablegen(w, c, 'spieler', [s.id]);
-  nachricht(w, `Scoutbericht: ${s.name}`, `${s.pos}, ${alter(s.geb, w.datum)} Jahre, ${s.verein ? vereinsName(w, s.verein) : 'vereinslos'}. Stärke ${staerkeText(w, s)}${p ? `, möglich sind ${p[0]} bis ${p[1]}` : ''}. Spielstil: ${stilVon(s).name}. ${gutachten(w, s) ?? ''} ${abloesefrei(w, s) ? 'Er ist ablösefrei zu haben.' : `Marktwert ${zeigeGeld(marktwert(s, w.datum))}, Vertrag bis ${zeige(s.vertragBis)}.`}`, false, `Scout ${c.name}`); w.post[0].spieler = s.id;
+  nachricht(w, `Scoutbericht: ${s.name}`, `${s.pos}, ${alter(s.geb, w.datum)} Jahre, ${s.verein ? vereinsName(w, s.verein) : 'vereinslos'}. Stärke ${staerkeText(w, s)}${p ? `, möglich sind ${p[0]} bis ${p[1]}` : ''}. Spielstil: ${stilVon(s).name}. ${gutachten(w, s) ?? ''} ${abloesefrei(w, s) ? 'Er ist ablösefrei zu haben.' : `Marktwert ${zeigeGeld(marktwert(w, s))}, Vertrag bis ${zeige(s.vertragBis)}.`}`, false, `Scout ${c.name}`); w.post[0].spieler = s.id;
 }
 function fertig(w: Welt, c: Scout, l: Spieler[]) {
   const o = c.auftrag!, titel = o.art === 'verein' ? `Bericht über ${vereinsName(w, o.ziel!)}` : `Suche beendet: ${o.suche!.pos}`, beste = l.slice(0, 3); delete c.auftrag; ablegen(w, c, o.art, l.map(s => s.id), o);

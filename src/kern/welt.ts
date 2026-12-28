@@ -33,7 +33,7 @@ export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0
 /** Zwei Nachkommastellen genügen für Noten, Form und Potenzial. Ungerundete Zahlen sind im Spielstand mehr als doppelt so lang. */
 export const kurzeZahl = (x: number) => Math.round(x * 100) / 100;
 /** Werte einer abgeschlossenen Saison für den Lebenslauf. Die Summe der Noten genügt auf eine Stelle. */
-export const saisonwerte = (s: Statistik): Statistik => ({ ...s, note: Math.round(s.note * 10) / 10 });
+export const saisonwerte = (s: Statistik): Statistik => { const { xg: _, xa: __, ...r } = s; return { ...r, note: Math.round(s.note * 10) / 10 }; };
 
 /** Verteilt eine Gesamtstärke auf einzelne Attribute, passend zu Position und Spielstil. Ohne Vorgabe wird ein Stil ausgelost. */
 export function attributeFuer(staerke: number, pos: Pos, jahre: number, z: Zufall, stil?: string, profil?: Record<string, number>): number[] {

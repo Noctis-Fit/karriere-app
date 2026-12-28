@@ -57,7 +57,8 @@ test('nur der Jahrgang bekannt: das Geburtsdatum gilt als geschätzt und der Spi
 });
 test('Zu starke Talente gehen zum 1. Juli auf Leihe und kommen zurück, der eigene Verein entscheidet selbst', () => {
   const w = welt('v5'), stark = (v: string) => { const s = kader(w, v).filter(x => x.pos !== 'TW').sort((a, b) => b.geb.localeCompare(a.geb))[0]; s.attr = s.attr.map(() => w.vereine[v].niveau + 12); s.pot = 90; s.vertragBis = '2031-06-30'; return s; };
-  const a = stark('v3u'), b = stark('v5u'); bis(w, '2027-07-08'); const jetzt = w.spieler[a.id];
+  bis(w, '2027-06-28'); const a = stark('v3u'), b = stark('v5u'); bis(w, '2027-07-08'); // Erst kurz vorher stark, sonst kauft ihn im Winter ein anderer Verein.
+  const jetzt = w.spieler[a.id];
   if (jetzt.leiheVon) { expect(jetzt.leiheVon).toBe('v3u'); expect(w.vereine[jetzt.verein!].hauptverein).toBeUndefined(); } else expect(jetzt.verein).toBe('v3'); // geliehen oder schon bei den Profis
   expect(w.spieler[b.id].leiheVon).toBeNull(); const leihen = w.wechsel.filter(x => x.leihe && x.von?.endsWith('u') && x.vereinbart === '2027-07-01'); expect(leihen.length).toBeGreaterThan(0); expect(leihen.map(x => x.von)).not.toContain('v5u');
   for (const v of w.ligen.find(l => l.id === 'u')!.vereine) expect(kader(w, v).length).toBeGreaterThanOrEqual(18); const id = leihen[0].spieler, heim = leihen[0].von!; bis(w, '2028-07-08'); const s = w.spieler[id]; if (s?.leiheVon === heim) expect(s.leiheEnde! > '2028-07-08').toBe(true); // höchstens eine neue Leihe, keine liegen gebliebene
