@@ -150,7 +150,7 @@ h1 + .karte { margin-top: 14px; } .duell { align-items: start; } .duell > span {
 .karte > header select { min-height: 40px; padding: 4px 10px; max-width: 55%; }
 
 /* 3D-Ansicht */
-.feld3d { position: relative; border-radius: 14px; overflow: hidden; background: #07080c; border: 1px solid var(--linie); aspect-ratio: 3 / 2; } .feld3d canvas { display: block; width: 100%; height: 100%; }
+.feld3d { position: relative; border-radius: 14px; overflow: hidden; background: #07080c; border: 1px solid var(--linie); aspect-ratio: 3 / 2; max-height: 86vh; } .feld3d canvas { display: block; width: 100%; height: 100%; }
 .feld3d p { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; background: rgba(8, 9, 11, .84); border-radius: 10px; padding: 7px 14px; font-weight: 650; white-space: nowrap; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; } .feld3d .einblendung { top: 12px; } .feld3d .einblendung.var { color: #e3bd72; border: 1px solid #e3bd72; } .feld3d .baut { top: 45%; color: #e3bd72; }
 .fuss3d { position: absolute; inset: auto 8px 8px; display: flex; justify-content: space-between; align-items: end; gap: 8px; flex-wrap: wrap; } .ballname { background: rgba(8, 9, 11, .8); border-radius: 9px; padding: 6px 10px; font-weight: 600; font-size: .86rem; display: inline-flex; gap: 7px; align-items: center; } .ballname i { width: 11px; height: 16px; border-radius: 2px; background: #f2cc3d; } .ballname i.rot { background: #d8352a; } .fuss3d .wahl { background: rgba(8, 9, 11, .72); }
 @media (max-width: 760px) { .feld3d { aspect-ratio: 3 / 4; } }

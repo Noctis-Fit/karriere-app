@@ -26,7 +26,7 @@ export const GRUPPEN: { name: string; von: number; bis: number }[] = [
 
 export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number }
 /** Äußere Merkmale für die 3D-Ansicht. Stehen nur bei Spielern, für die sie in der Kaderdatei hinterlegt sind. */
-export interface Aussehen { haut?: number; frisur?: string | null; haarfarbe?: string; stoppeln?: number; bart?: 'keiner' | 'stoppeln' | 'schnurrbart' | 'kinnbart' | 'voll'; augen?: string; brauen?: number; falten?: number; sommersprossen?: number; statur?: number; schuhe?: string; gesicht?: Partial<Record<'breite' | 'laenge' | 'kiefer' | 'wangen' | 'kinn' | 'nase' | 'nasenruecken' | 'mund' | 'lippen' | 'brauen' | 'augen' | 'abstand' | 'nasenlaenge' | 'ohren' | 'fuelle' | 'stirn', number>> }
+export interface Aussehen { haut?: number; frisur?: string | null; haarfarbe?: string; brauenfarbe?: string; stoppeln?: number; bart?: 'keiner' | 'stoppeln' | 'schnurrbart' | 'kinnbart' | 'voll'; augen?: string; brauen?: number; falten?: number; sommersprossen?: number; statur?: number; schuhe?: string; gesicht?: Partial<Record<'breite' | 'laenge' | 'kiefer' | 'wangen' | 'kinn' | 'nase' | 'nasenruecken' | 'mund' | 'lippen' | 'brauen' | 'augen' | 'abstand' | 'nasenlaenge' | 'ohren' | 'fuelle' | 'stirn', number>> }
 export interface Spieler {
   id: string; name: string; nr: number; nat: string; geb: string; cm: number | null; pos: Pos;
   attr: number[]; pot: number;

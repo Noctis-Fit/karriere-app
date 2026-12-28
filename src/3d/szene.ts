@@ -98,7 +98,7 @@ export class Szene3D {
     const q = new Vector3(), o = new Vector3(), s = this.seite;
     if (held) { const g = held.f.gruppe, w = g.rotation.y, d = hoch ? 6.4 : 4.6; q.set(g.position.x, 1.35, g.position.z); o.set(q.x + Math.sin(w + 0.35) * d, 1.6, q.z + Math.cos(w + 0.35) * d); this.blicke(o, q, 34, dt, 12); } // Nach dem Tor bleibt die Kamera beim Schützen.
     else if (kern) { const g = kern.f.gruppe, w = g.rotation.y, d = karte ? (hoch ? 6.4 : 5) : 8.5; q.set(g.position.x, karte ? 1.3 : 0.5, g.position.z); o.set(q.x + Math.sin(w + 0.5) * d, karte ? 1.7 : 3.4, q.z + Math.cos(w + 0.5) * d); this.blicke(o, q, 34, dt, 12); } // Karte oder Verletzung: Schnitt auf den Betroffenen
-    else if (this.blick === 'tv') { q.set(bl[0] * 0.95, 0, bl[1] * 0.72 + (hoch ? 2 : 1)); o.set(q.x * 0.86, 17, 50); this.blicke(o, q, hoch ? 33 : 24, dt, 3.2); }
+    else if (this.blick === 'tv') { q.set(bl[0] * 0.95, 0, bl[1] * 0.72 + (hoch ? 2 : 1)); o.set(q.x * 0.86, 17, 50); this.blicke(o, q, hoch ? 27 : 24, dt, 3.2); }
     else if (this.blick === 'tor') { q.set(bl[0] * 0.5 + s * 24, 0.6, bl[1] * 0.6); o.set(s * 63, 6.4, bl[1] * -0.12 + 2); this.blicke(o, q, hoch ? 40 : 28, dt, 5); }
     else { q.set(bl[0], 1.0, bl[1]); o.set(bl[0] - s * 7.5, 3.1, bl[1] + 5.5); this.blicke(o, q, hoch ? 44 : 34, dt, 4.5); }
   }

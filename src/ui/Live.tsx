@@ -27,7 +27,7 @@ const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
   1: { ab: 0, lauf: 1, text: 'Das ganze Spiel' }, 2: { ab: 2, lauf: 1.1, text: 'Alle Abschlüsse, Karten und Standards' }, 4: { ab: 3, lauf: 1, text: 'Gute Chancen und wichtige Szenen' }, 10: { ab: 4, lauf: 1, text: 'Nur Schlüsselszenen' },
 };
 export function Live({ fertig }: { fertig: (id: string) => void }) {
-  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(false), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
+  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
   const drei = sicht === '3d' || (sicht === 'mix' && szene3d), dreiJetzt = useRef(drei); dreiJetzt.current = drei;
   const waehle = useCallback((s: Sicht) => { setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);

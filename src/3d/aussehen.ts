@@ -8,7 +8,7 @@ import { LINIEN, type Linie } from './modell.ts';
 export interface Gesicht { breite: number; laenge: number; kiefer: number; wangen: number; kinn: number; nase: number; nasenruecken: number; mund: number; lippen: number; brauen: number; /** Größe der Augen */ augen: number; /** Augenabstand */ abstand: number; nasenlaenge: number; ohren: number; /** Volle oder schmale Wangen */ fuelle: number; /** Höhe des Haaransatzes */ stirn: number }
 export interface Merkmale {
   /** Hautton von 0 (sehr hell) bis 1 (sehr dunkel) */ haut: number;
-  /** null: rasiert oder kahl, siehe `stoppeln` */ frisur: string | null; haarfarbe: string; /** Dichte des rasierten Haars an Kopf und Seiten */ stoppeln: number;
+  /** null: rasiert oder kahl, siehe `stoppeln` */ frisur: string | null; haarfarbe: string; /** Farbe von Brauen und Bart, wenn sie anders ist als das Haar */ brauenfarbe?: string; /** Dichte des rasierten Haars an Kopf und Seiten */ stoppeln: number;
   bart: 'keiner' | 'stoppeln' | 'schnurrbart' | 'kinnbart' | 'voll'; augen: string; brauen: number; /** Falten auf Stirn, unter den Augen und neben der Nase, 0 bis 1 */ falten: number; sommersprossen: number;
   cm: number; /** Statur, 1 ist der Durchschnitt */ statur: number; gesicht: Gesicht; schuhe: string; /** belegt: aus der Merkmalsliste. neutral: zufällig verteilt */ herkunft: 'belegt' | 'neutral';
 }
@@ -28,7 +28,7 @@ export function merkmale(id: string, cm: number | null | undefined, belegt?: Aus
     cm: cm ?? 181, statur: um(0.06), schuhe: z.aus(SCHUHE), herkunft: 'neutral',
     gesicht: { breite: um(0.07), laenge: um(0.075), kiefer: um(0.17), wangen: um(0.08), kinn: um(0.4), nase: um(0.4), nasenruecken: um(0.3), mund: um(0.18), lippen: um(0.6), brauen: um(0.5), augen: um(0.14), abstand: um(0.09), nasenlaenge: um(0.16), ohren: um(0.3), fuelle: um(0.8), stirn: um(0.6) },
   };
-  return belegt ? { ...neutral, ...belegt, gesicht: { ...NORMAL, ...belegt.gesicht }, herkunft: 'belegt' } : neutral;
+  return belegt ? { ...neutral, falten: 0.25, sommersprossen: 0, ...belegt, gesicht: { ...NORMAL, ...belegt.gesicht }, herkunft: 'belegt' } : neutral;
 }
 
 type Farbe = [number, number, number];
@@ -46,7 +46,7 @@ const textur = (c: HTMLCanvasElement, scharf = 4) => { const t = new CanvasTextu
 /** Kopf rundum abgewickelt: links und rechts Hinterkopf, Mitte Gesicht. Unten ein Streifen für Haar und Augen. */
 export function kopftextur(m: Merkmale, breit: 1024 | 512) {
   const hoch = breit / 2, oben = Math.round(hoch * 0.875), [c, g] = leinwand(breit, hoch), bild = g.createImageData(breit, hoch), d = bild.data;
-  const haut = hautfarbe(m.haut), haar = rgb(m.haarfarbe), dunkel = misch(haut, [38, 14, 10], 0.42), lippe = misch(haut, m.haut > 0.55 ? [118, 58, 54] : [178, 88, 82], 0.46), rot = misch(haut, [190, 66, 50], 0.3), falte = misch(haut, [60, 22, 16], 0.5), schatten = m.bart === 'keiner' ? 0.06 : 0;
+  const haut = hautfarbe(m.haut), haar = rgb(m.haarfarbe), braue = rgb(m.brauenfarbe ?? m.haarfarbe), dunkel = misch(haut, [38, 14, 10], 0.42), lippe = misch(haut, m.haut > 0.55 ? [118, 58, 54] : [178, 88, 82], 0.46), rot = misch(haut, [190, 66, 50], 0.3), falte = misch(haut, [60, 22, 16], 0.5), schatten = m.bart === 'keiner' ? 0.06 : 0;
   const skala = breit / 1024;
   for (let j = 0; j < oben; j++) {
     const y = 0.14 - 0.31 * j / oben;
@@ -63,7 +63,7 @@ export function kopftextur(m: Merkmale, breit: 1024 | 512) {
       if (a < 96) {
         const lip = Math.hypot(s / 0.0265, (y + 0.0675) / 0.0128), flaeche = weich(0.003, -0.007, y - reihe(LINIEN.wange, a)) * weich(0.8, 1.02, lip) * weich(-0.126, -0.108, y) * weich(95, 84, a), schnurr = flaeche * weich(-0.064, -0.058, y) * weich(30, 22, a), kinn = flaeche * weich(24, 15, a);
         const dichte = m.bart === 'voll' ? flaeche * (0.94 - 0.42 * weich(50, 82, a)) : m.bart === 'stoppeln' ? flaeche * 0.42 : m.bart === 'schnurrbart' ? schnurr * 0.86 + flaeche * 0.12 : m.bart === 'kinnbart' ? Math.max(kinn, schnurr) * 0.85 + flaeche * 0.12 : flaeche * schatten;
-        f = misch(f, misch(haar, [22, 18, 18], 0.25), klemm(dichte * (0.9 + k * (m.bart === 'voll' ? 0.12 : 0.45))));
+        f = misch(f, misch(braue, [22, 18, 18], 0.25), klemm(dichte * (0.9 + k * (m.bart === 'voll' ? 0.12 : 0.45))));
       }
       if (vorn) {
         // Lippen
@@ -71,7 +71,7 @@ export function kopftextur(m: Merkmale, breit: 1024 | 512) {
         if (q > 0) { f = misch(f, my > 0 ? misch(lippe, dunkel, 0.28) : lippe, (0.78 + 0.1 * korn(i / skala / 1.5 | 0, 21)) * weich(ob + 0.0016, ob - 0.0014, my) * weich(-un - 0.0018, -un + 0.0014, my)); f = misch(f, [34, 12, 12], 0.75 * glocke(my, 0, 0.0011) * weich(1.15, 0.85, s / lb)); }
         // Brauen aus schräg liegenden Härchen, innen aufrecht, außen flach
         const bs = (s - 0.0125) / 0.037, by = 0.0198 + 0.0040 * Math.sin(klemm(bs) * 2.5) - 0.0036 * klemm(bs) ** 2, bd = 0.0037 * m.brauen * weich(-0.12, 0.2, bs) * weich(1.08, 0.45, bs);
-        if (bs > -0.14 && bs < 1.1) { const strich = korn(Math.round((s * 1500 - (y - by) * 1500 * (0.9 - bs * 0.6)) * 0.9), w > 0 ? 3 : 8); f = misch(f, haar, 0.88 * weich(bd + 0.0014, bd - 0.0018, Math.abs(y - by) + strich * 0.0009) * (0.82 + 0.18 * strich)); }
+        if (bs > -0.14 && bs < 1.1) { const strich = korn(Math.round((s * 1500 - (y - by) * 1500 * (0.9 - bs * 0.6)) * 0.9), w > 0 ? 3 : 8); f = misch(f, braue, 0.88 * weich(bd + 0.0014, bd - 0.0018, Math.abs(y - by) + strich * 0.0009) * (0.82 + 0.18 * strich)); }
         // Lidkante und Wimpern
         const t = (s - 0.0318) / 0.0158; if (Math.abs(t) < 1) { const bo = Math.sqrt(1 - t * t); f = misch(f, [18, 10, 9], 0.82 * glocke(y, 0.0050 * bo * (1 - 0.12 * t) + 0.0009 * t, 0.0011)); f = misch(f, [60, 26, 22], 0.36 * glocke(y, -0.0044 * bo + 0.0009 * t, 0.0009)); f = misch(f, dunkel, 0.5 * glocke(y, 0.0097 * bo + 0.0008, 0.0012)); }
       }
