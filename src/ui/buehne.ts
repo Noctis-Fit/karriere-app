@@ -60,7 +60,7 @@ export class Buehne {
   /** Einblendung über dem Feld, gezeigte Karte, Abseitslinie und Spieler, die behandelt werden */
   meldung: { text: string; ton: Ton } | null = null; karte: { id: string; farbe: 'gelb' | 'rot' } | null = null; linie: number | null = null; liegt: string[] = [];
   private plan: Abschnitt[] = []; private seit = 0; private uhr = 0; private start: Ort = { x: 0, y: 0 }; private fokus: Ort = { x: LAENGE / 2, y: BREITE / 2 };
-  private schrittNr = -1; private laeufe = new Map<string, Ort>(); private letzterBesitz: 0 | 1 = 0; private seitWechsel = 9; private anstoss = false;
+  private schrittNr = -1; private laeufe = new Map<string, Ort>(); /** Verteidiger, die gleich grätschen, und wohin sie dafür anlaufen */ private anlauf = new Map<string, Ort>(); private letzterBesitz: 0 | 1 = 0; private seitWechsel = 9; private anstoss = false;
   /** Ruhender Ball bis zur Ausführung, Seite eines Elfmeters (1 rechts, -1 links), Mauer beim Freistoß, Elfmeterschießen */
   private fest: Ort | null = null; private ecke = false; private vorgaben: [Spielbild['teams'][0]['vorgaben'], Spielbild['teams'][0]['vorgaben']] | null = null; private pressing = [0, 0]; private ausrichtung = [0, 0]; private strafe = 0; private schuetze: string | null = null; private mauer: { ids: string[]; ort: Ort; quer: Ort } | null = null; private schiessen = false; private wege: Map<string, Ort> | null = null;
   private gleit: { seit: number; ball: [Ort, Ort]; ziele: Map<string, [Ort, Ort]> } | null = null;
@@ -134,19 +134,20 @@ export class Buehne {
 
   private plane(b: Spielbild) {
     const z = new Zufall(streuwert(`${b.id}/${b.schritt}`)), plan: Abschnitt[] = [], { dauer } = zeiten(b), m = (x: number, y: number): Ort => ({ x: x * LAENGE, y: y * BREITE });
-    this.jubel = null; this.laeufe.clear(); this.mauer = null; this.leere(); this.rutschen.clear(); const ruht = this.fest; this.strafe = this.schiessen ? 1 : b.zug[0]?.elfmeter ? (b.zug[0].x > 0.5 ? 1 : -1) : 0; this.schuetze = this.strafe ? b.zug[0]?.von ?? null : null;
+    this.jubel = null; this.laeufe.clear(); this.mauer = null; this.leere(); this.rutschen.clear(); this.anlauf.clear(); const ruht = this.fest; this.strafe = this.schiessen ? 1 : b.zug[0]?.elfmeter ? (b.zug[0].x > 0.5 ? 1 : -1) : 0; this.schuetze = this.strafe ? b.zug[0]?.von ?? null : null;
     if (b.zug[0] && b.zug[0].art !== 'behandlung') this.besitz = b.zug[0].team;
     let wo: Ort = { x: this.ball.x, y: this.ball.y };
     for (const [i, q] of b.zug.entries()) {
       const ort = m(q.x, q.y), vor = q.team ? -1 : 1, davor = b.zug[i - 1], ausRuhe = i === 0 && !!ruht, pause = PAUSE[q.art]; if (!this.figuren.has(q.von)) continue;
       // Liegt der Ball nicht beim Ausführenden, wandert er zuerst dorthin (Anstoß, Einwurf, Freistoß).
       if (i === 0 && this.besitzer !== q.von && !pause) { const f = this.figuren.get(q.von)!; plan.push({ art: 'flug', dauer: 0.3, zu: q.von, ort: { x: (wo.x + f.x) / 2, y: (wo.y + f.y) / 2 }, hoch: 0 }); }
-      if (q.art === 'foul') { plan.push({ art: 'fuehrt', dauer: foulzeit(q.x), fest: true, von: q.von, ort, hoch: 0, gegner: q.gegner, ...(q.graetsche && { rutscht: q.gegner, ab: 0.72 }) }); wo = ort; continue; }
+      if (q.art === 'foul') { if (q.graetsche && q.gegner) this.anlauf.set(q.gegner, wo); plan.push({ art: 'fuehrt', dauer: foulzeit(q.x), fest: true, von: q.von, ort, hoch: 0, gegner: q.gegner, ...(q.graetsche && { rutscht: q.gegner, ab: 0.72 }) }); wo = ort; continue; }
       if (q.art === 'gelb' || q.art === 'rot') { plan.push({ art: 'steht', dauer: pause!, fest: true, von: q.von, ort: wo, hoch: 0, karte: q.art, text: q.text ?? (q.art === 'gelb' ? 'Gelbe Karte' : 'Rote Karte') }); continue; }
       if (q.art === 'abseits') { plan.push({ art: 'steht', dauer: pause!, fest: true, ort, hoch: 0, linie: !q.text, text: q.text ?? 'Abseits', frei: ABSTAND.indirekt, fuer: (1 - q.team) as 0 | 1 }); continue; }
       if (q.art === 'behandlung') { plan.push({ art: 'steht', dauer: pause!, fest: true, ort, hoch: 0, liegt: [q.von, ...(q.gegner ? [q.gegner] : [])], text: q.text ?? 'Verletzung' }); continue; }
       if (q.art === 'var') { plan.push({ art: 'steht', dauer: pause! * 0.6, fest: true, ort: wo, hoch: 0, ton: 'var', text: `VAR prüft: ${q.grund}` }, { art: 'steht', dauer: pause! * 0.4, fest: true, ort: wo, hoch: 0, ton: 'var', text: q.text }); continue; }
       if (pause) { plan.push({ art: 'ruht', dauer: pause, fest: true, zu: q.von, ort: m(grenze(q.x, 0.005, 0.995), grenze(q.y, 0.007, 0.993)), hoch: 0, text: EINBLENDUNG[q.art], frei: ABSTAND[q.art] }); wo = ort; continue; }
+      if (q.graetsche && q.gegner && q.art !== 'pass') this.anlauf.set(q.gegner, wo);
       if (q.art === 'schuss' || q.art === 'kopfball') {
         if (q.ausgang === 'geblockt') {
           const g = q.gegner ? this.figuren.get(q.gegner) : undefined, d = Math.max(1, weit(wo, ort)), tor = { x: q.team ? 0 : LAENGE, y: BREITE / 2 }, e = Math.max(1, weit(wo, tor)), stelle = g ? { x: wo.x + (tor.x - wo.x) / e * Math.min(e - 1, Math.max(2.5, d)), y: wo.y + (tor.y - wo.y) / e * Math.min(e - 1, Math.max(2.5, d)) } : ort;
@@ -266,6 +267,7 @@ export class Buehne {
         if (weit(f, this.ball) > FUSS) { ziel = { x: this.ball.x, y: this.ball.y }; eile = 1.2; } // erst den liegenden Ball holen
       } else if (a && a.zu === f.id) { ziel = a.ort; eile = a.art === 'ruht' ? 1.35 : 1.1; }
       else if (!a && this.fest && f.id === this.besitzer) ziel = this.fest;
+      else if (this.anlauf.has(f.id) && !steht && a && a.gegner !== f.id) { const o = weit(this.anlauf.get(f.id)!, this.ball) < 12 ? this.ball : this.anlauf.get(f.id)!; ziel = { x: o.x + Math.sign(eigen - o.x) * 2.5, y: o.y }; eile = 1.05; }
       else if (f.id !== this.besitzer && this.laeufe.has(f.id) && (folge?.zu === f.id || !folge)) { ziel = this.laeufe.get(f.id)!; eile = 1; }
       else if (f === jagd[0] && !steht) {
         const vorbei = a?.ok && u > 0.55, weg = a?.gegner === f.id || druck >= 0 ? 1.6 : 5; ziel = vorbei ? { x: f.x, y: f.y } : { x: this.ball.x + Math.sign(eigen - this.ball.x) * weg, y: this.ball.y }; eile = a?.gegner === f.id && a.ok === undefined ? 1.4 : 0.95;

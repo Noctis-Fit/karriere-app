@@ -237,8 +237,13 @@ export function schritt(w: Welt, p: Partie): boolean {
   const stehtBei = (m: Mann) => { const q = pl[m.platz], st = spielweise(ich.k.m[m.id]); return { pos: q.pos, x: nummer(q.x * 0.72 + bx * 0.46 - 0.05 + st.x, 0.05, 0.93), y: nummer(0.5 + (q.y - 0.5) * 0.92 + (by - 0.5) * 0.2 + st.innen * Math.sign(0.5 - q.y), 0.05, 0.95) }; };
   /** Kurzer, sicherer Pass zu einem Mitspieler in der Nähe. `zurueck` sucht einen hinter dem Ball. */
   const kurzpass = (zurueck: boolean, zuletzt: string | null) => {
-    const l = ich.elf.filter(m => m.id !== h); if (!l.length) return; const orte = new Map(l.map(m => [m.id, stehtBei(m)]));
-    const n = z.gewichtet(l, m => { const o = orte.get(m.id)!, dx = (o.x - bx) * 105, dy = (o.y - by) * 68, d = Math.hypot(dx, dy); return (o.pos === 'TW' ? (p.zone === 0 ? 0.35 : 0.002) : 1) * (m.id === zuletzt ? 0.45 : 1) * (0.6 + ich.k.m[m.id].pass / 180) * spielweise(ich.k.m[m.id]).neigung.pass ** 1.5 * (zurueck ? (dx < 2 ? 1 : 0.12) : 1) * (d < 4 ? 0.3 : 1) / (60 + (d - 11) ** 2); }), o = orte.get(n.id)!;
+    const l = ich.elf.filter(m => m.id !== h); if (!l.length) return; const orte = l.map(stehtBei);
+    // Im Angriffsdrittel wandert der Ball eher auf die Seite, auf der die Abwehr schwächer ist, und bei Flügelspiel nach außen.
+    const seiten = ([0, 1, 2] as const).map(c => p.zone < 2 || zurueck ? 1 : (c === 1 ? 1 : wi.fluegel ** 0.5) * Math.exp((ich.k.angriff[c] - er.k.abwehr[2 - c]) / 20));
+    const i = z.gewichtet(l.map((_, i) => i), i => {
+      const q = ich.k.m[l[i].id], o = orte[i], dx = (o.x - bx) * 105, dy = (o.y - by) * 68, d = Math.hypot(dx, dy);
+      return (o.pos === 'TW' ? (p.zone === 0 ? 0.35 : 0.002) : 1) * (l[i].id === zuletzt ? 0.45 : 1) * (0.6 + q.pass / 180) * spielweise(q).neigung.pass ** 1.5 * seiten[o.y < 0.32 ? 0 : o.y > 0.68 ? 2 : 1] * (zurueck ? (dx < 2 ? 1 : 0.12) : 1) * (d < 4 ? 0.3 : 1) / (60 + (d - 11) ** 2);
+    }), n = l[i], o = orte[i];
     zug('pass', true, h, o.x, o.y, { an: n.id, kurz: true }); bekommt(n.id); da(n.id); p.seite = o.y < 0.32 ? 0 : o.y > 0.68 ? 2 : 1;
   };
   const verletztOderElfer = verletzt || ruhe === 'elfmeter' || ruhe === 'ecke', direkt = ruhe === 'freistoss' && p.zone === 2;
@@ -270,7 +275,7 @@ export function schritt(w: Welt, p: Partie): boolean {
     const d = gegenspieler(w, p, z, bx, by), e = er.k.m[d], lang = z.chance(nummer(0.1 * neigung.lang + er.pressing * 0.06 + wi.lang + hetze * 0.3, 0.02, 0.5));
     const an = waehleMann((pos, q, y) => ANSPIEL[lang ? 1 : 0][pos] * (lang ? hoch3(q.kopf) : 1) * (1.2 - Math.abs(y - by)), h);
     const duell = lang ? (k.pass + ich.k.m[an].kopf) / 2 - (e.kopf + e.stellung) / 2 + 2 : (k.pass + k.ruhe) / 2 - (e.zweikampf + e.tempo) / 2 * (er.pressing > 0 ? 1.03 : 1) - ABSTAND.aufbau;
-    const q = sig(1.18 + (ich.k.aufbau - er.k.mitte + heim * 2.3 + duell * 0.5) / 120 - we.druck + wi.sicherheit - hetze - (lang ? 0.55 : 0));
+    const q = sig(1.18 + (ich.k.aufbau - er.k.mitte + heim * 2.3 + duell * 0.5) / 116 - we.druck + wi.sicherheit - hetze - (lang ? 0.55 : 0));
     const x = (lang ? 0.64 : 0.47) + (z.next() - 0.5) * 0.14, y = yVon(an);
     if (z.chance(q)) { zug(lang ? 'lang' : 'pass', true, h, x, y, { an }); p.zone = 1; p.frei = 0; p.konter = p.konter && z.chance(0.6) || z.chance(nummer((lang ? 0.2 : 0) + Math.max(0, we.raum) * (0.12 + Math.max(0, wi.konter) * 0.5), 0, 0.5)); bekommt(an); }
     else {
@@ -291,7 +296,7 @@ export function schritt(w: Welt, p: Partie): boolean {
     const duell = art === 'pass' ? k.pass - e.stellung - ABSTAND.pass : art === 'steil' ? k.pass * 0.45 + ich.k.m[an].tempo * 0.55 - e.tempo * 0.55 - e.stellung * 0.45 - ABSTAND.steil
       : k.dribbling * 0.55 + k.tempo * 0.45 - e.zweikampf * 0.55 - e.tempo * 0.45 - ABSTAND.dribbling;
     const gr = art === 'dribbling' ? rutscht(d, 0.2) : art === 'pass' && rutscht(d, 0.02), mehr: Partial<Zug> = gr ? { graetsche: true } : {};
-    const q = sig(-0.2 + (ich.k.mitte - er.k.mitte + heim * 2.4 + duell * (art === 'pass' ? 0.6 : art === 'dribbling' ? 2.8 : 2)) / 114 + (p.konter ? 0.55 : 0) + (art === 'steil' ? -0.6 + we.raum : art === 'dribbling' ? -0.1 : 0.05 - we.enge) + (p.seite === 1 ? we.mitteOffen : we.aussenOffen) + wi.sicherheit * 0.7 + wi.weg - hetze);
+    const q = sig(-0.2 + (ich.k.mitte - er.k.mitte + heim * 2.4 + duell * (art === 'pass' ? 0.6 : art === 'dribbling' ? 2.8 : 2)) / 110 + (p.konter ? 0.55 : 0) + (art === 'steil' ? -0.6 + we.raum : art === 'dribbling' ? -0.1 : 0.05 - we.enge) + (p.seite === 1 ? we.mitteOffen : we.aussenOffen) + wi.sicherheit * 0.7 + wi.weg - hetze);
     const x = (art === 'steil' ? 0.82 : 0.73) + (z.next() - 0.5) * 0.1;
     // Nach einer verpassten Grätsche liegt der Verteidiger am Boden, der Weg ist offen.
     if (z.chance(q)) { zug(art, true, h, x, y, { an, gegner: d, ...mehr }); p.zone = 2; p.frei = art === 'steil' ? 2 : art === 'dribbling' ? (gr && z.chance(0.4) ? 2 : 1) : 0; if (art !== 'dribbling') bekommt(an); }
@@ -312,7 +317,7 @@ export function schritt(w: Welt, p: Partie): boolean {
     const luftmann = art === 'flanke' ? gegenspieler(w, p, z, 0.93, 0.5) : d, luft = er.k.m[luftmann];
     const duell = art === 'flanke' ? (k.flanke + ich.k.m[an].kopf) / 2 - (luft.kopf * 0.45 + luft.stellung * 0.2 + e.zweikampf * 0.35) - ABSTAND.flanke : art === 'pass' ? k.pass - (e.stellung + e.zweikampf) / 2 - ABSTAND.passVorn
       : art === 'dribbling' ? (k.dribbling + k.tempo) / 2 - (e.zweikampf + e.tempo) / 2 - ABSTAND.dribblingVorn : k.schuss - e.stellung - ABSTAND.fern;
-    const kraft = (ich.k.angriff[p.seite] - er.k.abwehr[2 - p.seite]) * (aussen ? 1.4 : 0.46) + heim * 1.4 + duell * (art === 'dribbling' || aussen ? 0.68 : 0.6);
+    const kraft = (ich.k.angriff[p.seite] - er.k.abwehr[2 - p.seite]) * (aussen ? 1.5 : 0.58) + heim * 1.4 + duell * (art === 'dribbling' || aussen ? 0.68 : 0.7);
     const gr = art === 'dribbling' && rutscht(d, 0.2), mehr: Partial<Zug> = gr ? { graetsche: true } : {};
     if (z.chance(sig(-0.66 + kraft / 43 + (p.konter ? 0.4 : 0) + (frei === 2 ? 0.45 : frei ? 0.15 : 0) + (aussen ? we.aussenOffen : we.mitteOffen) - we.block * 0.6 - hetze * 0.5))) {
       // Der Ort des Abschlusses passt zur Güte der Chance: Gute Chancen entstehen nah am Tor, schwache weit weg oder aus spitzem Winkel.
@@ -459,7 +464,7 @@ type Schussart = 'pass' | 'dribbling' | 'flanke' | 'fern' | 'freistoss';
 /** Güte der Chance: Anteil solcher Schüsse, die ein durchschnittlicher Schütze gegen einen durchschnittlichen Torwart verwandelt. */
 function chance(p: Partie, z: Zufall, ich: Team, er: Team, kraft: number, art: Schussart, frei: 0 | 1 | 2) {
   if (art === 'freistoss') return nummer(Math.exp(-3.1 + z.normal() * 0.3), 0.02, 0.15);
-  return nummer(Math.exp(GRUNDCHANCE + kraft / 126 + z.normal() * 0.68 + (p.konter ? 0.25 : 0) + (frei === 2 && art === 'dribbling' ? 0.45 : art === 'fern' ? -0.85 : art === 'flanke' ? -0.12 : 0.08) + ich.k.w.chance - er.k.w.block), 0.015, 0.62);
+  return nummer(Math.exp(GRUNDCHANCE + kraft / 122 + z.normal() * 0.68 + (p.konter ? 0.25 : 0) + (frei === 2 && art === 'dribbling' ? 0.45 : art === 'fern' ? -0.85 : art === 'flanke' ? -0.12 : 0.08) + ich.k.w.chance - er.k.w.block), 0.015, 0.62);
 }
 /** Abschlussort aus Sicht des Angreifers. Aus der Güte folgt die Entfernung, geeicht an echten Schüssen (StatsBomb, Bundesliga): 22 % Trefferchance aus 7 m, 8 % aus 17 m, 3 % aus 22 m. */
 function schussort(z: Zufall, xg: number, art: Schussart, by: number) {

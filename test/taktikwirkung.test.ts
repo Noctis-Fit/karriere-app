@@ -30,7 +30,7 @@ test('Ohne Vorgaben gibt es keine Wirkung', () => {
 });
 test('Dieselbe Taktik hilft passenden Spielern und schadet unpassenden, bei gleicher Stärke', () => {
   for (const t of [{ pressing: 1, linie: 1, gegenpressing: 1, tempo: 1 }, { linie: -1, umschalten: 1 }, { passweg: -1, tempo: -1, risiko: -1 }] as Partial<Taktikwerte>[]) {
-    const gut = duell(t, {}, 1), schlecht = duell(t, {}, -1); console.log(JSON.stringify(t), 'Punkte je Spiel passend', gut.punkte.toFixed(2), 'unpassend', schlecht.punkte.toFixed(2)); expect(gut.punkte).toBeGreaterThan(schlecht.punkte + 0.15); expect(gut.tore - gut.gegentore).toBeGreaterThan(schlecht.tore - schlecht.gegentore + 0.2);
+    const gut = duell(t, {}, 1, 1200), schlecht = duell(t, {}, -1, 1200); console.log(JSON.stringify(t), 'Punkte je Spiel passend', gut.punkte.toFixed(2), 'unpassend', schlecht.punkte.toFixed(2)); expect(gut.punkte).toBeGreaterThan(schlecht.punkte + 0.15); expect(gut.tore - gut.gegentore).toBeGreaterThan(schlecht.tore - schlecht.gegentore + 0.2);
   }
 });
 test('Jede Vorgabe prägt das Spiel erkennbar', () => {

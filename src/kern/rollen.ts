@@ -75,10 +75,10 @@ export const besteRolle = (s: Spieler, pos: Pos, stil: string) => rollenFuer(pos
 
 /** Spielstil und Rolle verrechnet: was der Spieler am Ball sucht, wohin er sich bewegt und wie viel er vorn und hinten beiträgt. */
 export interface Spielweise { neigung: Neigung; tiefe: number; box: number; x: number; innen: number; vorn: number; hinten: number }
-const speicher = new Map<string, Spielweise>();
+const speicher = new Map<string, Map<string | undefined, Spielweise>>();
 export function spielweise(k: { stil: string; rolle?: string }): Spielweise {
-  const id = `${k.stil}/${k.rolle ?? ''}`, da = speicher.get(id); if (da) return da;
+  let von = speicher.get(k.stil); if (!von) speicher.set(k.stil, von = new Map()); const da = von.get(k.rolle); if (da) return da;
   const s = STILE[k.stil], r = SPIELERROLLEN[k.rolle ?? ''], n = (a: keyof Neigung) => r ? Math.sqrt(s?.neigung[a] ?? 1) * (r.neigung?.[a] ?? 1) : s?.neigung[a] ?? 1, mal = (a: 'tiefe' | 'box') => r ? Math.sqrt(s?.[a] ?? 1) * (r[a] ?? 1) : s?.[a] ?? 1, plus = (a: 'x' | 'innen') => r ? (s?.[a] ?? 0) * 0.35 + (r[a] ?? 0) : s?.[a] ?? 0;
   const w: Spielweise = { neigung: { pass: n('pass'), steil: n('steil'), dribbling: n('dribbling'), flanke: n('flanke'), fern: n('fern'), lang: n('lang') }, tiefe: mal('tiefe'), box: mal('box'), x: plus('x'), innen: plus('innen'), vorn: r?.vorn ?? 1, hinten: r?.hinten ?? 1 };
-  speicher.set(id, w); return w;
+  von.set(k.rolle, w); return w;
 }

@@ -68,8 +68,8 @@ test('Ecken gibt es nur, wenn ein Gegner den Ball zuletzt berührt hat', () => {
   for (let i = 0; i < 150; i++) {
     const p = neuePartie(w, paar(i)); let da = true;
     while (da) {
-      da = schritt(w, p); const i = p.zug.findIndex(z => z.art === 'ecke'); if (i < 0) continue; const e = p.zug[i], davor = p.zug[i - 1]; n++;
-      expect(p.teams[1 - e.team].elf.some(m => m.id === e.gegner)).toBe(true); expect(davor).toBeDefined(); expect(davor.ausgang).not.toBe('vorbei');
+      const vorher = p.teams.map(t => t.elf.map(m => m.id)); da = schritt(w, p); const i = p.zug.findIndex(z => z.art === 'ecke'); if (i < 0) continue; const e = p.zug[i], davor = p.zug[i - 1]; n++;
+      expect(vorher[1 - e.team]).toContain(e.gegner); expect(davor).toBeDefined(); expect(davor.ausgang).not.toBe('vorbei');
       const art = davor.ausgang ?? davor.art; wodurch[art] = (wodurch[art] ?? 0) + 1; if (art === 'klaerung') expect(davor.team).not.toBe(e.team); else expect(['gehalten', 'geblockt']).toContain(art);
     }
   }
