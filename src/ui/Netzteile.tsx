@@ -9,6 +9,7 @@ import { kern } from './kern.ts';
 import { IN_3D } from '../kern/motive.ts';
 import { Eigenvideo } from './Eigenvideo.tsx';
 import { film, foto, geht3d } from './fotostudio.ts';
+import { Sendungstaste } from './Sendung.tsx';
 import { farbfilter, misch, zeichne, type Szene } from './szenen.ts';
 import { Fenster, hell, useAnsicht, useApp } from './teile.tsx';
 
@@ -42,7 +43,7 @@ export function Bild({ s, laeuft, art = 'quadrat', titel }: { s: Szene; laeuft?:
     const k = ref.current!, c = k.getContext('2d')!, szene = JSON.parse(schluessel) as Szene; let bild = 0, letzte = 0, sichtbar = false;
     const male = (t: number) => { if (!sichtbar) return; const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q); if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; } if (drei() ? !film(c, b, h, aufnahme, t) : (zeichne(c, b, h, szene, t), false)) grund(b, h); else if (drei()) farbfilter(c, b, h, szene.filter); };
     // Bilder mit Menschen kommen aus dem 3D-Studio. Bis das Bild da ist, steht dort eine ruhige Fläche in Vereinsfarbe.
-    const drei = () => IN_3D.has(szene.motiv) && !!szene.leute?.length && geht3d(), aufnahme = { motiv: szene.motiv, farbe: szene.farbe, saat: szene.saat, leute: szene.leute ?? [] }, grund = (b: number, h: number) => { const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, misch(szene.farbe, -0.55)); v.addColorStop(1, '#0d0e10'); c.fillStyle = v; c.fillRect(0, 0, b, h); };
+    const drei = () => IN_3D.has(szene.motiv) && !!szene.leute?.length && geht3d(), aufnahme = { motiv: szene.motiv, farbe: szene.farbe, saat: szene.saat, leute: szene.leute ?? [], ...(szene.sprecher !== undefined && { sprecher: szene.sprecher }) }, grund = (b: number, h: number) => { const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, misch(szene.farbe, -0.55)); v.addColorStop(1, '#0d0e10'); c.fillStyle = v; c.fillRect(0, 0, b, h); };
     let nr = 0; const standbild = async () => {
       if (!sichtbar) return; const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q), meine = ++nr; if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; grund(b, h); }
       const x = await foto(b, h, aufnahme, () => sichtbar && meine === nr); if (sichtbar && meine === nr) { if (x) { c.drawImage(x, 0, 0, b, h); farbfilter(c, b, h, szene.filter); } else if (!geht3d()) zeichne(c, b, h, szene, zeit.current || (STANDBILD[szene.motiv] ?? 1.6)); } x?.close();
@@ -57,7 +58,7 @@ export function Bild({ s, laeuft, art = 'quadrat', titel }: { s: Szene; laeuft?:
   }, [schluessel, laeuft]);
   return <canvas ref={ref} className={`bild ${art}`} role="img" aria-label={titel} />;
 }
-export const szene = (b: Netzbeitrag, i = 0): Szene => ({ motiv: b.motive[i] ?? 'stadion', farbe: b.farbe, saat: b.id * 7 + i, leute: b.leute, schrift: b.schrift, ruecken: b.ruecken, filter: b.filter });
+export const szene = (b: Netzbeitrag, i = 0): Szene => ({ motiv: b.motive[i] ?? 'stadion', farbe: b.farbe, saat: b.id * 7 + i, leute: b.leute, schrift: b.schrift, ruecken: b.ruecken, filter: b.filter, ...(b.sendung !== null && b.sprecher !== null && !i && { sprecher: b.sprecher }) });
 export const FILTERCSS = { normal: '', gold: 'sepia(.45) saturate(1.3)', grau: 'grayscale(1) contrast(1.1)', nacht: 'brightness(.7) saturate(.8) hue-rotate(15deg)' };
 export const Foto = ({ src, filter, art = 'quadrat' }: { src: string; filter: Netzbeitrag['filter']; art?: 'quadrat' | 'hoch' | 'voll' | 'breit' }) => <img className={`bild ${art}`} src={src} alt="Dein Foto" style={{ filter: FILTERCSS[filter] || undefined }} />;
 const beschreibung = (b: Netzbeitrag) => `Bild zu: ${b.text}`;
@@ -114,6 +115,6 @@ export function Beitragskarte({ b, wege, offen }: { b: Netzbeitrag; wege: Wege; 
   const aktionen = <div className="aktionen">{boom ? <><Magtaste b={b} wege={wege} /><Taste n="rede" name="Kommentare" wert={zahl(b.kommentarZahl)} onClick={() => setAuf(!auf)} /></> : <><Taste n="rede" name="Antworten" wert={zahl(b.kommentarZahl)} onClick={() => setAuf(!auf)} /><Magtaste b={b} wege={wege} /></>}{!b.ich && <Taste n="teile" an={b.geteilt} name={boom ? 'Teilen' : 'Weiterdonnern'} wert={zahl(b.geteiltZahl)} onClick={() => wege.mache({ art: 'teile', id: b.id })} />}{!boom && <span className="akt stumpf" title="Aufrufe"><Icon n="auge" />{zahl(b.aufrufe)}</span>}<Taste n="merke" an={b.gemerkt} name="Merken" onClick={() => wege.mache({ art: 'merke', id: b.id })} /></div>;
   return <article className={`beitrag ${boom ? 'mitbild' : ''}`}>{b.angeheftet && <small className="fest">Angeheftet</small>}<Kopf b={b} wege={wege} /><Geruechtmarke g={b.geruecht} />
     {boom && <div className="flaeche"><Karussell b={b} onDoppelt={doppelt} />{knall > 0 && <span key={knall} className="knall" aria-hidden="true"><Icon n="boom" voll /></span>}</div>}{boom && aktionen}
-    <p className="inhalt-text">{boom && <b>{b.konto.handle} </b>}<Mittext t={b.text} tag={wege.tag} /></p>{!boom && b.motive.length > 0 && <Beitragsbild b={b} art="breit" karte />}<Zitat b={b} /><Abstimmung b={b} wege={wege} />{!boom && aktionen}
+    <p className="inhalt-text">{boom && <b>{b.konto.handle} </b>}<Mittext t={b.text} tag={wege.tag} /></p>{!boom && b.motive.length > 0 && <Beitragsbild b={b} art="breit" karte />}{b.sendung !== null && <Sendungstaste id={b.sendung} />}<Zitat b={b} /><Abstimmung b={b} wege={wege} />{!boom && aktionen}
     {auf ? <Kommentare b={b} wege={wege} /> : boom && b.kommentare.length > 0 && <button className="link mehr" onClick={() => setAuf(true)}>Alle {zahl(b.kommentarZahl)} Kommentare ansehen</button>}</article>;
 }

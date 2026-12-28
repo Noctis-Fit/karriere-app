@@ -3,9 +3,12 @@
 Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig auf dem Gerät, ohne Server und Konto.
 
 - `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
+- `src/kern/vereinswelt.ts`: langfristige Entwicklung der Vereine (Tradition, Schwung, Ziele, Investoren, Finanzkrisen), einmal je Sommer. `trageEin` schreibt in die gemeinsame Chronik `w.chronik`, die alle Systeme nutzen
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
 - `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
+- `src/kern/geschichte.ts`, `ehrungen.ts`: Fußballgeschichte der Karriere mit ewigen Tabellen, Rekorden, Derbys, Laufbahnen, Auszeichnungen, Wahlen und Hall of Fame. Geschrieben wird einmal im Jahr in `saisonwechsel`, alles liegt in `w.geschichte`. Sichten in `src/geschichtsansichten.ts`, Seiten in `src/ui/Geschichte.tsx`
+- `src/kern/saisonwerte.ts`: Spiele und Tore einer Saison je Verein. Wer den Verein eines Spielers ändert, muss `wechsleImSpeicher` benutzen, sonst zählt die ganze Saison beim neuen Verein
 - `src/kern/stile.ts`: Spielstile, Kürzel für persönliche Stärken und Schwächen
 - `src/kern/taktiken.ts`: Spielideen mit Quelle und ihre Vorgaben für die Mannschaft. `src/kern/rollen.ts`: Rolle je Spieler, `spielweise` verrechnet sie mit dem Spielstil
 - `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Anpassung an Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
@@ -17,6 +20,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/ui/bilder`: selbst gezeichnete Bilder, erzeugt mit `werkzeug/bilder.mjs`. Keine echten Wappen, Pokale oder fremden Fotos
 - `src/kern/netz*.ts`, `src/ui/Netz*.tsx`, `src/ui/Trak.tsx`: die simulierten Netzwerke geWITTER, SinsterBoom und Tik Trak, ohne Verbindung nach außen
 - `src/kern/medienhaeuser.ts`, `geruechte.ts`, `meldungen.ts`: erfundene Medienhäuser, Gerüchte mit Klärung, tägliche Beiträge aller Beteiligten
+- `src/kern/shows.ts`, `presse.ts`, `showtexte.ts`, `pressetexte.ts`, `src/ui/Sendung.tsx`: Talkshows (Triplepass, atsiski by gamersis) und Pressekonferenzen mit Gästen in 3D und Ausschnitten in den Netzwerken
 - `src/kern/schierteam.ts`, `schier.ts`, `schiertexte.ts`: Reporter, Kommentatoren und Experten von Schier Sports, Stimmen im Live-Ticker und Analysen
 - `src/kern/fehden.ts`, `fehdentexte.ts`: Beef zwischen zwei Parteien, in den sich der Nutzer einmischen kann
 - `src/kern/u21.ts`: U21-Liga (Premier League 2) mit Teilrunde, Play-offs und Altersgrenze, dazu die Vermittlung von Spielern nach der U19, und Leihen für Talente, die für die U21 zu stark sind
@@ -26,6 +30,9 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/speicher/ablage.ts`: Spielstände auf dem Gerät, je Karriere drei Fassungen und bis zu drei ältere Sicherungen
 - `src/ui/absturz.ts`: Fehlerprotokoll, bleibt auf dem Gerät
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
+- `src/kern/youthleague.ts`: wer aus zweiter und erster Mannschaft in der Youth League aushelfen darf (UEFA-Regeln 2026/27)
+- `src/kern/jugendspiel.ts`: Jugendspiele Aktion für Aktion in einer kleinen Spielwelt, zum Ansehen oder, als Jugendtrainer, zum Coachen
+- `src/kern/trainerteam.ts`, `trainerarbeit.ts`: Co-Trainer und Jugendtrainer als Ämter: wer aufstellt, Training, Rat an den Cheftrainer, Empfehlungen, Vertretung als Interimstrainer
 - `src/kern/schutz.ts`: Echte Minderjährige kommen nicht in Gerüchten, Kritik oder Streit vor
 - `src/ui/szenen.ts`, `src/ui/klang.ts`: gezeichnete Bilder und Videos, erzeugte Klänge
 - `src/3d`: 3D-Ansicht (three.js), wird erst geladen, wenn sie jemand auswählt. `aufnahme.ts` verfilmt die Laufwege der 2D-Bühne, `aussehen.ts` gibt jedem Spieler sein festes Gesicht, `szene.ts` zeichnet. Figuren und Frisuren baut `werkzeug/figuren3d.mjs` aus Formeln. Merkmale echter Spieler liegen im privaten Repository (aussehen.json) und kommen mit der Kaderdatei

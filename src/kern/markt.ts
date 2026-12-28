@@ -4,6 +4,7 @@
  * Wechsel werden nur zum 1. Januar und 1. Juli wirksam, vereinbart werden dürfen sie jederzeit vorher.
  */
 import { medienthema } from './medien.ts';
+import { merkeLaufbahn } from './geschichte.ts';
 import { kader, kaderstaerke, mitKaderspeicher, rangImKader, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { buche, monatsbuchung } from './finanzen.ts';
@@ -23,6 +24,7 @@ import { verabschiede } from './ehemalige.ts';
 import { vergiss } from './taktiken.ts';
 import { ergaenzeWerte, istWerttag, kaderwert, kurve, marktwert, runde, vertragsaufschlag, werttag } from './marktwert.ts';
 export { marktwert } from './marktwert.ts';
+import { haltung } from './vereinswelt.ts';
 
 const STAMM = 17;
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
@@ -202,7 +204,7 @@ export function vertragsende(w: Welt) { mitKaderspeicher(() => endeVertraege(w))
 function endeVertraege(w: Welt) {
   for (const s of Object.values(w.spieler)) {
     // Wer eine ganze Saison lang keinen Verein findet, hört auf. Um starke Spieler bemüht sich noch ein zweites Jahr jemand.
-    if (!s.verein) { if (s.vertragBis < plusTage(w.datum, staerke(s) >= TOP ? -400 : -300)) { if (alter(s.geb, w.datum) > 30) verabschiede(w, s); delete w.spieler[s.id]; } continue; }
+    if (!s.verein) { if (s.vertragBis < plusTage(w.datum, staerke(s) >= TOP ? -400 : -300)) { if (alter(s.geb, w.datum) > 30) { merkeLaufbahn(w, s); verabschiede(w, s); } delete w.spieler[s.id]; } continue; }
     if (s.leiheVon || s.vertragBis >= w.datum || vereinbarung(w, s.id)) continue;
     const v = w.vereine[s.verein], k = kader(w, v.id);
     // KI-Vereine behalten so viele Spieler, dass sie antreten können.
@@ -215,7 +217,7 @@ export function loeseAuf(w: Welt, id: string) {
   const s = w.spieler[id], v = w.vereine[w.verein], k = abfindung(w, s);
   if (s.verein !== v.id || s.leiheVon || s.leiheAn) throw new Error('Dieser Vertrag lässt sich nicht auflösen.'); if (vereinbarung(w, id)) throw new Error('Für diesen Spieler gibt es schon eine Vereinbarung.');
   if (kuenftig(w, v.id) <= MIN_KADER) throw new Error(`Du brauchst mindestens ${MIN_KADER} Spieler.`); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');
-  buche(v, 'gehaelter', -k); raeumePlatz(v, id); s.verein = null; s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
+  buche(v, 'gehaelter', -k); raeumePlatz(v, id); wechsleImSpeicher(s, null); s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
 }
 export const abfindung = (w: Welt, s: Spieler) => runde(s.gehalt * Math.max(0, tageZwischen(w.datum, s.vertragBis) / 365) * 0.5);
 
@@ -262,7 +264,7 @@ function woche(w: Welt, z: Zufall) {
     if (selbst(w, v.id)) continue;
     verlaengere(w, v, z);
     const wunsch = v.id === w.verein && w.wuensche.length > 0;
-    if (z.chance(REGE[monat] * (wunsch ? 1.8 : 1) * (v.id === w.verein ? (1 + einfluss(w, v.id, 'sportdirektor') * 0.25) * { ausgewogen: 1, jugend: 1, titel: 1.4, sparen: 0.5 }[w.fuehrung?.strategie ?? 'ausgewogen'] : 1))) kaufe(w, v, spieler, z);
+    if (z.chance(REGE[monat] * (wunsch ? 1.8 : 1) * (v.id === w.verein ? (1 + einfluss(w, v.id, 'sportdirektor') * 0.25) * { ausgewogen: 1, jugend: 1, titel: 1.4, sparen: 0.5 }[w.fuehrung?.strategie ?? 'ausgewogen'] : haltung(w, v.id).eifer))) kaufe(w, v, spieler, z);
   }
   if (selbst(w, w.verein)) bieteFuerListe(w, z);
 }
@@ -293,8 +295,8 @@ function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
   const zahl = kuenftig(w, v.id); if (zahl >= MAX_KADER - 3) return;
   const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), rang = ansehen(w, v.id), oben = Math.min(n + 9, rang >= 83 ? 99 : Math.max(TOP, rang + TOP - anspruch(TOP) + 3)), m = markt[ziel.pos] ?? { alle: [], auf: [] }, ende = Math.floor(oben) + 1;
   const alle = stichprobe(m.alle, abStaerke(m.alle, ziel.stark + 1), abStaerke(m.alle, ende), 250, z).concat(m.auf.slice(abStaerke(m.auf, ziel.stark - 5), abStaerke(m.auf, ende))), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
-  const darf = kaufpruefung(w, v.id), passt = (x: Kandidat) => x.s.verein !== v.id && (x.n >= ziel.stark + 1 || auffaellig(x.s)) && alter(x.s.geb, w.datum) <= 32 && darf(x.s);
-  const l = [...wunsch.filter(s => s.verein !== v.id && darf(s)), ...alle.filter(x => w.spieler[x.s.id] && x.n <= n + 9 && (abloesefrei(w, x.s) || marktwert(w, x.s) < v.konto) && passt(x)).map(x => ({ s: x.s, p: punkte(w, x) })).sort((a, c) => c.p - a.p).map(x => x.s).filter(zuHaben(w, v, 8)).sort(() => z.next() - 0.5)];
+  const jung = haltung(w, v.id).jugend, darf = kaufpruefung(w, v.id), passt = (x: Kandidat) => x.s.verein !== v.id && (x.n >= ziel.stark + 1 || auffaellig(x.s)) && alter(x.s.geb, w.datum) <= 32 && darf(x.s);
+  const l = [...wunsch.filter(s => s.verein !== v.id && darf(s)), ...alle.filter(x => w.spieler[x.s.id] && x.n <= n + 9 && (abloesefrei(w, x.s) || marktwert(w, x.s) < v.konto) && passt(x)).map(x => ({ s: x.s, p: punkte(w, x, jung) })).sort((a, c) => c.p - a.p).map(x => x.s).filter(zuHaben(w, v, 8)).sort(() => z.next() - 0.5)];
   for (const s of l.slice(0, 5)) {
     const f = forderung(w, s, v.id), frei = abloesefrei(w, s), p = frei ? 0 : preis(w, s);
     if (f.absage || p === null || p + f.handgeld > v.konto || geplanterLohn(w, v.id) + f.gehalt > v.lohnrahmen * 1.02) continue;
@@ -312,7 +314,7 @@ function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
 const zuHaben = (w: Welt, v: Verein, n: number) => (s: Spieler) => { if (n <= 0 || (!abloesefrei(w, s) && (preis(w, s) ?? Infinity) > v.konto) || forderung(w, s, v.id).absage) return false; n--; return true; };
 /** Spätstarter sprechen sich herum: Scouts kennen sie, auch wenn sie noch keine Verstärkung sind. */
 const auffaellig = (s: Spieler) => !!s.durchbruch && s.pot - staerke(s) > 4;
-const punkte = (w: Welt, { s, n }: Kandidat) => n + (auffaellig(s) ? 8 : 0) + Math.max(0, 26 - alter(s.geb, w.datum)) * 0.5 + (s.verein ? 0 : 1);
+const punkte = (w: Welt, { s, n }: Kandidat, jung = 1) => n + (auffaellig(s) ? 8 : 0) + Math.max(0, 26 - alter(s.geb, w.datum)) * 0.5 * jung + (s.verein ? 0 : 1);
 function angebot(w: Welt, s: Spieler, v: Verein, p: number, z: Zufall, leihe = false) {
   const grenze = runde(Math.min(v.konto, p * (0.95 + z.next() * 0.3))), a: Angebot = { id: w.zaehler++, spieler: s.id, von: v.id, abloese: runde(grenze * (0.75 + z.next() * 0.2)), grenze, frist: plusTage(w.datum, 14), leihe };
   w.angebote.unshift(a); nachricht(w, `Angebot für ${s.name}`, `${v.name} bietet ${geld(a.abloese)}${leihe ? ' Leihgebühr' : ''}. Das Angebot gilt bis ${zeige(a.frist)}.`, true, v.name);

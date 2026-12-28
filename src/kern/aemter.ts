@@ -7,12 +7,15 @@ import { medienthema } from './medien.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { geplanterLohn, hindernis, preis, abloesefrei, vereinbare, zeigeGeld } from './markt.ts';
 import { amtRang, hatPraesident } from './stab.ts';
+import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
 import { AEMTER, type Amt, type Freigabe, type Fuehrung, type Spieler, type Strategie, type Verein, type Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
-export const AMTSNAME: Record<Amt, string> = { trainer: 'Cheftrainer', sportdirektor: 'Sportdirektor', sportvorstand: 'Geschäftsführer Sport', geschaeftsfuehrer: 'Geschäftsführer', praesident: 'Präsident' };
+export const AMTSNAME: Record<Amt, string> = { jugendtrainer: 'Jugendtrainer', cotrainer: 'Co-Trainer', trainer: 'Cheftrainer', sportdirektor: 'Sportdirektor', sportvorstand: 'Geschäftsführer Sport', geschaeftsfuehrer: 'Geschäftsführer', praesident: 'Präsident' };
 export const AUFGABEN: Record<Amt, string> = {
+  jugendtrainer: 'Du betreust die U19 oder die U17: Aufstellung, Taktik, Eingriffe im Spiel und Training. Talente empfiehlst du dem Cheftrainer.',
+  cotrainer: 'Du leitest das Training der Profis, berätst den Cheftrainer vor und während der Spiele und springst ein, wenn er gehen muss.',
   trainer: 'Aufstellung, Taktik, Einzelanweisungen, Eingriffe im Spiel, Wunschspieler und der eigene Stab.',
   sportdirektor: 'Transfers, Leihen, Verträge, Scouting, Trainersuche, Stab, Haushalt und Ausbau.',
   sportvorstand: 'Alles aus dem Amt des Sportdirektors, dazu sportliche Strategie, Gehaltsrahmen und die Wahl des Sportdirektors. Transfers kannst du abgeben.',
@@ -20,12 +23,12 @@ export const AUFGABEN: Record<Amt, string> = {
   praesident: 'Vereinsziele, Geschäftsführung, Investoren und Großprojekte. Dein Rückhalt bei den Mitgliedern entscheidet über die Wiederwahl.',
 };
 export const aktuell = (w: Welt): Amt => w.amt ?? w.modus;
-export const gremium = (w: Welt) => aktuell(w) === 'praesident' ? 'Mitgliederversammlung' : aktuell(w) === 'geschaeftsfuehrer' ? 'Aufsichtsrat' : 'Vorstand';
-export function setzeAmt(w: Welt, a: Amt) { w.amt = a; w.modus = a === 'trainer' ? 'trainer' : 'sportdirektor'; if (w.fuehrung) { w.fuehrung.delegiert = amtRang(a) >= 3; w.fuehrung.freigaben = []; } }
+export const gremium = (w: Welt) => aktuell(w) === 'praesident' ? 'Mitgliederversammlung' : aktuell(w) === 'geschaeftsfuehrer' ? 'Aufsichtsrat' : istJugendtrainer(w) ? 'Jugendleiter' : istCoTrainer(w) && !w.interim ? 'Cheftrainer' : 'Vorstand';
+export function setzeAmt(w: Welt, a: Amt) { w.amt = a; w.modus = amtRang(a) <= 0 ? 'trainer' : 'sportdirektor'; delete w.interim; delete w.arbeit; if (w.jugend) delete w.jugend.taktik; if (w.fuehrung) { w.fuehrung.delegiert = amtRang(a) >= 3; w.fuehrung.freigaben = []; } }
 /** Tage, die der Nutzer schon gearbeitet hat, auf Wunsch nur in einem Amt. */
 const dienst = (w: Welt, a?: Amt) => w.laufbahn!.filter(l => !a || (l.amt ?? w.start ?? w.modus) === a).reduce((n, l) => n + tageZwischen(l.von, l.bis ?? w.datum), 0);
 /** Ämter, für die andere Vereine den Nutzer nehmen: bekannte Ämter und nach zwei Jahren die nächste Stufe. Präsident wird man nur im eigenen Verein. */
-export function suchbar(w: Welt): Amt[] { const da = AEMTER.filter(a => a === aktuell(w) || dienst(w, a) > 0), hoch = Math.max(...da.map(amtRang)); return AEMTER.filter(a => a !== 'praesident' && (da.includes(a) || (amtRang(a) === hoch + 1 && dienst(w) >= 700))); }
+export function suchbar(w: Welt): Amt[] { const da = AEMTER.filter(a => a === aktuell(w) || dienst(w, a) > 0), hoch = Math.max(...da.map(amtRang)); return AEMTER.filter(a => a !== 'praesident' && (da.includes(a) || (amtRang(a) === hoch + 1 && dienst(w) >= 700) || (a === 'cotrainer' && hoch === 0 && !w.verein))); }
 export const gesucht = (w: Welt): Amt => { const l = suchbar(w), a = w.berater?.amt ?? aktuell(w); return l.includes(a) ? a : l.at(-1) ?? 'geschaeftsfuehrer'; };
 
 /** Warum der Nutzer dieses Amt im eigenen Verein noch nicht bekommt. null: Bewerbung ist möglich. */
@@ -33,7 +36,8 @@ export function amtshindernis(w: Welt, a: Amt): string | null {
   const jetzt = aktuell(w), r = amtRang(a), c = amtRang(jetzt); if (!w.verein || a === jetzt) return 'Dieses Amt hast du schon.';
   if (a === 'praesident' && !hatPraesident(w, w.verein)) return 'Dieser Verein hat keinen Präsidenten.'; if (w.anfrage) return 'Über deine letzte Bewerbung ist noch nicht entschieden.';
   if (w.jobs!.some(j => j.verein === w.verein)) return 'Es liegt schon ein Angebot des Vereins vor.';
-  if (a === 'praesident' ? c < 2 : r > c + 1) return `Zuerst musst du ${AMTSNAME[a === 'praesident' ? 'sportvorstand' : AEMTER[r - 1]]} werden.`;
+  if (a === 'praesident' ? c < 2 : r > c + 1) return `Zuerst musst du ${AMTSNAME[a === 'praesident' ? 'sportvorstand' : AEMTER[AEMTER.indexOf(a) - 1]]} werden.`;
+  if (a === 'trainer' && c === -1 && !w.interim && !['05', '06', '07'].includes(w.datum.slice(5, 7))) return `${w.vereine[w.verein].trainer} ist im Amt. Bewerben kannst du dich ab Mai. Muss der Cheftrainer vorher gehen, übernimmst du als Interimstrainer.`;
   const seit = w.laufbahn!.at(-1)!.von, tage = tageZwischen(seit, w.datum); if (tage < 300) return `Möglich ab ${zeige(plusTage(seit, 300))}, nach zehn Monaten im jetzigen Amt.`;
   if (w.sperre && w.sperre > w.datum) return `Eine neue Bewerbung ist ab ${zeige(w.sperre)} möglich.`;
   const soll = a === 'praesident' ? 70 : r > c ? 65 : 55; return w.vorstand!.vertrauen < soll ? `Dafür brauchst du mindestens ${soll} von 100 Vertrauen.` : null;
