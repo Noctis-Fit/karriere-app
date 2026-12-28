@@ -7,12 +7,13 @@ import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { aktuell, amtshindernis, AMTSNAME, AUFGABEN, bieteAmt, gesucht, gremium, setzeAmt, sponsorbonus } from './aemter.ts';
 import { niveau } from './markt.ts';
 import { legeNieder, oeffneVerbaende, verbandssaat, verbandswoche } from './nationaltrainer.ts';
-import { amtRang, einfluss, ergaenzeStab, rueckeNach, setzeTrainer } from './stab.ts';
+import { amtRang, einfluss, ergaenzeStab, profil, rueckeNach, setzeTrainer } from './stab.ts';
 import { saisonEnde } from './regeln.ts';
 import { ligatabelle } from './tabelle.ts';
 import { AEMTER, type Amt, type Job, type Spiel, type Stelle, type TabellenZeile, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { vorstandsziel } from './post.ts';
+import { bekannterTrainer } from './ehemalige.ts';
 import type { Zufall } from './zufall.ts';
 
 export const INTERIM = 'Interimstrainer', SCHONFRIST = 8, BEWAEHRUNG = 4;
@@ -170,12 +171,13 @@ function oeffne(w: Welt, z: Zufall, tabellen: Tabellen) {
 function besetze(w: Welt, z: Zufall, tabellen: TabellenZeile[][]) {
   for (const s of w.stellen!.filter(s => s.bis <= w.datum)) {
     w.stellen = w.stellen!.filter(x => x !== s); if (s.amt !== 'trainer' || s.verein === w.verein && w.modus === 'trainer') continue;
-    const v = w.vereine[s.verein], n = niveau(w, v.id), frei = w.trainerfrei!; let name = '', von = '';
-    if (z.chance(0.4) || !frei.length) {
+    const v = w.vereine[s.verein], n = niveau(w, v.id), frei = w.trainerfrei!; let name = bekannterTrainer(w, v, z) ?? '', von = '';
+    if (name) w.trainerfrei = frei.filter(x => x !== name);
+    else if (z.chance(0.4) || !frei.length) {
       const l = tabellen.flatMap(t => t.slice(0, Math.ceil(t.length / 3))).map(x => x.verein).filter(id => (id !== w.verein || (w.modus === 'sportdirektor' && w.vorstand!.seit < plusTage(w.datum, -120))) && id !== v.id && !w.vereine[id].hauptverein && w.vereine[id].trainer !== INTERIM && niveau(w, id) < n - 1 && niveau(w, id) > n - 9);
       if (l.length) { von = z.aus(l); name = w.vereine[von].trainer; macheFrei(w, von, 'trainer', z.zahl(10, 24)); w.trainerfrei = w.trainerfrei!.filter(x => x !== name); }
     }
-    if (!name && frei.length) { name = z.aus(frei.slice(-40)); w.trainerfrei = frei.filter(x => x !== name); }
+    if (!name && frei.length) { name = z.aus(frei.slice(-40).map(t => ({ t, d: Math.abs(profil(w, t).koennen - (n - 6)) })).sort((a, b) => a.d - b.d).slice(0, 3)).t; w.trainerfrei = frei.filter(x => x !== name); }
     if (!name) { s.bis = plusTage(w.datum, 14); w.stellen.push(s); continue; }
     setzeTrainer(w, v, name); w.jobs = w.jobs!.filter(j => j.verein !== v.id || (j.amt ?? w.modus) !== 'trainer');
     if (von === w.verein) nachricht(w, `${name} verlässt uns`, `${v.name} hat unseren Trainer abgeworben. Ein Interimstrainer übernimmt. Suche unter „Personal und Ämter“ einen Nachfolger, sonst entscheidet der Vorstand.`, true, 'Vorstand');

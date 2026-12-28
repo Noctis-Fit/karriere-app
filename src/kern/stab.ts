@@ -8,6 +8,7 @@ import { FORMATIONEN } from './formationen.ts';
 import { buche } from './finanzen.ts';
 import { INTERIM, macheFrei } from './karriere.ts';
 import { niveau, zeigeGeld } from './markt.ts';
+import { exbewerber, rueckkehrInsAmt } from './ehemalige.ts';
 import { staerke } from './staerke.ts';
 import { AEMTER, type Amt, type Person, type Rolle, type Trainerprofil, type Verein, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
@@ -56,7 +57,9 @@ export function einfluss(w: Welt, verein: string | null, r: Rolle): number { con
 /** Wen darf der Nutzer in seinem Amt austauschen? Trainer bestimmen ihren Stab, alle anderen auch die Ebenen darunter. */
 export const darfBesetzen = (w: Welt, r: Rolle) => ROLLEN[r].rang < amtRang(w.amt!) || (w.amt === 'trainer' && ROLLEN[r].rang < 0);
 /** Drei Bewerber je Aufgabe, jeden Monat andere. */
-export function bewerber(w: Welt, r: Rolle): Person[] { const z = new Zufall(streuwert(`${w.saat}/${w.datum.slice(0, 7)}/${w.verein}/${r}`)), l = namen(w); return Array.from({ length: 3 }, () => person(z, l, r, w.stab!.norm + 3, 11)); }
+export function bewerber(w: Welt, r: Rolle): Person[] { const z = new Zufall(streuwert(`${w.saat}/${w.datum.slice(0, 7)}/${w.verein}/${r}`)), l = namen(w), alle = Array.from({ length: 3 }, () => person(z, l, r, w.stab!.norm + 3, 11)), ex = exbewerber(w, r, k => lohn(r, k)); if (ex) alle[2] = ex; return alle; }
+/** Am 1. Juli: Frühere Spieler übernehmen Ämter, die der Nutzer nicht selbst besetzt. */
+export const stabsommer = (w: Welt) => rueckkehrInsAmt(w, r => darfBesetzen(w, r), lohn);
 export const abfindungPerson = (p: Person) => Math.round(p.gehalt / 2);
 export function besetzeRolle(w: Welt, r: Rolle, nr: number) {
   if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (!darfBesetzen(w, r)) throw new Error('Darüber entscheidet in deinem Amt jemand anderes.');
