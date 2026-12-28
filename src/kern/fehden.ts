@@ -5,11 +5,13 @@
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen } from './datum.ts';
 import { istDerby } from './derbys.ts';
-import { DREHBUCH, EINMISCHUNG, FEHDENECHO, REAKTIONSVIDEO, VERPUFFT, type Drehbuch } from './fehdentexte.ts';
+import { BETTENBERG } from './schierteam.ts';
+import { DREHBUCH, EINMISCHUNG, FAZIT, FEHDENECHO, REAKTIONSVIDEO, VERPUFFT, type Drehbuch } from './fehdentexte.ts';
 import { niveau } from './markt.ts';
 import { fanname, fans, klemme, laune, poste, team, vertrauen, wuerfel } from './medien.ts';
 import { HAEUSER, kontoname, sprecher } from './medienhaeuser.ts';
 import { kuerze, lege, melde } from './netzbasis.ts';
+import { geschuetzt } from './schutz.ts';
 import { ligatabelle } from './tabelle.ts';
 import type { Beitrag, Fehde, Fehdenart, Haus, Partei, Spiel, Spieler, Welt } from './typen.ts';
 import { meineLiga, vereinsName } from './welt.ts';
@@ -64,7 +66,7 @@ function weiter(w: Welt, z: Zufall, f: Fehde) {
 
 /* ---------- Anlässe ---------- */
 function anlass(w: Welt, z: Zufall): Fehde | null {
-  const l = meineLiga(w), ab = plusTage(w.datum, -2), wahl: [number, () => Fehde | null][] = [], neu = (f: () => [Fehdenart, Partei | null, Partei | null, string?]) => () => { const [art, a, b, e] = f(); return a && b && kurz(a) !== kurz(b) && !(w.medien!.fehden ?? []).some(x => (!x.ende || tageZwischen(x.datum, w.datum) < 40) && [x.a.name, x.b.name].some(n => n === a.name || (b.art !== 'presse' && n === b.name))) ? beginne(w, z, art, a, b, e) : null; };
+  const l = meineLiga(w), ab = plusTage(w.datum, -2), wahl: [number, () => Fehde | null][] = [], neu = (f: () => [Fehdenart, Partei | null, Partei | null, string?]) => () => { const [art, a, b, e] = f(); return a && b && kurz(a) !== kurz(b) && ![a, b].some(p => p.spieler && geschuetzt(w, w.spieler[p.spieler])) && !(w.medien!.fehden ?? []).some(x => (!x.ende || tageZwischen(x.datum, w.datum) < 40) && [x.a.name, x.b.name].some(n => n === a.name || (b.art !== 'presse' && n === b.name))) ? beginne(w, z, art, a, b, e) : null; };
   const erhitzt = (s: Spiel) => (istDerby(s.h, s.a) ? 5 : 0) + (Math.abs(s.erg![0] - s.erg![1]) >= 3 ? 1.5 : 0) + (s.h === w.verein || s.a === w.verein ? 2 : 0) + 0.4, spiele = w.spiele.filter(s => s.erg && s.datum >= ab && s.datum < w.datum && (s.liga === l.id || s.h === w.verein || s.a === w.verein));
   if (spiele.length) {
     const s = z.gewichtet(spiele, erhitzt), heim = s.erg![0] >= s.erg![1], sieger = heim ? s.h : s.a, verlierer = heim ? s.a : s.h, e = `${Math.max(...s.erg!)}:${Math.min(...s.erg!)}`, remis = s.erg![0] === s.erg![1], g = 1 + erhitzt(s);
@@ -73,12 +75,23 @@ function anlass(w: Welt, z: Zufall): Fehde | null {
     if (w.verein && (s.h === w.verein || s.a === w.verein) && !(w.medien!.fehden ?? []).some(f => f.art === 'nutzer' && tageZwischen(f.datum, w.datum) < 30)) wahl.push([4, neu(() => ['nutzer', alsTrainer(w, s.h === w.verein ? s.a : s.h), { art: 'ich', name: w.nutzer, verein: w.verein }])]);
   }
   const falsch = (w.medien!.geruechte ?? []).filter(g => g.ausgang === 'falsch' && g.haus !== 'bambizimo' && g.spieler && w.spieler[g.spieler]?.verein && tageZwischen(g.klar, w.datum) <= 5); if (falsch.length) { const g = z.aus(falsch); wahl.push([1.3, neu(() => ['geruecht', alsSpieler(w.spieler[g.spieler!]), alsHaus(w, g.haus)])], [0.7, neu(() => ['medien', alsHaus(w, g.haus === 'dicker' ? 'schier' : 'dicker'), alsHaus(w, g.haus)])]); }
+  // Plorian Bettenberg und Mario Bambizimo streiten ab und zu, ob eine Transfermeldung stimmt. Es beginnt, wer die Meldung des anderen anzweifelt.
+  const strittig = (w.medien!.geruechte ?? []).filter(g => !g.ausgang && (g.haus === 'bambizimo' || g.von === BETTENBERG) && g.spieler && w.spieler[g.spieler] && ['einigung', 'interesse', 'wunsch'].includes(g.art) && tageZwischen(g.datum, w.datum) <= 5); if (strittig.length) wahl.push([3, () => {
+    const g = z.aus(strittig), paar = [{ art: 'presse' as const, name: BETTENBERG, haus: 'schier' as const }, alsHaus(w, 'bambizimo')], [a, b] = g.von ? paar.reverse() : paar, f = neu(() => ['transfernews', { ...a, verein: g.verein === w.verein || g.ziel === w.verein ? w.verein : g.verein }, b, w.spieler[g.spieler!].name])(); if (f) f.geruecht = g.id; return f;
+  }]);
   const weg = w.wechsel.filter(x => x.stamm && x.von && !x.leihe && tageZwischen(x.vereinbart, w.datum) <= 12 && w.vereine[x.von].liga === l.id && w.spieler[x.spieler] && w.medien!.beitraege.some(b => b.spieler === x.spieler && b.art !== 'spieler' && !b.geruecht)); if (weg.length) { const x = z.gewichtet(weg, x => x.von === w.verein ? 4 : 1); wahl.push([3, neu(() => ['transfer', alsFans(w, x.von!), { ...alsSpieler(w.spieler[x.spieler], x.nach), wechsel: true }])]); }
   const t = ligatabelle(l, w.spiele); if (t[0].sp >= 6) { const n = new Map(l.vereine.map(v => [v, niveau(w, v)])), rang = [...l.vereine].sort((a, b) => n.get(b)! - n.get(a)!), tief = t.filter((x, i) => i - rang.indexOf(x.verein) >= 4); if (tief.length) { const v = z.gewichtet(tief, x => x.verein === w.verein ? 3 : 1).verein; wahl.push([1.5, neu(() => ['kritik', { ...alsHaus(w, 'mord1'), verein: v }, alsTrainer(w, v)])]); } }
   while (wahl.length) { const x = z.gewichtet(wahl, x => x[0]), f = x[1](); if (f) return f; wahl.splice(wahl.indexOf(x), 1); } return null;
 }
+/** Hat sich die umstrittene Meldung geklärt, räumt der Unterlegene es öffentlich ein. */
+function rechneAb(w: Welt, z: Zufall) {
+  for (const f of w.medien!.fehden ?? []) {
+    if (f.geruecht === undefined || f.fazit) continue; const g = w.medien!.geruechte?.find(g => g.id === f.geruecht); if (g && !g.ausgang) continue;
+    f.fazit = true; if (g) { f.ende = 'versöhnt'; sage(w, z, f, g.ausgang === 'wahr' ? 'a' : 'b', z.aus(FAZIT[g.ausgang === 'wahr' ? 'zweifel' : 'melder'])); }
+  }
+}
 export function fehdentag(w: Welt) {
-  const z = wuerfel(w, 'fehden'); for (const f of laufend(w)) if (f.naechste <= w.datum) weiter(w, z, f);
+  const z = wuerfel(w, 'fehden'); rechneAb(w, z); for (const f of laufend(w)) if (f.naechste <= w.datum) weiter(w, z, f);
   const n = laufend(w).length, derby = w.spiele.some(s => s.datum === plusTage(w.datum, -1) && s.erg && istDerby(s.h, s.a) && (s.h === w.verein || s.a === w.verein)); if (n < HOECHSTENS && z.chance(derby ? 0.85 : n ? 0.12 : 0.35)) anlass(w, z); kuerze(w);
 }
 

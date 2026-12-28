@@ -4,7 +4,7 @@ import type { Ereignis } from '../kern/typen.ts';
 import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
-import { Spielwerte, Ticker } from './Seiten.tsx';
+import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
@@ -73,7 +73,7 @@ export function Live({ fertig }: { fertig: (id: string) => void }) {
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
     <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
-      {(sicht === '3d' || sicht === 'mix') && <div hidden={!drei}><Suspense fallback={drei ? <p className="leer">Das Stadion wird aufgebaut …</p> : null}><Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /></Suspense></div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+      {(sicht === '3d' || sicht === 'mix') && <div hidden={!drei}><Suspense fallback={drei ? <p className="leer">Das Stadion wird aufgebaut …</p> : null}><Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /></Suspense></div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }

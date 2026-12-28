@@ -6,6 +6,7 @@ import { kader } from './aufstellung.ts';
 import { tageZwischen } from './datum.ts';
 import { marktwert } from './markt.ts';
 import { HAEUSER, haushandle, hausVon, startkonten } from './medienhaeuser.ts';
+import { BETTENBERG, mitarbeiter, vereinsreporter } from './schierteam.ts';
 import { FANS } from './medientexte.ts';
 import { ALLTAG, BOOM, KLAENGE, KOMMENTARE, TRAK, type Laune } from './netztexte.ts';
 import { ROLLEN } from './stab.ts';
@@ -39,7 +40,7 @@ export function konto(w: Welt, id: string): Konto | null {
   if (art === 'p') { const p = medienkonto(id, wer) ?? person(w, id, wer); if (p) return p; }
   return { id, name: wer, handle: art === 'f' && !wer.includes(' ') ? wer : handleVon(wer), art: art === 'f' ? 'fan' : 'presse', bio: wer.startsWith('Fanlager ') ? 'Laut, treu und immer im Block.' : art === 'f' ? 'Fußball, mehr brauche ich nicht.' : 'Berichte und Meinungen aus der Fußballwelt.', verifiziert: art === 'p', farbe: FARBEN[Math.abs(streuwert(wer)) % FARBEN.length], kurz: zeichen(wer), verein: null };
 }
-function medienkonto(id: string, name: string): Konto | null { const h = hausVon(name), x = h && HAEUSER[h]; return x ? { id, name, handle: haushandle(name), art: 'presse', bio: x.bio, verifiziert: true, farbe: x.farbe, kurz: x.kurz, verein: null } : null; }
+function medienkonto(id: string, name: string): Konto | null { const m = mitarbeiter(name); if (m) return { id, name, handle: handleVon(name), art: 'presse', bio: `Schier Sports. ${m.thema}.`, verifiziert: true, farbe: HAEUSER.schier.farbe, kurz: zeichen(name), verein: null }; const h = hausVon(name), x = h && HAEUSER[h]; return x ? { id, name, handle: haushandle(name), art: 'presse', bio: x.bio, verifiziert: true, farbe: x.farbe, kurz: x.kurz, verein: null } : null; }
 /** Trainer, Mitarbeiter und Scouts. Wer den Verein verlässt, behält sein Konto. */
 function person(w: Welt, id: string, name: string): Konto | null {
   const als = (was: string, verein: string | null): Konto => ({ id, name, handle: handleVon(name), art: 'person', bio: `${was}. Simuliertes Konto.`, verifiziert: true, farbe: w.vereine[verein ?? '']?.farbe ?? '#5b6470', kurz: zeichen(name), verein });
@@ -54,6 +55,7 @@ export function follower(w: Welt, id: string, netz: Netzname): number {
   if (id.startsWith('v/')) return Math.round(vereinsfans(w.vereine[id.slice(2)].niveau) * q);
   if (id.startsWith('s/')) return Math.round(400 + 12_000 * (marktwert(w.spieler[id.slice(2)], w.datum) / 1e6) ** 1.35 * q);
   const haus = id.startsWith('p/') ? hausVon(id.slice(2)) : undefined; if (haus) return Math.round(HAEUSER[haus].reichweite * NETZE[netz].anteil * (0.9 + streu * 0.1) * (id.slice(2) === HAEUSER[haus].name ? 1 : 0.3));
+  const m = id.startsWith('p/') ? mitarbeiter(id.slice(2)) : undefined; if (m) return Math.round(m.reichweite * q);
   const p = id.startsWith('p/') ? person(w, id, id.slice(2)) : null; if (p) return Math.round((p.bio.startsWith('Trainer') ? vereinsfans(p.verein ? w.vereine[p.verein].niveau : 60) * 0.12 : 1800) * q);
   return Math.round((id.startsWith('p/') ? 420_000 : 900) * q);
 }
@@ -65,9 +67,12 @@ export function ergaenzeNetz(w: Welt) {
   const n = m.netz, land = meineLiga(w).land;
   // Mit dem Land wechseln die Konten mit Kürzel. Ältere Spielstände lösen dabei die früheren Redaktionen ab.
   if (n.land !== land) { n.folgt = n.folgt.filter(x => !/\/p\/(Rasenreport|Ballkurier|Flutlichtblatt|Schier Sports [A-Z]{2}|Transferramsch\.[a-z]{2})$/.test(x)); for (const x of NETZNAMEN) for (const p of startkonten(w)) if (!n.land || /[ .][A-Za-z]{2}$/.test(p)) folge(n, `${x}/p/${p}`); n.land = land; }
-  if (n.vereinId !== w.verein) { n.vereinId = w.verein; delete n.koop; if (w.verein) { n.verein = je(x => vereinsfans(w.vereine[w.verein].niveau) * NETZE[x].anteil); for (const x of NETZNAMEN) folge(n, `${x}/v/${w.verein}`); } }
+  if (n.vereinId !== w.verein) { n.vereinId = w.verein; delete n.koop; if (w.verein) { n.verein = je(x => vereinsfans(w.vereine[w.verein].niveau) * NETZE[x].anteil); for (const x of NETZNAMEN) folge(n, `${x}/v/${w.verein}`); } if (n.reporter) folgeReportern(w, n); }
+  if (!n.reporter) { n.reporter = true; folge(n, `gewitter/p/${BETTENBERG}`); folgeReportern(w, n); }
   if (neu && w.verein) { const z = new Zufall(streuwert(`${w.saat}/netz/${w.verein}`)); for (const [netz, wer] of [['boom', 'verein'], ['boom', 'spieler'], ['boom', 'fan'], ['trak', 'verein'], ['trak', 'spieler'], ['trak', 'fan'], ['trak', 'fan']] as const) alltag(w, z, netz, wer); }
 }
+/** Wer einen Verein übernimmt, folgt dort auch den Reportern, die über ihn berichten. */
+const folgeReportern = (w: Welt, n: Netz) => { for (const m of vereinsreporter(w.verein)) folge(n, `gewitter/p/${m.name}`); };
 const folge = (n: Netz, x: string) => { if (!n.folgt.includes(x)) n.folgt.push(x); };
 export const folgt = (w: Welt, netz: Netzname, id: string) => w.medien!.netz!.folgt.includes(`${netz}/${id}`);
 export function melde(w: Welt, netz: Netzname, text: string, beitrag?: number) { const l = w.medien!.netz!.hinweise; l.unshift({ datum: w.datum, netz, text, ...(beitrag && { beitrag }), neu: true }); if (l.length > 60) l.length = 60; }
