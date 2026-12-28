@@ -5,7 +5,7 @@ export type Modus = 'trainer' | 'sportdirektor';
 export const AEMTER = ['trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
 export type Amt = (typeof AEMTER)[number];
 export type Rolle = Exclude<Amt, 'trainer'> | 'cotrainer' | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
-export interface Person { name: string; koennen: number; gehalt: number }
+export interface Person { name: string; koennen: number; gehalt: number; /** Hinweis auf die Zeit als Spieler */ frueher?: string }
 /** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
 export interface Stab { verein: string; norm: number; grundgehalt: number; personen: Partial<Record<Rolle, Person>> }
 /** Übliche Taktik eines echten Trainers aus der Kaderdatei. `belegt`: Die Formation steht in der Quelle, sonst ist sie unsere Einschätzung. */
@@ -39,7 +39,7 @@ export interface Spieler {
   aussehen?: Aussehen;
   verein: string | null;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
-  leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string;
+  leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string; /** Jugendklubs und frühere Vereine aus der Kaderdatei, dazu jeder Verein, den er im Spiel verlassen hat */ jugendvereine?: string[]; frueher?: string[];
   /** An einen Verein außerhalb des Spiels verliehen. */
   leiheAn: string | null;
   vertragBis: string;
@@ -53,6 +53,8 @@ export interface Spieler {
   gemeldet?: string; versprochen?: { bis: string; sp: number };
   /** Kennung des Turniers, für das der Spieler gerade abgestellt ist */ abgestellt?: string; /** Länderspiele und Tore für das Nationalteam */ laenderspiele?: number; laendertore?: number;
   fit: number; form: number; /** Formhoch (kraft über 0) oder Formtief (unter 0), wirkt wie ebenso viele Stärkepunkte. Ein Tief bis 9999 endet nie. */ phase?: { kraft: number; seit: string; bis: string };
+  /** Schwere Verletzungen bisher */ schwere?: number; /** Letzter Tag der Karriere, sobald das Ende feststeht */ karriereende?: { am: string; grund: 'alter' | 'verletzung' };
+  /** Absturz: verliert von `seit` bis `bis` jeden Monat `tempo` Punkte. `vorher`: Stärke zu Beginn, `ende`: vorbei, `comeback`: findet zurück */ absturz?: { seit: string; bis: string; vorher: number; tempo: number; grund: 'form' | 'verletzung'; gemeldet?: boolean; ende?: boolean; comeback?: boolean };
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
   stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
@@ -122,8 +124,13 @@ export interface Nachricht { id: number; datum: string; titel: string; text: str
 export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
 export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
-export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' }
-export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean }
+export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' }
+export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
+export type Verbindung = 'jugend' | 'frueher' | 'heimat';
+/** Aufgaben nach der Karriere als Spieler */
+export type Exrolle = 'cheftrainer' | 'cotrainer' | 'jugendtrainer' | 'torwarttrainer' | 'sportdirektor' | 'sportvorstand' | 'geschaeftsfuehrer' | 'praesident' | 'jugendleiter' | 'scout' | 'berater' | 'experte';
+/** Früherer Spieler. `ruf`: Stärke in der besten Zeit, `ziel`: Berufswunsch, `ab`: sucht ab diesem Tag eine Aufgabe, `trainer`: steht als Cheftrainer zur Verfügung, `mein`: spielte für den Verein des Nutzers */
+export interface Ehemaliger { id: string; name: string; geb: string; nat: string; pos: Pos; ruf: number; ende: string; grund: 'alter' | 'verletzung'; vereine: string[]; mein?: boolean; koennen: number; ziel?: Exrolle; ab?: string; trainer?: boolean; stationen: { was: Exrolle; verein: string | null; von: string; bis?: string }[] }
 /** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
 export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
 export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
@@ -244,6 +251,7 @@ export interface Welt {
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
+  /** Spieler, die ihre Karriere beendet haben (ehemalige.ts) */ ehemalige?: Ehemaliger[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }
 
@@ -264,5 +272,5 @@ export interface Startdaten {
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];
   spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
-    stil?: string; profil?: Record<string, number>; aussehen?: Aussehen }[];
+    stil?: string; profil?: Record<string, number>; aussehen?: Aussehen; /** Kennungen der Jugendklubs und früheren Vereine, soweit sie im Spiel vorkommen */ jugend?: string[]; frueher?: string[] }[];
 }

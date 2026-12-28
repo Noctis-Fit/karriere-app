@@ -6,7 +6,7 @@ import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, we
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
-import { neueWelt, uebernimmAussehen, uebernimmStile } from './kern/welt.ts';
+import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
@@ -35,7 +35,9 @@ export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer
 const KURZFASSUNG = 2;
 /** Kommen nur neue Aussehensmerkmale dazu, soll ein laufender Spielstand sie trotzdem übernehmen. */
 const aussehenKennung = (d: Startdaten) => { const l = d.spieler.filter(s => s.aussehen); return l.length ? `/${streuwert(JSON.stringify(l.map(s => [s.name, s.aussehen]))) >>> 0}` : ''; };
-const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}${d.trainer ? `/t${streuwert(JSON.stringify(d.trainer)) >>> 0}` : ''}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
+/** Ebenso Jugendklubs und frühere Vereine */
+const laufbahnKennung = (d: Startdaten) => { const n = d.spieler.filter(s => s.jugend || s.frueher).length; return n ? `/v${n}` : ''; };
+const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}${laufbahnKennung(d)}${d.trainer ? `/t${streuwert(JSON.stringify(d.trainer)) >>> 0}` : ''}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
 type Datenkurz = ReturnType<typeof fasseKurz>;
 /** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
 export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
@@ -102,7 +104,7 @@ export class Sitzung {
     await this.sichereJetzt(); this.w = this.p = null; const g = await this.ablage.gepackt(platz), i = await this.lies(g.inhalt), spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
-    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); mitKaderspeicher(() => uebernimmTrainer(i.welt, d)); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => uebernimmTrainer(i.welt, d)); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
     this.w = i.welt; this.p = i.partie; this.platz = platz;
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }

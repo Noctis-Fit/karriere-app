@@ -36,7 +36,7 @@ export function formwoche(w: Welt) {
   for (const s of Object.values(w.spieler)) {
     if (s.phase && (s.phase.bis <= w.datum || (s.verletzt && s.phase.kraft > 0))) delete s.phase;
     if (dauerhaft(s) && s.verein === w.verein && w.verein) { const tage = tageZwischen(s.phase!.seit, w.datum); if (tage >= 182 && tage < 189) nachricht(w, `Sorgen um ${s.name}`, `${s.name} steckt seit einem halben Jahr im Formtief. Wir haben alles versucht und glauben nicht mehr, dass ${s.name} zur alten Form zurückfindet.`, true, 'Co-Trainer'); }
-    if (s.phase || s.verletzt || !s.verein || s.stat.sp + (s.pokal?.sp ?? 0) < 3) continue;
+    if (s.phase || s.verletzt || !s.verein || (s.absturz && !s.absturz.ende) || s.stat.sp + (s.pokal?.sp ?? 0) < 3) continue;
     const v = veranlagung(w, s), hoch = CHANCE * v.oft * Math.exp(s.form * 0.2), tief = CHANCE * v.oft * Math.exp(-s.form * 0.2 - (s.attr[NERVEN] - staerke(s)) * 0.015 - (s.zufrieden - 70) * 0.012), u = z.next();
     if (u >= hoch + tief) continue;
     const kraft = klemme(3.8 * v.heftig * Math.exp(z.normal() * 0.3), 1.5, 7), tage = Math.round(klemme(28 * v.lang * Math.exp(z.normal() * 0.6), 7, 300));

@@ -4,6 +4,8 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 
 - `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
+- `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
+- `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
 - `src/kern/stile.ts`: Spielstile, Kürzel für persönliche Stärken und Schwächen
 - `src/kern/taktiken.ts`: Spielideen mit Quelle und ihre Vorgaben für die Mannschaft. `src/kern/rollen.ts`: Rolle je Spieler, `spielweise` verrechnet sie mit dem Spielstil
 - `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Anpassung an Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei

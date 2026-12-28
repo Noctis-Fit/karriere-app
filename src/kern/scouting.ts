@@ -2,6 +2,7 @@
  * Scouting: Fremde Spieler kennt der Verein nur ungefähr. Beobachtungen machen das Bild genauer.
  * Gespeichert wird je Spieler nur ein Kenntnisstand von 0 bis 100. Die angezeigte Spanne enthält immer den wahren Wert.
  */
+import { exscout } from './ehemalige.ts';
 import { kader, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage, zeige } from './datum.ts';
 import { buche } from './finanzen.ts';
@@ -168,5 +169,6 @@ function monat(w: Welt, z: Zufall) {
   for (const [i, k] of Object.entries(a.kenntnis)) if (!w.spieler[i] || k < 25) delete a.kenntnis[i]; else a.kenntnis[i] = Math.round((k - 2.5) * 10) / 10;
   for (const s of kader(w, w.verein)) a.kenntnis[s.id] = 95; // Eigene Spieler kennt man auch nach einem Verkauf noch.
   a.bewerber = Array.from({ length: 4 }, () => neuerScout(w, z, v.niveau));
+  const ex = exscout(w); if (ex && !a.scouts.some(c => c.name === ex.name)) Object.assign(a.bewerber[3], { name: ex.name, land: ex.land, urteil: ex.koennen });
 }
 export type { Pos };
