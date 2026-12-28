@@ -38,7 +38,7 @@ describe('Kaufen', () => {
   });
   test('ohne Einigung mit dem Verein kein Vertrag, Stars gehen nicht zu schwachen Vereinen', () => {
     const w = testwelt(); reich(w); expect(bieteSpieler(w, ziel(w).id, { gehalt: 1e7, handgeld: 1e7, jahre: 3 }).text).toContain('Zuerst');
-    const stark = kader(w, 'v0').sort((a, b) => b.gehalt - a.gehalt)[0]; expect(forderung(w, stark, 'v17').absage).toContain('stärkeren');
+    const stark = kader(w, 'v0').sort((a, b) => b.gehalt - a.gehalt)[0]; expect(forderung(w, stark, 'v17').absage).toMatch(/Topverein|stärkeren/);
   });
 });
 test('ablösefrei: Vorvertrag ab 1. Januar mit höherem Handgeld, Wechsel am 1. Juli', () => {

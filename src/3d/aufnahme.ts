@@ -28,20 +28,21 @@ export class Verfilmung {
     const b = this.b, erste = this.nr < 0, gleich = !erste && s.schritt === this.nr, schnitt = erste || s.raffer || (!gleich && s.schritt !== this.nr + 1), dt = 1 / HZ / DEHNUNG; b.setze(s); this.nr = s.schritt; if (gleich) return null;
     if (schnitt) { for (let i = 0; i < 80 && !erste; i++) b.schritt(0.025); this.roh = []; this.lage.clear(); this.liegt = null; this.holt.clear(); this.rest = []; this.einwurf = false; }
     const vorlauf = this.roh.length, roh = this.roh, taten: Tat[] = [], texte: Aufnahme['texte'] = [], ruhend = this.einwurf, schuesse: { von: number; bis: number; team: 0 | 1; keeper: string | null }[] = []; this.einwurf = s.ruhe === 'einwurf';
-    let flug: Buehne['flug'] = b.flug, vorher: string | null = b.besitzer, jubel: Buehne['jubel'] = null, start = 0, beginn = -1, schuetze = '', fuss = 0, endhoehe = 0, geworfen = -99; const linien: Punkt[] = [], zufall = new Zufall(streuwert(`${s.id}/3d/${s.schritt}`)), besitz: (string | null)[] = [];
-    const kopf = s.zug.find(q => q.art === 'kopfball')?.von ?? null, laenge = schnitt ? 12 : Math.max(1, Math.round(zeiten(s).dauer * DEHNUNG * HZ));
+    let flug: Buehne['flug'] = b.flug, vorher: string | null = b.besitzer, jubel: Buehne['jubel'] = null, start = 0, beginn = -1, flugzeit = 0.42, schuetze = '', fuss = 0, endhoehe = 0, geworfen = -99; const linien: Punkt[] = [], zufall = new Zufall(streuwert(`${s.id}/3d/${s.schritt}`)), besitz: (string | null)[] = [];
+    const rutscht = new Set<string>(), laenge = schnitt ? 12 : Math.max(1, Math.round(zeiten(s).dauer * DEHNUNG * HZ));
     const intervall = (art: 'liegt' | 'gelb' | 'rot', id: string, t: number) => { const l = taten.find(x => x.art === art && x.id === id) as Dauer | undefined; if (l) l.bis = t; else taten.push({ t, art, id, bis: t }); };
     const nimm = () => {
       const n = roh.length - vorlauf, t = n / HZ; let wurf = false; const orte = new Map<string, Punkt>(); for (const [id, f] of b.figuren) { this.teams.set(id, f.team); orte.set(id, [f.x - LAENGE / 2, f.y - BREITE / 2]); }
       if (b.flug && b.flug !== flug) {
         schuetze = vorher ?? s.zug[0]?.von ?? ''; beginn = n; wurf = ruhend && !taten.length && !b.flug.schuss; if (wurf) geworfen = n;
-        taten.push({ t, art: wurf ? 'einwurf' : kopf === schuetze && b.flug.schuss ? 'kopfball' : b.flug.schuss ? 'schuss' : 'pass', id: schuetze, wucht: b.flug.schuss ? 1 : 0.8, fuss: b.flug.schuss || s.zug.some(q => (q.art === 'lang' || q.art === 'flanke') && q.von === schuetze) || s.zug[0]?.art === 'abstoss' ? 'spann' : (b.figuren.get(schuetze)?.m.kombi ?? 0) > 0.68 && zufall.chance(0.3) ? 'aussen' : 'innen' }); if (b.flug.schuss) { start = n; endhoehe = 0.25 + ((streuwert(`${s.id}/${s.schritt}`) >>> 0) % 100) / 100 * 1.35; }
+        taten.push({ t, art: wurf ? 'einwurf' : b.flug.kopf ? 'kopfball' : b.flug.schuss ? 'schuss' : 'pass', id: schuetze, wucht: b.flug.schuss ? 1 : 0.8, fuss: b.flug.schuss || b.flug.spann || s.zug[0]?.art === 'abstoss' ? 'spann' : (b.figuren.get(schuetze)?.m.kombi ?? 0) > 0.68 && zufall.chance(0.3) ? 'aussen' : 'innen' }); if (b.flug.schuss) { start = n; flugzeit = b.flug.dauer; endhoehe = b.flug.block ? 0.3 : 0.25 + ((streuwert(`${s.id}/${s.schritt}`) >>> 0) % 100) / 100 * 1.35; }
       }
-      if (!b.flug && flug?.schuss) { const k = b.besitzer ? b.figuren.get(b.besitzer) : undefined; schuesse.push({ von: start, bis: n, team: this.teams.get(schuetze) ?? 0, keeper: k?.m.pos === 'TW' ? k.id : null }); }
+      if (b.flug !== flug && flug?.schuss && !flug.block) { const k = b.besitzer ? b.figuren.get(b.besitzer) : undefined; schuesse.push({ von: start, bis: n, team: this.teams.get(schuetze) ?? 0, keeper: k?.m.pos === 'TW' ? k.id : null }); }
       flug = b.flug; if (b.jubel !== null && jubel === null) taten.push({ t, art: 'jubel', id: schuetze, team: b.jubel }); jubel = b.jubel;
+      for (const id of b.rutschen.keys()) if (!rutscht.has(id)) { rutscht.add(id); taten.push({ t: t - 0.1, art: 'graetsche', id, bis: t + 1.05 }); }
       for (const id of b.liegt) intervall('liegt', id, t); if (b.karte) intervall(b.karte.farbe, b.karte.id, t); if (b.linie !== null) linien.push([t, b.linie - LAENGE / 2]);
       // Am Fuß rückt der Ball näher an den Spieler als in der 2D-Ansicht.
-      const f = b.besitzer ? b.figuren.get(b.besitzer) : undefined, nah = f && !b.flug && Math.hypot(f.x - b.ball.x, f.y - b.ball.y) < 2.6; fuss += ((nah ? 1 : 0) - fuss) * 0.22; const w = nah ? fuss * 0.52 : 0, u = b.flug?.schuss ? Math.min(1, (n - beginn) / (0.42 * HZ * DEHNUNG)) : 0;
+      const f = b.besitzer ? b.figuren.get(b.besitzer) : undefined, nah = f && !b.flug && Math.hypot(f.x - b.ball.x, f.y - b.ball.y) < 2.6; fuss += ((nah ? 1 : 0) - fuss) * 0.22; const w = nah ? fuss * 0.52 : 0, u = b.flug?.schuss ? Math.min(1, (n - beginn) / (flugzeit * HZ * DEHNUNG)) : 0;
       roh.push({ orte, ball: [b.ball.x + (nah ? f.x - b.ball.x : 0) * w - LAENGE / 2, b.ball.y + (nah ? f.y - b.ball.y : 0) * w - BREITE / 2, b.ball.h + u * endhoehe + (n - geworfen < 20 ? 1.9 * (1 - (n - geworfen) / 20) ** 2 : 0)] }); if (b.besitzer) vorher = b.besitzer;
       besitz.push(b.flug ? null : b.besitzer); const m = b.meldung; if (m) { const l = texte.at(-1); if (l && l.text === m.text && l.bis > t - 0.1) l.bis = t; else texte.push({ t, bis: t, text: m.text, var: m.ton === 'var' }); }
     };
@@ -60,7 +61,7 @@ export class Verfilmung {
       }
       this.lage.set(id, { blick, weg }); spuren.set(id, { id, team, werte });
     }
-    for (const [id, [x, z]] of this.holt) { const sp = spuren.get(id); if (sp) this.zurueck(sp, 0, x, z); else this.holt.delete(id); }
+    for (const [id, [x, z]] of [...this.holt]) { const sp = spuren.get(id); if (sp) this.zurueck(sp, 0, x, z); else this.holt.delete(id); }
     const l = this.liegt, sl = l && spuren.get(l.tat.id);
     if (l && sl) { for (let i = 0; i < Math.min(bilder, l.rest); i++) if (!Number.isNaN(sl.werte[i * BREIT])) sl.werte.set([l.x, l.z, l.blick, 0], i * BREIT); taten.push(l.tat); this.zurueck(sl, Math.min(bilder, l.rest), l.x, l.z); }
     if (l) { l.rest -= bilder; l.tat = { ...l.tat, t: l.tat.t - bilder / HZ, bis: l.tat.bis - bilder / HZ }; if (l.rest <= 0) this.liegt = null; }
@@ -96,9 +97,9 @@ export class Verfilmung {
       if (i / HZ + dauer > n / HZ) break; taten.push({ t: i / HZ, art: 'trick', id, typ, bis: i / HZ + dauer }); gezeigt.set(id, [...schon, typ]); frei = i + Math.round((dauer + (m.trick > 0.7 ? 0.5 : 1.4)) * HZ);
     }
     for (const q of s.zug) {
-      if (!q.gegner || (q.art !== 'foul' && (q.art !== 'dribbling' || q.ok))) continue; let bei = -1; for (let i = 1; i < n; i++) if (besitz[i - 1] === q.von && besitz[i] !== q.von) { bei = i; break; } if (bei < 0) { if (q.art !== 'foul') continue; bei = pfiff - 4; }
-      if (q.art === 'foul') bei = Math.max(12, Math.min(bei, n - 54));
-      const t = bei / HZ, tritt = () => taten.push({ t: t - 0.35, art: 'graetsche', id: q.gegner!, bis: t + 0.75 }); if (q.art !== 'foul') { if (z.chance(0.45)) tritt(); continue; }
+      if (!q.gegner || q.art !== 'foul') continue; let bei = -1; for (let i = 1; i < n; i++) if (besitz[i - 1] === q.von && besitz[i] !== q.von) { bei = i; break; } if (bei < 0) bei = pfiff - 4;
+      bei = Math.max(12, Math.min(bei, n - 54));
+      const t = bei / HZ, tritt = () => { for (let i = taten.length - 1; i >= 0; i--) if (taten[i].art === 'graetsche' && (taten[i] as { id: string }).id === q.gegner) taten.splice(i, 1); if (q.graetsche) taten.push({ t: t - 0.35, art: 'graetsche', id: q.gegner!, bis: t + 0.75 }); };
       taten.push({ t: t - 0.02, art: 'faellt', id: q.von, bis: t + 1.5 }); const g = spuren.get(q.gegner), w = spuren.get(q.von), opfer = ort(q.von, bei), da = ort(q.gegner, bei); if (!g || !w || !opfer || !da) continue;
       // Der andere kommt mit Anlauf bis an ihn heran, höchstens in Sprinttempo. Steht er zu weit weg, gibt es keine Grätsche zu sehen.
       const weit = Math.max(0.01, Math.hypot(da[0] - opfer[0], da[1] - opfer[1])), zx = opfer[0] + (da[0] - opfer[0]) / weit, zz = opfer[1] + (da[1] - opfer[1]) / weit, bis = Math.min(n, bei + 26); let ab = bei - 12, a = ort(q.gegner, ab); const zeit = () => a ? Math.hypot(zx - a[0], zz - a[1]) / 7 * HZ : 1e9; while (ab > 0 && zeit() > bei - ab) a = ort(q.gegner, --ab);

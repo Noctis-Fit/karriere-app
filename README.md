@@ -4,7 +4,11 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 
 - `src/kern`: Spielregeln und Berechnung, ohne Oberfläche und Speicher
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
+- `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
+- `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
 - `src/kern/stile.ts`: Spielstile, Kürzel für persönliche Stärken und Schwächen
+- `src/kern/taktiken.ts`: Spielideen mit Quelle und ihre Vorgaben für die Mannschaft. `src/kern/rollen.ts`: Rolle je Spieler, `spielweise` verrechnet sie mit dem Spielstil
+- `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Anpassung an Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
 - `src/ui/buehne.ts`: Bewegungsablauf der 2D-Ansicht, ohne Einfluss auf das Ergebnis
 - `src/kern/kalender.ts`, `src/ui/Kalender.tsx`: Termine des Nutzers und Simulation bis zu einem gewählten Tag. Neue Arten von Fristen oder Terminen in `termine` ergänzen
 - `src/speicher`: Spielstände in IndexedDB (gzip, Prüfsumme, drei Fassungen je Platz)
@@ -13,6 +17,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/ui/bilder`: selbst gezeichnete Bilder, erzeugt mit `werkzeug/bilder.mjs`. Keine echten Wappen, Pokale oder fremden Fotos
 - `src/kern/netz*.ts`, `src/ui/Netz*.tsx`, `src/ui/Trak.tsx`: die simulierten Netzwerke geWITTER, SinsterBoom und Tik Trak, ohne Verbindung nach außen
 - `src/kern/medienhaeuser.ts`, `geruechte.ts`, `meldungen.ts`: erfundene Medienhäuser, Gerüchte mit Klärung, tägliche Beiträge aller Beteiligten
+- `src/kern/shows.ts`, `presse.ts`, `showtexte.ts`, `pressetexte.ts`, `src/ui/Sendung.tsx`: Talkshows (Triplepass, atsiski by gamersis) und Pressekonferenzen mit Gästen in 3D und Ausschnitten in den Netzwerken
 - `src/kern/schierteam.ts`, `schier.ts`, `schiertexte.ts`: Reporter, Kommentatoren und Experten von Schier Sports, Stimmen im Live-Ticker und Analysen
 - `src/kern/fehden.ts`, `fehdentexte.ts`: Beef zwischen zwei Parteien, in den sich der Nutzer einmischen kann
 - `src/kern/u21.ts`: U21-Liga (Premier League 2) mit Teilrunde, Play-offs und Altersgrenze, dazu die Vermittlung von Spielern nach der U19

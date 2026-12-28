@@ -49,7 +49,7 @@ export const FRAGEBOGEN: Record<Lage, Bogen> = {
     { frage: '{s} läuft seiner Form hinterher. Bekommt er eine Pause?', antworten: [['Wir besprechen das intern. Er bekommt jede Unterstützung.', 0, 0.3, 0.3], ['Er hat uns so oft geholfen, jetzt helfen wir ihm.', 0.4, 0, 0.8], ['Gespielt wird nach Leistung. Das gilt für jeden.', 0.4, 0.2, -0.6]] },
   ],
   geruecht: [
-    { frage: '{s} wird mit einem Wechsel in Verbindung gebracht. Stört das vor dem Spiel?', antworten: [['Er ist Spieler von {v} und bereitet sich auf {g} vor.', 0.1, 0.3, 0.2], ['Er ist mit dem Kopf voll bei uns. Das spüre ich jeden Tag.', 0.6, 0, 0.5], ['Mich stört höchstens, dass Sie das jede Woche fragen.', 0.3, -0.1, 0.2]] },
+    { frage: '{s} wird mit einem Wechsel in Verbindung gebracht. Stört das vor dem Spiel?', antworten: [['Er ist unser Spieler und bereitet sich auf {g} vor.', 0.1, 0.3, 0.2], ['Er ist mit dem Kopf voll bei uns. Das spüre ich jeden Tag.', 0.6, 0, 0.5], ['Mich stört höchstens, dass Sie das jede Woche fragen.', 0.3, -0.1, 0.2]] },
   ],
   gegnerwort: [
     { frage: '{t} sagt vor dem Spiel: „{x}“ Was entgegnen Sie?', antworten: [['Das ist in Ordnung. Wir bereiten uns vor wie immer.', 0, 0.3, 0.1], ['Respekt für {t}. Auf dem Platz geben wir trotzdem alles.', 0.4, 0.2, 0.3], ['Schöne Worte. Tore zählen mehr.', 0.8, -0.2, 0.3]] },

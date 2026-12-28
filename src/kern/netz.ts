@@ -9,7 +9,7 @@ import { abloesefrei, bedarf, vereinbarung, zeigeGeld } from './markt.ts';
 import { ausgang, eigeneSpiele, faellig, fanname, fans, klemme, laune, poste as presse, ruhe, serie, team, veroeffentliche, vertrauen, wuerfel, type Thema, type Ton } from './medien.ts';
 import { alltag, follower, klangFuer, kommentare, konto, kontoVon, kuerze, lege, melde, NETZE, NETZNAMEN, netzVon, tag } from './netzbasis.ts';
 import { ABSICHTEN, ANTWORTEN, CHATANTWORT, FANPOST, FIRMEN, KLAENGE, LIVEFRAGEN, SPIELTAG, UMFRAGEN, type Absicht, type Laune, type Umfrageart } from './netztexte.ts';
-import type { Beitrag, Chat, Filter, Form, Motiv, Netzname, Umfrage, Welt } from './typen.ts';
+import type { Beitrag, Chat, Eigenvideo, Filter, Form, Motiv, Netzname, Umfrage, Welt } from './typen.ts';
 import { meineLiga, vereinsName } from './welt.ts';
 import { zeitraum } from './leben.ts';
 import type { Zeitraum } from './lebenstexte.ts';
@@ -30,7 +30,7 @@ const bereit = (w: Welt, was: string, tage: number) => { const l = netz(w).zulet
 const nutze = (w: Welt, was: string, tage: number) => { if (!bereit(w, was, tage)) return false; netz(w).zuletzt[was] = w.datum; return true; };
 export const liveBereit = (w: Welt) => !!w.verein && bereit(w, 'live', 7);
 
-export interface NeuerBeitrag { netz: Netzname; form: Form; thema: Thema; ton: Ton; spieler?: string; text?: string; motive?: Motiv[]; foto?: string; filter?: Filter; klang?: number; zitat?: number; duett?: boolean; umfrage?: { art?: Umfrageart; frage?: string; optionen?: string[] } }
+export interface NeuerBeitrag { netz: Netzname; form: Form; thema: Thema; ton: Ton; spieler?: string; text?: string; motive?: Motiv[]; foto?: string; video?: Eigenvideo; filter?: Filter; klang?: number; zitat?: number; duett?: boolean; umfrage?: { art?: Umfrageart; frage?: string; optionen?: string[] } }
 export type Aktion =
   | { art: 'mag' | 'merke' | 'teile' | 'hefte' | 'loesche' | 'highlight'; id: number } | { art: 'magKommentar'; id: number; nr: number } | { art: 'stimme'; id: number; nr: number } | { art: 'kommentiere'; id: number; wie: keyof typeof ANTWORTEN; text?: string; auf?: number } | { art: 'bearbeite'; id: number; text: string }
   | { art: 'folge'; netz: Netzname; konto: string } | { art: 'stumm'; konto: string } | { art: 'gesehen'; ids: number[] } | { art: 'gelesen'; netz: Netzname; chat?: string } | { art: 'schreibe'; netz: Netzname; konto: string; absicht: Absicht; text?: string } | { art: 'fehde'; id: number; was: Einmischung } | { art: 'koop'; ja: boolean } | { art: 'live'; antworten: number[] } | { art: 'profil'; handle: string; bio: string } | { art: 'poste'; b: NeuerBeitrag };
@@ -101,14 +101,15 @@ function umfrage(w: Welt, z: Zufall, o: NonNullable<NeuerBeitrag['umfrage']>): U
 }
 function poste(w: Welt, o: NeuerBeitrag): string {
   const m = w.medien!, n = netz(w), x = o.netz; if (!FORMEN[x]?.includes(o.form)) throw new Error('Dieses Format gibt es hier nicht.'); if (!w.verein) throw new Error('Ohne Verein kannst du zurzeit nichts veröffentlichen.');
-  const wahl = eigeneMotive(w), motive = (o.motive ?? []).filter(y => wahl.includes(y)).slice(0, 4), bild = o.form !== 'text'; if (bild && !motive.length && !o.foto) throw new Error('Wähle zuerst ein Bild.'); if (o.form === 'karussell' && motive.length < 2) throw new Error('Ein Karussell braucht mindestens zwei Bilder.');
+  const wahl = eigeneMotive(w), motive = (o.motive ?? []).filter(y => wahl.includes(y)).slice(0, 4), bild = o.form !== 'text'; if (bild && !motive.length && !o.foto && !o.video) throw new Error('Wähle zuerst ein Bild.'); if (o.form === 'karussell' && motive.length < 2) throw new Error('Ein Karussell braucht mindestens zwei Bilder.');
   if (o.foto && (x === 'trak' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.foto) || o.foto.length > 160_000)) throw new Error('Dieses Foto lässt sich nicht verwenden.');
+  const v = bild ? o.video : undefined; if (v && (o.form === 'karussell' || o.foto || !/^v[a-z0-9-]{6,40}$/.test(v.id) || !(v.von >= 0) || !(v.dauer > 0 && v.dauer <= 60))) throw new Error('Dieses Video lässt sich nicht verwenden.');
   const z = wuerfel(w, `netz/${x}`), alt = o.zitat === undefined ? undefined : finde(w, o.zitat); if (o.umfrage?.art && !UMFRAGEN[o.umfrage.art]) throw new Error('Unbekannte Umfrage.'); const u = o.umfrage && { ...(o.umfrage.art && { frage: UMFRAGEN[o.umfrage.art] }), ...umfrage(w, z, o.umfrage) };
   const folge = veroeffentliche(w, { thema: o.thema, ton: o.ton, ...(o.spieler && { spieler: o.spieler }), ...(o.text && { text: o.text }), netz: x }), b = m.beitraege.find(y => y.art === 'ich')!;
   // Reichweite hängt an den eigenen Followern. Auf Tik Trak kann ein Beitrag weit darüber hinaus laufen.
   const viral = x === 'trak' ? z.chance(o.ton === 'provokant' ? 0.16 : 0.1) : z.chance(0.03), q = (o.ton === 'sachlich' ? 0.8 : 1.15) * (bild && x === 'gewitter' ? 1.2 : 1) * (o.form === 'story' ? 0.4 : 1);
   if (x !== 'gewitter') { b.netz = x; b.kommentare = o.form === 'story' ? [] : [...b.kommentare.slice(0, 3), ...kommentare(z, x, 'gut', 3)]; }
-  Object.assign(b, { form: o.form, ton: o.ton, tags: tags(w, b.text), likes: Math.max(20, Math.round(n.ich[x] * 0.06 * q * (viral ? 10 : 1) * (0.7 + z.next() * 0.6))) }, bild && { motive: motive.length ? motive : ['stadion'], ...(o.foto && { foto: o.foto }), filter: FILTER[o.filter!] ? o.filter : 'normal' }, x === 'trak' && { klang: KLAENGE[o.klang ?? -1] ? o.klang : klangFuer(z, motive[0]) }, u && { umfrage: u }, viral && { viral: true }, alt && { zitat: auszug(w, alt), ...(o.duett && x === 'trak' && { duett: true }) });
+  Object.assign(b, { form: o.form, ton: o.ton, tags: tags(w, b.text), likes: Math.max(20, Math.round(n.ich[x] * 0.06 * q * (viral ? 10 : 1) * (0.7 + z.next() * 0.6))) }, bild && { motive: motive.length ? motive : [v ? 'portrait' : 'stadion'], ...(o.foto && { foto: o.foto }), ...(v && { video: { id: v.id, von: v.von, dauer: v.dauer } }), filter: FILTER[o.filter!] ? o.filter : 'normal' }, x === 'trak' && !v && { klang: KLAENGE[o.klang ?? -1] ? o.klang : klangFuer(z, motive[0]) }, u && { umfrage: u }, viral && { viral: true }, alt && { zitat: auszug(w, alt), ...(o.duett && x === 'trak' && { duett: true }) });
   const plus = Math.round(b.likes * (viral ? 0.12 : 0.04)); n.ich[x] += plus; n.plus[x] += plus; if (u) fans(m, 0.5); if (viral) fans(m, 1);
   melde(w, x, `${zahl(b.likes)} Menschen werden deinen Beitrag voraussichtlich mögen. ${plus ? `${zahl(plus)} folgen dir neu.` : ''}`.trim(), b.id); kuerze(w); return viral ? `${folge} Dein Beitrag geht gerade durch die Decke!` : folge;
 }

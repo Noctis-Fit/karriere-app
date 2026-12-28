@@ -63,3 +63,21 @@ test('Nur wenige Schritte sind Schlüsselszenen, jedes Tor gehört dazu', () => 
   const w = testwelt(); let schluessel = 0; for (let i = 0; i < 50; i++) { const p = neuePartie(w, paar(i)); let tore = 0; while (true) { const da = schritt(w, p), g = gewicht(p); if (p.tore[0] + p.tore[1] > tore) { tore++; expect(g).toBe(4); } if (g === 4) schluessel++; if (!da) break; } }
   expect(schluessel / 50).toBeGreaterThan(2); expect(schluessel / 50).toBeLessThan(9);
 });
+test('Ecken gibt es nur, wenn ein Gegner den Ball zuletzt berührt hat', () => {
+  const { partien, w } = serie(0); const wodurch: Record<string, number> = {}; let n = 0; void partien;
+  for (let i = 0; i < 150; i++) {
+    const p = neuePartie(w, paar(i)); let da = true;
+    while (da) {
+      const vorher = p.teams.map(t => t.elf.map(m => m.id)); da = schritt(w, p); const i = p.zug.findIndex(z => z.art === 'ecke'); if (i < 0) continue; const e = p.zug[i], davor = p.zug[i - 1]; n++;
+      expect(vorher[1 - e.team]).toContain(e.gegner); expect(davor).toBeDefined(); expect(davor.ausgang).not.toBe('vorbei');
+      const art = davor.ausgang ?? davor.art; wodurch[art] = (wodurch[art] ?? 0) + 1; if (art === 'klaerung') expect(davor.team).not.toBe(e.team); else expect(['gehalten', 'geblockt']).toContain(art);
+    }
+  }
+  console.log(wodurch); expect(n).toBeGreaterThan(900); expect(Object.keys(wodurch).sort()).toEqual(['geblockt', 'gehalten', 'klaerung']);
+});
+test('Ballbesitz ist stabil: viele Passfolgen, wenige Ballverluste aus dem Spiel heraus', () => {
+  const { w } = serie(0), n = 150; let verluste = 0, paesse = 0, an = 0, graetschen = 0, block = 0, schuesse = 0;
+  for (let i = 0; i < n; i++) { const p = neuePartie(w, paar(i)); let da = true, vor = p.besitz; while (da) { da = schritt(w, p); if (p.besitz !== vor && !p.zug.some(z => z.ausgang || z.aus || z.art === 'abseits' || z.art === 'foul' || z.art === 'ball')) verluste++; vor = p.besitz; } for (const x of p.werte) { paesse += x.paesse!; an += x.angekommen!; graetschen += x.graetschen!; block += x.geblockt!; schuesse += x.schuesse; } }
+  console.log({ verluste: verluste / n, paesse: paesse / n, quote: an / paesse, graetschen: graetschen / n, geblockt: block / schuesse });
+  expect(verluste / n).toBeLessThan(45); expect(paesse / n).toBeGreaterThan(650); expect(an / paesse).toBeGreaterThan(0.84); expect(an / paesse).toBeLessThan(0.95); expect(graetschen / n).toBeGreaterThan(8); expect(graetschen / n).toBeLessThan(26); expect(block / schuesse).toBeGreaterThan(0.15); expect(block / schuesse).toBeLessThan(0.33);
+});

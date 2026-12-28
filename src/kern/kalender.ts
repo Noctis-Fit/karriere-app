@@ -45,7 +45,7 @@ export function termine(w: Welt): Termin[] {
     if (selbst(w, v)) for (const a of w.angebote) frist(a.frist, `Angebot für ${name(a.spieler)}`, `${vereinsName(w, a.von)} wartet bis heute auf eine Antwort.`, 'transfers');
     for (const x of w.fuehrung?.freigaben ?? []) frist(x.frist, `Freigabe: ${name(x.spieler)}`, 'Der Transfer wartet auf deine Entscheidung.', 'personal');
     for (const s of k) {
-      if (s.verletzt) neu(s.verletzt.bis, 'kader', `${s.name} ist wieder fit`, { text: `Voraussichtliche Rückkehr nach: ${s.verletzt.art}.`, spieler: s.id });
+      if (s.verletzt && s.karriereende?.grund !== 'verletzung') neu(s.verletzt.bis, 'kader', `${s.name} ist wieder fit`, { text: `Voraussichtliche Rückkehr nach: ${s.verletzt.art}.`, spieler: s.id });
       if (s.versprochen) neu(s.versprochen.bis, 'kader', `Dein Versprechen an ${s.name}`, { text: `Bis dahin erwartet er drei Einsätze. Bisher sind es ${Math.max(0, s.stat.sp + (s.pokal?.sp ?? 0) - s.versprochen.sp)}.`, spieler: s.id });
     }
     for (const b of w.vereine[v].finanzen?.bau ?? []) neu(b.fertig, 'verein', b.art === 'stadion' ? 'Der Stadionausbau ist fertig' : `Ausbau fertig: ${ANLAGEN[b.art].name}`, { ziel: 'finanzen' });

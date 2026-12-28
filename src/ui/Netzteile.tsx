@@ -7,6 +7,7 @@ import type { Konto } from '../kern/netzbasis.ts';
 import type { Netzname } from '../kern/typen.ts';
 import { kern } from './kern.ts';
 import { IN_3D } from '../kern/motive.ts';
+import { Eigenvideo } from './Eigenvideo.tsx';
 import { film, foto, geht3d } from './fotostudio.ts';
 import { Sendungstaste } from './Sendung.tsx';
 import { farbfilter, misch, zeichne, type Szene } from './szenen.ts';
@@ -58,14 +59,18 @@ export function Bild({ s, laeuft, art = 'quadrat', titel }: { s: Szene; laeuft?:
   return <canvas ref={ref} className={`bild ${art}`} role="img" aria-label={titel} />;
 }
 export const szene = (b: Netzbeitrag, i = 0): Szene => ({ motiv: b.motive[i] ?? 'stadion', farbe: b.farbe, saat: b.id * 7 + i, leute: b.leute, schrift: b.schrift, ruecken: b.ruecken, filter: b.filter, ...(b.sendung !== null && b.sprecher !== null && !i && { sprecher: b.sprecher }) });
-const FILTERCSS = { normal: '', gold: 'sepia(.45) saturate(1.3)', grau: 'grayscale(1) contrast(1.1)', nacht: 'brightness(.7) saturate(.8) hue-rotate(15deg)' };
+export const FILTERCSS = { normal: '', gold: 'sepia(.45) saturate(1.3)', grau: 'grayscale(1) contrast(1.1)', nacht: 'brightness(.7) saturate(.8) hue-rotate(15deg)' };
 export const Foto = ({ src, filter, art = 'quadrat' }: { src: string; filter: Netzbeitrag['filter']; art?: 'quadrat' | 'hoch' | 'voll' | 'breit' }) => <img className={`bild ${art}`} src={src} alt="Dein Foto" style={{ filter: FILTERCSS[filter] || undefined }} />;
 const beschreibung = (b: Netzbeitrag) => `Bild zu: ${b.text}`;
-export const Beitragsbild = ({ b, i = 0, laeuft, art }: { b: Netzbeitrag; i?: number; laeuft?: boolean; art?: 'quadrat' | 'hoch' | 'voll' | 'breit' }) => b.foto && i === 0 ? <Foto src={b.foto} filter={b.filter} art={art} /> : <Bild s={szene(b, i)} laeuft={laeuft} art={art} titel={beschreibung(b)} />;
+/** `karte`: im Feed läuft ein eigenes Video stumm von selbst und hat eine Taste für den Ton. */
+export function Beitragsbild({ b, i = 0, laeuft, art, ton, onStumm, karte }: { b: Netzbeitrag; i?: number; laeuft?: boolean; art?: 'quadrat' | 'hoch' | 'voll' | 'breit'; ton?: boolean; onStumm?: () => void; karte?: boolean }) {
+  if (b.foto && i === 0) return <Foto src={b.foto} filter={b.filter} art={art} />; const bild = <Bild s={szene(b, i)} laeuft={laeuft} art={art} titel={beschreibung(b)} />;
+  return b.video && i === 0 ? <Eigenvideo v={b.video} filter={b.filter} laeuft={laeuft ?? (karte && !sparsam())} knopf={karte} ton={ton} onStumm={onStumm} art={art} titel={`Dein Video zu: ${b.text}`} ersatz={bild} /> : bild;
+}
 /** Mehrere Bilder zum Wischen, dazu Punkte und auf dem iPad Tasten */
 export function Karussell({ b, onDoppelt }: { b: Netzbeitrag; onDoppelt?: () => void }) {
   const ref = useRef<HTMLDivElement>(null), [i, setI] = useState(0), zuletzt = useRef(0), n = Math.max(1, b.motive.length), zu = (x: number) => ref.current!.scrollTo({ left: x * ref.current!.clientWidth, behavior: 'smooth' });
-  return <div className="karussell" onClick={e => { if (e.timeStamp - zuletzt.current < 320) { onDoppelt?.(); zuletzt.current = 0; } else zuletzt.current = e.timeStamp; }}><div ref={ref} className="streifen" onScroll={e => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>{Array.from({ length: n }, (_, x) => <Beitragsbild key={x} b={b} i={x} art="hoch" />)}</div>
+  return <div className="karussell" onClick={e => { if (e.timeStamp - zuletzt.current < 320) { onDoppelt?.(); zuletzt.current = 0; } else zuletzt.current = e.timeStamp; }}><div ref={ref} className="streifen" onScroll={e => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>{Array.from({ length: n }, (_, x) => <Beitragsbild key={x} b={b} i={x} art="hoch" karte />)}</div>
     {n > 1 && <>{i > 0 && <button className="links" aria-label="Vorheriges Bild" onClick={e => { e.stopPropagation(); zu(i - 1); }}>‹</button>}{i < n - 1 && <button className="rechts" aria-label="Nächstes Bild" onClick={e => { e.stopPropagation(); zu(i + 1); }}>›</button>}<span className="nr">{i + 1}/{n}</span><span className="punkte" aria-hidden="true">{Array.from({ length: n }, (_, x) => <i key={x} className={x === i ? 'an' : ''} />)}</span></>}</div>;
 }
 
@@ -110,6 +115,6 @@ export function Beitragskarte({ b, wege, offen }: { b: Netzbeitrag; wege: Wege; 
   const aktionen = <div className="aktionen">{boom ? <><Magtaste b={b} wege={wege} /><Taste n="rede" name="Kommentare" wert={zahl(b.kommentarZahl)} onClick={() => setAuf(!auf)} /></> : <><Taste n="rede" name="Antworten" wert={zahl(b.kommentarZahl)} onClick={() => setAuf(!auf)} /><Magtaste b={b} wege={wege} /></>}{!b.ich && <Taste n="teile" an={b.geteilt} name={boom ? 'Teilen' : 'Weiterdonnern'} wert={zahl(b.geteiltZahl)} onClick={() => wege.mache({ art: 'teile', id: b.id })} />}{!boom && <span className="akt stumpf" title="Aufrufe"><Icon n="auge" />{zahl(b.aufrufe)}</span>}<Taste n="merke" an={b.gemerkt} name="Merken" onClick={() => wege.mache({ art: 'merke', id: b.id })} /></div>;
   return <article className={`beitrag ${boom ? 'mitbild' : ''}`}>{b.angeheftet && <small className="fest">Angeheftet</small>}<Kopf b={b} wege={wege} /><Geruechtmarke g={b.geruecht} />
     {boom && <div className="flaeche"><Karussell b={b} onDoppelt={doppelt} />{knall > 0 && <span key={knall} className="knall" aria-hidden="true"><Icon n="boom" voll /></span>}</div>}{boom && aktionen}
-    <p className="inhalt-text">{boom && <b>{b.konto.handle} </b>}<Mittext t={b.text} tag={wege.tag} /></p>{!boom && b.motive.length > 0 && <Beitragsbild b={b} art="breit" />}{b.sendung !== null && <Sendungstaste id={b.sendung} />}<Zitat b={b} /><Abstimmung b={b} wege={wege} />{!boom && aktionen}
+    <p className="inhalt-text">{boom && <b>{b.konto.handle} </b>}<Mittext t={b.text} tag={wege.tag} /></p>{!boom && b.motive.length > 0 && <Beitragsbild b={b} art="breit" karte />}{b.sendung !== null && <Sendungstaste id={b.sendung} />}<Zitat b={b} /><Abstimmung b={b} wege={wege} />{!boom && aktionen}
     {auf ? <Kommentare b={b} wege={wege} /> : boom && b.kommentare.length > 0 && <button className="link mehr" onClick={() => setAuf(true)}>Alle {zahl(b.kommentarZahl)} Kommentare ansehen</button>}</article>;
 }

@@ -71,7 +71,7 @@ export const THEMENTEXTE: Record<Themenart, Thementexte> = {
   },
   transfer: {
     titel: '{s} zu {v}',
-    frage: ['Der Wechsel der Woche: {s} geht für {x} von {g} zu {v}. {a}, ist er das wert?', '{s} spielt künftig für {v}. Kostenpunkt: {x}. {a}, guter Handel?'],
+    frage: ['Der Wechsel der Woche: {s} wechselt für {x} den Verein, {g} gibt ab, {v} greift zu. {a}, ist er das wert?', '{s} spielt künftig für {v}. Kostenpunkt: {x}. {a}, guter Handel?'],
     pro: ['Überteuert! Dafür bekommst du woanders eine halbe Mannschaft und einen Rasenmäher dazu.', 'Genau so einer hat {v} gefehlt. In einem halben Jahr sagen alle, dass sie es gewusst haben.', 'Für {g} ist das ein herber Verlust. Die schauen jetzt in eine volle Kasse und trotzdem traurig.', '{x}! Für das Geld würde ich persönlich noch einmal die Schuhe schnüren.'],
     contra: ['Der Markt ist, wie er ist. Früher war auch die Brezel im Stadion billiger.', 'Lasst ihn doch erst einmal ankommen. Neue Kabine, neue Wege, das dauert.', '{g} hat aus seiner Sicht alles richtig gemacht. Gehen lassen, wenn der Preis stimmt, das ist auch eine Kunst.', 'Für das Geld würden wir dir die Schuhe eher wieder wegnehmen.'],
     nach: ['{a}, wie lange braucht ein Spieler, bis er in einer neuen Mannschaft angekommen ist?', '{a}, worauf achten Sie bei einem Neuzugang zuerst?'],
@@ -174,7 +174,7 @@ export const REAKTION: Record<'triplepass' | 'atsiski', readonly [Texte, Texte, 
 };
 
 /* ---------- Medienecho ---------- */
-export const SCHLAGZEILE: Texte = ['Zoff im {w}? {a}: „{q}“', '{a} legt im {w} los: „{q}“', 'Satz des Tages aus dem {w}, von {a}: „{q}“', 'Darüber spricht gerade alles. {a} im {w}: „{q}“'];
-export const CLIP: Texte = ['„{q}“ {a} im {w}', '{a} so: „{q}“ Was sagt ihr?', 'Ton an! {a} im {w}: „{q}“', 'Und dann sagt {a} das hier: „{q}“'];
+export const SCHLAGZEILE: Texte = ['Zoff bei {w}? {a}: „{q}“', '{a} legt bei {w} los: „{q}“', 'Satz des Tages aus dem {w}, von {a}: „{q}“', 'Darüber spricht gerade alles. {a} bei {w}: „{q}“'];
+export const CLIP: Texte = ['„{q}“ {a} bei {w}', '{a} so: „{q}“ Was sagt ihr?', 'Ton an! {a} bei {w}: „{q}“', 'Und dann sagt {a} das hier: „{q}“'];
 export const SHOWPOST: Texte = ['Zu Gast in Folge {n}: {x}. Die ganze Sendung gibt es jetzt hier.', 'Folge {n} ist online. Mit dabei: {x}.', 'Die Runde von Folge {n}: {x}. Wer hatte recht?'];
-export const SHOWFAN: Texte = ['Ich habe die Sendung zweimal gesehen und bin zweimal wütend geworden.', 'Endlich sagt es mal jemand!', 'Der Frosch hätte moderieren sollen.', 'Wer lädt den eigentlich immer wieder ein? Mehr davon!', 'Komplett falsch. Aber unterhaltsam.', 'Der Gast war der Einzige mit Ahnung am Tisch.', 'Mein ganzer Sonntag besteht aus dieser Sendung.', 'Bitte einmal zwei Stunden nur diese zwei streiten lassen.', 'Clip gespeichert, Zitat gerahmt.', 'Ich stimme zu und schäme mich dafür.'];
+export const SHOWFAN: Texte = ['Ich habe die Sendung zweimal gesehen und bin zweimal wütend geworden.', 'Endlich sagt es mal jemand!', 'Der Frosch hätte moderieren sollen.', 'Wer lädt den eigentlich immer wieder ein? Mehr davon!', 'Komplett falsch. Aber unterhaltsam.', 'Der Gast war der Einzige mit Ahnung am Tisch.', 'Meine ganze Woche richtet sich nach dieser Sendung.', 'Bitte einmal zwei Stunden nur diese zwei streiten lassen.', 'Clip gespeichert, Zitat gerahmt.', 'Ich stimme zu und schäme mich dafür.'];

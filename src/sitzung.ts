@@ -6,7 +6,11 @@ import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, we
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
-import { neueWelt, uebernimmAussehen, uebernimmStile } from './kern/welt.ts';
+import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
+import { uebernimmTrainer } from './kern/trainertaktik.ts';
+import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
+import { stilId } from './kern/stile.ts';
+import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
@@ -30,10 +34,12 @@ import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
 /** Das Wenige aus der Kaderdatei, das der Startbildschirm braucht. Die Fassung steigt, wenn sich der Aufbau ändert. */
-const KURZFASSUNG = 1;
+const KURZFASSUNG = 2;
 /** Kommen nur neue Aussehensmerkmale dazu, soll ein laufender Spielstand sie trotzdem übernehmen. */
 const aussehenKennung = (d: Startdaten) => { const l = d.spieler.filter(s => s.aussehen); return l.length ? `/${streuwert(JSON.stringify(l.map(s => [s.name, s.aussehen]))) >>> 0}` : ''; };
-const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
+/** Ebenso Jugendklubs und frühere Vereine */
+const laufbahnKennung = (d: Startdaten) => { const n = d.spieler.filter(s => s.jugend || s.frueher).length; return n ? `/v${n}` : ''; };
+const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}${laufbahnKennung(d)}${d.trainer ? `/t${streuwert(JSON.stringify(d.trainer)) >>> 0}` : ''}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
 type Datenkurz = ReturnType<typeof fasseKurz>;
 /** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
 export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
@@ -100,11 +106,13 @@ export class Sitzung {
     await this.sichereJetzt(); this.w = this.p = null; const g = await this.ablage.gepackt(platz), i = await this.lies(g.inhalt), spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
-    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => uebernimmTrainer(i.welt, d)); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
     this.w = i.welt; this.p = i.partie; this.platz = platz;
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }
   async schliesse() { if (this.w) { this.offen = 'alles'; await this.sichereJetzt(); } this.w = this.p = null; }
+  /** Nummern der eigenen Videos, die Beiträge dieser Karriere noch zeigen */
+  async videos() { return { platz: this.platz, ids: (this.welt.medien?.beitraege ?? []).flatMap(b => b.video ? [b.video.id] : []) }; }
   async loesche(platz: string) { if (this.platz === platz) { this.w = this.p = null; this.offen = 'nein'; } await this.ablage.loesche(platz); }
   async exportiere(platz: string) { await this.sichereJetzt(); const m = (await this.ablage.uebersicht()).find(x => x.platz === platz); return { name: `karriere-${m?.verein}-${m?.datum}.karriere`, inhalt: (await this.ablage.gepackt(platz)).inhalt }; }
   async importiere(platz: string, b: Uint8Array) {
@@ -212,10 +220,17 @@ export class Sitzung {
   private eigeneTaktik(w = this.feld) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'trainer') throw new Error('Die Aufstellung bestimmt der Trainer.'); return w.vereine[w.verein]; }
   async setzeEin(ziel: { ort: 'elf' | 'bank'; nr: number }, id: string) { const w = this.feld; setzeEin(w, this.eigeneTaktik(w), ziel, id); await this.sichere(); }
   async besteElf() { const w = this.feld, v = this.eigeneTaktik(w); Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); await this.sichere(); }
-  async taktik(n: Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing'>>) {
-    const w = this.feld, v = this.eigeneTaktik(w); if (n.formation) wechsleFormation(w, v, n.formation);
-    if (n.ausrichtung !== undefined) v.taktik.ausrichtung = n.ausrichtung; if (n.pressing !== undefined) v.taktik.pressing = n.pressing; await this.sichere();
+  async taktik(n: Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing' | 'stil' | 'vorgaben' | 'plan' | 'schuetzen'>>) {
+    const w = this.feld, v = this.eigeneTaktik(w), t = v.taktik; if (n.formation) wechsleFormation(w, v, n.formation);
+    if (n.stil) setzeIdee(t, n.stil); if (n.vorgaben) setzeVorgaben(t, n.vorgaben);
+    if (n.ausrichtung !== undefined) t.ausrichtung = n.ausrichtung; if (n.pressing !== undefined) t.pressing = n.pressing;
+    if (n.plan) { for (const x of Object.values(n.plan)) if (x && !TAKTIKEN[x]) throw new Error('Unbekannte Spielidee.'); t.plan = n.plan; if (!n.plan.fuehrung && !n.plan.rueckstand) delete t.plan; }
+    if (n.schuetzen) { const da = kader(w, v.id); for (const x of Object.values(n.schuetzen)) if (x && !da.some(s => s.id === x)) throw new Error('Dieser Spieler gehört nicht zum Kader.'); t.schuetzen = n.schuetzen; } await this.sichere();
   }
+  /** Rolle eines Spielers festlegen. `null` überlässt sie der Spielidee. */
+  async rolle(id: string, rolle: string | null) { const t = this.eigeneTaktik().taktik; if (rolle && !SPIELERROLLEN[rolle]) throw new Error('Diese Rolle gibt es nicht.'); t.rollen = { ...t.rollen }; if (rolle) t.rollen[id] = rolle; else delete t.rollen[id]; await this.sichere(); }
+  /** Der Co-Trainer gibt jedem in der Startelf die Rolle, die ihm am besten liegt. `false` nimmt alle Rollen zurück. */
+  async rollenVorschlag(an: boolean) { const w = this.feld, t = this.eigeneTaktik(w).taktik; t.rollen = an ? Object.fromEntries(t.elf.flatMap((id, i) => { const s = id ? w.spieler[id] : null, r = s && besteRolle(s, FORMATIONEN[t.formation][i].pos, stilId(s)); return r ? [[id!, r]] : []; })) : {}; await this.sichere(); }
   async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
 
   /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
