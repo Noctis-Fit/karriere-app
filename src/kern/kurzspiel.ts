@@ -1,7 +1,8 @@
 /**
  * Kurzberechnung für Spiele fremder Ligen. Sie benutzt dieselben Mannschaftsteile wie das ausführliche Spiel und liefert dasselbe
- * Ergebnisformat, berechnet aber keine einzelnen Aktionen. Die Zahlen sind an 3.178 ausführlich berechneten Spielen geeicht:
- * Tore je Mannschaft hängen vom Abstand zwischen Angriff und gegnerischer Abwehr, vom Pressing und vom Heimvorteil ab.
+ * Ergebnisformat, berechnet aber keine einzelnen Aktionen. Die Zahlen sind an 2.000 ausführlich berechneten Spielen geeicht:
+ * Tore je Mannschaft hängen vom Abstand zwischen Angriff und gegnerischer Abwehr, vom Heimvorteil und von der Taktik ab: Pressing, Raum hinter der gegnerischen Abwehr und wie sehr der Gegner den Ball hält.
+ * Wie gut die Taktik zu den Spielern passt, steckt schon in den Mannschaftsteilen.
  */
 import { FORMATIONEN } from './formationen.ts';
 import { formwert } from './form.ts';
@@ -16,7 +17,7 @@ const zahlAus = (z: Zufall, erwartet: number) => { let n = 0, p = Math.exp(-erwa
 
 export function berechneKurz(w: Welt, s: Spiel): Partie {
   const p = neuePartie(w, s), z = new Zufall(p.zufall), pos = (t: Team, m: Mann) => FORMATIONEN[t.formation][m.platz].pos;
-  const erwartet = ([0, 1] as const).map(i => { const a = p.teams[i], b = p.teams[1 - i]; return Math.exp(0.312 + (p.neutral ? 0.07 : i ? 0 : 0.143) + (schnitt(a.k.angriff) - schnitt(b.k.abwehr)) * 0.0434 + a.pressing * 0.067 + b.pressing * 0.022); });
+  const erwartet = ([0, 1] as const).map(i => { const a = p.teams[i], b = p.teams[1 - i]; return Math.exp(0.261 + (p.neutral ? 0.078 : i ? 0 : 0.155) + (schnitt(a.k.angriff) - schnitt(b.k.abwehr)) * 0.043 + a.pressing * 0.11 + b.k.w.raum * 0.3 - b.k.w.passiv * 0.12 - (b.k.w.geduld - 1) * 0.09); });
   const koennen = (m: Mann, attribut: number) => Math.max(5, w.spieler[m.id].attr[attribut] + formwert(w.spieler[m.id]));
   const melde = (min: number, art: EreignisArt, team: 0 | 1, text: string, spieler: string, vorlage?: string) => p.ereignisse.push({ min: `${min}`, art, team, text, spieler, ...(vorlage && { vorlage }) });
   const verschleiss = (t: Team, m: Mann, minuten: number) => { m.fit = Math.max(20, m.fit - minuten * (0.52 - w.spieler[m.id].attr[10] / 330) * (1 + t.pressing * 0.16)); };

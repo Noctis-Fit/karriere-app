@@ -214,7 +214,7 @@ export class Buehne {
     this.mauer = { ort, quer: { x: -e.y, y: e.x }, ids: [...this.figuren.values()].filter(f => f.team !== this.besitz && !f.geht && f.m.pos !== 'TW').sort((x, y) => weit(x, ort) - weit(y, ort)).slice(0, 4).map(f => f.id) };
   }
   private beende() {
-    const a = this.plan.shift()!; this.seit = 0;
+    const a = this.plan.shift()!; this.seit = Math.min(0.1, this.seit - a.dauer); // Der Rest des Bildes zählt schon zum nächsten Abschnitt, sonst hinkt die Szene nach.
     if (a.zu) { this.besitzer = a.zu; const f = this.figuren.get(a.zu); if (f) this.besitz = f.team; }
     this.beginne();
   }
@@ -283,6 +283,7 @@ export class Buehne {
       f.vx += ax * k; f.vy += ay * k; f.x += f.vx * dt; f.y += f.vy * dt;
     }
     for (let i = 0; i < da.length; i++) for (let j = i + 1; j < da.length; j++) { const p = da[i], q = da[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 0.1; if (d < 2.6) { const s = (2.6 - d) * dt * 4 / d; p.x -= dx * s; p.y -= dy * s; q.x += dx * s; q.y += dy * s; } }
+    for (const f of da) { f.x = grenze(f.x, -2, LAENGE + 2); f.y = grenze(f.y, -2, BREITE + 2); }
 
     if (a?.art === 'flug') {
       const f = a.zu ? this.figuren.get(a.zu) : undefined, e = 1 - (1 - u) ** 1.5, zx = f ? f.x : a.ort.x, zy = f ? f.y : a.ort.y;
