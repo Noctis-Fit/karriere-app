@@ -14,11 +14,11 @@ const POS: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 function beobachte(pos: Pos, vor: (s: Spieler) => void, n = 1000) {
   const w = testwelt(); w.vereine.v8.taktik.formation = '4-3-3'; for (const v of ['v8', 'v9']) { w.vereine[v].taktik.pressing = 0; bereiteVor(w, w.vereine[v]); } // Pressing der Trainer soll den Vergleich nicht stören
   const s = w.vereine.v8.taktik.elf.map(i => w.spieler[i!]).find(x => x.pos === pos)!; s.stil = stilId(s); vor(s);
-  const r = { tore: 0, vorlagen: 0, dribblings: 0, gewonnen: 0, mitte: 0, mitteGewonnen: 0, steil: 0, flanken: 0, paesse: 0, kopf: 0, gegen: 0 };
+  const r = { tore: 0, vorlagen: 0, dribblings: 0, gewonnen: 0, mitte: 0, mitteGewonnen: 0, steil: 0, flanken: 0, paesse: 0, kurz: 0, kopf: 0, gegen: 0 };
   for (let i = 0; i < n; i++) {
     const p = neuePartie(w, { id: `b${i}`, liga: 'de1', tag: 1, datum: '2026-08-28', h: 'v8', a: 'v9', erg: null });
     do { const zone = p.zone; schritt(w, p); for (const z of p.zug) {
-      if (z.von === s.id) { if (z.art === 'dribbling') { r.dribblings++; if (z.ok) r.gewonnen++; if (zone === 1) { r.mitte++; if (z.ok) r.mitteGewonnen++; } } if (z.art === 'flanke') r.flanken++; if (z.art === 'steil') r.paesse++; if (z.art === 'kopfball' && z.ausgang === 'tor') r.kopf++; }
+      if (z.von === s.id) { if (z.art === 'dribbling') { r.dribblings++; if (z.ok) r.gewonnen++; if (zone === 1) { r.mitte++; if (z.ok) r.mitteGewonnen++; } } if (z.art === 'flanke') r.flanken++; if (z.art === 'steil') r.paesse++; if (z.kurz) r.kurz++; if (z.art === 'kopfball' && z.ausgang === 'tor') r.kopf++; }
       if (z.an === s.id && z.art === 'steil' && z.ok) r.steil++;
     } } while (!p.fertig);
     r.gegen += p.tore[1]; for (const e of p.ereignisse) if (e.art === 'tor') { if (e.spieler === s.id) r.tore++; if (e.vorlage === s.id) r.vorlagen++; }
@@ -40,6 +40,7 @@ test('Tempo: mehr Läufe hinter die Abwehr und mehr Tore', () => { const n = beo
 test('Schuss: mehr Tore', () => { const n = beobachte('ST', () => {}), s = beobachte('ST', plus(18, 'Abschluss', 'Nervenstärke')), w = beobachte('ST', plus(-18, 'Abschluss', 'Nervenstärke')); expect(s.tore).toBeGreaterThan(n.tore * 1.15); expect(w.tore).toBeLessThan(n.tore * 0.85); });
 test('Passen: mehr Steilpässe und Vorlagen', () => { const n = beobachte('ZM', plus(-12, 'Passspiel', 'Übersicht')), s = beobachte('ZM', plus(12, 'Passspiel', 'Übersicht')); expect(s.paesse).toBeGreaterThan(n.paesse * 1.3); expect(s.vorlagen).toBeGreaterThan(n.vorlagen * 1.1); });
 test('Dribbling: öfter und erfolgreicher am Gegenspieler vorbei', () => { const n = beobachte('RA', plus(-12, 'Dribbling', 'Ballkontrolle', 'Beweglichkeit'), 3000), s = beobachte('RA', plus(12, 'Dribbling', 'Ballkontrolle', 'Beweglichkeit'), 3000); console.log('Dribbling Mitte', s.mitteGewonnen / s.mitte, n.mitteGewonnen / n.mitte, s.mitte, n.mitte); expect(s.gewonnen).toBeGreaterThan(n.gewonnen * 1.5); expect(s.mitteGewonnen / s.mitte).toBeGreaterThan(n.mitteGewonnen / n.mitte + 0.03); });
+test('Spielmacher sind öfter am Ball und spielen mehr kurze Pässe', () => { const n = beobachte('ZM', alsStil('boxtobox'), 150), s = beobachte('ZM', alsStil('regisseur'), 150); console.log('Kurzpässe', s.kurz / 150, n.kurz / 150); expect(s.kurz).toBeGreaterThan(n.kurz * 1.15); });
 test('Kopfball: mehr Kopfballtore', () => { const n = beobachte('ST', plus(-12, 'Kopfball', 'Sprungkraft')), s = beobachte('ST', plus(12, 'Kopfball', 'Sprungkraft')); expect(s.kopf).toBeGreaterThan(n.kopf * 1.5); });
 test('Defensive: ein stärkerer Innenverteidiger verhindert Gegentore', () => { const n = beobachte('IV', plus(-15, 'Zweikampf', 'Stellungsspiel', 'Kopfball'), 2000), s = beobachte('IV', plus(15, 'Zweikampf', 'Stellungsspiel', 'Kopfball'), 2000); expect(s.gegen).toBeLessThan(n.gegen * 0.95); });
 test('Torwart: bessere Reflexe verhindern Gegentore', () => { const n = beobachte('TW', plus(-12, 'Reflexe', 'TW-Stellungsspiel'), 3000), s = beobachte('TW', plus(12, 'Reflexe', 'TW-Stellungsspiel'), 3000); expect(s.gegen).toBeLessThan(n.gegen * 0.85); });

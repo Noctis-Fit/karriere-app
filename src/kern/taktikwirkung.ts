@@ -4,11 +4,9 @@
  * Ohne Vorgaben ist jede Wirkung null. Alle Zahlen sind gewählt und am Torschnitt geeicht, nicht gemessen.
  */
 import { staerkeAuf } from './staerke.ts';
-import { ATTRIBUTE, type Attribut, type Pos, type Spieler } from './typen.ts';
+import { ATTRIBUTE, type Attribut, type Pos, type Spieler, type Stufe, type Vorgaben } from './typen.ts';
 
-type Stufe = -1 | 0 | 1;
-export interface Taktikwerte { pressing: Stufe; linie: Stufe; tempo: Stufe; passweg: Stufe; risiko: Stufe; breite: Stufe; fokus: Stufe; umschalten: Stufe; gegenpressing: Stufe; haerte: Stufe; abseitsfalle: 0 | 1; deckung: 0 | 1 }
-export const OHNE_VORGABEN: Omit<Taktikwerte, 'pressing'> = { linie: 0, tempo: 0, passweg: 0, risiko: 0, breite: 0, fokus: 0, umschalten: 0, gegenpressing: 0, haerte: 0, abseitsfalle: 0, deckung: 0 };
+export type Taktikwerte = Vorgaben & { pressing: Stufe };
 
 const ABWEHR: Pos[] = ['IV', 'RV', 'LV'], MITTE: Pos[] = ['DM', 'ZM', 'OM'], AUSSEN: Pos[] = ['RV', 'LV', 'RA', 'LA'], ANGRIFF: Pos[] = ['OM', 'RA', 'LA', 'ST'], FELD: Pos[] = ['IV', 'RV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 /**
@@ -57,6 +55,7 @@ export interface Wirkung {
   /** Anteil ruhiger Ballstafetten und Zahl der kurzen Pässe */ geduld: number; lang: number; steil: number; flanke: number; dribbling: number; fern: number; fluegel: number;
   /** Störung des gegnerischen Aufbaus und Mittelfelds */ druck: number; enge: number;
   /** Raum hinter der eigenen Abwehr, den Steilpässe und Konter nutzen */ raum: number; /** Eigener Weg nach vorn: Wer tief steht, startet weiter weg vom gegnerischen Tor */ weg: number; /** Dichte vor dem eigenen Tor, senkt die Güte gegnerischer Chancen */ block: number;
+  /** Wer abwartet, überlässt dem Gegner den Ball */ passiv: number;
   konter: number; nachsetzen: number; chance: number; mitteOffen: number; aussenOffen: number; abseits: number; graetsche: number; foul: number; kraft: number;
   /** Stärkepunkte aus guter oder schlechter Passung, für Angriff und Abwehr */ netto: number;
 }
@@ -69,9 +68,9 @@ export function wirkung(elf: Besetzung[], t: Taktikwerte): Wirkung {
     geduld: 1 - t.tempo * 0.3 - t.risiko * 0.25 - t.passweg * 0.2 - ja('umschalten') * 0.1, lang: t.passweg * 0.13 * (t.passweg > 0 ? 1 : 0.6),
     steil: Math.max(0.3, 1 + t.risiko * 0.4 + t.tempo * 0.2 + ja('umschalten') * 0.3), flanke: 1 + t.fokus * 0.4 + t.breite * 0.3, dribbling: 1 + t.risiko * 0.3 + ja('fokus') * 0.15, fern: 1 + t.tempo * 0.2 + t.risiko * 0.15, fluegel: 1 + t.fokus * 0.6 + t.breite * 0.35,
     druck: t.pressing * 0.24 * (hoch ? gut('pressing+') : 1), enge: t.pressing * 0.05 + linie * 0.14 * gut('linie+') - tief * 0.14 + ja('deckung') * 0.08 * gut('deckung+') - t.breite * 0.02,
-    raum: linie * 0.34 * schlecht('linie+') - tief * 0.3 + hoch * 0.12 * schlecht('pressing+') + ja('abseitsfalle') * 0.12 * schlecht('abseitsfalle+') + ja('deckung') * 0.12 * schlecht('deckung+'), weg: linie * 0.05 - tief * 0.12, block: tief * 0.1 * gut('linie-') - linie * 0.03 - t.breite * 0.03,
-    konter: t.umschalten * (t.umschalten > 0 ? 0.2 * gut('umschalten+') : 0.09), nachsetzen: ja('gegenpressing') * 0.3 * gut('gegenpressing+') - ja('gegenpressing', -1) * 0.12,
-    chance: ja('risiko') * 0.09 * gut('risiko+') - ja('risiko', -1) * 0.05 + ja('tempo') * 0.09 * gut('tempo+') - ja('tempo', -1) * 0.03, mitteOffen: t.breite * 0.1, aussenOffen: -t.breite * 0.1,
+    raum: linie * 0.34 * schlecht('linie+') - tief * 0.3 + hoch * 0.12 * schlecht('pressing+') + ja('abseitsfalle') * 0.12 * schlecht('abseitsfalle+') + ja('deckung') * 0.12 * schlecht('deckung+'), weg: linie * 0.05 - tief * 0.12 + t.breite * 0.03, block: tief * 0.08 * gut('linie-') - linie * 0.03 - t.breite * 0.03,
+    passiv: tief * 0.45 + ja('pressing', -1) * 0.7, konter: t.umschalten * (t.umschalten > 0 ? 0.2 * gut('umschalten+') : 0.09), nachsetzen: ja('gegenpressing') * 0.3 * gut('gegenpressing+') - ja('gegenpressing', -1) * 0.12,
+    chance: ja('risiko') * 0.09 * gut('risiko+') - ja('risiko', -1) * 0.05 + ja('tempo') * 0.09 * gut('tempo+') - ja('tempo', -1) * 0.03, mitteOffen: t.breite * 0.06, aussenOffen: -t.breite * 0.06,
     abseits: ja('abseitsfalle') * 0.16 * gut('abseitsfalle+') + linie * 0.05 - tief * 0.12, graetsche: 1 + t.haerte * 0.5, foul: 1 + t.haerte * (t.haerte > 0 ? 0.3 * schlecht('haerte+') : 0.22) + hoch * 0.06,
     kraft: 1 + t.pressing * 0.16 + ja('gegenpressing') * 0.09 + ja('tempo') * 0.05 + ja('deckung') * 0.05 - ja('tempo', -1) * 0.03, netto,
   };

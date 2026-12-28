@@ -17,11 +17,19 @@ interface Abschnitt {
   /** Gegenspieler im Duell und ob der Ballführende es gewinnt */
   gegner?: string; ok?: boolean; schuss?: boolean; fest?: boolean;
   /** Einblendung, Karte, Abseitslinie und behandelte Spieler */ text?: string; ton?: Ton; karte?: 'gelb' | 'rot'; linie?: boolean; liegt?: string[];
+  /** Wer in diesem Abschnitt grätscht und ab welchem Anteil der Zeit */ rutscht?: string; ab?: number; /** Art des Balls: Kopfball, langer Schlag, geblockter Schuss */ kopf?: boolean; spann?: boolean; block?: boolean;
+  /** Abstand in Metern, den Gegner bis zur Ausführung halten müssen */ frei?: number; /** Team, das den ruhenden Ball ausführt */ fuer?: 0 | 1;
 }
 type Ton = 'normal' | 'var';
 /** Zusätzliche Sekunden für alles, was das Spiel unterbricht. */
-const PAUSE: Partial<Record<Spielbild['zug'][0]['art'], number>> = { ecke: 0.5, einwurf: 0.7, freistoss: 0.9, indirekt: 0.9, abstoss: 0.6, ball: 1, elfmeter: 1.7, abseits: 1.2, gelb: 1.2, rot: 1.6, behandlung: 2, var: 3 };
+const PAUSE: Partial<Record<Spielbild['zug'][0]['art'], number>> = { ecke: 1.5, einwurf: 0.7, freistoss: 1, indirekt: 1, abstoss: 0.8, ball: 1, elfmeter: 1.7, abseits: 1.2, gelb: 1.2, rot: 1.6, behandlung: 2, var: 3 };
 const EINBLENDUNG: Partial<Record<Spielbild['zug'][0]['art'], string>> = { ecke: 'Ecke', freistoss: 'Freistoß', indirekt: 'Indirekter Freistoß', ball: 'Schiedsrichterball', elfmeter: 'Elfmeter' };
+/** Mindestabstand der Gegner nach den Spielregeln: 9,15 m bei Ecken und Freistößen, 2 m beim Einwurf. Beim Abstoß bleiben sie außerhalb des Strafraums. */
+export const ABSTAND: Partial<Record<Spielbild['zug'][0]['art'], number>> = { ecke: 9.15, freistoss: 9.15, indirekt: 9.15, einwurf: 2, abstoss: 17 };
+/** Sichtbare Dauer eines kurzen Passes, einer entscheidenden Aktion und einer Klärung */
+const KURZ = 0.55, AKTION = 2.1, KLAERUNG = 0.8;
+/** So lange rutscht ein Spieler nach einer Grätsche und steht wieder auf. */
+const RUTSCHT = 0.46;
 /** In den Strafraum ist der Weg des Gefoulten länger. */
 const foulzeit = (x: number) => x < 0.16 || x > 0.84 ? 1.4 : 0.8;
 /** So lange gleitet die Ansicht beim Überspringen ruhiger Phasen. */
@@ -33,8 +41,8 @@ export function zeiten(b: Pick<Spielbild, 'zug'> & { raffer?: boolean }): { daue
   for (const q of b.zug) {
     const pause = PAUSE[q.art];
     if (pause) { t += pause; if (q.art === 'var' || q.art === 'gelb' || q.art === 'rot' || q.art === 'abseits' || q.art === 'elfmeter') sichtbar = t - 0.4; }
-    else if (q.ausgang) { t += q.elfmeter ? 1.2 : 2.9 - (spiel ? 2.6 : 0); sichtbar = t; t += q.ausgang === 'tor' ? (q.zurueck ? 1.2 : q.elfmeter ? 1.7 : 2.3) : 0.5; }
-    else if (q.art === 'foul') t += foulzeit(q.x); else if (!spiel) { t += 2.6; spiel = true; }
+    else if (q.ausgang) { t += q.elfmeter ? 1.2 : spiel ? 0.75 : 1.5; sichtbar = t; t += q.ausgang === 'tor' ? (q.zurueck ? 1.2 : q.elfmeter ? 1.7 : 2.3) : 0.5; }
+    else if (q.art === 'foul') t += foulzeit(q.x); else if (q.art === 'klaerung') t += KLAERUNG; else if (q.kurz) t += KURZ; else if (!spiel) { t += AKTION; spiel = true; }
   }
   if (schuss?.ausgang === 'tor') sichtbar += 0.3; return { dauer: t || 0.6, sichtbar };
 }
@@ -47,13 +55,14 @@ const antritt = (m: Pick<Mann, 'antritt'>) => 34 + (m.antritt - 45) * 1.1;
 export class Buehne {
   figuren = new Map<string, Figur>(); ball = { x: LAENGE / 2, y: BREITE / 2, h: 0 }; besitzer: string | null = null; besitz: 0 | 1 = 0;
   /** Laufender Pass oder Schuss, für die Spur hinter dem Ball */
-  flug: { von: Ort; schuss: boolean } | null = null; jubel: 0 | 1 | null = null;
+  flug: { von: Ort; schuss: boolean; dauer: number; kopf: boolean; spann: boolean; block: boolean } | null = null;
+  /** Spieler, die gerade grätschen, mit Laufzeit und Richtung */ rutschen = new Map<string, { seit: number; x: number; y: number }>(); /** Bereich um den ruhenden Ball, aus dem Gegner heraus müssen */ sperre: { ort: Ort; r: number; team: 0 | 1 } | null = null; jubel: 0 | 1 | null = null;
   /** Einblendung über dem Feld, gezeigte Karte, Abseitslinie und Spieler, die behandelt werden */
   meldung: { text: string; ton: Ton } | null = null; karte: { id: string; farbe: 'gelb' | 'rot' } | null = null; linie: number | null = null; liegt: string[] = [];
   private plan: Abschnitt[] = []; private seit = 0; private uhr = 0; private start: Ort = { x: 0, y: 0 }; private fokus: Ort = { x: LAENGE / 2, y: BREITE / 2 };
-  private schrittNr = -1; private laeufe = new Map<string, Ort>(); private anstoss = false;
+  private schrittNr = -1; private laeufe = new Map<string, Ort>(); private letzterBesitz: 0 | 1 = 0; private seitWechsel = 9; private anstoss = false;
   /** Ruhender Ball bis zur Ausführung, Seite eines Elfmeters (1 rechts, -1 links), Mauer beim Freistoß, Elfmeterschießen */
-  private fest: Ort | null = null; private strafe = 0; private schuetze: string | null = null; private mauer: { ids: string[]; ort: Ort; quer: Ort } | null = null; private schiessen = false; private wege: Map<string, Ort> | null = null;
+  private fest: Ort | null = null; private ecke = false; private vorgaben: [Spielbild['teams'][0]['vorgaben'], Spielbild['teams'][0]['vorgaben']] | null = null; private pressing = [0, 0]; private ausrichtung = [0, 0]; private strafe = 0; private schuetze: string | null = null; private mauer: { ids: string[]; ort: Ort; quer: Ort } | null = null; private schiessen = false; private wege: Map<string, Ort> | null = null;
   private gleit: { seit: number; ball: [Ort, Ort]; ziele: Map<string, [Ort, Ort]> } | null = null;
 
   /** true, solange noch etwas vom aktuellen Spielzug zu sehen ist. */
@@ -61,7 +70,7 @@ export class Buehne {
 
   setze(b: Spielbild) {
     const erste = this.schrittNr < 0; if (this.gleit) this.beendeGleiten(); this.schiessen = !!b.elfer?.serie.flat().length;
-    const da = new Set<string>();
+    const da = new Set<string>(); this.vorgaben = [b.teams[0].vorgaben, b.teams[1].vorgaben]; this.pressing = b.teams.map(t => t.pressing); this.ausrichtung = b.teams.map(t => t.ausrichtung);
     b.teams.forEach((t, i) => t.elf.forEach(m => {
       da.add(m.id); const f = this.figuren.get(m.id); if (f) { f.m = m; f.geht = false; return; }
       const g: Figur = { id: m.id, team: i as 0 | 1, m, x: LAENGE / 2 + (i ? 4 : -4), y: -1.5, vx: 0, vy: 0, phase: (streuwert(m.id) >>> 0) % 628 / 100, geht: false };
@@ -82,16 +91,33 @@ export class Buehne {
   private springe(b: Spielbild, sofort: boolean) {
     const ball = { x: b.ball.x * LAENGE, y: b.ball.y * BREITE }; this.plan = []; this.laeufe.clear(); this.jubel = null; this.flug = null; this.mauer = null; this.leere(); this.anstoss = b.halter === null && !this.schiessen;
     if (this.anstoss) { ball.x = LAENGE / 2; ball.y = BREITE / 2; }
-    this.besitzer = b.halter; this.besitz = b.besitz; this.fest = b.ruhe ? { ...ball } : null; this.strafe = this.schiessen ? 1 : b.ruhe === 'elfmeter' ? (ball.x > LAENGE / 2 ? 1 : -1) : 0; this.schuetze = this.strafe ? b.halter : null;
+    this.besitzer = b.halter; this.besitz = b.besitz; this.fest = b.ruhe ? { ...ball } : null; this.rutschen.clear(); this.ecke = b.ruhe === 'ecke'; const r = b.ruhe && ABSTAND[b.ruhe]; this.sperre = r ? { ort: { ...ball }, r, team: b.besitz } : null; this.strafe = this.schiessen ? 1 : b.ruhe === 'elfmeter' ? (ball.x > LAENGE / 2 ? 1 : -1) : 0; this.schuetze = this.strafe ? b.halter : null;
     if (sofort) { this.ball = { ...ball, h: 0 }; return; }
     const ziele = new Map<string, [Ort, Ort]>();
     for (const f of [...this.figuren.values()]) {
       if (f.geht) { this.figuren.delete(f.id); continue; } const eigen = f.team ? -1 : 1;
-      ziele.set(f.id, [{ x: f.x, y: f.y }, this.sonderplatz(f) ?? (f.id === this.besitzer ? { x: grenze(ball.x - eigen * 1.7, 0.5, LAENGE - 0.5), y: grenze(ball.y, 0.5, BREITE - 0.5) } : this.grundort(f, ball, this.anstoss ? null : this.besitz))]);
+      ziele.set(f.id, [{ x: f.x, y: f.y }, this.gesperrt(f, this.sonderplatz(f) ?? (f.id === this.besitzer ? { x: grenze(ball.x - eigen * 1.7, 0.5, LAENGE - 0.5), y: grenze(ball.y, 0.5, BREITE - 0.5) } : this.grundort(f, ball, this.anstoss ? null : this.besitz)))]);
     }
     this.fokus = { ...ball }; this.gleit = { seit: 0, ball: [{ x: this.ball.x, y: this.ball.y }, ball], ziele };
   }
   private beendeGleiten() { const g = this.gleit!; for (const [id, [, z]] of g.ziele) { const f = this.figuren.get(id); if (f) { f.x = z.x; f.y = z.y; f.vx = f.vy = 0; } } this.ball = { ...g.ball[1], h: 0 }; this.gleit = null; }
+  /** Hält Gegner auf Abstand zum ruhenden Ball. Ihr Ziel rückt auf den Rand des gesperrten Bereichs, in Richtung des eigenen Tors. */
+  private gesperrt(f: Figur, ziel: Ort): Ort {
+    const s = this.sperre; if (!s || f.team === s.team || f.geht) return ziel; const r = s.r + 0.8, dx = ziel.x - s.ort.x, dy = ziel.y - s.ort.y, d = Math.hypot(dx, dy); if (d >= r) return ziel;
+    let ex = dx / (d || 1), ey = dy / (d || 1); const passt = (x: number, y: number) => s.ort.x + x * r > 0.5 && s.ort.x + x * r < LAENGE - 0.5 && s.ort.y + y * r > 0.5 && s.ort.y + y * r < BREITE - 0.5;
+    // Neben der Eckfahne liegt der Rand teils außerhalb des Felds, dann geht es ins Feld hinein.
+    if (d < 0.5 || !passt(ex, ey)) { const zx = LAENGE / 2 - s.ort.x, zy = BREITE / 2 - s.ort.y, w = Math.atan2(zy, zx), a = Math.atan2(ey, ex); let v = a - w; v -= Math.round(v / 2 / Math.PI) * 2 * Math.PI; for (let k = 1; k >= -0.01; k -= 0.1) { ex = Math.cos(w + v * k); ey = Math.sin(w + v * k); if (passt(ex, ey)) break; } }
+    return { x: s.ort.x + ex * r, y: s.ort.y + ey * r };
+  }
+  /** Aufstellung bei Ecken: Angreifer und Verteidiger im Strafraum, je Team bleiben zwei Mann zur Absicherung hinten oder vorn. */
+  private eckenplatz(f: Figur): Ort | null {
+    const s = this.sperre; if (!this.ecke || !s || f.m.pos === 'TW' || f.id === this.besitzer || this.plan[0]?.zu === f.id && this.plan[0].art === 'ruht') return null;
+    const rechts = s.ort.x > LAENGE / 2, tor = rechts ? LAENGE : 0, v = rechts ? -1 : 1, oben = s.ort.y < BREITE / 2 ? 1 : -1, an = f.team === s.team;
+    const l = [...this.figuren.values()].filter(g => g.team === f.team && !g.geht && g.m.pos !== 'TW' && g.id !== this.besitzer).sort((x, y) => an ? (y.m.cm ?? 180) + y.m.x * 12 - (x.m.cm ?? 180) - x.m.x * 12 : x.m.x - y.m.x), i = l.indexOf(f);
+    // Entfernung von der Torlinie und seitlicher Abstand zur Tormitte, positiv ist der lange Pfosten.
+    const A = [[6, -3], [7, 2], [9, 6], [10, -1], [12, 3], [18, -6], [21, 5], [44, -9], [47, 9]], V = [[4.5, -4], [5, 0.5], [5.5, 5], [8, -2], [8.5, 2.5], [10.5, 5.5], [13, -4], [17, 2], [36, 0]], o = (an ? A : V)[i]; if (!o) return null;
+    return { x: tor + v * (o[0] + Math.sin(this.uhr * 1.7 + f.phase) * 0.7), y: BREITE / 2 + oben * o[1] + Math.cos(this.uhr * 1.4 + f.phase) * 0.8 };
+  }
   private leere() { this.meldung = null; this.karte = null; this.linie = null; this.liegt = []; }
   /** Plätze bei Elfmetern und in der Mauer. Null, wenn der Spieler seiner normalen Aufgabe folgt. */
   private sonderplatz(f: Figur): Ort | null {
@@ -108,45 +134,58 @@ export class Buehne {
 
   private plane(b: Spielbild) {
     const z = new Zufall(streuwert(`${b.id}/${b.schritt}`)), plan: Abschnitt[] = [], { dauer } = zeiten(b), m = (x: number, y: number): Ort => ({ x: x * LAENGE, y: y * BREITE });
-    this.jubel = null; this.laeufe.clear(); this.mauer = null; this.leere(); const ruht = this.fest; this.strafe = this.schiessen ? 1 : b.zug[0]?.elfmeter ? (b.zug[0].x > 0.5 ? 1 : -1) : 0; this.schuetze = this.strafe ? b.zug[0]?.von ?? null : null;
+    this.jubel = null; this.laeufe.clear(); this.mauer = null; this.leere(); this.rutschen.clear(); const ruht = this.fest; this.strafe = this.schiessen ? 1 : b.zug[0]?.elfmeter ? (b.zug[0].x > 0.5 ? 1 : -1) : 0; this.schuetze = this.strafe ? b.zug[0]?.von ?? null : null;
     if (b.zug[0] && b.zug[0].art !== 'behandlung') this.besitz = b.zug[0].team;
     let wo: Ort = { x: this.ball.x, y: this.ball.y };
     for (const [i, q] of b.zug.entries()) {
       const ort = m(q.x, q.y), vor = q.team ? -1 : 1, davor = b.zug[i - 1], ausRuhe = i === 0 && !!ruht, pause = PAUSE[q.art]; if (!this.figuren.has(q.von)) continue;
       // Liegt der Ball nicht beim Ausführenden, wandert er zuerst dorthin (Anstoß, Einwurf, Freistoß).
       if (i === 0 && this.besitzer !== q.von && !pause) { const f = this.figuren.get(q.von)!; plan.push({ art: 'flug', dauer: 0.3, zu: q.von, ort: { x: (wo.x + f.x) / 2, y: (wo.y + f.y) / 2 }, hoch: 0 }); }
-      if (q.art === 'foul') { plan.push({ art: 'fuehrt', dauer: foulzeit(q.x), fest: true, von: q.von, ort, hoch: 0, gegner: q.gegner }); wo = ort; continue; }
+      if (q.art === 'foul') { plan.push({ art: 'fuehrt', dauer: foulzeit(q.x), fest: true, von: q.von, ort, hoch: 0, gegner: q.gegner, ...(q.graetsche && { rutscht: q.gegner, ab: 0.72 }) }); wo = ort; continue; }
       if (q.art === 'gelb' || q.art === 'rot') { plan.push({ art: 'steht', dauer: pause!, fest: true, von: q.von, ort: wo, hoch: 0, karte: q.art, text: q.text ?? (q.art === 'gelb' ? 'Gelbe Karte' : 'Rote Karte') }); continue; }
-      if (q.art === 'abseits') { plan.push({ art: 'steht', dauer: pause!, fest: true, ort, hoch: 0, linie: !q.text, text: q.text ?? 'Abseits' }); continue; }
+      if (q.art === 'abseits') { plan.push({ art: 'steht', dauer: pause!, fest: true, ort, hoch: 0, linie: !q.text, text: q.text ?? 'Abseits', frei: ABSTAND.indirekt, fuer: (1 - q.team) as 0 | 1 }); continue; }
       if (q.art === 'behandlung') { plan.push({ art: 'steht', dauer: pause!, fest: true, ort, hoch: 0, liegt: [q.von, ...(q.gegner ? [q.gegner] : [])], text: q.text ?? 'Verletzung' }); continue; }
       if (q.art === 'var') { plan.push({ art: 'steht', dauer: pause! * 0.6, fest: true, ort: wo, hoch: 0, ton: 'var', text: `VAR prüft: ${q.grund}` }, { art: 'steht', dauer: pause! * 0.4, fest: true, ort: wo, hoch: 0, ton: 'var', text: q.text }); continue; }
-      if (pause) { plan.push({ art: 'ruht', dauer: pause, fest: true, zu: q.von, ort: m(grenze(q.x, 0.005, 0.995), grenze(q.y, 0.007, 0.993)), hoch: 0, text: EINBLENDUNG[q.art] }); wo = ort; continue; }
+      if (pause) { plan.push({ art: 'ruht', dauer: pause, fest: true, zu: q.von, ort: m(grenze(q.x, 0.005, 0.995), grenze(q.y, 0.007, 0.993)), hoch: 0, text: EINBLENDUNG[q.art], frei: ABSTAND[q.art] }); wo = ort; continue; }
       if (q.art === 'schuss' || q.art === 'kopfball') {
-        const tor = q.ausgang === 'tor', rechts = q.x > 0.5, keeper = q.ausgang === 'gehalten' ? [...this.figuren.values()].find(f => f.team !== q.team && f.m.pos === 'TW' && !f.geht) : undefined;
+        if (q.ausgang === 'geblockt') {
+          const g = q.gegner ? this.figuren.get(q.gegner) : undefined, d = Math.max(1, weit(wo, ort)), tor = { x: q.team ? 0 : LAENGE, y: BREITE / 2 }, e = Math.max(1, weit(wo, tor)), stelle = g ? { x: wo.x + (tor.x - wo.x) / e * Math.min(e - 1, Math.max(2.5, d)), y: wo.y + (tor.y - wo.y) / e * Math.min(e - 1, Math.max(2.5, d)) } : ort;
+          if (g) this.laeufe.set(g.id, stelle); if (ausRuhe) plan.push({ art: 'ruht', dauer: 0.7, zu: q.von, ort: wo, hoch: 0 }); else if (q.art === 'schuss') plan.push({ art: 'fuehrt', dauer: davor ? 0.3 : 0.7, von: q.von, ort: wo, hoch: 0 });
+          plan.push({ art: 'flug', dauer: 0.2, fest: true, von: q.von, ort: stelle, hoch: 0.4, schuss: true, block: true, kopf: q.art === 'kopfball', ...(q.graetsche && { rutscht: q.gegner, ab: 0 }) });
+          if (!b.zug[i + 1]) plan.push({ art: 'flug', dauer: 0.5, fest: true, zu: b.halter ?? undefined, ort: m(b.ball.x, b.ball.y), hoch: 0.6 }); wo = stelle; continue;
+        }
+        const tor = q.ausgang === 'tor', pfosten = q.ausgang === 'pfosten', rechts = q.x > 0.5, keeper = q.ausgang === 'gehalten' ? [...this.figuren.values()].find(f => f.team !== q.team && f.m.pos === 'TW' && !f.geht) : undefined;
         if (q.elfmeter || (ausRuhe && q.art === 'schuss')) plan.push({ art: 'ruht', dauer: 0.7, von: undefined, zu: q.von, ort: wo, hoch: 0 });
-        else if (q.art === 'schuss') plan.push({ art: 'fuehrt', dauer: davor ? 0.22 : 0.7, von: q.von, ort: davor ? m(davor.x, davor.y) : { x: grenze(wo.x + vor * 4, 4, LAENGE - 4), y: wo.y }, hoch: 0 });
-        plan.push({ art: 'flug', dauer: q.freistoss ? 0.6 : 0.42, fest: true, von: q.von, zu: keeper?.id, ort: keeper ? ort : { x: rechts ? LAENGE + (tor ? 1.4 : 3) : tor ? -1.4 : -3, y: ort.y }, hoch: q.freistoss ? 3 : q.ausgang === 'vorbei' ? 2.2 : 0.8, schuss: true });
+        else if (q.art === 'schuss') plan.push({ art: 'fuehrt', dauer: davor && !davor.kurz ? 0.22 : 0.7, von: q.von, ort: davor && !davor.kurz ? m(davor.x, davor.y) : { x: grenze(wo.x + vor * 3, 4, LAENGE - 4), y: wo.y }, hoch: 0 });
+        plan.push({ art: 'flug', dauer: q.freistoss ? 0.55 : q.elfmeter ? 0.42 : grenze(weit(wo, ort) / 52, 0.22, 0.5), fest: true, von: q.von, zu: keeper?.id, ort: keeper ? ort : pfosten ? { x: rechts ? LAENGE - 0.2 : 0.2, y: ort.y } : { x: rechts ? LAENGE + (tor ? 1.4 : 3) : tor ? -1.4 : -3, y: ort.y }, hoch: q.freistoss ? 3 : q.ausgang === 'vorbei' ? 2.2 : 0.8, schuss: true, kopf: q.art === 'kopfball' });
         if (tor && q.zurueck && b.zug[i + 1]?.art === 'abseits') plan.push({ art: 'steht', dauer: 1.2, fest: true, ort, hoch: 0 });
         else if (tor) plan.push({ art: 'jubel', dauer: q.zurueck ? 1.2 : q.elfmeter ? 1.7 : 2.3, fest: true, von: q.von, ort: { x: rechts ? LAENGE - 6 : 6, y: ort.y < BREITE / 2 ? 4 : BREITE - 4 }, hoch: 0 });
+        else if (pfosten) plan.push({ art: 'flug', dauer: 0.5, fest: true, zu: b.ruhe ? undefined : b.halter ?? undefined, ort: b.ruhe ? { x: rechts ? LAENGE + 3 : -3, y: ort.y + (ort.y < BREITE / 2 ? -5 : 5) } : m(b.ball.x, b.ball.y), hoch: 0.6, text: 'Pfosten' });
         else plan.push({ art: 'ruht', dauer: 0.5, fest: true, von: keeper?.id, ort: keeper ? ort : { x: rechts ? LAENGE + 3 : -3, y: ort.y }, hoch: 0 });
         continue;
       }
       if (q.art === 'dribbling') {
-        const ziel = q.aus ? { x: ort.x, y: grenze(ort.y, BREITE * 0.07, BREITE * 0.93) } : ort; plan.push({ art: 'fuehrt', dauer: 1.5, von: q.von, ort: ziel, hoch: 0, gegner: q.gegner, ok: q.ok });
+        const ziel = q.aus ? { x: ort.x, y: grenze(ort.y, BREITE * 0.07, BREITE * 0.93) } : ort; plan.push({ art: 'fuehrt', dauer: 1.5, von: q.von, ort: ziel, hoch: 0, gegner: q.gegner, ok: q.ok, ...(q.graetsche && { rutscht: q.gegner, ab: q.ok ? 0.5 : 0.8 }) });
         if (q.aus) plan.push({ art: 'flug', dauer: 0.3, von: q.von, ort: { x: ort.x + vor * 2, y: ort.y < BREITE / 2 ? -0.6 : BREITE + 0.6 }, hoch: 0 });
         else if (!q.ok && q.gegner) plan.push({ art: 'flug', dauer: 0.18, von: q.von, zu: q.gegner, ort, hoch: 0 }, { art: 'fuehrt', dauer: 0.4, von: q.gegner, ort: { x: ort.x - vor * 5, y: ort.y }, hoch: 0 });
         wo = ort; continue;
       }
-      // Kurze Ballstafette unter Nachbarn, bevor der entscheidende Pass kommt.
-      if (i === 0 && !ausRuhe && b.zug.length < 3 && q.art === 'pass' && z.chance(0.25 + 0.7 * (this.figuren.get(q.von)!.m.kombi ?? 0.5))) {
-        const f = this.figuren.get(q.von)!, nah = [...this.figuren.values()].filter(x => x.team === q.team && !x.geht && x.id !== q.von && x.id !== q.an && x.m.pos !== 'TW' && weit(x, f) < 32).sort((x, y) => weit(x, f) - weit(y, f)).slice(0, 3);
-        if (nah.length) { const n = z.aus(nah), vorne = { x: f.x + vor * 5, y: f.y + (z.next() - 0.5) * 8 }; plan.push({ art: 'fuehrt', dauer: 0.3, von: q.von, ort: vorne, hoch: 0 }, { art: 'flug', dauer: 0.34, fest: true, von: q.von, zu: n.id, ort: { x: n.x + vor * 3, y: n.y }, hoch: 0 }, { art: 'fuehrt', dauer: 0.22, von: n.id, ort: { x: n.x + vor * 5, y: n.y }, hoch: 0 }, { art: 'flug', dauer: 0.32, fest: true, von: n.id, zu: q.von, ort: vorne, hoch: 0 }); wo = vorne; }
+      // Ein Verteidiger klärt mit dem Kopf oder einem langen Schlag, dabei ändert sich der Ballbesitz oft nicht.
+      if (q.art === 'klaerung') {
+        plan.push({ art: 'flug', dauer: q.an ? 0.7 : 0.5, fest: true, von: q.von, zu: q.an, ort: q.an ? ort : { x: ort.x > LAENGE / 2 ? LAENGE + 2.5 : -2.5, y: ort.y }, hoch: q.an ? 3 : 1.4, kopf: davor?.art === 'flanke' || davor?.art === 'lang', spann: true });
+        if (q.an) this.laeufe.set(q.an, ort); wo = ort; continue;
+      }
+      // Kurze Pässe gehen dorthin, wo der Mitspieler gerade wirklich steht, ein Stück in seinen Lauf.
+      if (q.kurz && q.an) {
+        const an = this.figuren.get(q.an), z2 = an ? { x: grenze(an.x * 0.55 + ort.x * 0.45 + vor, 2, LAENGE - 2), y: grenze(an.y * 0.55 + ort.y * 0.45, 2, BREITE - 2) } : ort, lang = weit(wo, z2);
+        plan.push(ausRuhe ? { art: 'ruht', dauer: 0.4, zu: q.von, ort: wo, hoch: 0 } : { art: 'fuehrt', dauer: 0.2, von: q.von, ort: { x: grenze(wo.x + vor * 1.5, 3, LAENGE - 3), y: wo.y }, hoch: 0 }, { art: 'flug', dauer: grenze(lang / 45, 0.26, 0.6), fest: true, von: q.von, zu: q.an, ort: z2, hoch: lang > 30 ? 3 : 0 });
+        if (!b.zug[i + 1]) plan.push({ art: 'fuehrt', dauer: 0.2, von: q.an, ort: { x: z2.x + vor, y: z2.y }, hoch: 0 }); wo = z2; continue;
       }
       const aussen = ausRuhe ? wo : q.art === 'flanke' && wo.y > 3 && wo.y < BREITE - 3 ? { x: grenze(wo.x + vor * 7, 6, LAENGE - 6), y: wo.y < BREITE / 2 ? Math.min(wo.y, 8) : Math.max(wo.y, BREITE - 8) } : { x: grenze(wo.x + vor * 4, 4, LAENGE - 4), y: wo.y + (z.next() - 0.5) * 6 };
       plan.push(ausRuhe ? { art: 'ruht', dauer: 0.5, zu: q.von, ort: wo, hoch: 0 } : { art: 'fuehrt', dauer: 0.5, von: q.von, ort: aussen, hoch: 0 });
-      if (q.aus) { plan.push({ art: 'flug', dauer: 0.55, fest: true, von: q.von, ort: { x: ort.x, y: ort.y < BREITE / 2 ? -0.6 : BREITE + 0.6 }, hoch: 0.8 }); if (q.an) this.laeufe.set(q.an, ort); if (q.gegner) this.laeufe.set(q.gegner, ort); wo = ort; continue; }
+      if (q.aus) { plan.push({ art: 'flug', dauer: 0.55, fest: true, von: q.von, ort: { x: ort.x, y: ort.y < BREITE / 2 ? -0.6 : BREITE + 0.6 }, hoch: 0.8, ...(q.graetsche && { rutscht: q.gegner, ab: 0.5 }) }); if (q.an) this.laeufe.set(q.an, ort); if (q.gegner) this.laeufe.set(q.gegner, ort); wo = ort; continue; }
       const zu = q.ok ? q.an : q.gegner, lang = weit(aussen, ort);
-      plan.push({ art: 'flug', dauer: q.art === 'flanke' ? 0.75 : q.art === 'lang' ? 0.9 : grenze(lang / 48, 0.3, 0.75), fest: true, von: q.von, zu, ort, hoch: q.art === 'flanke' ? 5 : q.art === 'lang' ? 7 : q.art === 'steil' ? 0.6 : 0 });
+      plan.push({ art: 'flug', dauer: q.art === 'flanke' ? 0.75 : q.art === 'lang' ? 0.9 : grenze(lang / 48, 0.3, 0.8), fest: true, von: q.von, zu, ort, hoch: q.art === 'flanke' ? 5 : q.art === 'lang' ? 7 : lang > 32 ? 3 : q.art === 'steil' ? 0.6 : 0, spann: q.art === 'flanke' || q.art === 'lang', ...(q.graetsche && { rutscht: q.gegner, ab: 0.45 }) });
       if (q.an) this.laeufe.set(q.an, ort); if (!q.ok && q.gegner) this.laeufe.set(q.gegner, ort);
       if (b.zug[i + 1]?.art === 'behandlung') { this.laeufe.set(q.an!, ort); wo = ort; continue; }
       if (zu && !b.zug[i + 1]) plan.push({ art: 'fuehrt', dauer: 0.35, von: zu, ort: { x: grenze(ort.x + (q.ok ? vor : -vor) * 3, 3, LAENGE - 3), y: ort.y }, hoch: 0 });
@@ -161,11 +200,12 @@ export class Buehne {
   private beginne() {
     const a = this.plan[0]; this.flug = null; if (!a) return; this.leere(); this.jubel = null;
     if (a.text) this.meldung = { text: a.text, ton: a.ton ?? 'normal' }; if (a.karte) this.karte = { id: a.von!, farbe: a.karte }; if (a.linie) this.linie = this.ball.x; if (a.liegt) this.liegt = a.liegt;
-    if (a.art === 'fuehrt' || a.art === 'flug') { this.fest = null; if (a.art === 'flug' && !a.schuss) this.mauer = null; }
+    if (a.art === 'fuehrt' || a.art === 'flug') { this.fest = null; this.sperre = null; this.ecke = false; if (a.art === 'flug' && !a.schuss) this.mauer = null; }
     // Im Elfmeterschießen gehen alle ruhig an ihren Platz, der nächste Schütze vom Mittelkreis zum Punkt.
     this.wege = this.schiessen && a.text === 'Elfmeter' ? new Map([...this.figuren.values()].map(f => [f.id, { x: f.x, y: f.y }])) : null;
-    if (a.art === 'ruht' && a.zu) { this.fest = { ...a.ort }; if (a.text === 'Freistoß') this.stelleMauer(a.ort); if (a.text === 'Elfmeter') { this.strafe = a.ort.x > LAENGE / 2 ? 1 : -1; this.schuetze = a.zu; } } this.start = { x: this.ball.x, y: this.ball.y };
-    if (a.art === 'flug') { const f = a.zu ? this.figuren.get(a.zu) : undefined; a.dauer = Math.max(a.dauer, weit(this.start, f ?? a.ort) / 80); this.flug = { von: this.start, schuss: !!a.schuss }; this.besitzer = null; } else if (a.art === 'fuehrt') this.besitzer = a.von!; else if (a.art === 'jubel') { this.jubel = this.figuren.get(a.von!)?.team ?? null; this.besitzer = null; }
+    if (a.frei) this.sperre = { ort: { ...a.ort }, r: a.frei, team: a.fuer ?? this.figuren.get(a.zu ?? '')?.team ?? this.besitz };
+    if (a.art === 'ruht' && a.zu) { this.fest = { ...a.ort }; if (a.text) this.ecke = a.text === 'Ecke'; if (a.text === 'Freistoß') this.stelleMauer(a.ort); if (a.text === 'Elfmeter') { this.strafe = a.ort.x > LAENGE / 2 ? 1 : -1; this.schuetze = a.zu; } } this.start = { x: this.ball.x, y: this.ball.y };
+    if (a.art === 'flug') { const f = a.zu ? this.figuren.get(a.zu) : undefined; a.dauer = Math.max(a.dauer, weit(this.start, f ?? a.ort) / 80); this.flug = { von: this.start, schuss: !!a.schuss, dauer: a.dauer, kopf: !!a.kopf, spann: !!a.spann, block: !!a.block }; this.besitzer = null; } else if (a.art === 'fuehrt') this.besitzer = a.von!; else if (a.art === 'jubel') { this.jubel = this.figuren.get(a.von!)?.team ?? null; this.besitzer = null; }
   }
   /** Vor direkten Freistößen in Tornähe stellen sich vier Verteidiger in die Mauer. */
   private stelleMauer(o: Ort) {
@@ -185,9 +225,9 @@ export class Buehne {
     if (q.pos === 'TW') { x = 0.025 + bx * (0.07 + q.lauf.x * 2); y = 0.5 + (by - 0.5) * 0.16; }
     else if (besitz === null) { x = Math.min(0.47, q.x * 0.6 + 0.02); y = q.y; }
     else {
-      const am = besitz === f.team, tief = am && bx > 0.32 ? Math.max(0, Math.sin(this.uhr * 1.5 + f.phase)) * 0.05 * q.lauf.tiefe * q.x : 0;
-      x = grenze(q.x * 0.72 + bx * 0.46 - 0.12 + (am ? 0.07 + q.lauf.x + tief : -0.05), 0.06, 0.95);
-      y = 0.5 + (q.y - 0.5) * (am ? 0.94 : 0.74) + (by - 0.5) * 0.22 + (am ? q.lauf.innen * Math.sign(0.5 - q.y) : 0);
+      const am = besitz === f.team, v = this.vorgaben?.[f.team], hinten = q.x < 0.36, tief = am && bx > 0.32 ? Math.max(0, Math.sin(this.uhr * 1.5 + f.phase)) * 0.05 * q.lauf.tiefe * q.x : 0;
+      x = grenze(q.x * 0.72 + bx * 0.46 - 0.12 + (am ? 0.07 + q.lauf.x + tief : -0.05 + (this.pressing[f.team] ?? 0) * (0.02 + q.x * 0.05)) + (v ? v.linie * (hinten ? 0.055 : am ? 0.015 : 0.03) + (am && !hinten ? v.umschalten * 0.012 + v.risiko * 0.012 : 0) : 0) + (this.ausrichtung[f.team] ?? 0) * (hinten ? 0.012 : 0.03), 0.06, 0.95);
+      y = 0.5 + (q.y - 0.5) * (am ? 0.93 + (v?.breite ?? 0) * 0.09 : 0.74 + (v?.breite ?? 0) * 0.05) + (by - 0.5) * 0.22 + (am ? q.lauf.innen * Math.sign(0.5 - q.y) : 0);
       x += Math.sin(this.uhr * 0.9 + f.phase * 3) * 0.012; y += Math.cos(this.uhr * 0.75 + f.phase * 5) * 0.022;
     }
     return { x: (f.team ? 1 - x : x) * LAENGE, y: grenze(f.team ? 1 - y : y, 0.03, 0.97) * BREITE };
@@ -206,12 +246,17 @@ export class Buehne {
     const alle = [...this.figuren.values()], da = alle.filter(f => !f.geht), steht = this.plan.length === 0 && this.besitzer === null;
     // Die zwei nächsten Verteidiger gehen auf den Ball, einer stellt, einer sichert.
     const jagd = da.filter(f => f.team !== this.besitz && f.m.pos !== 'TW').sort((x, y) => weit(x, this.ball) - weit(y, this.ball)); if (a?.gegner) { const i = jagd.findIndex(f => f.id === a.gegner); if (i > 0) jagd.unshift(...jagd.splice(i, 1)); }
+    if (a?.rutscht && !this.rutschen.has(a.rutscht) && u >= (a.ab ?? 0)) { const f = this.figuren.get(a.rutscht); if (f && weit(f, this.ball) < 9) { const d = weit(f, this.ball) || 1; this.rutschen.set(f.id, { seit: 0, x: (this.ball.x - f.x) / d, y: (this.ball.y - f.y) / d }); } }
+    for (const [id, x] of this.rutschen) { x.seit += dt; if (x.seit > RUTSCHT) this.rutschen.delete(id); }
+    const druck = this.pressing[1 - this.besitz] + (this.vorgaben?.[1 - this.besitz].gegenpressing ?? 0) * (this.seitWechsel < 2.5 ? 1 : 0); if (this.besitz !== this.letzterBesitz) { this.letzterBesitz = this.besitz; this.seitWechsel = 0; } else this.seitWechsel += dt;
     for (const f of alle) {
-      let ziel = steht ? this.grundort(f, this.ball, null) : this.grundort(f, this.fokus, this.besitz), eile = 0.62; const eigen = f.team ? LAENGE : 0, sonder = f.geht ? null : this.sonderplatz(f);
+      let ziel = steht ? this.grundort(f, this.ball, null) : this.grundort(f, this.fokus, this.besitz), eile = 0.62; const eigen = f.team ? LAENGE : 0, sonder = f.geht ? null : this.sonderplatz(f), eck = f.geht ? null : this.eckenplatz(f);
       const weg = this.wege?.get(f.id); if (weg && sonder) { const e = Math.min(1, u * 1.1), k = e * e * (3 - 2 * e); f.x = weg.x + (sonder.x - weg.x) * k; f.y = weg.y + (sonder.y - weg.y) * k; f.vx = f.vy = 0; continue; }
+      const rut = this.rutschen.get(f.id); if (rut) { const n = Math.max(0, 1 - rut.seit / RUTSCHT * 1.5) * 13; f.vx = rut.x * n; f.vy = rut.y * n; f.x = grenze(f.x + f.vx * dt, 0.5, LAENGE - 0.5); f.y = grenze(f.y + f.vy * dt, 0.5, BREITE - 0.5); continue; }
       if (this.liegt.includes(f.id)) { f.vx *= 0.8; f.vy *= 0.8; continue; }
       if (f.geht) { ziel = { x: f.x, y: -4 }; eile = 0.7; if (f.y < -1.5) this.figuren.delete(f.id); }
       else if (sonder && a?.art !== 'jubel') { ziel = sonder; eile = this.strafe && f.id === this.schuetze ? 1.4 : f.m.pos === 'TW' ? 1.1 : 0.9; }
+      else if (eck && a?.art !== 'steht') { ziel = eck; eile = 1; }
       else if (a?.art === 'steht') eile = 0.22;
       else if (a?.art === 'jubel') {
         const s = this.figuren.get(a.von!);
@@ -223,14 +268,16 @@ export class Buehne {
       else if (!a && this.fest && f.id === this.besitzer) ziel = this.fest;
       else if (f.id !== this.besitzer && this.laeufe.has(f.id) && (folge?.zu === f.id || !folge)) { ziel = this.laeufe.get(f.id)!; eile = 1; }
       else if (f === jagd[0] && !steht) {
-        const vorbei = a?.ok && u > 0.55; ziel = vorbei ? { x: f.x, y: f.y } : { x: this.ball.x + Math.sign(eigen - this.ball.x) * 1.6, y: this.ball.y }; eile = a?.gegner === f.id && a.ok === undefined ? 1.4 : 0.95;
-      } else if (f === jagd[1] && !steht) { ziel = { x: this.ball.x + Math.sign(eigen - this.ball.x) * 7, y: (this.ball.y * 2 + ziel.y) / 3 }; eile = 0.8; }
+        const vorbei = a?.ok && u > 0.55, weg = a?.gegner === f.id || druck >= 0 ? 1.6 : 5; ziel = vorbei ? { x: f.x, y: f.y } : { x: this.ball.x + Math.sign(eigen - this.ball.x) * weg, y: this.ball.y }; eile = a?.gegner === f.id && a.ok === undefined ? 1.4 : 0.95;
+      } else if (f === jagd[1] && !steht) { ziel = druck < 0 ? ziel : { x: this.ball.x + Math.sign(eigen - this.ball.x) * (druck > 0 ? 4 : 7), y: (this.ball.y * 2 + ziel.y) / 3 }; eile = druck > 0 ? 0.95 : 0.8; }
+      else if (f === jagd[2] && druck > 0 && !steht) { ziel = { x: this.ball.x + Math.sign(eigen - this.ball.x) * 9, y: (this.ball.y + ziel.y) / 2 }; eile = 0.9; }
       else if (f.m.pos === 'TW') { if (a?.schuss && f.team !== this.besitz) { ziel = { x: Math.abs(eigen - 1.5), y: grenze(a.ort.y, BREITE * 0.43, BREITE * 0.57) }; eile = 1.2; } }
       else if (f.team !== this.besitz && Math.abs(this.fokus.x - eigen) < 42 && f.m.x < 0.55) {
         // In Tornähe deckt jeder Verteidiger den nächsten Angreifer, auf der Seite zum eigenen Tor.
         let n: Figur | null = null, d = 13; for (const g of da) if (g.team !== f.team) { const e = weit(g, ziel); if (e < d) { d = e; n = g; } }
         if (n) { ziel = { x: (ziel.x + (n.x + Math.sign(eigen - n.x) * 2) * 1.4) / 2.4, y: (ziel.y + n.y * 1.4) / 2.4 }; eile = 0.78; }
       }
+      if (!f.geht && this.sperre) { const z2 = this.gesperrt(f, ziel); if (z2 !== ziel) { ziel = z2; eile = weit(f, this.sperre.ort) < this.sperre.r ? 1.5 : Math.max(eile, 1); } else if (f.team !== this.sperre.team && weit(f, this.sperre.ort) < this.sperre.r) eile = 1.5; }
       if (!f.geht) ziel = { x: grenze(ziel.x, 0.5, LAENGE - 0.5), y: grenze(ziel.y, 0.5, BREITE - 0.5) };
       const dx = ziel.x - f.x, dy = ziel.y - f.y, d = Math.hypot(dx, dy) || 1, v = Math.min(hoechsttempo(f.m) * eile, d * 4.5), ax = dx / d * v - f.vx, ay = dy / d * v - f.vy, al = Math.hypot(ax, ay) || 1, k = Math.min(1, antritt(f.m) * dt / al);
       f.vx += ax * k; f.vy += ay * k; f.x += f.vx * dt; f.y += f.vy * dt;

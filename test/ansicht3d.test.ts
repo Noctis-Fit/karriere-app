@@ -21,12 +21,12 @@ test('3D: ganze Spiele laufen ohne Sprünge, Paraden landen beim Ball, Tore im N
   }
   console.log({ tore, gehalten, hoechst, luecke, ...arten }); expect(tore).toBeGreaterThan(0); expect(gehalten).toBeGreaterThan(0); expect(wuerfe).toBeGreaterThan(3); expect(hoechst).toBeLessThan(16); expect(luecke).toBeLessThan(3);
 }, 60_000);
-test('3D: Dribbler zeigen mehr und schwerere Finten, Spielmacher spielen mehr kurze Pässe', () => {
-  const w = testwelt(), zaehle = (feld: 'trick' | 'kombi', wert: number) => {
-    const n: Record<string, number> = {}; { const p = neuePartie(w, w.spiele[0]), film = new Verfilmung(); let weiter = true; const bild = (): Spielbild => { const s = spielbild(w, p); for (const t of s.teams) for (const m of t.elf) m[feld] = wert; return s; }; film.naechster(bild()); while (weiter) { weiter = schritt(w, p); for (const t of film.naechster(bild())!.taten) { const k = t.art === 'trick' ? t.typ : t.art; n[k] = (n[k] ?? 0) + 1; if (t.art === 'trick') n.trick = (n.trick ?? 0) + 1; } } } return n;
+test('3D: Dribbler zeigen mehr und schwerere Finten', () => {
+  const w = testwelt(), zaehle = (wert: number) => {
+    const n: Record<string, number> = {}; { const p = neuePartie(w, w.spiele[0]), film = new Verfilmung(); let weiter = true; const bild = (): Spielbild => { const s = spielbild(w, p); for (const t of s.teams) for (const m of t.elf) m.trick = wert; return s; }; film.naechster(bild()); while (weiter) { weiter = schritt(w, p); for (const t of film.naechster(bild())!.taten) { const k = t.art === 'trick' ? t.typ : t.art; n[k] = (n[k] ?? 0) + 1; if (t.art === 'trick') n.trick = (n.trick ?? 0) + 1; } } } return n;
   };
-  const gut = zaehle('trick', 0.95), schwach = zaehle('trick', 0.1), pass = zaehle('kombi', 0.95), lang = zaehle('kombi', 0.05); console.log(gut, schwach, pass.pass, lang.pass);
-  expect(gut.trick).toBeGreaterThan((schwach.trick ?? 0) * 2); expect(gut.uebersteiger).toBeGreaterThan(0); expect(gut.roulette).toBeGreaterThan(0); expect(schwach.roulette ?? 0).toBe(0); expect(schwach.uebersteiger ?? 0).toBe(0); expect(pass.pass).toBeGreaterThan(lang.pass * 1.1);
+  const gut = zaehle(0.95), schwach = zaehle(0.1);
+  expect(gut.trick).toBeGreaterThan((schwach.trick ?? 0) * 2); expect(gut.uebersteiger).toBeGreaterThan(0); expect(gut.roulette).toBeGreaterThan(0); expect(schwach.roulette ?? 0).toBe(0); expect(schwach.uebersteiger ?? 0).toBe(0);
 }, 60_000);
 test('Aussehen: ohne Angaben neutral und wiederholbar, belegte Angaben gehen vor und kommen aus der Kaderdatei', () => {
   expect(merkmale('a1', 185)).toEqual(merkmale('a1', 185)); expect(merkmale('a1', 185)).not.toEqual(merkmale('a2', 185)); expect(merkmale('a1', 185).herkunft).toBe('neutral'); const m = merkmale('a1', 190, { haut: 0.4, gesicht: { nase: 1.2 } }); expect(m).toMatchObject({ haut: 0.4, cm: 190, herkunft: 'belegt' }); expect(m.gesicht.kinn).toBe(1);
