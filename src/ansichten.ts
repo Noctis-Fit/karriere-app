@@ -153,7 +153,7 @@ export const ansichten = {
     const weg = da.flatMap(l => l.vereine).map(id => w.vereine[id]).filter(v => v.weg), kurz = (v: Welt['vereine'][string]) => ({ ...vk(w, v.id), liga: ligen.get(v.liga)!.name, land: ligen.get(v.liga)!.land });
     // Sprünge zählen in Ligen: Ein Aufstieg ist mehr wert als jeder Tabellenplatz.
     const sprung = weg.flatMap(v => { const a = v.weg!.verlauf[0], von = a && w.ligen.find(l => l.id === a[1]); return von ? [{ ...kurz(v), von: von.name, seit: saisonName(a[0]), d: von.stufe - ligen.get(v.liga)!.stufe, n: v.niveau }] : []; });
-    return { land, chronik: (w.chronik ?? []).filter(e => hier(e.verein) && (nur === 'land' || (e.gewicht > 1 && e.art !== 'ziel') || w.vereine[e.verein].liga === meineLiga(w).id)).slice(0, 80).map(e => ({ id: e.id, datum: e.datum, art: e.art, text: e.text, verein: vk(w, e.verein) })),
+    return { land, chronik: (w.chronik ?? []).filter(e => hier(e.verein) && (nur === 'land' || (e.art !== 'ziel' && (e.gewicht > 1 || w.vereine[e.verein].liga === meineLiga(w).id)))).slice(0, 80).map(e => ({ id: e.id, datum: e.datum, art: e.art, text: e.text, verein: vk(w, e.verein) })),
       hoch: sprung.filter(x => x.d > 0).sort((a, b) => b.d - a.d || b.n - a.n).slice(0, 8), tief: sprung.filter(x => x.d < 0).sort((a, b) => a.d - b.d || b.n - a.n).slice(0, 8),
       investoren: weg.filter(v => v.weg!.investor).sort((a, b) => b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), investor: v.weg!.investor!.name, seit: v.weg!.investor!.seit })), umbau: weg.filter(v => v.weg!.umbau).sort((a, b) => b.niveau - a.niveau).slice(0, 12).map(v => ({ ...kurz(v), bis: v.weg!.umbau!.bis + 1 })) };
   },
