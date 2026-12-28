@@ -164,7 +164,7 @@ export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mor
 export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
 /** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
 export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; /** Reporter von Schier Sports, der es gemeldet hat */ von?: string; ausgang?: 'wahr' | 'falsch' }
-export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews';
+export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews' | /** Jemand widerspricht einer steilen These von Didi Hähnchen */ 'hottake';
 /** `wechsel`: Der Spieler zieht gerade zu diesem Verein um */
 export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
 /** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
@@ -191,6 +191,7 @@ export interface Medien {
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
   wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
   /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string; netz?: Netzname }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
+  /** Letzter Siegertipp von Didi Hähnchen, bis das Spiel vorbei ist */ tipp?: { spiel: string; verein: string; beitrag: number };
   fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus und je Reporter: richtig und falsch */ quoten?: Partial<Record<string, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }

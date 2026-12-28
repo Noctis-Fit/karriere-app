@@ -8,8 +8,8 @@ import { geruechtetag, klaere, streue } from '../src/kern/geruechte.ts';
 import { wuerfel } from '../src/kern/medien.ts';
 import { konto, kontoVon } from '../src/kern/netzbasis.ts';
 import { analysiere, besetzung, kommentiere } from '../src/kern/schier.ts';
-import { BETTENBERG, SCHIERTEAM } from '../src/kern/schierteam.ts';
-import { ANALYSE, EXPERTEN, REPORTERTON, STIMMEN, TICKER, VEREINSNEWS, VORSCHAU } from '../src/kern/schiertexte.ts';
+import { BETTENBERG, DIDI, SCHIERTEAM } from '../src/kern/schierteam.ts';
+import { ANALYSE, EXPERTEN, HOTTAKES, REPORTERTON, STIMMEN, TICKER, VEREINSNEWS, VORSCHAU } from '../src/kern/schiertexte.ts';
 import { berechneKomplett, neuePartie, schritt } from '../src/kern/spiel.ts';
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
 import type { Beitrag, Spiel, Welt } from '../src/kern/typen.ts';
@@ -57,4 +57,9 @@ test('eine Saison: Reporter, Kommentatoren und Experten melden sich, Texte sind 
     const l = [...alle.values()].filter(b => SCHIERTEAM.some(m => m.name === b.name)); for (const b of l) namen.add(b.name); expect(l.filter(b => kaputt(b.text) || b.text.length > 280).map(b => b.text)).toEqual([]); }
   for (const m of SCHIERTEAM.filter(m => m.rolle === 'reporter')) expect(namen, m.name).toContain(m.name); expect(namen.size).toBeGreaterThan(14); expect(beef.size).toBeGreaterThan(0); expect(beef.size).toBeLessThan(18);
 });
-test('Texte nutzen nur bekannte Platzhalter', () => { for (const t of [REPORTERTON, VEREINSNEWS, VORSCHAU, TICKER, ANALYSE, EXPERTEN, FAZIT, ...Object.values(STIMMEN), DREHBUCH.transfernews].flatMap(x => Object.values(x)).flat() as string[]) expect(t.replace(/\{[vghaexsnztb]\}/g, '')).not.toMatch(/[{}]/); });
+test('Didi Hähnchen: viele steile Thesen, aufgebrachte Fans, Rückblick auf Tipps und Widerspruch', () => {
+  const alle = new Map<string, Beitrag>(); let streit = 0; for (const saat of [4, 5]) { const w = welt('schalke', saat), da = new Set<number>(); for (let i = 0; i < 42; i++) { weiter(w, 'woche'); if (eigenesSpielHeute(w)) spieleDesTages(w); for (const b of w.medien!.beitraege) if (b.name === DIDI) alle.set(`${saat}/${b.id}`, b); for (const f of w.medien!.fehden ?? []) if (f.art === 'hottake') da.add(f.id); } streit += da.size; }
+  const l = [...alle.values()], anteil = (k: keyof typeof HOTTAKES) => l.filter(b => HOTTAKES[k].some(t => new RegExp(`^${t.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w\}/g, '.+')}$`).test(b.text))); expect(l.length).toBeGreaterThan(60); expect(l.filter(b => kaputt(b.text) || b.text.length > 280).map(b => b.text)).toEqual([]);
+  expect((Object.keys(HOTTAKES) as (keyof typeof HOTTAKES)[]).filter(k => anteil(k).length).length).toBeGreaterThanOrEqual(8); for (const b of [...anteil('recht'), ...anteil('falsch')]) expect(b.zitat?.name).toBe(DIDI); expect(l.filter(b => b.umfrage).every(b => b.umfrage!.stimmen.reduce((a, x) => a + x, 0) === 100)).toBe(true); expect(streit).toBeGreaterThan(0); expect(streit).toBeLessThan(12); if (process.env.ZEIG) console.log(streit, l.length, l.slice(0, 90).map(b => `${b.datum} ${b.text}`).join('\n'));
+});
+test('Texte nutzen nur bekannte Platzhalter', () => { for (const t of [REPORTERTON, VEREINSNEWS, VORSCHAU, TICKER, ANALYSE, EXPERTEN, HOTTAKES, FAZIT, DREHBUCH.hottake, ...Object.values(STIMMEN), DREHBUCH.transfernews].flatMap(x => Object.values(x)).flat() as string[]) expect(t.replace(/\{[vghaexsnztb]\}/g, '')).not.toMatch(/[{}]/); });
