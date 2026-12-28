@@ -175,7 +175,7 @@ function sende(w: Welt, sh: Shows, s: Sendung) {
   if (z.chance(0.5)) lege(w, z, { netz: 'trak', name: fanname(z), art: 'fan', text: `Meine Reaktion auf ${x.wer === 0 ? 'diese Sendung' : s.gaeste[x.wer].name} im ${show.name}. Haltet mich fest.`, motive: ['portrait'], laune: 'neutral', likes: 900 });
   if (eigen) fans(w.medien!, k.titel.startsWith('Was ist los') ? -0.6 : 0.4);
   // Selten geht es danach in den Netzwerken weiter. Das betrifft nur die erfundenen Experten.
-  const ex = s.gaeste.filter(g => g.art === 'experte'); if (ex.length > 1 && !laufend(w).length && z.chance(0.12)) { const partei = (g: Showgast): Partei => ({ art: 'presse', name: g.name }); beginne(w, z, 'talk', partei(ex[1]), partei(ex[0]), show.name); }
+  const ex = s.gaeste.filter(g => g.art === 'experte'); if (ex.length > 1 && !laufend(w).length && !(w.medien!.fehden ?? []).some(f => f.art === 'talk' && tageZwischen(f.datum, w.datum) < 60) && z.chance(0.12)) { const partei = (g: Showgast): Partei => ({ art: 'presse', name: g.name }); beginne(w, z, 'talk', partei(ex[1]), partei(ex[0]), show.name); }
 }
 
 /* ---------- Der Nutzer als Gast ---------- */
