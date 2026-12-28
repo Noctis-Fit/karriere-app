@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Ziel } from '../kern/tag.ts';
 import { Finanzen } from './Finanzen.tsx';
 import { Jugend, Jugendliga } from './Jugend.tsx';
 import { Karriere } from './Karriere.tsx';
-import { kern } from './kern.ts';
+import { merkeFehler } from './absturz.ts';
+import { kern, meldeSpeicherfehler } from './kern.ts';
 import { Nationalteam } from './Nationalteam.tsx';
 import { Live } from './Live.tsx';
 import { Archiv, Bericht, Datenlage, Kader, Liga, Mehr, Post, Spieler, Spielplan, Vereine, Zentrale } from './Seiten.tsx';
@@ -17,16 +18,24 @@ import { Taktik } from './Taktik.tsx';
 import { Transfers } from './Transfers.tsx';
 import { Kontext, useAnsicht, useApp, Wahl, Wappen, zeigeMitTag, type Seite, type Steuerung } from './teile.tsx';
 
+/** Fängt Fehler einer Seite ab. Ohne das verschwände bei jedem Anzeigefehler die ganze App. */
+class Netzboden extends Component<{ zurueck: () => void; children: ReactNode }, { kaputt: boolean }> {
+  state = { kaputt: false };
+  static getDerivedStateFromError() { return { kaputt: true }; }
+  componentDidCatch(e: unknown) { merkeFehler(e); }
+  render() { return this.state.kaputt ? <div className="karte leer" role="alert"><p>Diese Seite ließ sich nicht anzeigen. Dein Spielstand ist davon nicht betroffen.</p><button className="haupt" onClick={() => { this.setState({ kaputt: false }); this.props.zurueck(); }}>Weiter zur Startseite</button></div> : this.props.children; }
+}
 export function App() {
   const [offen, setOffen] = useState(false), [live, setLive] = useState(false), [seiten, setSeiten] = useState<Seite[]>([{ art: 'zentrale' }]), [meldung, setMeldung] = useState(''), [stand, setStand] = useState(0);
   const uhr = useRef(0);
   const melde = useCallback((t: string) => { setMeldung(t); clearTimeout(uhr.current); uhr.current = window.setTimeout(() => setMeldung(''), 4000); }, []);
   const tu = useCallback(async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { melde((e as Error).message); return undefined; } }, [melde]);
   const st = useMemo<Steuerung>(() => ({ melde, tu, stand, neu: () => setStand(s => s + 1), gehe: s => { setSeiten(l => ['jugendverein', 'jugendliga', 'medien', 'netz', 'karriere', 'finanzen', 'scouting', 'personal', 'verein', 'spieler', 'bericht', 'daten', 'archiv', 'vereine', 'spielplan', 'post'].includes(s.art) ? [...l, s] : [s]); scrollTo(0, 0); }, zurueck: () => setSeiten(l => l.length > 1 ? l.slice(0, -1) : l) }), [melde, tu, stand]);
+  useEffect(() => meldeSpeicherfehler(t => melde(`Speichern hat nicht geklappt: ${t}`)), [melde]);
   const auf = (l: boolean, hinweis?: string | null, ziel?: Seite) => { setSeiten(ziel?.art === 'medien' ? [{ art: 'zentrale' }, ziel] : [ziel ?? { art: 'zentrale' }]); setLive(l); setOffen(true); setStand(s => s + 1); if (hinweis) melde(hinweis); };
   return <Kontext.Provider value={st}>
-    {!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); st.gehe({ art: 'bericht', id }); }} />
-      : <Rahmen seiten={seiten} live={() => setLive(true)} zu={async () => { await tu(kern.schliesse()); setOffen(false); }} />}
+    <Netzboden zurueck={() => { setLive(false); setSeiten([{ art: 'zentrale' }]); setStand(s => s + 1); }}>{!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); st.gehe({ art: 'bericht', id }); }} />
+      : <Rahmen seiten={seiten} live={() => setLive(true)} zu={async () => { await tu(kern.schliesse()); setOffen(false); }} />}</Netzboden>
     {meldung && <div className="meldung" role="status" onClick={() => setMeldung('')}>{meldung}</div>}
   </Kontext.Provider>;
 }

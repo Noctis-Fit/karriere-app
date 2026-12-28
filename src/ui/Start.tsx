@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
+import { abstuerze } from './absturz.ts';
 import { kern } from './kern.ts';
 import direktor from './bilder/direktor.webp';
 import tafel from './bilder/trainer.webp';
@@ -25,16 +26,17 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
     const mit = (globalThis as any).VORSCHAU;
-    if (x && mit?.daten && (x.daten?.stand !== mit.daten.stand || x.daten?.spieler !== mit.daten.spieler.length)) { await tu(kern.ladeDaten(JSON.stringify(mit.daten))); x = await tu(kern.start()); }
+    if (x && mit?.daten && (x.daten?.stand !== mit.daten.stand || x.daten?.spieler !== mit.daten.spieler.length)) { await tu(kern.ladeDaten(new Blob([JSON.stringify(mit.daten)]))); x = await tu(kern.start()); }
     else if (x && !x.daten && import.meta.env.DEV) { const r = await fetch('lokal/startdaten.json').catch(() => null); if (r?.ok) { await tu(kern.ladeDaten(await r.text())); x = await tu(kern.start()); } }
     if (x) setL(x); else setKaputt(true);
   }, [tu]);
   useEffect(() => { hole(); }, [hole, ansicht]);
   if (!l && kaputt) return <p className="leer">Auf diesem Gerät lässt sich nichts speichern. Öffne die App in einem normalen, nicht privaten Browserfenster.</p>;
   if (!l) return <p className="leer">Lädt …</p>;
+  const fehler = einst ? abstuerze() : [];
   const frisch = () => setAnsicht(n => n + 1);
   const lade = async (p: string, ziel?: Seite) => { const r = await tu(kern.lade(p)); if (r) auf(r.live, r.hinweis, ziel); };
-  const daten = async (f: File) => { await tu(f.text().then(t => kern.ladeDaten(t)).then(() => melde('Kaderdatei geladen.'))); frisch(); };
+  const daten = async (f: File) => { await tu(kern.ladeDaten(f).then(() => melde('Kaderdatei geladen.'))); frisch(); };
   const z = l.plaetze.find(p => p.platz === l.zuletzt)?.stand, lage = z?.lage ?? null;
   return <div className="start">
     <Held gruss={z ? 'Willkommen zurück,' : 'Willkommen im'} name={z ? z.name : 'Karrieremodus'}><div className="kopfzeile"><Logo /><span>Karriere<br />Modus</span><button aria-label="Einstellungen" onClick={() => setEinst(true)}><Zeichen n="zahnrad" /></button></div></Held>
@@ -50,13 +52,16 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
         ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[modus][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => { setModus(null); setWeg(p.platz); }}>Verwalten</button></div>
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
     {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
-      <h3>Karrieren sichern</h3><p className="unter">Öffne Sportdirektor oder Cheftrainer und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p></Fenster>}
+      <h3>Karrieren sichern</h3><p className="unter">Öffne Sportdirektor oder Cheftrainer und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p>
+      {fehler.length > 0 && <><h3>Letzte Abstürze</h3><p className="unter">Beendet sich die App unerwartet, steht hier der letzte Schritt. Die Liste bleibt auf diesem Gerät. Ein Bildschirmfoto davon hilft bei der Fehlersuche.</p><ul className="abstuerze">{fehler.map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt}</li>)}</ul></>}</Fenster>}
     {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}
     {weg && <Verwalten platz={weg} name={l.plaetze.find(p => p.platz === weg)!.stand!.vereinName} zu={() => { setWeg(null); frisch(); }} />}
   </div>;
 }
 /** Große Ligen, die ohne eigene Auswahl mitspielen. Das Land des gewählten Vereins kommt immer dazu. */
 const GROSSE = ['GER', 'ENG', 'ESP', 'ITA', 'FRA', 'NED', 'POR', 'BEL', 'AUT', 'SUI', 'TUR'];
+/** Mehr Vereine passen auf einem iPhone nicht zuverlässig in den Arbeitsspeicher. */
+const HOECHSTENS = 1800;
 type Umfang = 'grosse' | 'alle' | 'eigene';
 function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => void; auf: () => void; frisch: () => void }) {
   const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), [liga, setLiga] = useState(l.daten!.ligen[0].id), modus = platz.split('-')[0] as 'trainer' | 'sportdirektor';
@@ -71,9 +76,9 @@ function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => 
     <h3>Verein</h3>{l.daten!.ligen.length > 1 && <div className="suche"><LigaWahl ligen={l.daten!.ligen} wert={liga} onWahl={x => { setLiga(x); setVerein(''); setSuche(''); }} /><input type="search" aria-label="Verein suchen" placeholder="Verein suchen" value={suche} onChange={e => { setSuche(e.target.value); setVerein(''); }} /></div>}{!v.length && <p className="leer">Kein Verein gefunden.</p>}<div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => setVerein(x.id)} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{suche ? l.daten!.ligen.find(y => y.id === x.liga)!.name : x.stadion}</small></button>)}</div>
     {laender.length > GROSSE.length && <><h3>Länder, die mitspielen</h3><Wahl name="Länder, die mitspielen" wert={umfang} optionen={[['grosse', 'Große Ligen'], ['alle', 'Alle Länder'], ['eigene', 'Eigene Auswahl']]} onWahl={setUmfang} />
       {tief && <><h3>Untere Ligen</h3><Wahl name="Untere Ligen" wert={unten} optionen={[['heim', 'Nur im eigenen Land'], ['alle', 'In allen Ländern']]} onWahl={setUnten} /></>}
-      <p className="unter">{dabei.length} Länder mit {zahl} Vereinen{heim ? ', das Land deines Vereins ist immer dabei' : ''}. {zahl > 1200 ? 'Bei so vielen Vereinen dauert jeder Spieltag auf dem iPhone deutlich länger.' : 'Mehr Vereine heißt auch längere Rechenzeit.'} Später ändern lässt sich die Auswahl nicht. Aus den anderen Ländern spielen nur die Vereine im Europapokal mit.</p>
+      <p className="unter">{dabei.length} Länder mit {zahl} Vereinen{heim ? ', das Land deines Vereins ist immer dabei' : ''}. {zahl > HOECHSTENS ? `Das sind zu viele für ein iPhone, möglich sind ${HOECHSTENS}. Wähle weniger Länder oder die unteren Ligen nur im eigenen Land.` : zahl > 1200 ? 'Bei so vielen Vereinen dauert jeder Spieltag auf dem iPhone deutlich länger.' : 'Mehr Vereine heißt auch längere Rechenzeit.'} Später ändern lässt sich die Auswahl nicht. Aus den anderen Ländern spielen nur die Vereine im Europapokal mit.</p>
       {umfang === 'eigene' && <div className="laenderwahl">{laender.map(x => <button key={x} aria-pressed={dabei.includes(x)} disabled={x === heim} onClick={() => setEigene(e => e.includes(x) ? e.filter(y => y !== x) : [...e, x])}>{FLAGGE[x] ? `${FLAGGE[x]} ` : ''}{LAND[x] ?? x}</button>)}</div>}</>}
-    <div className="fuss"><button className="haupt" disabled={!verein || !name.trim()} onClick={los}>Am 1. Juli 2026 beginnen</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
+    <div className="fuss"><button className="haupt" disabled={!verein || !name.trim() || zahl > HOECHSTENS} onClick={los}>Am 1. Juli 2026 beginnen</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
   </Fenster>;
 }
 function Verwalten({ platz, name, zu }: { platz: string; name: string; zu: () => void }) {
