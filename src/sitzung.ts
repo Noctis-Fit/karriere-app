@@ -22,6 +22,8 @@ import { besetzeRolle, entlasseTrainer, ergaenzeStab, verpflichteTrainer } from 
 import { ergaenzeGeschichte } from './kern/geschichte.ts';
 import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from './kern/medien.ts';
 import { handle, type Aktion } from './kern/netz.ts';
+import { antwortePresse, haltePresse } from './kern/presse.ts';
+import { antworteShow, beantworteEinladung, frageAn } from './kern/shows.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
 import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
@@ -239,6 +241,11 @@ export class Sitzung {
   async umschichten(betrag: number) { const w = this.chef(); schichteUm(w.vereine[w.verein], betrag); await this.sichere(); }
   async tilge(betrag: number) { const w = this.chef(); tilge(w.vereine[w.verein], betrag); await this.sichere(); }
   async medienantwort(id: number, nr: number) { const t = beantworteFrage(this.ohneSpiel(), id, nr); await this.sichere(); return t; }
+  async haltePresse() { const id = haltePresse(this.ohneSpiel()); await this.sichere(); return id; }
+  /** Antwort auf die nächste offene Frage in einer Talkshow oder Pressekonferenz */
+  async sendungsantwort(id: number, nr: number) { const w = this.ohneSpiel(); mitKaderspeicher(() => (w.medien?.shows?.presse.some(p => p.id === id) ? antwortePresse : antworteShow)(w, id, nr)); await this.sichere(); }
+  async einladung(was: string) { beantworteEinladung(this.ohneSpiel(), was); await this.sichere(); }
+  async showanfrage(show: Parameters<typeof frageAn>[1]) { const t = frageAn(this.ohneSpiel(), show); await this.sichere(); return t; }
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
   /** Alles, was der Nutzer in den drei Netzwerken tut */
   async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }

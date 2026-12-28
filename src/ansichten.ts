@@ -38,6 +38,7 @@ import { betreutesSpielHeute, jugendlage, jugendspieleHeute } from './kern/jugen
 import { beratungsspiel, darfTeamWechseln, MAX_RAT, MAX_VORSCHLAEGE, trainierte, vorschlaegeFuer } from './kern/trainerarbeit.ts';
 import { arbeitVon, BEREICHE, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, MAX_FOERDERN, SCHWERPUNKTE, unterChef } from './kern/trainerteam.ts';
 import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts';
+import { sendungZu, showansichten } from './showansichten.ts';
 import { eignung, rolleAusIdee, rollenFuer, spielweise } from './kern/rollen.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
 import { passung } from './kern/taktikwirkung.ts';
@@ -125,7 +126,7 @@ export const ansichten = {
     return { ...nationalamt(w)!, turnier: t ? { id: t.id, name: t.name, beginn: t.beginn } : null, darf, abreise: t ? plusTage(t.beginn, -ABREISE) : null, nominierungAm: naechstes(w) ? plusTage(naechstes(w)!.beginn, -NOMINIERUNG) : null,
       kader: t ? sortiere(t.kader[n.land]).map(x => z(x)) : [], auswahl: auswahl ? (darf ? kandidaten(w, auswahl, n.land).slice(0, 60).map(x => z(x, abstellGrund(w, auswahl, x))) : t ? [] : kandidaten(w, { ...auswahl, kader: {} }, n.land).slice(0, 40).map(x => z(x))) : [] };
   },
-  ...netzansichten, ...jugendansichten, ...geschichtsansichten,
+  ...netzansichten, ...showansichten, ...jugendansichten, ...geschichtsansichten,
   kopf(w: Welt) {
     const heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w), jung = betreutesSpielHeute(w), l = meineLiga(w), land = w.nationaltrainer?.land ?? '';
     return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: land ? 'Nationaltrainer' : amt(w), nation: land || null, freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, land || w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : jung ? jugendZeile(w, jung) : null, /** Weitere Spiele der U19 und U17 zum Ansehen */ jugendHeute: w.verein ? jugendspieleHeute(w).filter(s => s.id !== jung?.id).map(s => jugendZeile(w, s)) : [], coacht: coacht(w), /** Mannschaft des Jugendtrainers */ betreut: istJugendtrainer(w) ? arbeitVon(w).team : null, arbeit: istCoTrainer(w) ? 'cotrainer' as const : istJugendtrainer(w) ? 'jugendtrainer' as const : null, interim: !!w.interim, ungelesen: w.post.filter(n => !n.gelesen).length, fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0, netz: ungelesenNetz(w) };
@@ -302,7 +303,7 @@ export const ansichten = {
     const m = w.medien!, sp = (id?: string) => id && w.spieler[id] ? id : null;
     return { dabei: !!w.verein, verein: w.verein, nutzer: w.nutzer, stimmung: Math.round(m.stimmung), glaube: Math.round(m.glaube), ansage: m.ansage?.saison === w.saison ? m.ansage.platz : null, sperre: w.verein ? postsperre(w) : null, serie: w.verein ? serie(w) : null,
       wort: m.wort.map(x => ({ art: x.art, name: x.art === 'spieler' ? w.spieler[x.wer]?.name ?? '' : x.wer, bis: x.bis })).filter(x => x.name),
-      fragen: m.fragen.map(f => ({ ...f, spieler: sp(f.spieler) })), beitraege: m.beitraege.filter(b => b.art === 'presse' || b.art === 'talk').map(b => ({ ...b, geruecht: geruechtestand(b), spieler: sp(b.spieler), v: b.verein && w.vereine[b.verein] ? vk(w, b.verein) : null, eigener: !!w.verein && b.verein === w.verein })) };
+      fragen: m.fragen.map(f => ({ ...f, spieler: sp(f.spieler) })), beitraege: m.beitraege.filter(b => b.art === 'presse' || b.art === 'talk').map(b => ({ ...b, sendung: sendungZu(w, b.sendung)?.id, geruecht: geruechtestand(b), spieler: sp(b.spieler), v: b.verein && w.vereine[b.verein] ? vk(w, b.verein) : null, eigener: !!w.verein && b.verein === w.verein })) };
   },
   /** Auswahl für einen eigenen Beitrag */
   beitragswahl(w: Welt) {
