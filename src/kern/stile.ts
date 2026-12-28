@@ -73,6 +73,7 @@ export function abgeleiteterStil(attr: number[], pos: Pos): string {
 const RICHTUNG = Object.fromEntries(Object.entries(STILE).map(([id, s]) => [id, (Object.entries(s.attr) as [Attribut, number][]).map(([a, x]) => [NR[a], x] as const)]));
 /** Üblicher Abstand eines Attributs zur Gesamtstärke je Position. */
 const MITTEL = Object.fromEntries(Object.entries(GEWICHTE).map(([p, g]) => { const w = new Set(g.map(x => x[0])); return [p, ATTRIBUTE.map((_, i) => w.has(i) ? 0 : p === 'TW' && i < 8 ? -42 : p === 'TW' ? -18 : -9)]; })) as Record<Pos, number[]>;
+export const ueblich = (pos: Pos, attribut: number) => MITTEL[pos][attribut];
 export const stilId = (s: Spieler) => s.stil && STILE[s.stil] ? s.stil : abgeleiteterStil(s.attr, s.pos);
 export const stilVon = (s: Spieler) => STILE[stilId(s)];
 

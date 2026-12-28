@@ -9,7 +9,7 @@ export function Transfers() {
   const d = useAnsicht('transfers'), { gehe, tu, neu, melde } = useApp(), [sicht, setSicht] = useState<'lage' | 'suche' | 'ticker'>('lage'); if (!d) return null;
   const chef = d.modus === 'sportdirektor', spieler = (id: string) => gehe({ art: 'spieler', id });
   const antwort = async (id: number, wie: 'annehmen' | 'ablehnen' | number) => { const r = await tu(kern.angebotBeantworten(id, wie)); if (r) melde(r.text); neu(); };
-  const Zeile = ({ x }: { x: (typeof d.ticker)[0] }) => <li><button disabled={!x.spieler} onClick={() => spieler(x.spieler!)}><span>{x.name}<small className="weg">{x.von ? x.von.name : 'vereinslos'} zu {x.nach.name}, {zeige(x.termin)}</small></span><b>{x.leihe ? 'Leihe' : x.abloese ? geld(x.abloese) : 'ablösefrei'}</b></button></li>;
+  const Zeile = ({ x }: { x: (typeof d.ticker)[0] }) => <li><button disabled={!x.spieler} onClick={() => spieler(x.spieler!)}><span>{x.name}<small className="weg">{x.von ? x.von.name : 'vereinslos'} zu {x.nach.name}, {zeige(x.termin)}{x.grund && <>. {x.grund[0].toUpperCase() + x.grund.slice(1)}.</>}</small></span><b>{x.leihe ? 'Leihe' : x.abloese ? geld(x.abloese) : 'ablösefrei'}</b></button></li>;
   return <><h1>Transfers</h1>
     <p className="unter">{chef && !d.handelt ? 'Dein Sportdirektor führt die Transfers. Große Summen legt er dir zur Freigabe vor.' : chef ? 'Wechsel gelten ab dem nächsten 1. Januar oder 1. Juli.' : 'Dein Sportdirektor führt die Verhandlungen. Du nennst bis zu drei Wunschspieler.'}</p>
     <p className="aktion"><button onClick={() => gehe({ art: 'scouting' })}>Scouting öffnen</button></p>

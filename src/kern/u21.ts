@@ -15,6 +15,7 @@ import type { Liga, Spiel, Spieler, Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 import { partner, verschiebe } from './zweite.ts';
+import { vergiss } from './taktiken.ts';
 
 /**
  * Jeder bestreitet gleich viele Spiele, die Hälfte davon daheim, aber nicht gegen jeden. Bei ungerader Zahl fehlt nach `spiele` Runden allen,
@@ -76,7 +77,7 @@ export function vermittler(w: Welt) {
     return null;
   };
 }
-function raeume(w: Welt, s: Spieler) { const t = s.verein && w.vereine[s.verein]?.taktik; if (!t) return; t.elf = t.elf.map(i => i === s.id ? null : i); t.bank = t.bank.filter(i => i !== s.id); delete t.anweisungen[s.id]; }
+function raeume(w: Welt, s: Spieler) { const t = s.verein && w.vereine[s.verein]?.taktik; if (!t) return; t.elf = t.elf.map(i => i === s.id ? null : i); t.bank = t.bank.filter(i => i !== s.id); vergiss(t, s.id); }
 /** Am 1. Juli: Wer für die U21 zu alt ist, rückt in die erste Mannschaft auf, wenn er dort mithalten kann. Alle anderen wechseln den Verein. */
 export function altersgrenze(w: Welt) {
   if (!w.ligen.some(l => l.art === 'u21')) return;

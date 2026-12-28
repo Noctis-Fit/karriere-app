@@ -3,7 +3,7 @@ import { ansichten } from '../src/ansichten.ts';
 import { kader } from '../src/kern/aufstellung.ts';
 import { themen } from '../src/kern/medien.ts';
 import { jugendwechsel, mannschaft, runterGrund, schickRunter, wechsleTeam, ziehHoch } from '../src/kern/jugend.ts';
-import { eigeneJugendspiele, stand, YL } from '../src/kern/jugendliga.ts';
+import { eigeneJugendspiele, jugendtermine, stand, YL } from '../src/kern/jugendliga.ts';
 import { geschuetzt } from '../src/kern/schutz.ts';
 import { paarungen } from '../src/kern/spielplan.ts';
 import { berechneKomplett } from '../src/kern/spiel.ts';
@@ -11,7 +11,7 @@ import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter } fro
 import type { Startdaten, Welt } from '../src/kern/typen.ts';
 import { neueWelt } from '../src/kern/welt.ts';
 import { Zufall } from '../src/kern/zufall.ts';
-import { testdaten, testwelt } from './hilfe.ts';
+import { echteDaten, testdaten, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 120000 });
 /** Der Vorstand bleibt geduldig, denn nach einer zufälligen Entlassung gäbe es keine eigene Jugend mehr. */
@@ -62,3 +62,12 @@ test('Echte Minderjährige kommen nicht in Gerüchte oder Kritik', () => {
   bis(w, '2026-12-01'); expect((w.medien!.geruechte ?? []).some(g => g.spieler === s.id)).toBe(false); expect(w.medien!.fragen.some(f => f.spieler === s.id)).toBe(false);
 });
 test('Ältere Spielstände ohne Jugend werden ergänzt', () => { const w = testwelt('trainer'); delete w.jugend; bis(w, '2026-07-10'); expect(w.jugend).toBeUndefined(); expect(ansichten.jugend(w, {})).toBeNull(); expect(jugendwechsel(w).eigen('v0', null)).toBeNull(); });
+test('Sehr große Jugendstaffeln aus älteren Spielständen halten den Saisonwechsel nicht auf', () => {
+  const t = jugendtermine(2026, 236, ['08-15', '05-09']); expect(t).toHaveLength(236); expect(t).toEqual([...t].sort()); expect(t[0] >= '2026-08-15' && t.at(-1)! <= '2027-05-09').toBe(true);
+});
+test.skipIf(!echteDaten())('Vereine aus Italien und Portugal: Jugendligen bleiben mit allen Amateurligen spielbar groß', () => {
+  const d = echteDaten()!; for (const land of ['ITA', 'POR']) {
+    const liga = d.wettbewerbe.find(l => l.land === land)!, w = neueWelt(d, { id: 't', name: 't', nutzer: 'Ich', modus: 'trainer', verein: d.vereine.find(v => v.liga === liga.id)!.id, saat: 1, laender: [land], unten: true });
+    for (const l of w.jugend!.ligen) { expect(Math.max(...l.gruppen.map(g => g.length))).toBeLessThanOrEqual(20); expect(stand(w, l, '2027-06-30').gruppen.length).toBeGreaterThan(0); }
+  }
+}, 30000);
