@@ -2,6 +2,7 @@ import { Marktwert } from './Marktwert.tsx';
 import { Vereinsprofil } from './Fussballwelt.tsx';
 import { Trainertaktik } from './Spielidee.tsx';
 import { Fragment, useState } from 'react';
+import { Analyse } from './Analyse.tsx';
 import type { KaderZeile } from '../ansichten.ts';
 import type { Ereignis } from '../kern/typen.ts';
 import { kern } from './kern.ts';
@@ -12,6 +13,7 @@ import { Ehren } from './Geschichte.tsx';
 import { TurnierSeite } from './Turnier.tsx';
 import { Pressehinweis } from './Sendung.tsx';
 import { Netzkacheln } from './Netzteile.tsx';
+import { Vorberichtfenster } from './Vorbericht.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 import { Fit, Form, geld, Karte, LAND, LigaWahl, Phase, Spielzeile, Staerke, staerkeKlasse, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag } from './teile.tsx';
 
@@ -23,7 +25,7 @@ function Vergleich({ h, a }: { h: Guete; a: Guete }) {
   return <table className="vergleich" aria-label="Kadervergleich"><tbody><Z n="Startelf" x={h.gesamt} y={a.gesamt} />{['Tor', 'Abwehr', 'Mittelfeld', 'Angriff'].map((n, i) => <Z key={n} n={n} x={h.teile[i]} y={a.teile[i]} />)}{h.hoch + h.tief + a.hoch + a.tief > 0 && <tr><td>{form(h)}</td><th scope="row">Formphasen</th><td>{form(a)}</td></tr>}</tbody></table>;
 }
 export function Zentrale() {
-  const d = useAnsicht('zentrale'), k = useAnsicht('kopf'), { gehe } = useApp(); if (!d || !k) return null;
+  const d = useAnsicht('zentrale'), k = useAnsicht('kopf'), { gehe } = useApp(), [vorher, setVorher] = useState(false); if (!d || !k) return null;
   const n = d.naechstes, tage = n ? tageZwischen(k.datum, n.datum) : 0;
   return <><Held gruss="Willkommen zurück," name={k.nutzer} /><div className="raster">
     <Vereinskarte name={k.verein.name} v={k.verein} l={d.lage} unter={k.ligaName} onClick={() => gehe({ art: 'kader' })} />
@@ -32,6 +34,7 @@ export function Zentrale() {
       <div className="duell"><button onClick={() => gehe({ art: 'verein', id: n.h.id })}><Wappen v={n.h} gross /><b>{n.h.name}</b>{d.gestartet && n.platzH && <small>Platz {n.platzH}</small>}<Form f={n.formH} /></button><span>gegen</span><button onClick={() => gehe({ art: 'verein', id: n.a.id })}><Wappen v={n.a} gross /><b>{n.a.name}</b>{d.gestartet && n.platzA && <small>Platz {n.platzA}</small>}<Form f={n.formA} /></button></div>
       <Vergleich h={n.qualitaetH} a={n.qualitaetA} />
       <p>{n.stadion}</p>
+      <button className="analyseknopf" onClick={() => setVorher(true)}>Analyse vor dem Spiel</button>
       {k.coacht && d.maengel.length > 0 && <div className="warnung">{d.maengel.join(' ')} <button className="link" onClick={() => gehe({ art: 'taktik' })}>Aufstellung ändern</button></div>}
     </section>}
     {k.freigaben > 0 && <button className="hinweisband" onClick={() => gehe({ art: 'personal' })}>{k.freigaben === 1 ? 'Ein Transfer wartet' : `${k.freigaben} Transfers warten`} auf deine Freigabe</button>}
@@ -46,7 +49,7 @@ export function Zentrale() {
     <Karte titel="Letzte Spiele" rechts={<button className="link" onClick={() => gehe({ art: 'spielplan' })}>Spielplan</button>} eng>{d.letzte.length ? d.letzte.map(s => <Spielzeile key={s.id} s={s} />) : <p className="leer">In dieser Saison wurde noch nicht gespielt.</p>}</Karte>
     <Karte titel="Kaderlage" eng>{[...d.ausfaelle, ...d.muede].length ? <ul className="liste">{d.ausfaelle.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small className="rot">{s.status}{s.bis ? ` bis ${zeige(s.bis)}` : ''}</small></button></li>)}{d.muede.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small>Fitness {s.fit} %</small></button></li>)}</ul> : <p className="leer">Alle {d.kaderGroesse} Spieler sind einsatzbereit. Altersschnitt {d.schnittAlter.toFixed(1).replace('.', ',')} Jahre.</p>}</Karte>
     {d.inForm.length > 0 && <Karte titel="Formhochs und Formtiefs" eng><ul className="liste">{d.inForm.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span><i className="pos">{s.pos}</i> {s.name}</span><small>{s.phase === 'hoch' ? 'Formhoch' : 'Formtief'} seit {zeige(s.phaseSeit!)} <Phase p={s.phase} /></small></button></li>)}</ul></Karte>}
-  </div></>;
+  </div>{vorher && n && <Vorberichtfenster zu={() => setVorher(false)} />}</>;
 }
 
 export function Kader({ id }: { id?: string }) {
@@ -67,6 +70,7 @@ export function Kader({ id }: { id?: string }) {
     {d.verliehen.length > 0 && <Karte titel="Verliehen" eng><table className="tab klick"><tbody>{d.verliehen.map(Reihe)}</tbody></table></Karte>}
     {d.ehemalige.length > 0 && <Karte titel="Ehemalige Spieler im Amt"><dl>{d.ehemalige.map(e => <FeldZeile key={e.name} n={e.name} w={`${e.was}${e.hier ? ', spielte früher hier' : ''}`} />)}</dl></Karte>}</>;
 }
+const komma2 = (x: number) => x.toFixed(1).replace('.', ',');
 const FELD = { geb: 'Geburtsdatum', pos: 'Position', staerke: 'Stärke und Attribute', vertrag: 'Vertragsende, Gehalt' } as const;
 export function Spieler({ id }: { id: string }) {
   const s = useAnsicht('spieler', id), k = useAnsicht('kopf'), { gehe, tu, neu, melde } = useApp(), [offen, setOffen] = useState(false), [schicke, setSchicke] = useState(false); if (!s) return null;
@@ -88,7 +92,7 @@ export function Spieler({ id }: { id: string }) {
       <Karte titel="Steckbrief"><dl><dt>Position</dt><dd>{s.pos}{s.andere.length > 0 && <small> auch {s.andere.map(a => `${a.pos} ${a.wert}`).join(', ')}</small>}</dd><dt>Stärke</dt><dd><Staerke n={s.staerke} u={s.unsicher} /></dd>{s.pot && <><dt>Mögliche Stärke</dt><dd>{s.pot[0]} bis {s.pot[1]}</dd></>}<dt>Alter</dt><dd>{s.geschaetztesAlter ? `etwa ${s.alter}` : `${s.alter}, geboren ${zeige(s.geb)}`}</dd>{s.ausbildung && <><dt>Ausgebildet bei</dt><dd>{s.ausbildung}</dd></>}{s.jugendvereine.length > 0 && <><dt>Jugendklubs</dt><dd>{s.jugendvereine.join(', ')}</dd></>}{s.frueher.length > 0 && <><dt>Frühere Vereine</dt><dd>{s.frueher.join(', ')}</dd></>}<dt>Nation</dt><dd>{s.nation ?? LAND[s.nat] ?? s.nat}</dd>{s.laenderspiele !== null && <><dt>Länderspiele</dt><dd>{s.laenderspiele}{s.laendertore > 0 && <small> {s.laendertore} {s.laendertore === 1 ? 'Tor' : 'Tore'} seit Karrierebeginn</small>}</dd></>}{s.cm && <><dt>Größe</dt><dd>{s.cm} cm</dd></>}<dt>Marktwert</dt><dd>{geld(s.wert)}</dd><dt>Gehalt im Jahr</dt><dd>{geld(s.gehalt)}</dd>{s.eigener && <><dt>Stimmung</dt><dd className={s.stimmung === 'unzufrieden' ? 'rot' : ''}>{s.stimmung}</dd></>}<dt>Vertrag bis</dt><dd>{zeige(s.vertragBis)}</dd><dt>Fitness</dt><dd>{s.fit} %</dd><dt>Form</dt><dd>{s.phase === 'hoch' ? 'Formhoch' : s.phase === 'tief' ? 'Formtief' : s.form > 3 ? 'stark' : s.form < -3 ? 'schwach' : 'normal'} <Phase p={s.phase} />{s.phaseSeit && <small> seit {zeige(s.phaseSeit)}</small>}</dd></dl></Karte>
       <Marktwert s={s} />
       <Karte titel="Spielstil"><p><b>{s.stil}</b></p><p className="stil">{s.stilText}</p>{s.kennwerte.length > 0 && <ul className="attr">{s.kennwerte.map(a => <li key={a.name}><span>{a.name}</span><i><b className={staerkeKlasse(a.wert)} style={{ width: `${a.wert}%` }} /></i><em>{a.u ? `${Math.max(1, a.wert - a.u)}–${Math.min(99, a.wert + a.u)}` : a.wert}</em></li>)}</ul>}<p className="hinweis">Stil {s.stilHerkunft}.</p></Karte>
-      <Karte titel="Statistik"><table className="tab"><thead><tr><th className="name">Saison</th><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Gelb</th><th>Note</th></tr></thead><tbody>{[{ ...s.stat, pokal: s.pokal ?? undefined, saisonName: 'Aktuell', vereinName: '' }, ...s.hist].flatMap(h => h.pokal ? [h, { ...h.pokal, saisonName: `${h.saisonName}, Pokale`, vereinName: h.vereinName }] : [h]).map((h, i) => <tr key={i}><td className="name">{h.saisonName}{h.vereinName && <small>{h.vereinName}</small>}</td><td>{h.sp}</td><td>{h.tore}</td><td>{h.vor}</td><td>{h.gelb}</td><td>{h.sp ? (h.note / h.sp).toFixed(1).replace('.', ',') : '–'}</td></tr>)}</tbody></table></Karte>
+      <Karte titel="Statistik"><table className="tab"><thead><tr><th className="name">Saison</th><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Gelb</th><th>Note</th></tr></thead><tbody>{[{ ...s.stat, pokal: s.pokal ?? undefined, saisonName: 'Aktuell', vereinName: '' }, ...s.hist].flatMap(h => h.pokal ? [h, { ...h.pokal, saisonName: `${h.saisonName}, Pokale`, vereinName: h.vereinName }] : [h]).map((h, i) => <tr key={i}><td className="name">{h.saisonName}{h.vereinName && <small>{h.vereinName}</small>}</td><td>{h.sp}</td><td>{h.tore}</td><td>{h.vor}</td><td>{h.gelb}</td><td>{h.sp ? (h.note / h.sp).toFixed(1).replace('.', ',') : '–'}</td></tr>)}</tbody></table>{(s.stat.xg ?? s.pokal?.xg) !== undefined && <p className="hinweis">Diese Saison {komma2((s.stat.xg ?? 0) + (s.pokal?.xg ?? 0))} erwartete Tore und {komma2((s.stat.xa ?? 0) + (s.pokal?.xa ?? 0))} erwartete Vorlagen. Gezählt sind Spiele, die Aktion für Aktion berechnet wurden: deine Liga und deine eigenen Spiele.</p>}</Karte>
       <Ehren id={id} />
       {s.gruppen.map(g => <Karte key={g.name} titel={g.name}><ul className="attr">{g.werte.map(a => <li key={a.name}><span>{a.name}</span><i><b className={staerkeKlasse(a.wert)} style={{ width: `${a.wert}%` }} /></i><em>{a.u ? `${Math.max(1, a.wert - a.u)}–${Math.min(99, a.wert + a.u)}` : a.wert}</em></li>)}</ul></Karte>)}
       <Karte titel="Herkunft der Angaben"><dl>{(Object.keys(FELD) as (keyof typeof FELD)[]).map(f => <FeldZeile key={f} n={FELD[f]} w={s.herkunft[f]} />)}</dl></Karte>
@@ -140,9 +144,10 @@ export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: 
   return <table className="werte"><tbody>{z.map(([n, x, y, e = '']) => <tr key={n}><td>{x.toLocaleString('de')}{e}</td><th>{n}<i><b style={{ width: `${(x + y ? x / (x + y) : 0.5) * 100}%` }} /></i></th><td>{y.toLocaleString('de')}{e}</td></tr>)}</tbody></table>;
 }
 export function Bericht({ id }: { id: string }) {
-  const d = useAnsicht('bericht', id); if (!d) return null;
+  const d = useAnsicht('bericht', id), [sicht, setSicht] = useState<'verlauf' | 'analyse'>('verlauf'); if (!d) return null;
   return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.pokal && `${d.pokal}, `}{d.runde}, {zeigeMitTag(d.datum)}, {d.stadion}{d.zuschauer && `, ${d.zuschauer.toLocaleString('de')} Zuschauer`}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}{d.verlaengert && ', nach Verlängerung'}{d.elfer && `, Elfmeterschießen ${d.elfer[0]}:${d.elfer[1]}`}</p><Pressehinweis spiel={id} />
-    <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für Spiele, die du angesehen oder geleitet hast.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div></>;
+    {d.analyse && <div className="mitte"><Wahl name="Bericht" wert={sicht} optionen={[['verlauf', 'Überblick'], ['analyse', 'Analyse']]} onWahl={setSicht} /></div>}
+    {d.analyse && sicht === 'analyse' ? <Analyse d={d.analyse} h={d.h} a={d.a} /> : <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für Spiele, die du angesehen oder geleitet hast.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div>}</>;
 }
 export function Mehr({ zu, frei }: { zu: () => void; frei: boolean }) {
   const { gehe } = useApp(), p: [Parameters<typeof gehe>[0], string][] = [[{ art: 'kalender' }, 'Kalender'], [{ art: 'medien' }, 'Medien'], [{ art: 'netz', id: 'gewitter' }, 'geWITTER'], [{ art: 'netz', id: 'boom' }, 'SinsterBoom'], [{ art: 'netz', id: 'trak' }, 'Tik Trak'], ...(frei ? [] : [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'karriere' }, 'Meine Karriere'], [{ art: 'spielplan' }, 'Spielplan']] as [Parameters<typeof gehe>[0], string][]), [{ art: 'jugendliga', id: '' }, 'Jugendligen und Youth League'], [{ art: 'geschichte' }, 'Fußballgeschichte'], [{ art: 'fussballwelt' }, 'Fußballwelt'], [{ art: 'ehemalige' }, 'Ehemalige Spieler'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'post' }, 'Nachrichten'], [{ art: 'archiv' }, 'Frühere Saisons'], [{ art: 'daten' }, 'Datenstand und Quellen']];

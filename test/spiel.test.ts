@@ -29,10 +29,10 @@ test('ein begonnenes Spiel lässt sich speichern und identisch fortsetzen', () =
   const b: Partie = JSON.parse(JSON.stringify(a)); while (schritt(w, a)); while (schritt(w, b)); expect(b.ereignisse).toEqual(a.ereignisse);
 });
 test('stärkere Teams gewinnen deutlich öfter, Außenseiter aber manchmal auch', () => {
-  const w = testwelt(); w.trainer = {}; // ohne Trainerwirkung, hier zählt nur der Kader
+  const w = testwelt(); w.trainer = {}; w.verein = 'v5'; // ohne Mitschrift der eigenen Spiele und ohne Trainerwirkung, hier zählt nur der Kader
   const r = serie(w, 'v0', 'v17', 4000); console.log('stark-schwach', r);
   expect(r.h / 4000).toBeGreaterThan(0.68); expect(r.a).toBeGreaterThan(40);
-});
+}, 60000);
 test('offensive Ausrichtung bringt mehr Tore und mehr Gegentore', () => {
   const w = testwelt(), n = serie(w, 'v8', 'v9', 1500), o = serie(w, 'v8', 'v9', 1500, p => aendereTaktik(w, p, 0, { ausrichtung: 1 }));
   expect(o.th).toBeGreaterThan(n.th + 0.1); expect(o.ta).toBeGreaterThan(n.ta + 0.1);
