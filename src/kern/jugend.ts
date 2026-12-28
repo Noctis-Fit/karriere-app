@@ -18,6 +18,7 @@ import { attributeFuer, leereStatistik, nachricht, schaetzePotenzial, vereinsNam
 import { streuwert, Zufall } from './zufall.ts';
 import { vermittler } from './u21.ts';
 import { partner } from './zweite.ts';
+import { vergiss } from './taktiken.ts';
 
 export type { Jugendalter };
 export const JAHRGANG = 11, GROESSTE_JUGEND = 30;
@@ -112,7 +113,7 @@ export function runterGrund(w: Welt, s: Spieler): string | null {
 }
 export function schickRunter(w: Welt, id: string) {
   const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.'); const g = runterGrund(w, s); if (g) throw new Error(g);
-  const v = w.vereine[s.verein!], t = v.taktik; t.elf = t.elf.map(i => i === id ? null : i); t.bank = t.bank.filter(i => i !== id); delete t.anweisungen[id];
+  const v = w.vereine[s.verein!], t = v.taktik; t.elf = t.elf.map(i => i === id ? null : i); t.bank = t.bank.filter(i => i !== id); vergiss(t, id);
   w.angebote = w.angebote.filter(a => a.spieler !== id); w.wuensche = w.wuensche.filter(x => x !== id); if (w.scouting) w.scouting.liste = w.scouting.liste.filter(x => x !== id);
   wechsleImSpeicher(s, null); delete w.spieler[id]; delete s.versprochen; s.liste = false; s.zufrieden = Math.max(0, s.zufrieden - 6);
   w.jugend!.kader.push({ ...s, verein: w.jugend!.verein, team: teamFuer(w.saison, jahr(s))! });

@@ -18,6 +18,7 @@ import { nachricht, vereinsName } from './welt.ts';
 import { istU21, zuAltFuerU21 } from './u21.ts';
 import { partner } from './zweite.ts';
 import { Zufall } from './zufall.ts';
+import { vergiss } from './taktiken.ts';
 
 const STAMM = 17;
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
@@ -169,7 +170,7 @@ export function vereinbare(w: Welt, s: Spieler, nach: string, a: Vertragsangebot
   if (termin === w.datum) vollziehe(w, x);
   return x;
 }
-function raeumePlatz(v: Verein, id: string) { const t = v.taktik; t.elf = t.elf.map(i => i === id ? null : i); t.bank = t.bank.filter(i => i !== id); delete t.anweisungen[id]; }
+function raeumePlatz(v: Verein, id: string) { const t = v.taktik; t.elf = t.elf.map(i => i === id ? null : i); t.bank = t.bank.filter(i => i !== id); vergiss(t, id); }
 function vollziehe(w: Welt, x: Wechsel) {
   verzeichnis = null; x.vollzogen = true; const s = w.spieler[x.spieler]; if (!s) return;
   if (x.von) raeumePlatz(w.vereine[x.von], s.id);

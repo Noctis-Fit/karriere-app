@@ -74,7 +74,7 @@ export interface Taktik {
   stil?: string; vorgaben?: Partial<Vorgaben>;
   /** Rolle je Spieler (Kennung aus rollen.ts) */ rollen?: Record<string, string>; schuetzen?: Schuetzen;
   /** Spielidee, auf die in der Schlussphase bei Führung oder Rückstand umgestellt wird */ plan?: { fuehrung?: string; rueckstand?: string };
-  /** Nur KI-Trainer: letzte Ergebnisse (S, U, N), Spiele seit Amtsantritt oder Umstellung und die laufende Umstellung */ serie?: string; spiele?: number; umstellung?: { formation: string; stil: string };
+  /** Nur KI-Trainer: letzte Ergebnisse (S, U, N), Spiele seit Amtsantritt oder Umstellung und die laufende Umstellung */ serie?: string; spiele?: number; umstellung?: { formation: string; stil: string; /** hat sich bewährt */ fest?: boolean };
   elf: (string | null)[]; bank: string[];
   anweisungen: Record<string, Anweisung>;
   /** true: der Trainer (KI) stellt vor jedem Spiel neu auf */
