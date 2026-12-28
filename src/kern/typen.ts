@@ -45,6 +45,8 @@ export interface Spieler {
   vertragBis: string;
   /** Jahresgehalt in Euro */
   gehalt: number;
+  /** Zuletzt veröffentlichter Marktwert in Euro und frühere Werte `[Tag, Wert]` (marktwert.ts) */
+  wert?: number; werte?: [string, number][];
   /** Steht zum Verkauf */
   liste: boolean;
   leiheEnde?: string;

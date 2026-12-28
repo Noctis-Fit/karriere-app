@@ -21,33 +21,22 @@ import { Zufall } from './zufall.ts';
 import { absage, ansehen, anspruch, spaeteJahre, TOP, treuerabatt, verbindung, WARUM } from './lebenslauf.ts';
 import { verabschiede } from './ehemalige.ts';
 import { vergiss } from './taktiken.ts';
+import { ergaenzeWerte, istWerttag, kaderwert, kurve, marktwert, runde, vertragsaufschlag, werttag } from './marktwert.ts';
+export { marktwert } from './marktwert.ts';
 
 const STAMM = 17;
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
 const MIO = 1e6;
 
-/** Zwischen Stützstellen gleichmäßig im Verhältnis wachsend. */
-function kurve(p: readonly (readonly [number, number])[], x: number) {
-  if (x <= p[0][0]) return p[0][1] * Math.exp((x - p[0][0]) * 0.2);
-  for (let i = 1; i < p.length; i++) if (x <= p[i][0]) { const [a, u] = p[i - 1], [b, v] = p[i]; return u * (v / u) ** ((x - a) / (b - a)); }
-  return p[p.length - 1][1];
-}
-const WERT = [[55, 0.15], [60, 0.4], [65, 1.1], [70, 3.2], [75, 10], [80, 28], [85, 65], [90, 120], [96, 190]] as const;
 const LOHN = [[55, 0.12], [60, 0.25], [65, 0.5], [70, 1], [75, 2.2], [80, 4.8], [85, 10], [90, 18], [96, 26]] as const;
-const runde = (x: number) => { const s = x >= 20 * MIO ? MIO : x >= 2 * MIO ? 250_000 : x >= 500_000 ? 50_000 : 10_000; return Math.max(10_000, Math.round(x / s) * s); };
 
 /** Übliches Jahresgehalt für die Stärke. */
 export const ueblichesGehalt = (s: Spieler) => runde(kurve(LOHN, staerke(s)) * MIO);
-export function marktwert(s: Spieler, datum: string): number {
-  const a = alter(s.geb, datum) - (s.pos === 'TW' ? 3 : 0), rest = Math.max(0, tageZwischen(datum, s.vertragBis) / 365);
-  const jahre = a <= 20 ? 1.3 : a <= 24 ? 1.2 : a <= 28 ? 1 : a === 29 ? 0.8 : a === 30 ? 0.65 : a === 31 ? 0.5 : a === 32 ? 0.38 : a === 33 ? 0.27 : 0.15;
-  const luft = a < 25 ? 1 + Math.min(1.2, Math.max(0, s.pot - staerke(s)) * 0.06) : 1, vertrag = rest < 0.5 ? 0.45 : rest < 1 ? 0.65 : rest < 2 ? 0.88 : 1;
-  return runde(kurve(WERT, staerke(s)) * MIO * jahre * luft * vertrag * (s.pos === 'TW' ? 0.65 : 1));
-}
 /** Ergänzt Geldwerte bei neuen Karrieren und bei Spielständen aus früheren Versionen. */
 export function ergaenzeMarkt(w: Welt) {
   w.wechsel ??= []; w.angebote ??= []; w.wuensche ??= []; w.gespraeche ??= {};
   for (const s of Object.values(w.spieler)) { s.gehalt ??= ueblichesGehalt(s); s.liste ??= false; s.zufrieden ??= 70; }
+  ergaenzeWerte(w);
   for (const v of Object.values(w.vereine)) {
     if (v.konto !== undefined) continue;
     const lohn = gehaltssumme(w, v.id), etat = runde(kurve([[60, 1], [68, 3], [72, 9], [76, 22], [80, 45], [86, 95]], v.niveau) * MIO);
@@ -96,13 +85,13 @@ export function hindernis(w: Welt, s: Spieler, nach: string): string | null {
 }
 export const abloesefrei = (w: Welt, s: Spieler) => !s.verein || vorvertragErlaubt(w.datum, s.vertragBis);
 
-/** Was der abgebende Verein verlangt. null heißt unverkäuflich. */
+/** Was der abgebende Verein verlangt: der Marktwert, dazu die Restlaufzeit und wie sehr er den Spieler braucht. null heißt unverkäuflich. */
 export function preis(w: Welt, s: Spieler): number | null {
   const v = s.verein!, k = kader(w, v), rang = k.filter(x => staerke(x) > staerke(s)).length;
   // Kein Verein löst seine Stammelf in einer Saison auf: höchstens zwei der besten 17 gehen.
   if (rang < STAMM && !s.liste && (wechselListe(w).stamm.get(v) ?? 0) >= 2) return null;
   if (kuenftig(w, v) <= MIN_KADER || (s.pos === 'TW' && k.filter(x => x.pos === 'TW' && !vereinbarung(w, x.id)).length <= 2)) return null;
-  return runde(marktwert(s, w.datum) * (s.liste ? 0.85 : rang < 11 ? 1.4 : rang < 18 ? 1.12 : 0.92));
+  return runde(marktwert(w, s) * vertragsaufschlag(s, w.datum) * (s.liste ? 0.85 : rang < 11 ? 1.4 : rang < 18 ? 1.12 : 0.92));
 }
 /** Verhandlungen haben eine Grenze: Nach mehreren Absagen ruht das Gespräch zwei Wochen. */
 function gespraech(w: Welt, s: Spieler, art: string) {
@@ -280,7 +269,7 @@ function kaufe(w: Welt, v: Verein, markt: Auswahl, z: Zufall) {
   const zahl = kuenftig(w, v.id); if (zahl >= MAX_KADER - 3) return;
   const b = bedarf(w, v.id), ziel = b[z.next() < 0.6 ? 0 : z.zahl(1, 3)], n = niveau(w, v.id), rang = ansehen(w, v.id), sicht = ausschnitt(markt[ziel.pos] ?? [], ziel.stark - 5, Math.min(n + 9, rang >= 83 ? 99 : Math.max(TOP, rang + TOP - anspruch(TOP) + 3))), alle = stichprobe(sicht.filter(s => staerke(s) >= ziel.stark + 1), 250, z).concat(sicht.filter(auffaellig)), wunsch = v.id === w.verein ? w.wuensche.map(i => w.spieler[i]).filter(s => !!s) : [];
   const passt = (s: Spieler, w0: boolean) => s.verein !== v.id && (w0 || ((staerke(s) >= ziel.stark + 1 || auffaellig(s)) && alter(s.geb, w.datum) <= 32)) && !hindernis(w, s, v.id);
-  const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && staerke(s) <= n + 9 && (abloesefrei(w, s) || marktwert(s, w.datum) < v.konto) && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).filter(zuHaben(w, v, 8)).sort(() => z.next() - 0.5)];
+  const l = [...wunsch.filter(s => passt(s, true)), ...alle.filter(s => w.spieler[s.id] && staerke(s) <= n + 9 && (abloesefrei(w, s) || marktwert(w, s) < v.konto) && passt(s, false)).sort((a, c) => punkte(w, c) - punkte(w, a)).filter(zuHaben(w, v, 8)).sort(() => z.next() - 0.5)];
   for (const s of l.slice(0, 5)) {
     const f = forderung(w, s, v.id), frei = abloesefrei(w, s), p = frei ? 0 : preis(w, s);
     if (f.absage || p === null || p + f.handgeld > v.konto || geplanterLohn(w, v.id) + f.gehalt > v.lohnrahmen * 1.02) continue;
@@ -317,7 +306,7 @@ function bieteFuerListe(w: Welt, z: Zufall) {
 export function beraterAngebot(w: Welt, z: Zufall) {
   if (!w.verein || !selbst(w, w.verein) || !z.chance(0.6)) return;
   const n = niveau(w, w.verein), l = Object.values(w.spieler).filter(s => s.verein !== w.verein && staerke(s) >= n - 5 && staerke(s) <= n + 6 && !hindernis(w, s, w.verein) && (abloesefrei(w, s) || s.liste || (s.verein && kader(w, s.verein).filter(x => staerke(x) > staerke(s)).length > 13 && (preis(w, s) ?? Infinity) <= w.vereine[w.verein].konto)));
-  if (l.length) { const s = z.aus(l); nachricht(w, `Berater bietet ${s.name} an`, `${s.name} (${s.pos}, ${alter(s.geb, w.datum)}, Stärke ${staerkeText(w, s)}) sucht eine neue Aufgabe. ${abloesefrei(w, s) ? 'Er ist ablösefrei zu haben.' : `Derzeit spielt er bei ${vereinsName(w, s.verein!)}, der Marktwert liegt bei ${geld(marktwert(s, w.datum))}.`}`); w.post[0].spieler = s.id; w.post[0].von = `Berater von ${s.name}`; }
+  if (l.length) { const s = z.aus(l); nachricht(w, `Berater bietet ${s.name} an`, `${s.name} (${s.pos}, ${alter(s.geb, w.datum)}, Stärke ${staerkeText(w, s)}) sucht eine neue Aufgabe. ${abloesefrei(w, s) ? 'Er ist ablösefrei zu haben.' : `Derzeit spielt er bei ${vereinsName(w, s.verein!)}, der Marktwert liegt bei ${geld(marktwert(w, s))}.`}`); w.post[0].spieler = s.id; w.post[0].von = `Berater von ${s.name}`; }
 }
 /** Monatliche Buchung von Einnahmen und Gehältern. */
 export function monatsabschluss(w: Welt) {
@@ -326,6 +315,12 @@ export function monatsabschluss(w: Welt) {
     const m = w.datum.slice(5, 7), l = kader(w, w.verein).filter(s => !s.leiheVon && !vereinbarung(w, s.id) && s.vertragBis <= saisonEnde(w.saison)).map(s => s.name);
     if (l.length && ['11', '01', '04'].includes(m)) nachricht(w, `${l.length} ${l.length === 1 ? 'Vertrag läuft' : 'Verträge laufen'} aus`, `Am ${zeige(saisonEnde(w.saison))} enden die Verträge von ${l.join(', ')}.${m !== '11' ? ' Andere Vereine dürfen jetzt mit ihnen verhandeln.' : ' Ab dem 1. Januar dürfen andere Vereine mit ihnen verhandeln.'}`, true, 'Geschäftsführung');
   }
+}
+/** Mehrmals im Jahr erscheinen neue Marktwerte. Über den eigenen Kader kommt eine Nachricht. */
+export function marktwertUpdate(w: Welt) {
+  if (!istWerttag(w.datum)) return; const l = werttag(w); if (!w.verein || !l.length) return;
+  const nenne = (b: typeof l) => b.slice(0, 3).map(x => `${x.s.name} (${geld(x.vorher)} auf ${geld(x.jetzt)})`).join(', '), hoch = l.filter(x => x.jetzt > x.vorher), tief = l.filter(x => x.jetzt < x.vorher);
+  nachricht(w, 'Neue Marktwerte', [`Der Kader ist jetzt ${geld(runde(kaderwert(w, w.verein)))} wert.`, hoch.length && `Im Wert gestiegen: ${nenne(hoch)}.`, tief.length && `Im Wert gefallen: ${nenne(tief)}.`].filter(Boolean).join(' '), false, 'Transferramsch'); w.post[0].spieler = l[0].s.id;
 }
 /** Prämien nach Tabellenplatz. Der Haushalt passt sich dem sportlichen Erfolg an. */
 export function saisonpraemie(w: Welt, tabellen: Record<string, { verein: string }[]>) {

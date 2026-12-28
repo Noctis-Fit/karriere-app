@@ -53,7 +53,7 @@ export function follower(w: Welt, id: string, netz: Netzname): number {
   const n = w.medien!.netz!, streu = 0.6 + (Math.abs(streuwert(`${id}/${netz}`)) % 1000) / 1250, q = NETZE[netz].anteil * streu;
   if (id === 'ich') return n.ich[netz]; if (id === `v/${n.vereinId}`) return n.verein[netz];
   if (id.startsWith('v/')) return Math.round(vereinsfans(w.vereine[id.slice(2)].niveau) * q);
-  if (id.startsWith('s/')) return Math.round(400 + 12_000 * (marktwert(w.spieler[id.slice(2)], w.datum) / 1e6) ** 1.35 * q);
+  if (id.startsWith('s/')) return Math.round(400 + 12_000 * (marktwert(w, w.spieler[id.slice(2)]) / 1e6) ** 1.35 * q);
   const haus = id.startsWith('p/') ? hausVon(id.slice(2)) : undefined; if (haus) return Math.round(HAEUSER[haus].reichweite * NETZE[netz].anteil * (0.9 + streu * 0.1) * (id.slice(2) === HAEUSER[haus].name ? 1 : 0.3));
   const m = id.startsWith('p/') ? mitarbeiter(id.slice(2)) : undefined; if (m) return Math.round(m.reichweite * q);
   const p = id.startsWith('p/') ? person(w, id, id.slice(2)) : null; if (p) return Math.round((p.bio.startsWith('Trainer') ? vereinsfans(p.verein ? w.vereine[p.verein].niveau : 60) * 0.12 : 1800) * q);

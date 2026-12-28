@@ -14,7 +14,7 @@ import { testwelt } from './hilfe.ts';
 function bis(w: Welt, datum: string, taeglich?: () => void) { while (w.datum < datum) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); } weiter(w, 'tag'); taeglich?.(); } }
 const reich = (w: Welt) => { const v = w.vereine[w.verein]; v.konto = 5e8; v.lohnrahmen = 5e8; return v; };
 /** Ersatzspieler eines schwächeren Vereins, den der eigene Verein bekommen kann. */
-const ziel = (w: Welt, v = 'v5') => kader(w, v).filter(s => s.pos !== 'TW' && s.vertragBis > '2027-07-01').sort((a, b) => marktwert(a, w.datum) - marktwert(b, w.datum))[8];
+const ziel = (w: Welt, v = 'v5') => kader(w, v).filter(s => s.pos !== 'TW' && s.vertragBis > '2027-07-01').sort((a, b) => marktwert(w, a) - marktwert(w, b))[8];
 const kaufe = (w: Welt, id: string, leihe = false) => { const p = preis(w, w.spieler[id])!; expect(bieteVerein(w, id, leihe ? p * 0.07 : p, leihe).ok).toBe(true); const f = forderung(w, w.spieler[id], w.verein, leihe); return bieteSpieler(w, id, { ...f, jahre: 3 }); };
 
 describe('Kaufen', () => {
@@ -42,9 +42,9 @@ describe('Kaufen', () => {
   });
 });
 test('ablösefrei: Vorvertrag ab 1. Januar mit höherem Handgeld, Wechsel am 1. Juli', () => {
-  const w = testwelt(); reich(w); const s = ziel(w, 'v4'); s.vertragBis = '2027-06-30'; const vorher = forderung(w, s, 'v0').handgeld;
-  bis(w, '2027-01-01', () => { s.vertragBis = '2027-06-30'; }); const konto = w.vereine.v4.konto, f = forderung(w, s, 'v0'); expect(f.handgeld).toBeGreaterThan(vorher * 2);
-  expect(bieteSpieler(w, s.id, { ...f, jahre: 3 }).ok).toBe(true); expect(w.vereine.v4.konto).toBe(konto); expect(s.verein).toBe('v4'); expect(vereinbarung(w, s.id)).toMatchObject({ termin: '2027-07-01', abloese: 0, vertragBis: '2030-06-30' });
+  const w = testwelt(); reich(w); const s = ziel(w, 'v6'); s.vertragBis = '2027-06-30'; const vorher = forderung(w, s, 'v0').handgeld;
+  bis(w, '2027-01-01', () => { s.vertragBis = '2027-06-30'; }); const konto = w.vereine.v6.konto, f = forderung(w, s, 'v0'); expect(f.handgeld).toBeGreaterThan(vorher * 2);
+  expect(bieteSpieler(w, s.id, { ...f, jahre: 3 }).ok).toBe(true); expect(w.vereine.v6.konto).toBe(konto); expect(s.verein).toBe('v6'); expect(vereinbarung(w, s.id)).toMatchObject({ termin: '2027-07-01', abloese: 0, vertragBis: '2030-06-30' });
   bis(w, '2027-07-01'); expect(s.verein).toBe('v0'); expect(s.vertragBis).toBe('2030-06-30');
 }, 20000);
 test('Leihe endet am 30. Juni und der Spieler kehrt zurück', () => {
