@@ -190,7 +190,7 @@ export class Sitzung {
     const p = this.partie, w = this.arena; let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
     do { schritt(w, p); const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; } } while (!wichtig && !p.pause && !p.fertig);
     if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };
-    let n = anzahl; l = l.map(b => { const e = p.ereignisse.slice(n, b.anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
+    const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
     if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
   }
   private meins() { const w = this.arena; if (w.modus !== 'trainer') throw new Error('Während des Spiels entscheidet der Trainer.'); return this.partie.teams[0].verein === w.verein ? 0 : 1; }

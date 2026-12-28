@@ -2,13 +2,14 @@
  * Die Medienhäuser des Spiels. Namen, Zeichen und Meldungen sind erfunden.
  * Schier Sports und Transferramsch tragen das Kürzel des Landes, in dem der Nutzer arbeitet.
  */
+import { BETTENBERG, vereinsreporter } from './schierteam.ts';
 import type { Haus, Welt } from './typen.ts';
 import { meineLiga } from './welt.ts';
 import type { Zufall } from './zufall.ts';
 
 /** `quote`: Anteil der Gerüchte, die stimmen. `gewicht`: wie oft ein Haus Gerüchte bringt. */
 export const HAEUSER: Record<Haus, { name: string; quote: number; gewicht: number; farbe: string; kurz: string; reichweite: number; bio: string }> = {
-  schier: { name: 'Schier Sports', quote: 0.75, gewicht: 2, farbe: '#1d3f8f', kurz: 'SCH', reichweite: 1_900_000, bio: 'Live dabei. Nachrichten, Ergebnisse und Gespräche.' },
+  schier: { name: 'Schier Sports', quote: 0.75, gewicht: 3, farbe: '#1d3f8f', kurz: 'SCH', reichweite: 1_900_000, bio: 'Live dabei. Nachrichten, Ergebnisse und Gespräche.' },
   dicker: { name: 'Dicker', quote: 0.8, gewicht: 2, farbe: '#b3202a', kurz: 'DI', reichweite: 1_400_000, bio: 'Das Fachblatt für Tabellen, Noten und Torjäger. Gilt als gut unterrichtet.' },
   twofootball: { name: 'Twofootball', quote: 0.5, gewicht: 2, farbe: '#d7f23c', kurz: '2F', reichweite: 1_100_000, bio: 'Fußball zum Mitreden. Umfragen, Kurzmeldungen und manches Gerücht.' },
   transferramsch: { name: 'Transferramsch', quote: 0.55, gewicht: 3, farbe: '#17324d', kurz: 'TR', reichweite: 800_000, bio: 'Marktwerte, Verträge und die Gerüchteküche.' },
@@ -33,9 +34,9 @@ export const haushandle = (name: string) => name.toLowerCase().replace('schier s
 /** Konten, denen der Nutzer zu Beginn folgt. Die Konten mit Kürzel wechseln mit dem Land. */
 export const startkonten = (w: Welt) => [...new Set([HAEUSER.schier.name, ...HAUSLISTE.map(h => kontoname(w, h))])];
 
-const REDAKTION: [string, Haus][] = [['Henrik Vollmer', 'schier'], ['Clara Winterfeld', 'schier'], ['Tilo Brandes', 'dicker'], ['Mira Osterkamp', 'dicker'], ['Jannis Rehbein', 'mord1'], ['Leonie Harms', 'twofootball']];
-/** Ein Mitglied einer Redaktion mit Namen, zum Beispiel „Clara Winterfeld, Schier Sports DE“ */
-export function reporter(w: Welt, z: Zufall) { const [n, h] = z.aus(REDAKTION); return `${n}, ${kontoname(w, h)}`; }
+const REDAKTION: [string, Haus][] = [['Tilo Brandes', 'dicker'], ['Mira Osterkamp', 'dicker'], ['Jannis Rehbein', 'mord1'], ['Leonie Harms', 'twofootball']];
+/** Ein Mitglied einer Redaktion mit Namen, zum Beispiel „Tilo Brandes, Dicker“. Die Reporter von Schier Sports haben eigene Konten. */
+export function reporter(w: Welt, z: Zufall) { if (z.chance(0.4)) return z.aus([...vereinsreporter(w.verein).map(m => m.name), BETTENBERG]); const [n, h] = z.aus(REDAKTION); return `${n}, ${kontoname(w, h)}`; }
 const MARKT = ['zugang', 'zugangteuer', 'abgang', 'grosstransfer', 'frei', 'geruecht', 'wunsch'];
 /** Wer über ein Thema schreibt: Wechsel vor allem Transferramsch und Mario Bambizimo, alles andere die Redaktionen */
 export const hausFuer = (z: Zufall, thema: string, gross = false): Haus => gross ? z.aus(MARKT.includes(thema) ? ['schier', 'bambizimo'] as const : ['schier', 'schier', 'dicker'] as const) : MARKT.includes(thema) ? z.aus(['transferramsch', 'bambizimo', 'schier', 'transferramsch'] as const) : ['disziplin', 'streit', 'debatte', 'fuehrung'].includes(thema) ? z.aus(['mord1', 'mord1', 'schier', 'dicker'] as const) : z.aus(['schier', 'dicker', 'schier', 'dicker', 'twofootball', 'mord1'] as const);
