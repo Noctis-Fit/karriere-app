@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Anweisung } from '../kern/typen.ts';
 import { kern } from './kern.ts';
-import { Fenster, Fit, Karte, Staerke, useAnsicht, useApp, Wahl } from './teile.tsx';
+import { Fenster, Fit, Karte, Phase, Staerke, useAnsicht, useApp, Wahl } from './teile.tsx';
 
 export const AUSRICHTUNG: [-1 | 0 | 1, string][] = [[-1, 'Defensiv'], [0, 'Ausgewogen'], [1, 'Offensiv']], PRESSING: [-1 | 0 | 1, string][] = [[-1, 'Tief stehen'], [0, 'Normal'], [1, 'Hoch pressen']];
 export const ANWEISUNGEN: [Anweisung | 'keine', string][] = [['keine', 'Keine'], ['offensiver', 'Offensiver'], ['defensiver', 'Defensiver'], ['härter', 'Härter'], ['schonen', 'Kräfte schonen']];
@@ -18,20 +18,20 @@ export function Taktik({ kurz }: { kurz?: boolean } = {}) {
     {t.maengel.length > 0 && t.darf && <p className="warnung">{t.maengel.join(' ')} Vor dem Anpfiff rückt sonst automatisch ein anderer Spieler nach.</p>}
     <div className="taktik">
       <div className="tafel" aria-label={`Startelf im ${t.formation}`}>{t.plaetze.map((p, i) => <button key={i} disabled={!t.darf} className={p.spieler?.bereit === false ? 'platz2 aus' : 'platz2'} style={{ left: `${p.y * 100}%`, top: `${(1 - p.x) * 85 + 1.5}%` }} onClick={() => setZ({ ort: 'elf', nr: i })}>
-        <b>{p.spieler ? p.spieler.hier : '?'}</b><span>{p.spieler ? nachname(p.spieler.name) : 'Frei'}</span><small>{p.pos}{p.spieler?.anweisung ? `, ${p.spieler.anweisung}` : ''}</small></button>)}</div>
+        <b>{p.spieler ? p.spieler.hier : '?'}</b><span>{p.spieler ? nachname(p.spieler.name) : 'Frei'}</span><small>{p.pos}{p.spieler?.phase && <> <Phase p={p.spieler.phase} /></>}{p.spieler?.anweisung ? `, ${p.spieler.anweisung}` : ''}</small></button>)}</div>
       <div>
         <Karte titel="Spielweise"><div className="regler">
           <label className="feld">Formation<select disabled={!t.darf} value={t.formation} onChange={e => mach(kern.taktik({ formation: e.target.value }))}>{t.formationen.map(f => <option key={f}>{f}</option>)}</select></label>
           <div className="feld">Ausrichtung<Wahl name="Ausrichtung" aus={!t.darf} wert={t.ausrichtung} optionen={AUSRICHTUNG} onWahl={x => mach(kern.taktik({ ausrichtung: x }))} /></div>
           <div className="feld">Pressing<Wahl name="Pressing" aus={!t.darf} wert={t.pressing} optionen={PRESSING} onWahl={x => mach(kern.taktik({ pressing: x }))} /></div>
           {t.darf && <button onClick={() => mach(kern.besteElf())}>Vorschlag des Co-Trainers</button>}</div></Karte>
-        <Karte titel="Bank" eng><ul className="liste">{t.bank.map((s, i) => <li key={s.id}><button onClick={() => t.darf ? setZ({ ort: 'bank', nr: i }) : gehe({ art: 'spieler', id: s.id })}><span><i className="pos">{s.pos}</i> {s.name}</span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul></Karte>
+        <Karte titel="Bank" eng><ul className="liste">{t.bank.map((s, i) => <li key={s.id}><button onClick={() => t.darf ? setZ({ ort: 'bank', nr: i }) : gehe({ art: 'spieler', id: s.id })}><span><i className="pos">{s.pos}</i> {s.name} <Phase p={s.phase} /></span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul></Karte>
       </div>
     </div>
     {z && <Fenster titel={jetzt ? jetzt.name : 'Platz besetzen'} zu={() => setZ(null)}>
       {jetzt && <p className="stil">{jetzt.stil}</p>}
       {jetzt && z.ort === 'elf' && <div className="feld">Einzelanweisung<Wahl name="Einzelanweisung" wert={jetzt.anweisung ?? 'keine'} optionen={ANWEISUNGEN} onWahl={a => mach(kern.anweisung(jetzt.id, a === 'keine' ? null : a))} /></div>}
       <h3>{pos ? `Einsetzen auf ${pos}` : 'Tauschen mit'}</h3>
-      <ul className="liste">{alle.map(s => <li key={s.id}><button disabled={!s.bereit} onClick={() => { setZ(null); mach(kern.setzeEin(z, s.id)); }}><span><i className="pos">{s.pos}</i> {s.name}<small>{[s.status || s.wo, s.stil].filter(Boolean).join(', ')}</small></span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul>
+      <ul className="liste">{alle.map(s => <li key={s.id}><button disabled={!s.bereit} onClick={() => { setZ(null); mach(kern.setzeEin(z, s.id)); }}><span><i className="pos">{s.pos}</i> {s.name} <Phase p={s.phase} /><small>{[s.status || s.wo, s.stil].filter(Boolean).join(', ')}</small></span><Fit n={s.fit} /><Staerke n={s.staerke} /></button></li>)}</ul>
     </Fenster>}</>;
 }

@@ -58,4 +58,6 @@ export function Betrag({ text, wert, setze }: { text: string; wert: number; setz
 export const staerkeKlasse = (n: number) => n >= 82 ? 'st5' : n >= 75 ? 'st4' : n >= 68 ? 'st3' : n >= 60 ? 'st2' : 'st1';
 /** `u`: mögliche Abweichung bei Spielern, die der Verein nur ungefähr kennt */
 export const Staerke = ({ n, u = 0 }: { n: number; u?: number }) => <span className={`staerke ${staerkeKlasse(n)}${u ? ' etwa' : ''}`}>{u ? `${n - u}–${Math.min(99, n + u)}` : n}</span>;
+/** Pfeil für ein Formhoch oder Formtief, sonst nichts */
+export const Phase = ({ p }: { p: 'hoch' | 'tief' | null }) => p && <span className={`phase ${p}`} role="img" aria-label={p === 'hoch' ? 'Formhoch' : 'Formtief'} title={p === 'hoch' ? 'Formhoch' : 'Formtief'}>{p === 'hoch' ? '▲' : '▼'}</span>;
 export const Fit = ({ n }: { n: number }) => <span className={`fit ${n < 70 ? 'rot' : n < 82 ? 'gelb' : ''}`} title={`Fitness ${n} %`}><i style={{ width: `${n}%` }} /></span>;

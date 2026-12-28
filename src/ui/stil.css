@@ -152,6 +152,8 @@ h1 + .karte { margin-top: 14px; } .duell { align-items: start; } .duell > span {
 /* Jugend */
 .spielzeile + .jugendtore { margin: 0; padding: 0 16px 10px; text-align: center; } .jugend .name small { display: block; } .jugend .mehrzeile { height: auto; cursor: default; } .jugend .mehrzeile td { white-space: normal; padding: 4px 16px 14px; text-align: left; } .jugend .mehrzeile p { margin: 4px 0 10px; } .jugend .grund { display: block; color: var(--matt); margin-top: 8px; }
 select.gruppe { min-height: 44px; margin: 10px 0 14px; padding: 8px 12px; border: 1px solid var(--linie); border-radius: 8px; background: var(--hoch); color: var(--text); font: inherit; } h1 + .wahl { margin: 10px 0 14px; }
+.phase { font-size: .72em; vertical-align: 1px; } .phase.hoch { color: var(--gruen); } .phase.tief { color: var(--rot); }
+.vergleich { width: 100%; max-width: 340px; margin: 0 auto 12px; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; } .vergleich td { width: 32%; text-align: center; padding: 3px 0; color: var(--matt); } .vergleich th { font-weight: 400; color: var(--matt); } .vergleich .besser { color: var(--akzent); font-weight: 700; }
 .abstuerze { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--leise, #a5a5ab); } .abstuerze li { margin: 4px 0; overflow-wrap: anywhere; }
 .laedt { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #08090bd9; color: #fff; font-size: 17px; }
 
