@@ -11,13 +11,17 @@ import { besteElf, kader } from './aufstellung.ts';
 import { formwert } from './form.ts';
 import { trainerbonus } from './stab.ts';
 import { STILE, stilId } from './stile.ts';
-import type { Anweisung, Ereignis, EreignisArt, Pos, Spiel, Spieler, Taktik, TeamWerte, Verein, Welt } from './typen.ts';
+import { rolleAusIdee, eignung, SPIELERROLLEN } from './rollen.ts';
+import { kiPlan, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
+import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 export interface Mann { id: string; platz: number; fit: number; seit: number; gelb: boolean; note: number }
 export interface Team {
   verein: string; formation: string; ausrichtung: -1 | 0 | 1; pressing: -1 | 0 | 1;
   elf: Mann[]; bank: string[]; raus: string[]; wechsel: number; ki: boolean; anweisungen: Record<string, Anweisung>;
+  /** Spielidee und die daraus folgenden, vollständigen Vorgaben */ stil?: string; vorgaben: Vorgaben; /** Rolle je Spieler */ rollen: Record<string, string>; schuetzen: Schuetzen;
+  plan?: Taktik['plan']; /** Taktik vor der Umstellung in der Schlussphase */ vorher?: Pick<Team, 'stil' | 'vorgaben' | 'ausrichtung' | 'pressing'>; /** Für welchen Spielstand zuletzt umgestellt wurde */ lage?: -1 | 0 | 1;
   k: Kraefte; /** Zuschlag auf die Mannschaftsteile für dieses Spiel (Saisonverlauf und Abstand zum Gegner) */ bonus?: number;
 }
 /** Stärken eines Teams je Mannschaftsteil. Flanken: 0 = links, 1 = Mitte, 2 = rechts (aus eigener Sicht). */
@@ -25,7 +29,7 @@ interface Kraefte { aufbau: number; mitte: number; angriff: [number, number, num
 /** Werte des Torwarts bei normalen Schüssen, bei Flanken und allein gegen den Stürmer. */
 interface Torwart { schuss: number; hoch: number; eins: number }
 /** Was ein Spieler gerade abrufen kann: Attribute, gemindert durch Müdigkeit, fremde Position und schlechte Form. */
-export interface Koennen { stil: string; pass: number; dribbling: number; tempo: number; schuss: number; kopf: number; flanke: number; zweikampf: number; stellung: number; ruhe: number }
+export interface Koennen { stil: string; /** Rolle auf der jetzigen Position und wie gut sie passt (-1 bis 1) */ rolle?: string; eignung: number; pass: number; dribbling: number; tempo: number; schuss: number; kopf: number; flanke: number; zweikampf: number; stellung: number; ruhe: number }
 /** Eine sichtbare Aktion. x und y sind der Zielort aus Sicht des Heimteams. `gegner` ist der Gegenspieler im Duell. */
 export interface Zug {
   art: 'pass' | 'steil' | 'lang' | 'dribbling' | 'flanke' | 'schuss' | 'kopfball' | 'foul' | Standard | 'abseits' | 'gelb' | 'rot' | 'behandlung' | 'var';
@@ -78,7 +82,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   const team = (id: string): Team => {
     const v = w.vereine[id], t = v.taktik;
     return {
-      verein: id, formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, ki: istKi(w, v), anweisungen: { ...t.anweisungen },
+      verein: id, formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, ki: istKi(w, v), anweisungen: { ...t.anweisungen }, ...(t.stil && { stil: t.stil }), vorgaben: vorgabenVon(t), rollen: { ...t.rollen }, schuetzen: { ...t.schuetzen }, ...(t.plan ? { plan: { ...t.plan } } : istKi(w, v) && { plan: kiPlan(t.stil) }),
       elf: t.elf.flatMap((sid, platz) => sid ? [{ id: sid, platz, fit: w.spieler[sid].fit, seit: 0, gelb: false, note: 6.4 }] : []),
       bank: [...t.bank], raus: [], wechsel: 0, k: null as unknown as Kraefte,
     };
@@ -128,7 +132,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
   const an = [0, 0, 0], anG = [0, 0, 0], ab = [0, 0, 0], abG = [0, 0, 0]; let tw: Torwart = { schuss: 15, hoch: 15, eins: 15 };
   for (const x of t.elf) {
     const { pos, y } = pl[x.platz], s = w.spieler[x.id], anw = t.anweisungen[x.id], v = wirksam(s, pos, x.fit, anw) + (t.bonus ?? 0);
-    m[x.id] = koennen(s, pos, x.fit, anw, t.k?.m?.[x.id]?.stil ?? stilId(s));
+    m[x.id] = koennen(s, pos, x.fit, anw, t.k?.m?.[x.id]?.stil ?? stilId(s), t);
     if (pos === 'TW') { const st = staerkeAuf(s, pos), a = s.attr; tw = { schuss: v + ((a[23] + a[24]) / 2 - st) * 0.7, hoch: v + ((a[25] * 0.6 + a[23] * 0.4) - st) * 0.8, eins: v + ((a[27] + a[23]) / 2 - st) * 0.8 }; }
     const g = TEIL[pos], offensiv = anw === 'offensiver' ? 1.3 : anw === 'defensiver' ? 0.65 : 1, defensiv = anw === 'offensiver' ? 0.7 : anw === 'defensiver' ? 1.3 : anw === 'härter' ? 1.12 : 1;
     su.aufbau += v * g.aufbau; su.aufbauG += g.aufbau; su.mitte += v * g.mitte; su.mitteG += g.mitte;
@@ -147,11 +151,12 @@ export function kraefte(w: Welt, t: Team): Kraefte {
     tw, m,
   };
 }
-function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, stil: string): Koennen {
-  const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5;
+function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, stil: string, t: Team): Koennen {
+  const gewollt = t.rollen?.[s.id], rolle = gewollt && SPIELERROLLEN[gewollt]?.pos.includes(pos) ? gewollt : rolleAusIdee(s, t.stil, pos, stil), passt = rolle ? eignung(s, rolle, pos, stil) : 0;
+  const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5 + passt * 2;
   const w = (x: number) => Math.round((x * f + plus) * 10) / 10;
   return {
-    stil, pass: w(a[2] * 0.55 + a[18] * 0.2 + a[6] * 0.1 + a[16] * 0.15), dribbling: w(a[1] * 0.55 + a[0] * 0.2 + a[12] * 0.25),
+    stil, ...(rolle && { rolle }), eignung: Math.round(passt * 100) / 100, pass: w(a[2] * 0.55 + a[18] * 0.2 + a[6] * 0.1 + a[16] * 0.15), dribbling: w(a[1] * 0.55 + a[0] * 0.2 + a[12] * 0.25),
     // Müde Beine kosten vor allem Tempo.
     tempo: w((a[8] * 0.6 + a[9] * 0.4) * (0.85 + 0.15 * Math.min(1, fit / 85))), schuss: w(a[4] * 0.75 + a[22] * 0.25),
     kopf: w(a[5] * 0.55 + a[13] * 0.25 + a[11] * 0.2 + ((s.cm ?? 183) - 183) * 0.3), flanke: w(a[3] * 0.8 + a[2] * 0.2),
@@ -160,7 +165,7 @@ function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, 
 }
 /** Ergänzt laufende Spiele aus älteren App-Versionen um neue Angaben. */
 export function passePartieAn(w: Welt, p: Partie | null): Partie | null {
-  if (p) { p.zug ??= []; p.frei ??= 0; p.vorher ??= null; for (const t of p.teams) if (!t.k?.m) t.k = kraefte(w, t); const s = p.regel ? null : w.spiele.find(x => x.id === p.id); if (s) p.regel = ablaufVon(w, s); }
+  if (p) { p.zug ??= []; p.frei ??= 0; p.vorher ??= null; for (const t of p.teams) { if (!t.vorgaben) { const v = w.vereine[t.verein]?.taktik; t.stil = v?.stil; t.vorgaben = vorgabenVon(v ?? {}); t.rollen = { ...v?.rollen }; t.schuetzen = { ...v?.schuetzen }; t.k = kraefte(w, t); } else if (!t.k?.m) t.k = kraefte(w, t); } const s = p.regel ? null : w.spiele.find(x => x.id === p.id); if (s) p.regel = ablaufVon(w, s); }
   return p;
 }
 
@@ -326,7 +331,7 @@ function naechster(t: Team, x: number, y: number) {
 const torwart = (t: Team) => t.elf.find(m => FORMATIONEN[t.formation][m.platz].pos === 'TW')?.id ?? t.elf[0].id;
 const punktgenau = (k: Koennen) => k.schuss * 0.65 + k.ruhe * 0.35;
 /** Bester Mann für ruhende Bälle in Tornähe. */
-const spezialist = (t: Team, wert: (k: Koennen) => number) => { const l = t.elf.filter(m => FORMATIONEN[t.formation][m.platz].pos !== 'TW'); return (l.length ? l : t.elf).reduce((a, b) => wert(t.k.m[b.id]) > wert(t.k.m[a.id]) ? b : a).id; };
+const spezialist = (t: Team, wert: (k: Koennen) => number, wofuer?: keyof Schuetzen) => { const fest = wofuer && t.schuetzen?.[wofuer]; if (fest && mann(t, fest)) return fest; const l = t.elf.filter(m => FORMATIONEN[t.formation][m.platz].pos !== 'TW'); return (l.length ? l : t.elf).reduce((a, b) => wert(t.k.m[b.id]) > wert(t.k.m[a.id]) ? b : a).id; };
 /** Anteil der verlorenen Kopfballduelle, bei denen zwei Köpfe zusammenprallen. */
 const KOPF = 0.017;
 
@@ -469,12 +474,12 @@ function foul(w: Welt, p: Partie, z: Zufall, t: 0 | 1) {
   }
   if (strafraum) {
     melde(p, 'elfmeter', b, `Elfmeter für ${w.vereine[ich.verein].name}! ${s.name} hat ${w.spieler[opfer].name} gefoult.`, opfer);
-    ruhenderBall(p, 'elfmeter', b, spezialist(ich, punktgenau), b === 0 ? 0.895 : 0.105, 0.5); p.zone = 2; p.seite = 1; return;
+    ruhenderBall(p, 'elfmeter', b, spezialist(ich, punktgenau, 'elfmeter'), b === 0 ? 0.895 : 0.105, 0.5); p.zone = 2; p.seite = 1; return;
   }
   // Gefährliches Spiel und Behinderung ohne Kontakt führen zu einem indirekten Freistoß.
   const zone = p.zone, indirekt = z.chance(0.04), nah = zone === 2 && Math.abs(wy - 0.5) < 0.27;
   if (zone === 2) melde(p, 'freistoss', b, `${indirekt ? 'Indirekter Freistoß' : 'Freistoß'} für ${w.vereine[ich.verein].name} in guter Position nach Foul von ${s.name}.`, opfer);
-  ruhenderBall(p, indirekt ? 'indirekt' : 'freistoss', b, zone === 2 ? spezialist(ich, k => nah ? k.schuss + k.ruhe * 0.4 : k.flanke) : opfer, x, y); p.zone = zone;
+  ruhenderBall(p, indirekt ? 'indirekt' : 'freistoss', b, zone === 2 ? spezialist(ich, k => nah ? k.schuss + k.ruhe * 0.4 : k.flanke, 'freistoss') : opfer, x, y); p.zone = zone;
 }
 function platzverweis(w: Welt, p: Partie, t: 0 | 1, m: Mann, text: string) {
   const team = p.teams[t]; m.note -= 1.5; melde(p, 'rot', t, text, m.id); entferne(team, m.id); team.k = kraefte(w, team);
@@ -502,6 +507,7 @@ function minuteVorbei(w: Welt, p: Partie, z: Zufall): boolean {
       scheideAus(w, p, i, m.id, `${s.name} (${w.vereine[t.verein].name}) verletzt sich und kann nicht weiterspielen.`);
     }
     const min = p.schritt > p.ende1 ? 45 + (p.schritt - p.ende1) / 3 : 0;
+    if (min >= 70 && Math.floor(min) % 3 === 0) schlussphase(w, p, i);
     if (t.ki && min >= 58 && (min < 90 || !!p.ende3) && Math.floor(min) % 8 === 2) kiWechsel(w, p, i, z);
   }
   return unterbrochen;
@@ -531,8 +537,17 @@ function kiWechsel(w: Welt, p: Partie, i: 0 | 1, z: Zufall) {
   if (kandidaten[0] && kandidaten[0].plus > (spaet ? -6 : -1) && z.chance(0.85)) wechsle(w, p, i, kandidaten[0].m.id, kandidaten[0].neu.id);
 }
 
+/** Stellt in den letzten 20 Minuten auf die vorbereitete Spielidee um und bei verändertem Spielstand wieder zurück. */
+function schlussphase(w: Welt, p: Partie, i: 0 | 1) {
+  const t = p.teams[i], lage = Math.sign(p.tore[i] - p.tore[1 - i]) as -1 | 0 | 1; if (!t.plan || lage === (t.lage ?? 0)) return; t.lage = lage;
+  const idee = lage > 0 ? t.plan.fuehrung : lage < 0 ? t.plan.rueckstand : undefined; t.vorher ??= { stil: t.stil, vorgaben: t.vorgaben, ausrichtung: t.ausrichtung, pressing: t.pressing };
+  if (idee && TAKTIKEN[idee]) { const x = TAKTIKEN[idee]; t.stil = idee; t.vorgaben = vorgabenVon({ stil: idee }); if (!t.ki) { t.ausrichtung = x.ausrichtung ?? 0; t.pressing = x.pressing; melde(p, 'taktik', i, `${w.vereine[t.verein].name} stellt um: ${x.name}.`); } }
+  else { const { ausrichtung, pressing, ...rest } = t.vorher; Object.assign(t, rest, t.ki ? {} : { ausrichtung, pressing }); }
+  t.k = kraefte(w, t);
+}
+export type Eingriff = Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing' | 'anweisungen' | 'stil' | 'vorgaben' | 'rollen' | 'schuetzen'>>;
 /** Taktik während des Spiels ändern. Bei neuer Formation werden die Spieler passend umgestellt. */
-export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Partial<Pick<Taktik, 'formation' | 'ausrichtung' | 'pressing' | 'anweisungen'>>) {
+export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Eingriff) {
   if (p.fertig) throw new Error('Das Spiel ist beendet.');
   const t = p.teams[i];
   if (neu.formation && neu.formation !== t.formation) {
@@ -542,6 +557,11 @@ export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Partial<Pick<Ta
     for (const m of t.elf) m.platz = elf.indexOf(m.id);
     melde(p, 'taktik', i, `${w.vereine[t.verein].name} stellt auf ${neu.formation} um.`);
   }
+  // Wer selbst eingreift, hebt den vorbereiteten Plan für dieses Spiel auf.
+  if (neu.stil || neu.vorgaben || neu.ausrichtung !== undefined || neu.pressing !== undefined) { delete t.plan; delete t.vorher; }
+  if (neu.stil) { const x = { ...t } as unknown as Taktik; setzeIdee(x, neu.stil); t.stil = x.stil; t.ausrichtung = x.ausrichtung; t.pressing = x.pressing; t.vorgaben = vorgabenVon(x); melde(p, 'taktik', i, `${w.vereine[t.verein].name} stellt um: ${TAKTIKEN[neu.stil].name}.`); }
+  if (neu.vorgaben) { const x = { stil: t.stil, vorgaben: t.vorgaben }; setzeVorgaben(x, neu.vorgaben); t.vorgaben = vorgabenVon(x); }
+  if (neu.rollen) t.rollen = { ...neu.rollen }; if (neu.schuetzen) t.schuetzen = { ...neu.schuetzen };
   if (neu.ausrichtung !== undefined) t.ausrichtung = neu.ausrichtung;
   if (neu.pressing !== undefined) t.pressing = neu.pressing;
   if (neu.anweisungen) t.anweisungen = neu.anweisungen;

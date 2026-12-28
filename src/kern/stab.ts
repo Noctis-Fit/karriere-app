@@ -12,6 +12,8 @@ import { exbewerber, rueckkehrInsAmt } from './ehemalige.ts';
 import { staerke } from './staerke.ts';
 import { AEMTER, type Amt, type Person, type Rolle, type Trainerprofil, type Verein, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
+import { ideenname } from './taktiken.ts';
+import { grundtaktik, vorliebe } from './trainertaktik.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -42,7 +44,7 @@ const person = (z: Zufall, l: Namen, r: Rolle, mitte: number, streuung: number):
 /** Richtet den Stab ein, auch in älteren Spielständen und nach einem Vereinswechsel. */
 export function ergaenzeStab(w: Welt) {
   w.amt ??= w.modus; w.start ??= w.modus;
-  if (!w.trainer) { w.trainer = {}; for (const v of Object.values(w.vereine)) { if (!v.trainer || v.trainer === INTERIM || v.trainer === w.nutzer) continue; const p = w.trainer[v.trainer] = neuesProfil(v.trainer, v.niveau, v.taktik.formation); if (v.id !== w.verein || w.modus !== 'trainer') v.taktik.pressing = p.pressing; } }
+  if (!w.trainer) { w.trainer = {}; for (const v of Object.values(w.vereine)) { if (!v.trainer || v.trainer === INTERIM || v.trainer === w.nutzer) continue; w.trainer[v.trainer] ??= neuesProfil(v.trainer, v.niveau, v.taktik.formation); if (v.taktik.formation === w.trainer[v.trainer].formation) grundtaktik(w, v); } }
   if (w.stab?.verein === w.verein) return;
   w.fuehrung = { strategie: 'ausgewogen', anspruch: 0, delegiert: amtRang(w.amt) >= 3, freigaben: [] };
   if (!w.verein) { w.stab = { verein: '', norm: 60, grundgehalt: 0, personen: {} }; return; }
@@ -90,8 +92,8 @@ function neuesProfil(name: string, n: number, formation?: string): Trainerprofil
 export const profil = (w: Welt, name: string) => (w.trainer ??= {})[name] ??= neuesProfil(name, 66);
 /** Vorteil im Spiel durch den Trainer, in Stärkepunkten. Der Nutzer selbst bekommt weder Vorteil noch Nachteil. */
 export function trainerbonus(w: Welt, v: Verein): number { if (v.trainer === INTERIM) return -0.4; const p = w.trainer?.[v.trainer]; return p && v.trainer !== w.nutzer ? klemme((p.koennen - (v.niveau - 6)) / 14, -0.8, 0.8) : 0; }
-/** Ein neuer Trainer bringt seine Formation und sein Pressing mit. */
-export function setzeTrainer(w: Welt, v: Verein, name: string) { const p = profil(w, name); v.trainer = name; if (!v.taktik.auto) return; v.taktik.formation = p.formation; v.taktik.pressing = p.pressing; Object.assign(v.taktik, besteElf(kader(w, v.id), p.formation)); }
+/** Ein neuer Trainer bringt seine übliche Taktik mit. */
+export function setzeTrainer(w: Welt, v: Verein, name: string) { const p = profil(w, name); v.trainer = name; if (!v.taktik.auto) return; grundtaktik(w, v); Object.assign(v.taktik, besteElf(kader(w, v.id), p.formation)); }
 const trainerlohn = (n: number) => Math.round(250_000 * Math.exp((n - 62) * 0.15) / 10_000) * 10_000;
 export interface Kandidat { name: string; verein: string | null; abloese: number; profil: Trainerprofil }
 /** Trainer, die zum Verein passen und kommen würden: vereinslose und Trainer schwächerer Vereine. */
@@ -110,5 +112,5 @@ export function verpflichteTrainer(w: Welt, name: string) {
   const v = chef(w), k = trainerkandidaten(w).find(x => x.name === name); if (!k) throw new Error('Dieser Trainer steht nicht mehr zur Verfügung.'); if (v.trainer !== INTERIM) throw new Error('Zuerst musst du dich vom jetzigen Trainer trennen.'); if (k.abloese > v.konto) throw new Error('Das Budget reicht für die Ablöse nicht.');
   if (k.verein) { buche(v, 'kaeufe', -k.abloese); buche(w.vereine[k.verein], 'verkaeufe', k.abloese); macheFrei(w, k.verein, 'trainer', 21); }
   w.trainerfrei = w.trainerfrei!.filter(t => t !== name); w.stellen = w.stellen!.filter(s => !(s.verein === v.id && s.amt === 'trainer')); setzeTrainer(w, v, name);
-  nachricht(w, `${name} ist unser neuer Trainer`, `${k.verein ? `Der Trainer kommt von ${vereinsName(w, k.verein)}, die Ablöse beträgt ${zeigeGeld(k.abloese)}.` : 'Der Trainer war zuletzt ohne Verein.'} Bevorzugt wird das ${k.profil.formation}.`, false, 'Geschäftsstelle');
+  nachricht(w, `${name} ist unser neuer Trainer`, `${k.verein ? `Der Trainer kommt von ${vereinsName(w, k.verein)}, die Ablöse beträgt ${zeigeGeld(k.abloese)}.` : 'Der Trainer war zuletzt ohne Verein.'} Bevorzugt wird das ${k.profil.formation}, die Spielidee heißt „${ideenname(vorliebe(name, k.profil).stil)}“.`, false, 'Geschäftsstelle');
 }

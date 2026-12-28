@@ -6,6 +6,7 @@ import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
 import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
+import { ideeText, IdeeWahl, RollenWahl, rollenname, VorgabenWahl } from './Spielidee.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
@@ -101,11 +102,13 @@ function Eingriff({ b, ich, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][
   return <Fenster titel={s ? s.name : 'Eingreifen'} zu={zu}>{s ? <>
     <button className="zurueck" onClick={() => setRaus(null)}>‹ Zur Elf</button>
     <div className="feld">Einzelanweisung<Wahl name="Einzelanweisung" wert={ich.anweisungen[s.id] ?? 'keine'} optionen={ANWEISUNGEN} onWahl={a => { const x = { ...ich.anweisungen }; if (a === 'keine') delete x[s.id]; else x[s.id] = a; mach(kern.liveTaktik({ anweisungen: x }, n)); }} /></div>
+    <details className="auf"><summary>Rolle: {rollenname(s.rolle) ?? 'Freies Spiel'}{ich.rollen[s.id] ? '' : ' (automatisch)'}</summary><RollenWahl rolle={ich.rollen[s.id] ?? null} auto={ich.rollen[s.id] ? null : s.rolle} rollen={s.rollen} onWahl={r => { const x = { ...ich.rollen }; if (r) x[s.id] = r; else delete x[s.id]; mach(kern.liveTaktik({ rollen: x }, n)); }} /></details>
     <h3>Auswechseln gegen</h3>{ich.wechselFrei === 0 ? <p>Alle Wechsel sind aufgebraucht.</p> : <ul className="liste">{ich.bank.map(x => <li key={x.id}><button onClick={async () => { if (await mach(kern.liveWechsel(s.id, x.id, n))) setRaus(null); }}><span><i className="pos">{x.pos}</i> {x.name}<small>{x.stil}</small></span><Fit n={x.fit} /><Staerke n={x.staerke} /></button></li>)}</ul>}
   </> : <>
     <div className="regler"><label className="feld">Formation<select value={ich.formation} onChange={e => mach(kern.liveTaktik({ formation: e.target.value }, n))}>{b.formationen.map(f => <option key={f}>{f}</option>)}</select></label>
       <div className="feld">Ausrichtung<Wahl name="Ausrichtung" wert={ich.ausrichtung} optionen={AUSRICHTUNG} onWahl={x => mach(kern.liveTaktik({ ausrichtung: x }, n))} /></div>
       <div className="feld">Pressing<Wahl name="Pressing" wert={ich.pressing} optionen={PRESSING} onWahl={x => mach(kern.liveTaktik({ pressing: x }, n))} /></div></div>
+    <details className="auf"><summary>Spielidee: {ideeText(ich.stil).name}</summary><div className="regler"><IdeeWahl stil={ich.stil} angepasst={false} darf onWahl={x => mach(kern.liveTaktik({ stil: x }, n))} /><VorgabenWahl v={ich.vorgaben} darf onWahl={x => mach(kern.liveTaktik({ vorgaben: x }, n))} /></div></details>
     <h3>Auf dem Platz, noch {ich.wechselFrei} Wechsel</h3>
     <ul className="liste">{ich.elf.map(m => <li key={m.id}><button onClick={() => setRaus(m.id)}><span><i className="pos">{m.pos}</i> {m.name}{m.gelb && <i className="gelbe" aria-label="Gelbe Karte" />}<small>{[m.stil, ich.anweisungen[m.id]].filter(Boolean).join(', ')}</small></span><Fit n={m.fit} /><em>{m.note.toFixed(1).replace('.', ',')}</em></button></li>)}</ul></>}
   </Fenster>;

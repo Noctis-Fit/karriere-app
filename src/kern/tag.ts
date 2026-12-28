@@ -30,6 +30,7 @@ import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
+import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
 import { Zufall } from './zufall.ts';
 import { altersgrenze, planeU21, u21Meister } from './u21.ts';
 import { betreueZweite } from './zweite.ts';
@@ -56,7 +57,7 @@ export function weiter(w: Welt, ziel: Ziel): Halt {
 }
 
 /** Vor dem eigenen Spiel: prüft die Aufstellung und stellt den Gegner auf. */
-export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { rufeZurueck(w, kader(w, v)); bereiteVor(w, w.vereine[v]); } }
+export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { rufeZurueck(w, kader(w, v)); waehleTaktik(w, w.vereine[v], s); bereiteVor(w, w.vereine[v]); } }
 export const aufstellungsMaengel = (w: Welt) => !w.verein || w.vereine[w.verein].taktik.auto ? [] : maengel(w, w.vereine[w.verein]);
 
 export function spieleDesTages(w: Welt, ausser?: string) {
@@ -80,6 +81,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; mitKaderspeicher(() => begleite(w, s)); }
   for (const i of [0, 1] as const) {
     const t = p.teams[i], sieg = Math.sign(p.tore[i] - p.tore[1 - i]);
+    werteTaktik(w, w.vereine[t.verein], sieg > 0 ? 'S' : sieg ? 'N' : 'U');
     for (const x of kader(w, t.verein)) if (x.sperre > 0) x.sperre--;
     const alle: [Mann, number][] = [...t.elf.map(m => [m, p.spielende ?? p.schritt] as [Mann, number]), ...fertigeMaenner(t).map(m => {
       const e = p.ereignisse.find(e => (e.art === 'rot' && e.spieler === m.id) || (e.art === 'wechsel' && e.text.endsWith(`für ${w.spieler[m.id].name}.`)) || (e.art === 'verletzung' && e.spieler === m.id));
@@ -161,6 +163,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
     // Zuerst bedient sich jeder Verein in der eigenen U19. Danach suchen Vereine mit Lücken unter allen Talenten, die übrig geblieben sind.
     const vereine = Object.values(w.vereine), offen = vereine.map(v => jugend(w, v.id, nachschub));
     vereine.forEach((v, i) => { const auf = [...offen[i].auf, ...offen[i].fehlt.map(pos => nachschub.fremd(v.id, pos) ?? erzeuge(w, v.id, pos, z, namen))]; if (v.id === w.verein) neue.push(...auf); if (!selbst(w, v.id)) verkleinere(w, v.id); });
+    sommertaktik(w);
     for (const v of vereine) if (v.taktik.auto) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation));
   });
   for (const x of tausch) for (const v of x.auf) verstaerkeAufsteiger(w, v, z);

@@ -16,6 +16,7 @@ import { ligatabelle } from './tabelle.ts';
 import type { Antwort, Spieler, Welt } from './typen.ts';
 import { meineLiga, nachricht } from './welt.ts';
 import type { Zufall } from './zufall.ts';
+import { ideenname, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 
 const grenze = (x: number) => Math.max(0, Math.min(100, x));
 export const stimme = (s: Spieler, d: number) => { s.zufrieden = grenze(s.zufrieden + d); };
@@ -81,11 +82,11 @@ export function vorbericht(w: Welt) {
   const in2 = plusTage(w.datum, 2), s = w.spiele.find(x => !x.erg && x.datum === in2 && (x.h === w.verein || x.a === w.verein)); if (!s) return; lerneMannschaft(w, s.h === w.verein ? s.a : s.h);
   const g = w.vereine[s.h === w.verein ? s.a : s.h], t = g.taktik, elf = t.elf.flatMap((id, platz) => id && w.spieler[id] ? [{ id, platz, fit: 95, seit: 0, gelb: false, note: 6 }] : []);
   if (elf.length < 11) return;
-  const k = kraefte(w, { formation: t.formation, elf, ausrichtung: 0, anweisungen: {} } as unknown as Team), ab = k.abwehr, an = k.angriff, min = ab.indexOf(Math.min(...ab)), max = an.indexOf(Math.max(...an));
+  const k = kraefte(w, { formation: t.formation, elf, ausrichtung: 0, pressing: t.pressing, ki: true, stil: t.stil, vorgaben: vorgabenVon(t), rollen: {}, schuetzen: {}, anweisungen: {} } as unknown as Team), ab = k.abwehr, an = k.angriff, min = ab.indexOf(Math.min(...ab)), max = an.indexOf(Math.max(...an));
   const torjaeger = kader(w, g.id).sort((a, b) => b.stat.tore - a.stat.tore)[0];
   // Die rechte Abwehrseite des Gegners liegt auf unserer linken Angriffsseite.
   w.post = w.post.filter(p => !p.titel.startsWith('Analyse: ')); // nur die aktuelle Analyse behalten
-  nachricht(w, `Analyse: ${g.name}`, `${g.name} spielt wohl im ${t.formation}. Am anfälligsten ist die Abwehr ${['auf ihrer linken Seite, also über unsere rechte', 'in der Mitte', 'auf ihrer rechten Seite, also über unsere linke'][min]}. Am gefährlichsten sind sie ${['über links', 'durch die Mitte', 'über rechts'][max]}.${torjaeger?.stat.tore ? ` Bester Torschütze ist ${torjaeger.name} mit ${torjaeger.stat.tore} ${torjaeger.stat.tore === 1 ? 'Tor' : 'Toren'}.` : ''}`, false, w.modus === 'trainer' ? 'Co-Trainer' : 'Spielanalyst');
+  nachricht(w, `Analyse: ${g.name}`, `${g.name} spielt wohl im ${t.formation}. ${t.stil ? `Die Spielidee: ${ideenname(t.stil)}. ${TAKTIKEN[t.stil].text} ` : ''}Am anfälligsten ist die Abwehr ${['auf ihrer linken Seite, also über unsere rechte', 'in der Mitte', 'auf ihrer rechten Seite, also über unsere linke'][min]}. Am gefährlichsten sind sie ${['über links', 'durch die Mitte', 'über rechts'][max]}.${torjaeger?.stat.tore ? ` Bester Torschütze ist ${torjaeger.name} mit ${torjaeger.stat.tore} ${torjaeger.stat.tore === 1 ? 'Tor' : 'Toren'}.` : ''}`, false, w.modus === 'trainer' ? 'Co-Trainer' : 'Spielanalyst');
   const muede = kader(w, w.verein).filter(x => einsatzbereit(x) && x.fit < 78 && w.vereine[w.verein].taktik.elf.includes(x.id));
   if (muede.length) nachricht(w, 'Belastung vor dem Spiel', `${muede.map(x => `${x.name} (${Math.round(x.fit)} %)`).join(', ')} ${muede.length === 1 ? 'ist' : 'sind'} noch nicht erholt. Eine Pause würde das Verletzungsrisiko senken.`, false, 'Physiotherapeut');
 }

@@ -10,7 +10,7 @@ import { istDerby } from './derbys.ts';
 import { verabschiede } from './ehemalige.ts';
 import { buche } from './finanzen.ts';
 import { dauerhaft } from './form.ts';
-import { abloesefrei, forderung, geplanterLohn, hindernis, niveau, preis, selbst, vereinbare, vereinbarung } from './markt.ts';
+import { abloesefrei, forderung, geplanterLohn, hindernis, niveau, preis, raeumePlatz, selbst, vereinbare, vereinbarung } from './markt.ts';
 import { poste, wuerfel } from './medien.ts';
 import { GAST } from './pokal.ts';
 import { saisonEnde } from './regeln.ts';
@@ -140,7 +140,7 @@ function storniere(w: Welt, id: number) {
 export function beendeKarriere(w: Welt, s: Spieler): boolean {
   if (!s.karriereende || s.karriereende.am >= w.datum) return false; const mein = s.verein && s.verein === w.verein;
   if (mein) nachricht(w, `${s.name} beendet die Karriere`, `Mit ${alter(s.geb, w.datum)} Jahren hört ${s.name} auf${s.karriereende.grund === 'verletzung' ? ', weil die Verletzung keine Rückkehr zulässt' : ''}. Danke für alles.`, false, 'Geschäftsstelle');
-  verabschiede(w, s); delete w.spieler[s.id]; return true;
+  if (s.verein) raeumePlatz(w.vereine[s.verein], s.id); verabschiede(w, s); delete w.spieler[s.id]; return true;
 }
 
 /* ---------- Absturz ---------- */

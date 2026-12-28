@@ -21,6 +21,7 @@ import { ersteSuperpokale } from './superpokal.ts';
 import { u21Plan } from './u21.ts';
 import { ergaenzeNationen } from './turnier.ts';
 import { praege, STILE, stileFuer } from './stile.ts';
+import { uebernimmTrainer } from './trainertaktik.ts';
 
 export const ERSTE_SAISON = 2026;
 export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0, gelb: 0, rot: 0, note: 0 });
@@ -76,11 +77,13 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
     vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1, wechsel: [], angebote: [], wuensche: [], gespraeche: {},
   };
   for (const v of d.vereine) {
+    // Bekannte Trainer beginnen mit ihrer üblichen Formation. Der Nutzer übernimmt die zuletzt gespielte des Vereins.
+    const ueblich = d.trainer && Object.hasOwn(d.trainer, v.trainer) && !(o.modus === 'trainer' && v.id === o.verein) && FORMATIONEN[d.trainer[v.trainer].formation] ? d.trainer[v.trainer].formation : v.formation;
     if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
     w.vereine[v.id] = {
       id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.land && { land: v.land }), ...(v.ort && { ort: v.ort }), ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
       trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
-      taktik: { formation: v.formation, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
+      taktik: { formation: ueblich, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
     };
   }
   const u21 = new Set(w.ligen.flatMap(l => l.art === 'u21' ? l.vereine : []));
@@ -108,7 +111,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d);
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d);
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];
