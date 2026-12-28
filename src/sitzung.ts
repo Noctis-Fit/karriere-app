@@ -6,7 +6,7 @@ import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, we
 import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
-import { neueWelt, uebernimmStile } from './kern/welt.ts';
+import { neueWelt, uebernimmAussehen, uebernimmStile } from './kern/welt.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
@@ -22,13 +22,16 @@ import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } 
 import { beantwortePost } from './kern/post.ts';
 import { plusTage, tageZwischen } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
+import { streuwert } from './kern/zufall.ts';
 import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
 /** Das Wenige aus der Kaderdatei, das der Startbildschirm braucht. Die Fassung steigt, wenn sich der Aufbau ändert. */
 const KURZFASSUNG = 1;
-const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
+/** Kommen nur neue Aussehensmerkmale dazu, soll ein laufender Spielstand sie trotzdem übernehmen. */
+const aussehenKennung = (d: Startdaten) => { const l = d.spieler.filter(s => s.aussehen); return l.length ? `/${streuwert(JSON.stringify(l.map(s => [s.name, s.aussehen]))) >>> 0}` : ''; };
+const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
 type Datenkurz = ReturnType<typeof fasseKurz>;
 /** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
 export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
@@ -95,7 +98,7 @@ export class Sitzung {
     await this.sichereJetzt(); this.w = this.p = null; const g = await this.ablage.gepackt(platz), i = await this.lies(g.inhalt), spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
-    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
     this.w = i.welt; this.p = i.partie; this.platz = platz;
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }

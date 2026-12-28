@@ -19,6 +19,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
 - `src/kern/schutz.ts`: Echte Minderjährige kommen nicht in Gerüchten, Kritik oder Streit vor
 - `src/ui/szenen.ts`, `src/ui/klang.ts`: gezeichnete Bilder und Videos, erzeugte Klänge
+- `src/3d`: 3D-Ansicht (three.js), wird erst geladen, wenn sie jemand auswählt. `aufnahme.ts` verfilmt die Laufwege der 2D-Bühne, `aussehen.ts` gibt jedem Spieler sein festes Gesicht, `szene.ts` zeichnet. Figuren und Frisuren baut `werkzeug/figuren3d.mjs` aus Formeln. Merkmale echter Spieler liegen im privaten Repository (aussehen.json) und kommen mit der Kaderdatei
 - `test`: Tests. Mit `lokal/startdaten.json` wird zusätzlich gegen echte Bundesligawerte geprüft.
 
 Echte Kader gehören nicht in dieses Repository. Die Kaderdatei wird in der App als Datei geladen.

@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Spielbild } from '../ansichten.ts';
 import type { Ereignis } from '../kern/typen.ts';
-import { zeiten } from './buehne.ts';
+import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
 import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
 import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
 
+const Feld3D = lazy(() => import('../3d/Feld3D.tsx'));
+type Sicht = 'feld' | 'mix' | '3d' | 'ticker';
+const SICHT: [Sicht, string][] = [['feld', '2D'], ['mix', '2D + 3D'], ['3d', '3D'], ['ticker', 'Ticker']], MERK = 'karriere-ansicht';
+const gemerkt = (): Sicht => { try { const s = localStorage.getItem(MERK) as Sicht; return SICHT.some(x => x[0] === s) ? s : 'mix'; } catch { return 'mix'; } };
+/** Ab dieser Wichtigkeit zeigt „2D + 3D“ eine Szene in 3D, mit bis zu zwei Spielzügen Anlauf. */
+const WICHTIG = 3, ANLAUF = 2;
+/** Dauer eines Spielzugs in Sekunden. In 3D laufen alle in echtem Tempo, übersprungene Phasen sind ein kurzer Schnitt. */
+const dauer = (b: Spielbild, drei: boolean, lauf: number) => { const z = zeiten(b), k = drei ? DEHNUNG / lauf : 1 / lauf; return drei && b.raffer ? { dauer: 0.5, sichtbar: 0.2 } : { dauer: z.dauer * k, sichtbar: z.sichtbar * k }; };
+/** Verletzung oder Platzverweis beim eigenen Verein: Das Spiel hält an, damit man reagieren kann. */
+const eigenes = (x: Spielbild) => x.ereignisse.find(e => (e.art === 'verletzung' || e.art === 'rot') && e.team === x.mein);
 const TEMPO: [number, string][] = [[1, '1×'], [2, '2×'], [4, '4×'], [10, '10×']];
 /**
  * Schneller heißt: weniger zeigen, nicht hektischer. `ab` ist die kleinste Wichtigkeit einer Szene (siehe `gewicht` im Spielkern),
@@ -18,30 +28,36 @@ const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
 };
 export function Live({ fertig }: { fertig: (id: string | null) => void }) {
   const ende = useRef(fertig); ende.current = fertig; // Lässt sich das Spiel nicht starten, geht es zurück statt in einer leeren Seite zu enden.
-  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<'feld' | 'ticker'>('feld'), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
+  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
+  const drei = sicht === '3d' || (sicht === 'mix' && szene3d), dreiJetzt = useRef(drei); dreiJetzt.current = drei;
+  const waehle = useCallback((s: Sicht) => { setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);
+  const ohne3d = useCallback(() => { setSicht('feld'); melde('Die 3D-Ansicht startet auf diesem Gerät gerade nicht. Das Spiel läuft in 2D weiter.'); }, [melde]);
   const nimm = useCallback((x: Spielbild | undefined, alles = false) => { if (!x) return; setEv(l => alles ? x.ereignisse : [...l, ...x.ereignisse]); anzahl.current = x.anzahl; setB(x); }, []);
   useEffect(() => { let da = true; tu(kern.liveStart()).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm]);
   useEffect(() => {
     if (!laeuft || !b || b.fertig) return;
-    const warte = b.schritt ? zeiten(b).dauer * 1000 / lauf : 0;
+    const warte = b.schritt ? dauer(b, drei, lauf).dauer * 1000 : 0;
     const u = setTimeout(async () => {
       if (beschaeftigt.current) return; beschaeftigt.current = true;
-      if (!folge.current.length) folge.current = await tu(kern.liveSzene(stufe.ab, anzahl.current)) ?? [];
-      const x = folge.current.shift(); beschaeftigt.current = false; nimm(x);
+      const holen = async () => { const l = folge.current; l.push(...await tu(kern.liveSzene(stufe.ab, l.at(-1)?.anzahl ?? anzahl.current)) ?? []); };
+      if (!folge.current.length) await holen();
+      // Für „2D + 3D“ muss bekannt sein, ob gleich etwas Wichtiges kommt. Nach einer Pause und vor einem Eingriff wird nicht vorausgerechnet.
+      if (sicht === 'mix' && !will) for (let n = 0; n < ANLAUF && folge.current.length <= ANLAUF; n++) { const l = folge.current.at(-1); if (!l || l.pause || l.fertig || eigenes(l)) break; await holen(); }
+      const x = folge.current.shift(); beschaeftigt.current = false; if (x) setSzene3d([x, ...folge.current.slice(0, ANLAUF)].some(y => y.gewicht >= WICHTIG)); nimm(x);
       if (!x) return setLaeuft(false);
       if (x.pause || x.fertig) setLaeuft(false);
-      const eig = x.ereignisse.find(e => (e.art === 'verletzung' || e.art === 'rot') && e.team === x.mein); if (eig && x.darf) { setLaeuft(false); melde(eig.text); }
+      const eig = eigenes(x); if (eig && x.darf) { setLaeuft(false); melde(eig.text); }
     }, warte);
     return () => clearTimeout(u);
-  }, [laeuft, b, lauf, stufe.ab, tu, nimm, melde, halt]);
+  }, [laeuft, b, lauf, stufe.ab, tu, nimm, melde, halt, sicht, will]);
   // Eingreifen geht, sobald die angefangene Szene zu Ende ist.
   useEffect(() => { if (will && !folge.current.length && b && !b.raffer) { setWill(false); setLaeuft(false); setBank(true); } }, [will, b]);
   // Spielstand, Ticker und Werte folgen dem Ball: Ein Tor steht erst da, wenn der Ball im Netz ist.
   const letzter = useRef(-1);
   useEffect(() => {
     if (!b) return; const naechster = b.schritt === letzter.current + 1; letzter.current = b.schritt;
-    const t = setTimeout(() => setStand(b), naechster || b.raffer ? zeiten(b).sichtbar * 1000 / lauf : 0); return () => clearTimeout(t);
+    const t = setTimeout(() => setStand(b), naechster || b.raffer ? dauer(b, dreiJetzt.current, lauf).sichtbar * 1000 : 0); return () => clearTimeout(t);
   }, [b]);
   if (!b) return <p className="leer">Die Mannschaften laufen ein …</p>;
   const j = stand ?? b, sichtbar = ev.slice(0, j.anzahl), [h, a] = b.teams, ich = b.teams[b.mein];
@@ -53,11 +69,12 @@ export function Live({ fertig }: { fertig: (id: string | null) => void }) {
     <div className="steuer">
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
         : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? b.naechstes : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
-          {b.darf && !b.elfer && <button disabled={will} onClick={() => laeuft && folge.current.length ? setWill(true) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
-      <div className="nurklein"><Wahl name="Ansicht" wert={sicht} optionen={[['feld', '2D'], ['ticker', 'Ticker']]} onWahl={setSicht} /></div>
+          {b.darf && !b.elfer && <button disabled={will} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : 'Eingreifen'}</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
+      <Wahl name="Ansicht" wert={sicht} optionen={SICHT} onWahl={waehle} />
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
-    <div className={`buehne zeigt-${sicht}`}><div className="links"><Feld b={b} tempo={lauf} laeuft={laeuft} /><Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+    <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
+      {(sicht === '3d' || sicht === 'mix') && <div hidden={!drei}><Suspense fallback={drei ? <p className="leer">Das Stadion wird aufgebaut …</p> : null}><Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /></Suspense></div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker"><Mikrofon r={b.reportage} /><Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }
