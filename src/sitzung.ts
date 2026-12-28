@@ -3,7 +3,8 @@ import { ansichten, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
-import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
+import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
+import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
 import { stelleUm } from './kern/version.ts';
 import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
@@ -246,6 +247,10 @@ export class Sitzung {
     if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };
     const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
     if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
+  }
+  /** Analyse vor dem nächsten Spiel, bei schon geladenem Spiel mit der Taktik von dort */
+  async vorbericht(): Promise<Vorbericht> {
+    const w = this.arena, s = eigenesSpielHeute(w) ?? eigenesLaenderspiel(this.welt) ?? naechstesSpiel(w); if (!s) throw new Error('Zurzeit steht kein Spiel an.'); return vorbericht(w, s, this.p);
   }
   /** Analyse des laufenden Spiels bis zu diesem Augenblick */
   async liveAnalyse() { return liveanalyse(this.arena, this.partie); }

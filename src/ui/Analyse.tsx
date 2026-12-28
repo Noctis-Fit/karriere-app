@@ -41,7 +41,7 @@ export function Analyse({ d, h, a, live }: { d: Analyseansicht; h: Seite; a: Sei
     {sicht === 'schwaechen' ? <Schwaechen d={d} team={team} live={live} /> : sicht === 'vergleich' ? <Vergleich d={d} namen={namen} /> : sicht === 'schuesse' ? <Schuesse key={team} d={d} team={team} /> : sicht === 'spieler' ? <Spielerwerte key={team} d={d} team={team} /> : <Passnetz key={team} d={d} team={team} />}</div>;
 }
 
-function hebeltext(x: Hebel): string {
+export function hebeltext(x: Hebel): string {
   const [name, stufen] = x.feld === 'pressing' ? ['Pressing', PRESSING] as const : x.feld === 'ausrichtung' ? ['Ausrichtung', AUSRICHTUNG] as const : (v => [v.name, v.stufen] as const)(VORGABEN.find(v => v.id === x.feld)!);
   return `${name}: ${stufen.find(s => s[0] === x.wert)![1]}`;
 }

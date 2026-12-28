@@ -9,6 +9,7 @@ import { Kenntnis, Losschicken } from './Scouting.tsx';
 import { Verhandlung } from './Transfers.tsx';
 import { TurnierSeite } from './Turnier.tsx';
 import { Netzkacheln } from './Netzteile.tsx';
+import { Vorberichtfenster } from './Vorbericht.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 import { Fit, Form, geld, Karte, LAND, LigaWahl, Phase, Spielzeile, Staerke, staerkeKlasse, tageZwischen, useAnsicht, useApp, Wahl, Wappen, zeige, zeigeMitTag } from './teile.tsx';
 
@@ -20,7 +21,7 @@ function Vergleich({ h, a }: { h: Guete; a: Guete }) {
   return <table className="vergleich" aria-label="Kadervergleich"><tbody><Z n="Startelf" x={h.gesamt} y={a.gesamt} />{['Tor', 'Abwehr', 'Mittelfeld', 'Angriff'].map((n, i) => <Z key={n} n={n} x={h.teile[i]} y={a.teile[i]} />)}{h.hoch + h.tief + a.hoch + a.tief > 0 && <tr><td>{form(h)}</td><th scope="row">Formphasen</th><td>{form(a)}</td></tr>}</tbody></table>;
 }
 export function Zentrale() {
-  const d = useAnsicht('zentrale'), k = useAnsicht('kopf'), { gehe } = useApp(); if (!d || !k) return null;
+  const d = useAnsicht('zentrale'), k = useAnsicht('kopf'), { gehe } = useApp(), [vorher, setVorher] = useState(false); if (!d || !k) return null;
   const n = d.naechstes, tage = n ? tageZwischen(k.datum, n.datum) : 0;
   return <><Held gruss="Willkommen zurück," name={k.nutzer} /><div className="raster">
     <Vereinskarte name={k.verein.name} v={k.verein} l={d.lage} unter={k.ligaName} onClick={() => gehe({ art: 'kader' })} />
@@ -29,6 +30,7 @@ export function Zentrale() {
       <div className="duell"><button onClick={() => gehe({ art: 'verein', id: n.h.id })}><Wappen v={n.h} gross /><b>{n.h.name}</b>{d.gestartet && n.platzH && <small>Platz {n.platzH}</small>}<Form f={n.formH} /></button><span>gegen</span><button onClick={() => gehe({ art: 'verein', id: n.a.id })}><Wappen v={n.a} gross /><b>{n.a.name}</b>{d.gestartet && n.platzA && <small>Platz {n.platzA}</small>}<Form f={n.formA} /></button></div>
       <Vergleich h={n.qualitaetH} a={n.qualitaetA} />
       <p>{n.stadion}</p>
+      <button className="analyseknopf" onClick={() => setVorher(true)}>Analyse vor dem Spiel</button>
       {k.modus === 'trainer' && d.maengel.length > 0 && <div className="warnung">{d.maengel.join(' ')} <button className="link" onClick={() => gehe({ art: 'taktik' })}>Aufstellung ändern</button></div>}
     </section>}
     {k.freigaben > 0 && <button className="hinweisband" onClick={() => gehe({ art: 'personal' })}>{k.freigaben === 1 ? 'Ein Transfer wartet' : `${k.freigaben} Transfers warten`} auf deine Freigabe</button>}
@@ -41,7 +43,7 @@ export function Zentrale() {
     <Karte titel="Letzte Spiele" rechts={<button className="link" onClick={() => gehe({ art: 'spielplan' })}>Spielplan</button>} eng>{d.letzte.length ? d.letzte.map(s => <Spielzeile key={s.id} s={s} />) : <p className="leer">In dieser Saison wurde noch nicht gespielt.</p>}</Karte>
     <Karte titel="Kaderlage" eng>{[...d.ausfaelle, ...d.muede].length ? <ul className="liste">{d.ausfaelle.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small className="rot">{s.status}{s.bis ? ` bis ${zeige(s.bis)}` : ''}</small></button></li>)}{d.muede.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span>{s.name}</span><small>Fitness {s.fit} %</small></button></li>)}</ul> : <p className="leer">Alle {d.kaderGroesse} Spieler sind einsatzbereit. Altersschnitt {d.schnittAlter.toFixed(1).replace('.', ',')} Jahre.</p>}</Karte>
     {d.inForm.length > 0 && <Karte titel="Formhochs und Formtiefs" eng><ul className="liste">{d.inForm.map(s => <li key={s.id}><button onClick={() => gehe({ art: 'spieler', id: s.id })}><span><i className="pos">{s.pos}</i> {s.name}</span><small>{s.phase === 'hoch' ? 'Formhoch' : 'Formtief'} seit {zeige(s.phaseSeit!)} <Phase p={s.phase} /></small></button></li>)}</ul></Karte>}
-  </div></>;
+  </div>{vorher && n && <Vorberichtfenster zu={() => setVorher(false)} />}</>;
 }
 
 export function Kader({ id }: { id?: string }) {
