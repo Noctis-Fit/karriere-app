@@ -208,6 +208,7 @@ export interface Jugend {
   yl?: { teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
 }
 export interface Welt {
+  /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;
   medien?: Medien;
   version: number; id: string; name: string; saat: number; zufall: number;

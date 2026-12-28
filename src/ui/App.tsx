@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Ziel } from '../kern/tag.ts';
 import { Finanzen } from './Finanzen.tsx';
 import { Jugend, Jugendliga } from './Jugend.tsx';
+import { Kalender } from './Kalender.tsx';
 import { Karriere } from './Karriere.tsx';
-import { kern } from './kern.ts';
+import { merkeFehler } from './absturz.ts';
+import { kern, meldeSpeicherfehler } from './kern.ts';
 import { Nationalteam } from './Nationalteam.tsx';
 import { Live } from './Live.tsx';
 import { Archiv, Bericht, Datenlage, Kader, Liga, Mehr, Post, Spieler, Spielplan, Vereine, Zentrale } from './Seiten.tsx';
@@ -15,18 +17,27 @@ import { Start } from './Start.tsx';
 import { Zeichen, type Zeichenname } from './Symbole.tsx';
 import { Taktik } from './Taktik.tsx';
 import { Transfers } from './Transfers.tsx';
+import { KEIN_STAND } from '../speicher/ablage.ts';
 import { Kontext, useAnsicht, useApp, Wahl, Wappen, zeigeMitTag, type Seite, type Steuerung } from './teile.tsx';
 
+/** Fängt Fehler einer Seite ab. Ohne das verschwände bei jedem Anzeigefehler die ganze App. */
+class Netzboden extends Component<{ zurueck: () => void; children: ReactNode }, { kaputt: boolean }> {
+  state = { kaputt: false };
+  static getDerivedStateFromError() { return { kaputt: true }; }
+  componentDidCatch(e: unknown) { merkeFehler(e); }
+  render() { return this.state.kaputt ? <div className="karte leer" role="alert"><p>Diese Seite ließ sich nicht anzeigen. Dein Spielstand ist davon nicht betroffen.</p><button className="haupt" onClick={() => { this.setState({ kaputt: false }); this.props.zurueck(); }}>Weiter zur Startseite</button></div> : this.props.children; }
+}
 export function App() {
   const [offen, setOffen] = useState(false), [live, setLive] = useState(false), [seiten, setSeiten] = useState<Seite[]>([{ art: 'zentrale' }]), [meldung, setMeldung] = useState(''), [stand, setStand] = useState(0);
   const uhr = useRef(0);
   const melde = useCallback((t: string) => { setMeldung(t); clearTimeout(uhr.current); uhr.current = window.setTimeout(() => setMeldung(''), 4000); }, []);
-  const tu = useCallback(async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { melde((e as Error).message); return undefined; } }, [melde]);
-  const st = useMemo<Steuerung>(() => ({ melde, tu, stand, neu: () => setStand(s => s + 1), gehe: s => { setSeiten(l => ['jugendverein', 'jugendliga', 'medien', 'netz', 'karriere', 'finanzen', 'scouting', 'personal', 'verein', 'spieler', 'bericht', 'daten', 'archiv', 'vereine', 'spielplan', 'post'].includes(s.art) ? [...l, s] : [s]); scrollTo(0, 0); }, zurueck: () => setSeiten(l => l.length > 1 ? l.slice(0, -1) : l) }), [melde, tu, stand]);
+  const tu = useCallback(async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { const t = (e as Error).message; if (t === KEIN_STAND) { setOffen(false); setLive(false); } melde(t); return undefined; } }, [melde]);
+  const st = useMemo<Steuerung>(() => ({ melde, tu, stand, neu: () => setStand(s => s + 1), gehe: s => { setSeiten(l => ['kalender', 'jugendverein', 'jugendliga', 'medien', 'netz', 'karriere', 'finanzen', 'scouting', 'personal', 'verein', 'spieler', 'bericht', 'daten', 'archiv', 'vereine', 'spielplan', 'post'].includes(s.art) ? [...l, s] : [s]); scrollTo(0, 0); }, zurueck: () => setSeiten(l => l.length > 1 ? l.slice(0, -1) : l) }), [melde, tu, stand]);
+  useEffect(() => meldeSpeicherfehler(t => melde(`Speichern hat nicht geklappt: ${t}`)), [melde]);
   const auf = (l: boolean, hinweis?: string | null, ziel?: Seite) => { setSeiten(ziel?.art === 'medien' ? [{ art: 'zentrale' }, ziel] : [ziel ?? { art: 'zentrale' }]); setLive(l); setOffen(true); setStand(s => s + 1); if (hinweis) melde(hinweis); };
   return <Kontext.Provider value={st}>
-    {!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); st.gehe({ art: 'bericht', id }); }} />
-      : <Rahmen seiten={seiten} live={() => setLive(true)} zu={async () => { await tu(kern.schliesse()); setOffen(false); }} />}
+    <Netzboden zurueck={() => { setLive(false); setSeiten([{ art: 'zentrale' }]); setStand(s => s + 1); }}>{!offen ? <Start auf={auf} /> : live ? <Live fertig={id => { setLive(false); st.neu(); if (id) st.gehe({ art: 'bericht', id }); }} />
+      : <Rahmen seiten={seiten} live={() => setLive(true)} zu={async () => { await tu(kern.schliesse()); setOffen(false); }} />}</Netzboden>
     {meldung && <div className="meldung" role="status" onClick={() => setMeldung('')}>{meldung}</div>}
   </Kontext.Provider>;
 }
@@ -43,15 +54,15 @@ function Rahmen({ seiten, live, zu }: { seiten: Seite[]; live: () => void; zu: (
   return <div className="rahmen" style={{ '--verein': k.verein.farbe } as React.CSSProperties}>
     <nav aria-label="Hauptmenü">{<div className="marke"><Wappen v={k.verein} gross /><div><b>{k.verein.name}</b><small>{frei && !k.nation ? '' : `${k.amt} `}{k.nutzer}</small></div></div>}
       {tabs.map(([a, t]) => <button key={a} aria-current={aktiv === a ? 'page' : undefined} onClick={() => gehe({ art: a })}><Zeichen n={ZEICHEN[a]} /><span>{t}</span>{a === 'zentrale' && k.ungelesen > 0 && <em aria-label={`${k.ungelesen} ungelesene Nachrichten`}>{k.ungelesen}</em>}</button>)}</nav>
-    <header className="oben">
-      <div className="datum"><b>{zeigeMitTag(k.datum)}</b><small>Saison {k.saison}</small></div>
+    <header className={k.spielHeute ? 'oben spieltag' : 'oben'}>
+      <button className="datum" aria-label={`Kalender öffnen, heute ist ${zeigeMitTag(k.datum)}`} onClick={() => s.art !== 'kalender' && gehe({ art: 'kalender' })}><Zeichen n="kalender" /><span><b>{zeigeMitTag(k.datum)}</b><small>Saison {k.saison}</small></span></button>
       {k.spielHeute ? <div className="zeit"><button disabled={rechnet} onClick={sofort}>Ergebnis berechnen</button><button className="haupt" disabled={rechnet} onClick={live}>Spiel live</button></div>
         : <div className="zeit"><button disabled={rechnet} aria-expanded={menue} onClick={() => setMenue(!menue)}>Zeitraum</button><button className="haupt" disabled={rechnet} onClick={() => los('spiel')}>{rechnet ? 'Rechnet …' : frei && !k.nation ? 'Nächste Nachricht' : 'Nächstes Spiel'}</button>
-          {menue && <div className="menue"><button onClick={() => los('tag')}>Einen Tag weiter</button><button onClick={() => los('woche')}>Eine Woche weiter</button><button onClick={() => los('ereignis')}>Bis zum nächsten Ereignis</button></div>}</div>}
+          {menue && <div className="menue"><button onClick={() => los('tag')}>Einen Tag weiter</button><button onClick={() => los('woche')}>Eine Woche weiter</button><button onClick={() => los('ereignis')}>Bis zum nächsten Ereignis</button><button onClick={() => { setMenue(false); if (s.art !== 'kalender') gehe({ art: 'kalender' }); }}>Bis zu einem Tag im Kalender</button></div>}</div>}
     </header>
     <main className={s.art === 'zentrale' && !frei ? 'heim' : s.art === 'netz' ? 'imnetz' : ''}>{seiten.length > 1 && <button className="zurueck" onClick={zurueck}>‹ Zurück</button>}
       {(s.art === 'kader' || s.art === 'taktik' || s.art === 'jugend') && <div className="reiter"><Wahl name="Team" wert={s.art} optionen={[['kader', 'Kader'], ['taktik', k.modus === 'trainer' ? 'Taktik' : 'Aufstellung'], ['jugend', 'Jugend']]} onWahl={art => gehe({ art })} /></div>}
-      {s.art === 'jugend' ? <Jugend /> : s.art === 'jugendverein' ? <Jugend id={s.id} /> : s.art === 'jugendliga' ? <Jugendliga start={s.id} /> : s.art === 'nationalteam' ? <Nationalteam /> : s.art === 'netz' ? <Netz key={`${s.id}/${s.konto ?? ''}`} netz={s.id} start={s.konto} /> : s.art === 'medien' ? <Medien /> : s.art === 'personal' ? <Personal /> : s.art === 'scouting' ? <Scouting /> : s.art === 'finanzen' ? <Finanzen /> : s.art === 'karriere' || (s.art === 'zentrale' && frei) ? <Karriere /> : s.art === 'zentrale' ? <Zentrale /> : s.art === 'kader' ? <Kader /> : s.art === 'taktik' ? <Taktik /> : s.art === 'liga' ? <Liga /> : s.art === 'transfers' ? <Transfers /> : s.art === 'mehr' ? <Mehr zu={zu} frei={frei} /> : s.art === 'spielplan' ? <Spielplan /> : s.art === 'post' ? <Post /> : s.art === 'vereine' ? <Vereine /> : s.art === 'daten' ? <Datenlage /> : s.art === 'archiv' ? <Archiv /> : s.art === 'verein' ? <Kader id={s.id} /> : s.art === 'spieler' ? <Spieler id={s.id} /> : <Bericht id={(s as { id: string }).id} />}
+      {s.art === 'kalender' ? <Kalender /> : s.art === 'jugend' ? <Jugend /> : s.art === 'jugendverein' ? <Jugend id={s.id} /> : s.art === 'jugendliga' ? <Jugendliga start={s.id} /> : s.art === 'nationalteam' ? <Nationalteam /> : s.art === 'netz' ? <Netz key={`${s.id}/${s.konto ?? ''}`} netz={s.id} start={s.konto} /> : s.art === 'medien' ? <Medien /> : s.art === 'personal' ? <Personal /> : s.art === 'scouting' ? <Scouting /> : s.art === 'finanzen' ? <Finanzen /> : s.art === 'karriere' || (s.art === 'zentrale' && frei) ? <Karriere /> : s.art === 'zentrale' ? <Zentrale /> : s.art === 'kader' ? <Kader /> : s.art === 'taktik' ? <Taktik /> : s.art === 'liga' ? <Liga /> : s.art === 'transfers' ? <Transfers /> : s.art === 'mehr' ? <Mehr zu={zu} frei={frei} /> : s.art === 'spielplan' ? <Spielplan /> : s.art === 'post' ? <Post /> : s.art === 'vereine' ? <Vereine /> : s.art === 'daten' ? <Datenlage /> : s.art === 'archiv' ? <Archiv /> : s.art === 'verein' ? <Kader id={s.id} /> : s.art === 'spieler' ? <Spieler id={s.id} /> : <Bericht id={(s as { id: string }).id} />}
     </main>
   </div>;
 }

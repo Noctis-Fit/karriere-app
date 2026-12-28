@@ -36,12 +36,15 @@ export const sparsam = () => typeof matchMedia !== 'undefined' && matchMedia('(p
 export function Bild({ s, laeuft, art = 'quadrat', titel }: { s: Szene; laeuft?: boolean; art?: 'quadrat' | 'hoch' | 'voll' | 'breit'; titel: string }) {
   const ref = useRef<HTMLCanvasElement>(null), zeit = useRef(0), schluessel = JSON.stringify(s);
   useEffect(() => {
-    const k = ref.current!, c = k.getContext('2d')!, szene = JSON.parse(schluessel) as Szene; let bild = 0, letzte = 0;
-    const male = (t: number) => { const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q); if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; } zeichne(c, b, h, szene, t); };
-    const ruhend = () => male(zeit.current || (STANDBILD[szene.motiv] ?? 1.6)), o = new ResizeObserver(() => { if (!laeuft) ruhend(); }); o.observe(k); ruhend();
+    const k = ref.current!, c = k.getContext('2d')!, szene = JSON.parse(schluessel) as Szene; let bild = 0, letzte = 0, sichtbar = false;
+    const male = (t: number) => { if (!sichtbar) return; const q = Math.min(2, devicePixelRatio || 1), b = Math.round(k.clientWidth * q), h = Math.round(k.clientHeight * q); if (!b || !h) return; if (k.width !== b || k.height !== h) { k.width = b; k.height = h; } zeichne(c, b, h, szene, t); };
+    const ruhend = () => male(zeit.current || (STANDBILD[szene.motiv] ?? 1.6)), o = new ResizeObserver(() => { if (!laeuft) ruhend(); }); o.observe(k);
+    // iOS begrenzt den Speicher aller Zeichenflächen zusammen. Nur Bilder in der Nähe des Bildschirms behalten deshalb ihre Fläche.
+    const leere = () => { k.width = k.height = 0; };
     // 30 Bilder je Sekunde genügen und schonen den Akku.
-    const lauf = (jetzt: number) => { bild = requestAnimationFrame(lauf); if (jetzt - letzte < 32) return; if (letzte) zeit.current += Math.min(0.1, (jetzt - letzte) / 1000); letzte = jetzt; male(zeit.current); }; if (laeuft) bild = requestAnimationFrame(lauf);
-    return () => { cancelAnimationFrame(bild); o.disconnect(); };
+    const lauf = (jetzt: number) => { bild = requestAnimationFrame(lauf); if (jetzt - letzte < 32) return; if (letzte) zeit.current += Math.min(0.1, (jetzt - letzte) / 1000); letzte = jetzt; male(zeit.current); }; 
+    const blick = new IntersectionObserver(l => { const da = l.at(-1)!.isIntersecting; if (da === sichtbar) return; sichtbar = da; cancelAnimationFrame(bild); letzte = 0; if (!da) return leere(); ruhend(); if (laeuft) bild = requestAnimationFrame(lauf); }, { rootMargin: '400px' }); blick.observe(k);
+    return () => { cancelAnimationFrame(bild); o.disconnect(); blick.disconnect(); leere(); };
   }, [schluessel, laeuft]);
   return <canvas ref={ref} className={`bild ${art}`} role="img" aria-label={titel} />;
 }
