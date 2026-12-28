@@ -56,7 +56,7 @@ const form = (w: Welt, v: string) => w.spiele.filter(s => s.erg && (s.h === v ||
 const status = (s: Spieler) => s.leiheAn ? `Verliehen an ${s.leiheAn}` : s.verletzt ? `${s.verletzt.art}` : s.sperre ? `Gesperrt (${s.sperre})` : s.abgestellt ? 'Beim Nationalteam' : '';
 /** `staerke` ist bei fremden Spielern geschätzt, `unsicher` gibt die mögliche Abweichung an. */
 const zeile = (w: Welt, s: Spieler, st = schaetzeStaerke(w, s)) => ({
-  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, stil: stilVon(s).name, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: st.wert, unsicher: st.u, fit: Math.round(s.fit), form: Math.round(s.form), phase: formlage(s),
+  id: s.id, name: s.name, nr: s.nr, pos: s.pos, nat: s.nat, stil: stilVon(s).name, alter: alter(s.geb, w.datum), geschaetztesAlter: s.herkunft.geb === 'geschätzt', staerke: st.wert, unsicher: st.u, fit: Math.round(s.fit), form: Math.round(s.form), phase: formlage(s), phaseSeit: s.phase?.seit ?? null,
   status: status(s), bis: s.verletzt?.bis ?? null, bereit: einsatzbereit(s) && !s.leiheAn, sp: s.stat.sp, tore: s.stat.tore, vor: s.stat.vor, note: s.stat.sp ? s.stat.note / s.stat.sp : null, vertragBis: s.vertragBis, wert: marktwert(s, w.datum), liste: s.liste, stimmung: s.zufrieden >= 60 ? 'zufrieden' : s.zufrieden >= 40 ? 'unruhig' : 'unzufrieden', leiheVon: s.leiheVon ? w.vereine[s.leiheVon]?.name ?? s.leiheVon : null,
 });
 export type KaderZeile = ReturnType<typeof zeile>;

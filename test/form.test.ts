@@ -1,10 +1,11 @@
 import { expect, test, vi } from 'vitest';
 import { bereiteVor, besteElf, kader } from '../src/kern/aufstellung.ts';
 import { ansichten } from '../src/ansichten.ts';
-import { formlage, formwoche, nachEinsatz } from '../src/kern/form.ts';
+import { dauerhaft, formlage, formwoche, nachEinsatz, veranlagung } from '../src/kern/form.ts';
 import { berechneKurz } from '../src/kern/kurzspiel.ts';
 import { berechneKomplett } from '../src/kern/spiel.ts';
-import { plusTage } from '../src/kern/datum.ts';
+import { eigenesSpielHeute, spieleDesTages, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
+import { plusTage, tageZwischen } from '../src/kern/datum.ts';
 import { entpackeWelt, packeWelt } from '../src/speicher/packen.ts';
 import type { Partie } from '../src/kern/spiel.ts';
 import type { Spiel, Spieler, Welt } from '../src/kern/typen.ts';
@@ -32,9 +33,27 @@ test('gute Spiele führen öfter in ein Hoch, schlechte öfter in ein Tief, ohne
   const zaehle = (form: number, sp = 5) => { const w = testwelt(); for (const s of Object.values(w.spieler)) { s.form = form; s.stat.sp = sp; } for (let i = 0; i < 3; i++) { w.datum = plusTage(w.datum, 7); formwoche(w); } const l = Object.values(w.spieler).map(formlage); return [l.filter(x => x === 'hoch').length, l.filter(x => x === 'tief').length]; };
   const [a, b] = zaehle(5), [c, d] = zaehle(-5); expect(a).toBeGreaterThan(b * 2); expect(d).toBeGreaterThan(c * 2); expect(zaehle(5, 0)).toEqual([0, 0]);
 });
-test('ein überragendes Spiel beendet ein Tief, ein misslungenes ein Hoch', () => {
-  const s = Object.values(testwelt().spieler)[0]; s.phase = phase(-4); nachEinsatz(s, 7); expect(s.phase).toBeDefined(); nachEinsatz(s, 8.5); expect(s.phase).toBeUndefined();
-  s.phase = phase(4); nachEinsatz(s, 8.5); expect(s.phase).toBeDefined(); nachEinsatz(s, 4.5); expect(s.phase).toBeUndefined();
+test('ein überragendes Spiel verkürzt ein Tief, ein misslungenes ein Hoch', () => {
+  const s = Object.values(testwelt().spieler)[0], neu = (kraft: number, bis: string) => { s.phase = { kraft, seit: '2026-08-01', bis }; };
+  neu(-4, '2026-10-01'); nachEinsatz(s, 7, '2026-09-01'); expect(s.phase!.bis).toBe('2026-10-01'); nachEinsatz(s, 8.5, '2026-09-01'); expect(s.phase!.bis).toBe('2026-09-16'); nachEinsatz(s, 8.5, '2026-09-10'); expect(s.phase).toBeUndefined();
+  neu(4, '2026-10-01'); nachEinsatz(s, 8.5, '2026-09-01'); expect(s.phase!.bis).toBe('2026-10-01'); nachEinsatz(s, 4.5, '2026-09-01'); expect(s.phase!.bis).toBe('2026-09-16');
+  neu(-4, '9999-12-31'); nachEinsatz(s, 10, '2026-09-01'); expect(dauerhaft(s)).toBe(true);
+});
+test('Phasen sind individuell: kurze und sehr lange, schwache und heftige, beständige und launische Spieler', () => {
+  const tage: number[] = [], kraft: number[] = []; let tiefs = 0, nie = 0; const je = new Map<string, number>(), oft = new Map<string, number>();
+  for (let saat = 1; saat <= 25; saat++) {
+    const w = testwelt('sportdirektor', saat), l = Object.values(w.spieler); for (const s of l) { s.stat.sp = 5; oft.set(saat + s.id, veranlagung(w, s).oft); expect(veranlagung(w, s)).toEqual(veranlagung(w, s)); }
+    for (let i = 0; i < 60; i++) { w.datum = plusTage(w.datum, 7); formwoche(w); for (const s of l) if (s.phase?.seit === w.datum) { je.set(saat + s.id, (je.get(saat + s.id) ?? 0) + 1); tiefs += +(s.phase.kraft < 0); if (dauerhaft(s)) nie++; else tage.push(tageZwischen(w.datum, s.phase.bis)); kraft.push(Math.abs(s.phase.kraft)); } }
+  }
+  tage.sort((a, b) => a - b); const q = (p: number) => tage[Math.floor(p * tage.length)]; console.log('Tage 5/25/50/75/95/99 %', [0.05, 0.25, 0.5, 0.75, 0.95, 0.99].map(q), 'längste', tage.at(-1), 'Tiefs', tiefs, 'ohne Rückkehr', nie);
+  expect(q(0.05)).toBeLessThan(14); expect(q(0.5)).toBeGreaterThan(20); expect(q(0.5)).toBeLessThan(40); expect(q(0.95)).toBeGreaterThan(75); expect(Math.min(...kraft)).toBeLessThan(2); expect(Math.max(...kraft)).toBeGreaterThan(6);
+  expect(nie).toBeGreaterThan(0); expect(nie / tiefs).toBeLessThan(0.012);
+  const mittel = (f: (x: number) => boolean) => { const l = [...oft].filter(([, x]) => f(x)); return l.reduce((a, [id]) => a + (je.get(id) ?? 0), 0) / l.length; }; expect(mittel(x => x > 1.4)).toBeGreaterThan(mittel(x => x < 0.7) * 1.5);
+});
+test('ein Tief ohne Rückkehr bleibt, auch über den Saisonwechsel, und wird nach einem halben Jahr gemeldet', () => {
+  const w = testwelt(), s = kader(w, 'v0').find(s => s.geb > '1998')!; s.vertragBis = '2030-06-30'; s.phase = { kraft: -4, seit: '2026-12-01', bis: '9999-12-31' };
+  while (w.datum < '2027-07-10') { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKurz(w, m)); spieleDesTages(w); } weiter(w, 'tag'); }
+  expect(dauerhaft(w.spieler[s.id])).toBe(true); expect(w.post.filter(p => p.titel === `Sorgen um ${s.name}`).length).toBe(1);
 });
 test('Trainer der anderen Vereine setzen bei ähnlicher Stärke auf den Spieler in Form', () => {
   const w = testwelt(), k = kader(w, 'v3'), elf = besteElf(k, '4-2-3-1').elf, st = w.spieler[elf.at(-1)!], bank = k.filter(s => s.pos === st.pos && !elf.includes(s.id))[0]; bank.attr = [...st.attr];

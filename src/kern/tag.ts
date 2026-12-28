@@ -86,7 +86,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     for (const [m, bis] of alle) {
       const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * 0.3));
       const st = stat(x); st.sp++; st.min += gespielteMinuten(p, m, bis); st.note += note; x.fit = Math.round(m.fit);
-      x.form = Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6)); nachEinsatz(x, note);
+      x.form = Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6)); nachEinsatz(x, note, w.datum);
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
   }
@@ -146,7 +146,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   w.saison++; w.datum = saisonStart(w.saison);
   for (const s of Object.values(w.spieler)) {
     if (s.stat.sp || s.pokal) s.hist.push({ ...s.stat, saison: alt, verein: s.verein!, ...(s.pokal && { pokal: s.pokal }) });
-    s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0; delete s.phase;
+    s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;
     if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; if (!s.leiheEnde && s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + 1); delete s.leiheEnde; } else { delete w.spieler[s.id]; continue; } }
     const a = alter(s.geb, w.datum), grenze = s.pos === 'TW' ? 38 : 35;
