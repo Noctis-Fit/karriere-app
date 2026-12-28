@@ -8,7 +8,10 @@ export type Rolle = Exclude<Amt, 'trainer'> | 'cotrainer' | 'torwarttrainer' | '
 export interface Person { name: string; koennen: number; gehalt: number }
 /** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
 export interface Stab { verein: string; norm: number; grundgehalt: number; personen: Partial<Record<Rolle, Person>> }
-export interface Trainerprofil { formation: string; pressing: -1 | 0 | 1; koennen: number; jugend: number }
+/** Übliche Taktik eines echten Trainers aus der Kaderdatei. `belegt`: Die Formation steht in der Quelle, sonst ist sie unsere Einschätzung. */
+export interface Trainertaktik { formation: string; andere?: string[]; stil: string; pressing: Stufe; vorgaben?: Partial<Vorgaben>; belegt: boolean; quelle?: string }
+/** Zur Taktik kommen Können und Arbeit mit Talenten, beide geschätzt. `flexibel`: 0 bleibt bei seinem System, 1 stellt oft um. */
+export interface Trainerprofil { formation: string; pressing: Stufe; koennen: number; jugend: number; andere?: string[]; stil?: string; vorgaben?: Partial<Vorgaben>; belegt?: boolean; quelle?: string; flexibel?: number }
 export type Strategie = 'ausgewogen' | 'jugend' | 'titel' | 'sparen';
 export interface Freigabe { id: number; spieler: string; nach: string; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string }
 export interface Fuehrung { strategie: Strategie; anspruch: -1 | 0 | 1; /** Der Sportdirektor führt die Transfers */ delegiert: boolean; freigaben: Freigabe[]; /** Saison der letzten Änderung am Gehaltsrahmen */ rahmen?: number; sponsor?: { name: string; faktor: number; bonus: number; bis: string }; /** Tag des letzten Einstiegs */ investor?: string }
@@ -56,8 +59,22 @@ export interface Spieler {
   herkunft: { geb: Herkunft; pos: Herkunft; staerke: Herkunft; vertrag: Herkunft };
 }
 export type Anweisung = 'offensiver' | 'defensiver' | 'härter' | 'schonen';
+export type Stufe = -1 | 0 | 1;
+/** Mannschaftsweite Vorgaben. 0 ist immer der Normalfall. */
+export interface Vorgaben {
+  /** Abwehrlinie: tief bis hoch */ linie: Stufe; /** ruhig bis hoch */ tempo: Stufe; /** kurze bis lange Pässe */ passweg: Stufe; /** sicher bis riskant */ risiko: Stufe;
+  /** eng bis breit */ breite: Stufe; /** durch die Mitte bis über die Flügel */ fokus: Stufe;
+  /** Nach Ballgewinn: Ball sichern bis kontern */ umschalten: Stufe; /** Nach Ballverlust: zurückfallen bis sofort nachsetzen */ gegenpressing: Stufe; /** Zweikämpfe: vorsichtig bis hart */ haerte: Stufe;
+  abseitsfalle: 0 | 1; /** 0 Raumdeckung, 1 Manndeckung */ deckung: 0 | 1;
+}
+export interface Schuetzen { ecke?: string; freistoss?: string; elfmeter?: string }
 export interface Taktik {
-  formation: string; ausrichtung: -1 | 0 | 1; pressing: -1 | 0 | 1;
+  formation: string; ausrichtung: Stufe; pressing: Stufe;
+  /** Spielidee (Kennung aus taktiken.ts). Sie gibt die Vorgaben vor, `vorgaben` enthält nur Abweichungen davon. */
+  stil?: string; vorgaben?: Partial<Vorgaben>;
+  /** Rolle je Spieler (Kennung aus rollen.ts) */ rollen?: Record<string, string>; schuetzen?: Schuetzen;
+  /** Spielidee, auf die in der Schlussphase bei Führung oder Rückstand umgestellt wird */ plan?: { fuehrung?: string; rueckstand?: string };
+  /** Nur KI-Trainer: letzte Ergebnisse (S, U, N), Spiele seit Amtsantritt oder Umstellung und die laufende Umstellung */ serie?: string; spiele?: number; umstellung?: { formation: string; stil: string };
   elf: (string | null)[]; bank: string[];
   anweisungen: Record<string, Anweisung>;
   /** true: der Trainer (KI) stellt vor jedem Spiel neu auf */
@@ -239,6 +256,8 @@ export interface Startdaten {
   jugend?: { stand: string; spieler: [verein: string, ...Jugendangabe][]; gruppen: Record<string, string[][]>; meister: [string, string][]; rang: string[] };
   /** Echte Ansetzungen: erste Runde des DFB-Pokals und Ligaphasen der Europapokale */
   pokale?: { id: string; spiele: { tag: number; datum: string; h: string; a: string }[] }[];
+  /** Übliche Taktik echter Trainer, nach Namen */
+  trainer?: Record<string, Trainertaktik>;
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];
   spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
