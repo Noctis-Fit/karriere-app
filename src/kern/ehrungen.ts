@@ -120,6 +120,7 @@ function titelwerte(w: Welt): (id: string) => number {
   const n = new Map(w.ligen.filter(l => l.stufe === 1 && l.art !== 'u21').map(l => [l.land, { id: l.id, n: mittel(l.vereine.map(v => w.vereine[v].niveau)) }])), top = Math.max(...[...n.values()].map(x => x.n)), kraft = (land?: string) => land && n.has(land) ? klemme(1 - (top - n.get(land)!.n) * 0.05, 0.05, 1) : 0;
   return id => id === 'pokal/Champions League' ? 2.5 : id === 'pokal/Europa League' ? 1.2 : id === 'pokal/Conference League' ? 0.5 : !grosserTitel(w, id) ? 0 : id.startsWith('pokal/') ? 0.4 * kraft(w.pokale?.find(p => `pokal/${p.name}` === id)?.land) : 1.2 * kraft(w.ligen.find(l => l.id === id)!.land);
 }
+const gross = (t: string) => t[0].toUpperCase() + t.slice(1);
 const zahl = (n: number, eins: string, mehr: string) => n === 1 ? `ein${eins}` : `${n} ${mehr}`;
 /** Spieler kommen nach dem Karriereende hinein, Trainer schon im Amt. `s`: Spieler, der gerade aufhört, sonst werden die Trainer geprüft. */
 export function ruhmeshalle(w: Welt, g: Geschichte, s: Spieler | null) {
@@ -127,12 +128,12 @@ export function ruhmeshalle(w: Welt, g: Geschichte, s: Spieler | null) {
   if (s) {
     const x = g.laufbahnen[s.id]; if (!x || g.ruhm.some(r => r.id === s.id)) return; const e = ehrungenVon(g, s.id), n = (was: string) => e.filter(y => y.was === was).length, sp = x.st.reduce((a, y) => a + y[3], 0), tore = x.st.reduce((a, y) => a + y[4], 0), titel = x.titel.filter(t => grosserTitel(w, t[1])).length, cl = x.titel.filter(t => t[1] === 'pokal/Champions League').length;
     const p = Math.max(0, x.ruf - 84) * 1.6 + x.titel.reduce((a, t) => a + titelpunkte(t[1]), 0) + n('ballon') * 6 + n('weltfussballer') * 5 + n('spieler') * (x.ruf >= 82 ? 1.5 : 0.3) + n('elf') * 0.6 + (g.welt.tore.findIndex(y => y[0] === s.id) + 1 || 99) ** -1 * 5 + (sp >= 400 ? 2 : 0); if (p < RUHM_SPIELER) return;
-    const teile = [n('ballon') && zahl(n('ballon'), ' Ballon d’Or', 'Ballons d’Or'), n('weltfussballer') && `${n('weltfussballer')}× Weltfußballer`, cl && `${cl}× Champions League`, titel - cl > 0 && zahl(titel - cl, `${cl ? ' weiterer' : ''} großer Titel`, `${cl ? 'weitere ' : ''}große Titel`)].filter(Boolean), grund = teile.length ? teile.join(', ') : `Einer der besten Spieler seiner Zeit, beste Stärke ${x.ruf}`;
-    g.ruhm.push({ art: 'spieler', id: s.id, saison: w.saison, grund: `${grund}. ${sp} Spiele${tore ? ` und ${zahl(tore, ' Tor', 'Tore')}` : ''} seit ${g.saisons[0]?.saison ?? w.saison}.` }); feiere(w, g, s.name, s.verein ?? x.st.at(-1)?.[2] ?? null, grund, x.st.some(y => y[2] === w.verein)); return;
+    const teile = [n('ballon') && zahl(n('ballon'), ' Ballon d’Or', 'Ballons d’Or'), n('weltfussballer') && `${n('weltfussballer')}× Weltfußballer`, cl && `${cl}× Champions League`, titel - cl > 0 && zahl(titel - cl, `${cl ? ' weiterer' : ''} großer Titel`, `${cl ? 'weitere ' : ''}große Titel`)].filter(Boolean), grund = teile.length ? gross(teile.join(', ')) : `Einer der besten Spieler seiner Zeit, beste Stärke ${x.ruf}`;
+    g.ruhm.push({ art: 'spieler', id: s.id, saison: g.saisons.at(-1)?.saison ?? w.saison, grund: `${grund}. ${sp} Spiele${tore ? ` und ${zahl(tore, ' Tor', 'Tore')}` : ''} seit ${g.saisons[0]?.saison ?? w.saison}.` }); feiere(w, g, s.name, s.verein ?? x.st.at(-1)?.[2] ?? null, grund, x.st.some(y => y[2] === w.verein)); return;
   }
   for (const [n, a] of Object.entries(g.trainer)) {
     if (a.mehrere || !a.titel.length || g.ruhm.some(r => r.id === n)) continue; const welt = g.saisons.filter(x => x.welttrainer === n).length, b = summe(a), p = a.titel.reduce((x, t) => x + titelpunkte(t[1]), 0) + welt * 3 + b.sp / 150; if (p < RUHM_TRAINER || b.sp < 150) continue;
-    const titel = a.titel.filter(t => grosserTitel(w, t[1])).length, grund = `${titel} große Titel${welt ? `, ${welt}× Welttrainer` : ''}`; g.ruhm.push({ art: 'trainer', id: n, saison: w.saison, grund: `${grund}. ${b.s} Siege in ${b.sp} Spielen.` }); const wo = a.st.at(-1)?.verein ?? null; feiere(w, g, n, wo, grund, wo === w.verein);
+    const titel = a.titel.filter(t => grosserTitel(w, t[1])).length, grund = `${titel} große Titel${welt ? `, ${welt}× Welttrainer` : ''}`; g.ruhm.push({ art: 'trainer', id: n, saison: g.saisons.at(-1)?.saison ?? w.saison, grund: `${grund}. ${b.s} Siege in ${b.sp} Spielen.` }); const wo = a.st.at(-1)?.verein ?? null; feiere(w, g, n, wo, grund, wo === w.verein);
     if (n === w.nutzer) { w.ruf = (w.ruf ?? 60) + 2; nachricht(w, 'Du bist in der Hall of Fame', `Mit ${titel} großen Titeln gehörst du jetzt zu den Legenden dieses Sports.`, true, 'Geschäftsstelle'); }
   }
 }
