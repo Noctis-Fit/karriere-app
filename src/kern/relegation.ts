@@ -7,19 +7,19 @@ import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
 import type { Liga, Spiel, TabellenZeile, Welt } from './typen.ts';
 import { ligatermine, nachricht, vereinsName } from './welt.ts';
+import { sortiereSpiele, spieleDerLiga } from './spielbuch.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 const kennung = (liga: string) => `rel-${liga}`;
 export const alleTabellen = (w: Welt) => Object.fromEntries(w.ligen.map(l => [l.id, ligatabelle(l, w.spiele)]));
-const fertig = (w: Welt, l: Liga) => { let n = 0; for (const s of w.spiele) if (s.liga === l.id) { if (!s.erg) return false; n = Math.max(n, s.tag); } const t = teilung(l); return !t || n >= alleSpieltage(t); };
-const sortiere = (w: Welt) => w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
+const fertig = (w: Welt, l: Liga) => { let n = 0; for (const s of spieleDerLiga(w.spiele, l.id)) { if (!s.erg) return false; n = Math.max(n, s.tag); } const t = teilung(l); return !t || n >= alleSpieltage(t); };
 
 /** Nach der Hauptrunde: Ligen mit Teilung bekommen ihre Gruppenspiele. */
 export function planeGruppen(w: Welt) {
   let neu = false;
   for (const l of w.ligen) {
     const t = teilung(l); if (!t) continue; const n = hauptrunde(t); let offen = false, da = false, letztes = '';
-    for (const s of w.spiele) if (s.liga === l.id) { if (s.tag > n) { da = true; break; } if (!s.erg) { offen = true; break; } if (s.datum > letztes) letztes = s.datum; }
+    for (const s of spieleDerLiga(w.spiele, l.id)) { if (s.tag > n) { da = true; break; } if (!s.erg) { offen = true; break; } if (s.datum > letztes) letztes = s.datum; }
     if (da || offen || !letztes) continue;
     const termine = ligatermine(w, l).slice(n), tab = ligatabelle(l, w.spiele); let ab = 0;
     for (const g of t.gruppen) {
@@ -29,9 +29,9 @@ export function planeGruppen(w: Welt) {
     }
     neu = true;
   }
-  if (neu) sortiere(w);
+  if (neu) sortiereSpiele(w);
 }
-const spieleVon = (w: Welt, liga: string, paar: string) => w.spiele.filter(s => s.liga === kennung(liga) && (s.paar ?? 'R') === paar);
+const spieleVon = (w: Welt, liga: string, paar: string) => spieleDerLiga(w.spiele, kennung(liga)).filter(s => (s.paar ?? 'R') === paar);
 /** Sieger einer Paarung, sobald alle Spiele beendet sind. */
 export function siegerVon(l: Spiel[], spiele: number): string | null {
   if (l.length < spiele || l.some(s => !s.erg)) return null;
@@ -62,7 +62,7 @@ export function planeRelegation(w: Welt) {
       if (h === w.verein || a === w.verein) nachricht(w, p.runde.startsWith('Relegation') ? 'Wir spielen in der Relegation' : `Wir stehen in den Aufstiegsspielen`, `${p.runde}: Es geht gegen ${vereinsName(w, h === w.verein ? a : h)}. ${l.length > 1 ? `Hinspiel am ${zeige(l[0].datum)}, Rückspiel am ${zeige(l[1].datum)}` : `Das Spiel ist am ${zeige(l[0].datum)}`}.${basis.vorteil ? ` Bei Gleichstand kommt ${vereinsName(w, basis.vorteil)} als besser platzierter Verein weiter.` : ''}${runde === r.runden.length - 1 ? ` Der Sieger spielt nächste Saison in der ${oben.name}.` : ''}`, true, 'Vorstand');
     }
   }
-  if (neu) sortiere(w);
+  if (neu) sortiereSpiele(w);
 }
 /** Steht es am Ende einer Paarung gleich, entscheidet direkt ein Elfmeterschießen (vereinfacht, ohne Verlängerung). */
 export function entscheideRueckspiel(w: Welt, s: Spiel, z: Zufall) {

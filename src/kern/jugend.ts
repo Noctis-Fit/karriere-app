@@ -14,7 +14,7 @@ import { saisonEnde } from './regeln.ts';
 import { einfluss } from './stab.ts';
 import { staerke } from './staerke.ts';
 import type { Jugendliga, Jugendspieler, Pos, Spieler, Startdaten, Welt } from './typen.ts';
-import { attributeFuer, leereStatistik, nachricht, schaetzePotenzial, vereinsName } from './welt.ts';
+import { attributeFuer, leereStatistik, nachricht, saisonwerte, schaetzePotenzial, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 import { vermittler } from './u21.ts';
 import { partner } from './zweite.ts';
@@ -227,7 +227,7 @@ export interface Nachschub { eigen(verein: string, pos: Pos | null): Spieler | n
 export function jugendwechsel(w: Welt): Nachschub {
   const j = w.jugend; if (!j) return { eigen: () => null, fremd: () => null }; const vorrat = new Map<string, Talent[]>();
   for (const s of [...j.kader]) {
-    s.hist.push(...(s.stat.sp ? [{ ...s.stat, saison: w.saison - 1, verein: j.verein }] : [])); s.stat = leereStatistik(); if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison);
+    s.hist.push(...(s.stat.sp ? [{ ...saisonwerte(s.stat), saison: w.saison - 1, verein: j.verein }] : [])); s.stat = leereStatistik(); if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison);
     const t = teamFuer(w.saison, jahr(s)); if (t) { if (s.team === 'U17') s.team = t; continue; } if (!s.schluessel) { j.kader = j.kader.filter(x => x !== s); zuDenProfis(w, s, j.verein); }
   }
   const pool = (haupt: string) => { let l = vorrat.get(haupt); if (!l) vorrat.set(haupt, l = talente(w, haupt, w.saison - 19).sort((a, b) => b.pot + b.st - a.pot - a.st)); return l; };
@@ -254,7 +254,7 @@ export function jugendneustart(w: Welt) {
   const j = w.jugend; if (!j) return; const gehen = j.kader.filter(s => !teamFuer(w.saison, jahr(s)));
   j.kader = j.kader.filter(s => !gehen.includes(s)); if (gehen.length && w.verein) mitKaderspeicher(() => {
     // Wer nicht hochgezogen wurde, geht in die zweite Mannschaft, wenn er gut genug ist. Sonst sucht er sich einen neuen Verein.
-    const zwei = w.vereine[j.verein].hauptverein ? null : partner(w, j.verein), vermittle = vermittler(w), land = landVon(w, j.verein), intern: string[] = [], weg: string[] = []; let ohne = 0;
+    const zwei = w.vereine[j.verein].hauptverein ? null : partner(w, j.verein), { vermittle } = vermittler(w), land = landVon(w, j.verein), intern: string[] = [], weg: string[] = []; let ohne = 0;
     for (const s of gehen.sort((a, b) => staerke(b) - staerke(a))) {
       if (zwei && kader(w, zwei).length < 30 && staerke(s) >= w.vereine[zwei].niveau - 16) { const p = zuDenProfis(w, s, zwei); p.gehalt ||= ueblichesGehalt(p); p.vertragBis = saisonEnde(w.saison + 1); p.nr = 0; intern.push(p.name); continue; }
       const p = zuDenProfis(w, s, null), ziel = vermittle(p, land, j.verein); if (ziel) weg.push(`${p.name} (${vereinsName(w, ziel)})`); else { delete w.spieler[p.id]; ohne++; }

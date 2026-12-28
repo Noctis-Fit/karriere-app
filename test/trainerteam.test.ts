@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { ansichten, spielbild } from '../src/ansichten.ts';
 import { amtshindernis, bieteAmt } from '../src/kern/aemter.ts';
 import { plusTage } from '../src/kern/datum.ts';
-import { besteElf, kader } from '../src/kern/aufstellung.ts';
+import { besteElf, kader, mitKaderspeicher } from '../src/kern/aufstellung.ts';
 import { ergaenzeJugend, kaderFuer } from '../src/kern/jugend.ts';
 import { eigeneJugendspiele, YL } from '../src/kern/jugendliga.ts';
 import { verstaerkung } from '../src/kern/youthleague.ts';
@@ -20,7 +20,7 @@ import { neueWelt } from '../src/kern/welt.ts';
 import { Zufall } from '../src/kern/zufall.ts';
 import { Sitzung } from '../src/sitzung.ts';
 import { Ablage } from '../src/speicher/ablage.ts';
-import { echteDaten, testdaten } from './hilfe.ts';
+import { echteDaten, testdaten, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 60000 });
 type Traineramt = 'trainer' | 'cotrainer' | 'jugendtrainer';
@@ -154,4 +154,8 @@ test.runIf(d)('Youth League: U19, zweite Mannschaft und Profis ohne Startplatz, 
   const sp = wer.stat.sp, p = berechneJugendspiel(klein), dabei = p.teams[s.h === v.id ? 0 : 1].elf.find(m => w.spieler[m.id]); werteJugendspiel(w, s, p); expect(wer.stat.sp).toBe(sp); if (dabei) expect(w.spieler[dabei.id].fit).toBeLessThan(90);
   // Ein Spielstand ohne die Regel übernimmt sie vor dem ersten Spieltag, später erst zur nächsten Saison.
   const x = neueWelt(d!, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', verein: v.id, saat: 4, laender: ['GER'] }), y = structuredClone(x.jugend!.yl!), st = y.st[v.id]; delete x.jugend!.yl!.verstaerkt; x.jugend!.yl!.st[v.id] = 1; x.datum = '2026-11-01'; ergaenzeJugend(x); expect(x.jugend!.yl!.st[v.id]).toBe(1); x.datum = '2026-08-01'; ergaenzeJugend(x); expect(Math.abs(x.jugend!.yl!.st[v.id] - st)).toBeLessThan(1); expect(x.jugend!.yl!.meister).toEqual(y.meister);
+});
+test('Zwischenspeicher für Kader: ein Jugendspiel mitten in einer langen Simulation liest nur seine eigene Spielwelt', () => {
+  const w = testwelt('trainer'); ergaenzeJugend(w); const s = eigeneJugendspiele(w)[0], v = w.verein, ids = (x: typeof w) => kader(x, v).map(p => p.id).sort(); w.datum = s.datum; const profis = ids(w), klein = jugendwelt(w, s.alter, s), jugend = ids(klein); expect(jugend).not.toEqual(profis);
+  mitKaderspeicher(() => { expect(ids(w)).toEqual(profis); expect(ids(klein)).toEqual(jugend); const p = berechneJugendspiel(klein); expect(p.teams.every(t => t.elf.length >= 7)).toBe(true); werteJugendspiel(w, s, p); expect(ids(w)).toEqual(profis); });
 });

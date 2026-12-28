@@ -11,6 +11,7 @@ import { FANS, TALK, TEXTE } from './medientexte.ts';
 import { geschuetzt } from './schutz.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
+import { spieleVonVerein } from './spielbuch.ts';
 import type { Beitrag, Fragenart, Haus, Kommentar, Medien, Spiel, Spieler, Netzname, Stimme, Wechsel, Welt } from './typen.ts';
 import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
@@ -64,7 +65,7 @@ export function poste(w: Welt, z: Zufall, n: Neu): Beitrag {
 export function faellig(w: Welt, was: string, tage: number) { const l = w.medien!.zuletzt[was]; if (l && tageZwischen(l, w.datum) < tage) return false; w.medien!.zuletzt[was] = w.datum; return true; }
 
 /* ---------- Eigene Spiele ---------- */
-export const eigeneSpiele = (w: Welt) => w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein));
+export const eigeneSpiele = (w: Welt) => spieleVonVerein(w, w.verein).filter(s => s.erg);
 /** Ausgang aus Sicht des eigenen Vereins: 1 Sieg, 0 Remis, -1 Niederlage */
 export const ausgang = (w: Welt, s: Spiel) => Math.sign((s.erg![0] - s.erg![1]) || (s.elfer ? s.elfer[0] - s.elfer[1] : 0)) * (s.h === w.verein ? 1 : -1) || 0;
 /** Länge der laufenden Serie ohne Sieg oder mit Siegen und Niederlagen in Folge */
@@ -213,7 +214,7 @@ function ligawoche(w: Welt, z: Zufall) {
   const tiefe = t.map((x, i) => ({ v: x.verein, platz: i + 1, zuTief: i - rang.indexOf(x.verein) })).filter(x => x.v !== w.verein && x.zuTief >= 5 && w.vereine[x.v].trainer !== INTERIM && w.vereine[x.v].trainer !== w.nutzer); if (tiefe.length && z.chance(0.35)) { const x = z.aus(tiefe); if (faellig(w, `debatte/${x.v}`, 45)) poste(w, z, { thema: 'debatte', art: z.chance(0.5) ? 'talk' : 'presse', verein: x.v, f: { t: w.vereine[x.v].trainer, n: x.platz }, mix: ['fan', 'fan'] }); }
   if (z.chance(0.2) && faellig(w, 'liga', 28)) poste(w, z, { thema: 'liga', art: 'talk', verein: t[0].verein, f: { x: l.name }, mix: ['fan', 'fan'] });
   if (t[0].sp > 12 && z.chance(0.12) && faellig(w, 'keller', 45)) poste(w, z, { thema: 'keller', art: 'presse', verein: t.at(-1)!.verein, f: { x: l.name }, mixThema: 'niederlage', mix: ['fan'] });
-  if (z.chance(0.4)) { const s = Object.values(w.spieler).filter(s => s.verein && s.verein !== w.verein && s.form > 6 && s.stat.tore >= 5 && w.vereine[s.verein].liga === l.id); if (s.length) { const x = z.aus(s); if (faellig(w, `form/${x.id}`, 60)) poste(w, z, { thema: 'form', art: 'spieler', s: x, verein: x.verein!, f: { n: x.stat.tore }, mix: ['fan', 'fan', 'spieler'], mixThema: 'form|spielerpost' }); } }
+  if (z.chance(0.4)) { const s = l.vereine.filter(v => v !== w.verein).flatMap(v => kader(w, v)).filter(s => s.form > 6 && s.stat.tore >= 5); if (s.length) { const x = z.aus(s); if (faellig(w, `form/${x.id}`, 60)) poste(w, z, { thema: 'form', art: 'spieler', s: x, verein: x.verein!, f: { n: x.stat.tore }, mix: ['fan', 'fan', 'spieler'], mixThema: 'form|spielerpost' }); } }
 }
 export function medienwoche(w: Welt) {
   ergaenzeMedien(w); const z = wuerfel(w, 'woche'), m = w.medien!; if (w.verein) eigeneWoche(w, z); ligawoche(w, z);

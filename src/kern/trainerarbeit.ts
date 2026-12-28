@@ -2,7 +2,7 @@
  * Alltag als Co-Trainer und Jugendtrainer: Training, Vorschläge an den Cheftrainer, Empfehlungen für Talente und die Vertretung nach einer Entlassung.
  * Den Cheftrainer führt der Computer. Er folgt einem Rat, wenn er dem Nutzer vertraut und der Vorschlag sportlich passt. Alle Zahlen sind geschätzt.
  */
-import { besteElf, einsatzbereit, guete, kader } from './aufstellung.ts';
+import { besteElf, einsatzbereit, guete, kader, verwirfKaderspeicher } from './aufstellung.ts';
 import { bieteAmt } from './aemter.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
@@ -45,6 +45,7 @@ export function trainingsmonat(w: Welt) {
     const drin = b !== 'erholung' && i >= BEREICHE[b].von && i < BEREICHE[b].bis; if (drin && rohwert(s.attr, s.pos) >= s.pot + 1) continue; s.attr[i] = runde(s.attr[i] + (b === 'erholung' ? -0.02 : drin ? 0.1 : i < 23 ? -0.04 : 0));
   }
   for (const f of a.foerdern) { const s = l.find(x => x.id === f.id)!, x = BEREICHE[f.bereich], luft = s.pot - rohwert(s.attr, s.pos), plus = luft > 0 && alter(s.geb, w.datum) < 30 ? klemme(luft * 0.04, 0.05, 0.6) : 0; if (plus) for (let i = x.von; i < x.bis; i++) if (s.attr[i] > 25) s.attr[i] = runde(s.attr[i] + plus); }
+  verwirfKaderspeicher(); // Die Stärken haben sich geändert.
   if (!['10', '01', '04'].includes(w.datum.slice(5, 7)) || !a.foerdern.length) return;
   const text = a.foerdern.map(f => { const s = l.find(x => x.id === f.id)!, d = rohwert(s.attr, s.pos) - f.ab; if (d >= 1) bewege(w, 1); return `${s.name}: ${d >= 0.5 ? `${d.toFixed(1).replace('.', ',')} Punkte besser als zu Beginn` : 'noch kein klarer Fortschritt'}`; });
   nachricht(w, 'So wirkt dein Einzeltraining', `${text.join('. ')}. Der Schwerpunkt im Training ist zurzeit: ${SCHWERPUNKTE[b].name}.`, false, 'Spielanalyst');
