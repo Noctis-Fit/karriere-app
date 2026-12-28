@@ -7,6 +7,8 @@ import type { Spielbild } from '../ansichten.ts';
 import { streuwert, Zufall } from '../kern/zufall.ts';
 
 export const LAENGE = 105, BREITE = 68;
+/** So viel langsamer läuft dieselbe Szene in 3D, damit die Spieler in echtem Tempo laufen. */
+export const DEHNUNG = 2.5;
 export interface Ort { x: number; y: number }
 type Mann = Spielbild['teams'][0]['elf'][0];
 export interface Figur extends Ort { id: string; team: 0 | 1; m: Mann; vx: number; vy: number; phase: number; geht: boolean }
@@ -136,7 +138,7 @@ export class Buehne {
         wo = ort; continue;
       }
       // Kurze Ballstafette unter Nachbarn, bevor der entscheidende Pass kommt.
-      if (i === 0 && !ausRuhe && b.zug.length < 3 && q.art === 'pass' && z.chance(0.65)) {
+      if (i === 0 && !ausRuhe && b.zug.length < 3 && q.art === 'pass' && z.chance(0.25 + 0.7 * (this.figuren.get(q.von)!.m.kombi ?? 0.5))) {
         const f = this.figuren.get(q.von)!, nah = [...this.figuren.values()].filter(x => x.team === q.team && !x.geht && x.id !== q.von && x.id !== q.an && x.m.pos !== 'TW' && weit(x, f) < 32).sort((x, y) => weit(x, f) - weit(y, f)).slice(0, 3);
         if (nah.length) { const n = z.aus(nah), vorne = { x: f.x + vor * 5, y: f.y + (z.next() - 0.5) * 8 }; plan.push({ art: 'fuehrt', dauer: 0.3, von: q.von, ort: vorne, hoch: 0 }, { art: 'flug', dauer: 0.34, fest: true, von: q.von, zu: n.id, ort: { x: n.x + vor * 3, y: n.y }, hoch: 0 }, { art: 'fuehrt', dauer: 0.22, von: n.id, ort: { x: n.x + vor * 5, y: n.y }, hoch: 0 }, { art: 'flug', dauer: 0.32, fest: true, von: n.id, zu: q.von, ort: vorne, hoch: 0 }); wo = vorne; }
       }
@@ -215,7 +217,7 @@ export class Buehne {
         const s = this.figuren.get(a.von!);
         if (f.id === a.von) { ziel = a.ort; eile = 0.8; } else if (s && f.team === s.team && f.m.pos !== 'TW') { ziel = { x: s.x + Math.cos(f.phase) * 4, y: s.y + Math.sin(f.phase) * 4 }; eile = 0.75; } else eile = 0.25;
       } else if (a?.art === 'fuehrt' && f.id === a.von) {
-        const quer = a.gegner && a.ok !== undefined ? Math.sin(this.seit * 7) * 2.4 : 0; ziel = { x: a.ort.x, y: a.ort.y + quer }; eile = a.gegner ? 0.95 : 0.85;
+        const quer = a.gegner && a.ok !== undefined ? Math.sin(this.seit * 7) * (1.2 + 2.2 * (f.m.trick ?? 0.5)) : 0; ziel = { x: a.ort.x, y: a.ort.y + quer }; eile = a.gegner ? 0.95 : 0.85;
         if (weit(f, this.ball) > FUSS) { ziel = { x: this.ball.x, y: this.ball.y }; eile = 1.2; } // erst den liegenden Ball holen
       } else if (a && a.zu === f.id) { ziel = a.ort; eile = a.art === 'ruht' ? 1.35 : 1.1; }
       else if (!a && this.fest && f.id === this.besitzer) ziel = this.fest;

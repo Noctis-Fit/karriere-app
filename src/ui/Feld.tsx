@@ -2,12 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { Spielbild } from '../ansichten.ts';
 import { BREITE, Buehne, LAENGE, type Ort } from './buehne.ts';
 import { hell } from './teile.tsx';
+import { trikots } from './farben.ts';
 
-/** Farben beider Teams. Sind sie zu ähnlich oder zu nah am Rasen, spielt das Gastteam in Weiß oder Schwarz. */
-export function trikots(h: string, a: string): [string, string] {
-  const z = (f: string) => [1, 3, 5].map(i => parseInt(f.slice(i, i + 2), 16)), d = (p: string, q: string) => Math.hypot(...z(p).map((x, i) => x - z(q)[i]));
-  return [h, d(h, a) > 150 ? a : d(h, '#f4f4f0') > 150 ? '#f4f4f0' : '#1b1b1f'];
-}
 const kurz = (n: string) => n.split(' ').slice(1).join(' ') || n;
 
 /** 2D-Ansicht von oben. Die Bewegungen berechnet die Bühne, hier wird nur gezeichnet. */

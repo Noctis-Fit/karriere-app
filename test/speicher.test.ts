@@ -97,3 +97,7 @@ test('Zeilen und der einteilige Text älterer Fassungen ergeben dieselbe Spielwe
   expect([...schreibeZeilen({ welt: w, partie: null })].length).toBeGreaterThan(3);
   expect(Object.keys((await liesZeilen(entpackeZeilen(neu))).welt.spieler)).toEqual(Object.keys(w.spieler));
 });
+test('laufende Karriere übernimmt Aussehensmerkmale aus einer neuen Kaderdatei', async () => {
+  const { a, s } = await neu(); await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); await s.schliesse(); const d = testdaten(), x = d.spieler[5]; x.aussehen = { haut: 0.3, bart: 'voll' }; await s.ladeDaten(JSON.stringify(d));
+  const z = new Sitzung(a); await z.lade('trainer-1'); const welt = (z as unknown as { w: { spieler: Record<string, { name: string; aussehen?: unknown }> } }).w; expect(Object.values(welt.spieler).filter(p => p.aussehen).map(p => [p.name, p.aussehen])).toEqual([[x.name, x.aussehen]]);
+});

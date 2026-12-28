@@ -25,12 +25,15 @@ export const GRUPPEN: { name: string; von: number; bis: number }[] = [
 ];
 
 export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number }
+/** Äußere Merkmale für die 3D-Ansicht. Stehen nur bei Spielern, für die sie in der Kaderdatei hinterlegt sind. */
+export interface Aussehen { haut?: number; frisur?: string | null; haarfarbe?: string; brauenfarbe?: string; stoppeln?: number; bart?: 'keiner' | 'stoppeln' | 'schnurrbart' | 'kinnbart' | 'voll'; augen?: string; brauen?: number; falten?: number; sommersprossen?: number; statur?: number; schuhe?: string; gesicht?: Partial<Record<'breite' | 'laenge' | 'kiefer' | 'wangen' | 'kinn' | 'nase' | 'nasenruecken' | 'mund' | 'lippen' | 'brauen' | 'augen' | 'abstand' | 'nasenlaenge' | 'ohren' | 'fuelle' | 'stirn', number>> }
 export interface Spieler {
   id: string; name: string; nr: number; nat: string; geb: string; cm: number | null; pos: Pos;
   attr: number[]; pot: number;
   /** Spätstarter: Saison, in der ihm in einer unteren Liga der Durchbruch gelang. Er entwickelt sich dann bis 29 weiter. */ durchbruch?: number;
   /** Hinterlegter Spielstil (Kennung aus stile.ts). Fehlt er, wird der Stil aus den Attributen abgeleitet. */
   stil?: string;
+  aussehen?: Aussehen;
   verein: string | null;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
   leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string;
@@ -239,5 +242,5 @@ export interface Startdaten {
   vereine: { id: string; name: string; kurz: string; farbe: string; land?: string; liga: string; stadion: string; kapazitaet: number; trainer: string; formation: string; staerke: number; hauptverein?: string; ort?: [number, number]; quelle: Verein['quelle'] }[];
   spieler: { name: string; nr: number; nat: string; geb: string | null; cm: number | null; pos: Pos; posStatus: Herkunft; verein: string; leiheVon: string | null; leiheAn: string | null; staerke: number | null;
     /** Eingeschätzter Spielstil und persönliche Stärken und Schwächen (Kürzel aus stile.ts) */
-    stil?: string; profil?: Record<string, number> }[];
+    stil?: string; profil?: Record<string, number>; aussehen?: Aussehen }[];
 }
