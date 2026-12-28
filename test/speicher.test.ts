@@ -59,7 +59,7 @@ test('falsche Kaderdateien werden abgelehnt', async () => {
 });
 test('der Startbildschirm kennt die Lage der zuletzt gespielten Karriere, auch bei alten Ständen', async () => {
   const { a, s } = await neu(); expect((await s.start()).zuletzt).toBeNull();
-  await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); await new Promise(r => setTimeout(r, 5)); await s.neu({ platz: 'sportdirektor-2', verein: 'v2', nutzer: 'Ich' }); await s.weiter('spiel');
+  await s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'Ich' }); await new Promise(r => setTimeout(r, 5)); await s.neu({ platz: 'sportdirektor-2', verein: 'v2', nutzer: 'Ich' }); for (let i = 0; i < 20 && await s.weiter('spiel') !== 'spiel'; i++);
   let x = await s.start(); expect(x.zuletzt).toBe('sportdirektor-2'); let l = x.plaetze.find(p => p.platz === x.zuletzt)!.stand!.lage!; expect(l).toMatchObject({ liga: 'Testliga', land: 'GER', platz: null, punkte: 0 }); expect(l.naechstes).not.toBeNull(); expect(l.news!.titel).toBeTruthy();
   await s.sofort(); x = await s.start(); l = x.plaetze.find(p => p.platz === x.zuletzt)!.stand!.lage!; const t = (await s.zeige('liga')).tabelle.find(z => z.ich)!; expect([l.platz, l.punkte]).toEqual([t.platz, t.punkte]);
   // Stand aus einer älteren Fassung der App: ohne Kurzfassung

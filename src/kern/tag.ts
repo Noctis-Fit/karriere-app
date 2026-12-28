@@ -1,8 +1,10 @@
 /** Zeitfortschritt: Spieltage, Erholung, Entwicklung und Saisonwechsel. */
 import { bereiteVor, besteElf, kader, maengel, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
-import { alter, plusTage, wochentag, zeige } from './datum.ts';
+import { alter, plusTage, tageZwischen, wochentag, zeige } from './datum.ts';
 import { entwickle, spaetstarter } from './entwicklung.ts';
 import { formwoche, nachEinsatz } from './form.ts';
+import { nachkarriere } from './ehemalige.ts';
+import { absturzwoche, beendeKarriere, karriereentscheidung, nachVerletzung, vereinssuche, verfalle } from './lebenslauf.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
@@ -16,7 +18,7 @@ import { lebenstag, skandaltag } from './leben.ts';
 import { analysebeitrag, begleite, schiertag } from './schier.ts';
 import { meldungstag } from './meldungen.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
-import { einfluss } from './stab.ts';
+import { einfluss, stabsommer } from './stab.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
@@ -100,6 +102,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     if (e.art === 'verletzung') {
       const [art, a, b] = e.kopf ? ['Gehirnerschütterung', 7, 14] as const : z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05 - einfluss(w, x.verein, 'arzt') * 0.08)))) };
       if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
+      nachVerletzung(w, x, tageZwischen(w.datum, x.verletzt.bis));
     }
   }
   if (eigenes) { mitKaderspeicher(() => { medienspiel(w, s); analysebeitrag(w, s); }); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
@@ -124,11 +127,11 @@ function naechsterTag(w: Welt) {
     let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3);
     if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40) * 10) / 10);
     if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72 + einfluss(w, s.verein, 'physio') * 6; }
-    if (monat) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
+    if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }
   mitKaderspeicher(() => {
-    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); eigenerVertrag(w); }
-    if (wochentag(w.datum) === 1) { formwoche(w); marktwoche(w, z); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
+    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); netztag(w);
   });
   w.zufall = z.s;
@@ -148,12 +151,11 @@ function saisonwechsel(w: Welt, z: Zufall) {
   for (const s of spaetstarter(w, z)) if (s.verein === w.verein) nachricht(w, `${s.name} überrascht alle`, `${s.name} hat eine starke Saison gespielt und kann noch deutlich besser werden, als wir dachten. Andere Vereine werden das bald bemerken.`, false, 'Scout');
   w.saison++; w.datum = saisonStart(w.saison);
   for (const s of Object.values(w.spieler)) {
-    if (s.stat.sp || s.pokal) s.hist.push({ ...s.stat, saison: alt, verein: s.verein!, ...(s.pokal && { pokal: s.pokal }) });
+    if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...s.stat, saison: alt, verein: s.verein, ...(s.pokal && { pokal: s.pokal }) });
     s.stat = leereStatistik(); delete s.pokal; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;
     if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; if (!s.leiheEnde && s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + 1); delete s.leiheEnde; } else { delete w.spieler[s.id]; continue; } }
-    const a = alter(s.geb, w.datum), grenze = s.pos === 'TW' ? 38 : 35;
-    if (a >= grenze && z.chance(0.3 + (a - grenze) * 0.2)) { if (s.verein === w.verein) nachricht(w, `${s.name} beendet die Karriere`, `Mit ${a} Jahren hört ${s.name} auf.`, false, s.name); delete w.spieler[s.id]; }
+    beendeKarriere(w, s);
   }
   wechseltag(w); vertragsende(w); altersgrenze(w); betreueZweite(w);
   const namen = namensliste(w);
@@ -171,7 +173,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   nachricht(w, `Saison ${saisonName(alt)} beendet`, `${vereinsName(w, u21 ?? t[0].verein)} ist Meister der ${l.name}. ${w.verein ? `${vereinsName(w, w.verein)} beendet die Saison auf Platz ${platz}.` : ''}${jaeger[0] ? ` Bester Torschütze ist ${jaeger[0].name} mit ${jaeger[0].tore} Toren.` : ''}${tausch.filter(x => w.ligen.find(y => y.id === x.liga)!.land === l.land).map(x => ` Aufsteiger in die ${w.ligen.find(y => y.id === x.liga)!.name}: ${x.auf.map(v => vereinsName(w, v)).join(', ')}. Absteiger: ${x.ab.map(v => vereinsName(w, v)).join(', ')}.`).join('')}`, true);
   const hoch = tausch.some(x => x.auf.includes(w.verein)); if (hoch || tausch.some(x => x.ab.includes(w.verein))) nachricht(w, hoch ? 'Aufstieg geschafft' : 'Wir sind abgestiegen', `Wir spielen jetzt in der ${meineLiga(w).name}. ${hoch ? 'Einnahmen und Gehaltsrahmen steigen.' : 'Einnahmen und Gehaltsrahmen sinken, alle Gehälter werden um 20 % gekürzt.'}`, true, 'Vorstand');
   if (neue.length) nachricht(w, 'Neue Spieler aus der Jugend', `In den Profikader rücken auf: ${neue.map(s => `${s.name} (${s.pos}, ${alter(s.geb, w.datum)})`).join(', ')}.`, false, 'Jugendleiter');
-  mitKaderspeicher(() => { saisonurteil(w, platz, tausch.some(x => x.ab.includes(w.verein)), titel); vorstandsziel(w); });
+  mitKaderspeicher(() => { saisonurteil(w, platz, tausch.some(x => x.ab.includes(w.verein)), titel); vorstandsziel(w); stabsommer(w); });
 }
 
 const SOLL: [Pos, number][] = [['TW', 3], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 2], ['LA', 2], ['RA', 2], ['ST', 3]];

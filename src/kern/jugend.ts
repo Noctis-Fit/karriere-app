@@ -137,8 +137,8 @@ function bildeLigen(w: Welt, fest: Record<string, string[][]>): Jugendliga[] {
   for (const [land, vereine] of je) for (const a of ['U19', 'U17'] as const) {
     const id = `${land}-${a}`, form = formVon(land, a), vorgabe = fest[id]?.map(g => g.filter(t => t.startsWith('~') || (w.vereine[t] && w.vereine[t].liga !== GAST))), drin = new Set(vorgabe?.flat()), rest = vereine.filter(v => !drin.has(v)).sort((x, y) => w.vereine[y].niveau - w.vereine[x].niveau);
     let gruppen = vorgabe;
-    if (!gruppen) { gruppen = []; if (form.tausch && Array.isArray(form.groesse)) { gruppen.push(rest.splice(0, form.groesse[0])); const unten: string[][] = form.groesse.slice(1, rest.length < 12 ? 2 : undefined).map(() => []); rest.splice(0).forEach((v, i) => unten[i % unten.length].push(v)); gruppen.push(...unten.filter(g => g.length > 1)); }
-      else if (Array.isArray(form.groesse)) for (const g of form.groesse) { const teil = rest.splice(0, g); if (teil.length > 3) gruppen.push(teil); else if (gruppen.length) gruppen.at(-1)!.push(...teil); } else gruppen = kurzeStaffeln(w, rest.splice(0), form.groesse); }
+    if (!gruppen) { gruppen = []; if (form.tausch && Array.isArray(form.groesse)) { gruppen.push(rest.splice(0, form.groesse[0])); const unten: string[][] = form.groesse.slice(1, rest.length < 12 ? 2 : undefined).map(() => []); rest.splice(0, unten.length * form.groesse[1]).forEach((v, i) => unten[i % unten.length].push(v)); gruppen.push(...unten.filter(g => g.length > 1)); }
+      else if (Array.isArray(form.groesse)) for (const g of form.groesse) { const teil = rest.splice(0, g); if (teil.length > 3) gruppen.push(teil); else if (gruppen.length) gruppen.at(-1)!.push(...teil); } else gruppen = kurzeStaffeln(w, rest.splice(0, form.zweite ? Math.max(1, Math.floor(16 * form.zweite.gruppen / form.zweite.je)) * form.groesse : rest.length), form.groesse); }
     if (gruppen.length) r.push(staerken(w, { id, land, alter: a, gruppen, st: {} }));
     if (rest.length > 1) r.push(staerken(w, { id: `${id}-R`, land, alter: a, regional: true, gruppen: kurzeStaffeln(w, rest, 14), st: {} }));
   }

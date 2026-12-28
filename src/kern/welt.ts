@@ -92,7 +92,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
     const z = new Zufall(streuwert(s.name + s.verein)), geb = s.geb ?? erfundenerTag(s.name, 2026 - (u21.has(s.verein) || s.nr > 33 || !s.nr ? z.zahl(18, 20) : z.zahl(21, 27))), jahre = alter(geb, datum);
     const st = s.staerke ?? schaetzeStaerke(w.vereine[s.verein].niveau, s.nr, jahre, !!s.leiheAn, z), id = `s${w.zaehler++}`, stil = s.stil && STILE[s.stil] ? s.stil : undefined;
     w.spieler[id] = {
-      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }), ...(s.aussehen && { aussehen: s.aussehen }),
+      id, name: s.name, nr: s.nr, nat: s.nat, geb, cm: s.cm, pos: s.pos, attr: attributeFuer(st, s.pos, jahre, z, stil, s.profil), pot: schaetzePotenzial(st, jahre, z), ...(stil && { stil }), ...(s.aussehen && { aussehen: s.aussehen }), ...(s.jugend && { jugendvereine: s.jugend }), ...(s.frueher && { frueher: s.frueher }),
       verein: s.verein, leiheVon: s.leiheVon, leiheAn: s.leiheAn, vertragBis: s.leiheVon ? saisonEnde(ERSTE_SAISON) : saisonEnde(ERSTE_SAISON + z.zahl(0, jahre > 32 ? 1 : 3)),
       gehalt: undefined as unknown as number, liste: false, zufrieden: 70, fit: 95, form: 0, verletzt: null, sperre: 0, gelb: 0, stat: leereStatistik(), hist: [],
       herkunft: { geb: s.geb ? 'vorläufig' : 'geschätzt', pos: s.posStatus, staerke: 'geschätzt', vertrag: 'geschätzt' },
@@ -141,6 +141,11 @@ export function uebernimmStile(w: Welt, d: Startdaten): number {
 export function uebernimmAussehen(w: Welt, d: Startdaten) {
   const neu = new Map(d.spieler.filter(s => s.aussehen).map(s => [s.name, s])); if (!neu.size) return;
   for (const s of Object.values(w.spieler)) { const q = neu.get(s.name); if (q && s.herkunft.staerke !== 'erzeugt' && (!q.geb || q.geb === s.geb)) s.aussehen = q.aussehen; }
+}
+/** Übernimmt Jugendklubs und frühere Vereine einer neueren Kaderdatei in eine laufende Karriere. Was im Spiel dazukam, bleibt erhalten. */
+export function uebernimmLaufbahn(w: Welt, d: Startdaten) {
+  const neu = new Map(d.spieler.filter(s => s.jugend || s.frueher).map(s => [`${s.name}/${s.geb}`, s])); if (!neu.size) return;
+  for (const s of Object.values(w.spieler)) { const q = neu.get(`${s.name}/${s.geb}`); if (!q) continue; if (q.jugend) s.jugendvereine = q.jugend; const l = [...new Set([...(q.frueher ?? []), ...(s.frueher ?? [])])]; if (l.length) s.frueher = l; }
 }
 /** Üblicher Saisonstart, wenn kein echter Spielplan vorliegt. */
 const BEGINN: Record<string, string> = { SUI: '07-25', AUT: '08-01', BEL: '07-25', NED: '08-07', POR: '08-07', ENG: '08-14', ESP: '08-14', KSA: '08-13', GER2: '08-05', GER3: '08-05', ENG2: '08-08', ENG21: '08-21', TUR: '08-14', CYP: '08-21', ISR: '08-21', GIB: '08-15', MLT: '08-08', AND: '09-12', SMR: '08-29', ALB: '08-21', LUX: '08-01', SCO: '08-01', NIR: '08-08', WAL: '08-08' };
