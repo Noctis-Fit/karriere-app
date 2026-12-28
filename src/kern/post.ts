@@ -5,6 +5,7 @@
 import { einsatzbereit, kader } from './aufstellung.ts';
 import { antworteVorstand } from './karriere.ts';
 import { zielwunsch } from './aemter.ts';
+import { ueberrede } from './lebenslauf.ts';
 import { lerneMannschaft } from './scouting.ts';
 import { stabmonat } from './stab.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
@@ -42,7 +43,7 @@ export function spielerwoche(w: Welt, z: Zufall) {
       if (!gehalten) spielerPost(w, s, 'Du hast dein Wort nicht gehalten', 'Du hattest mir mehr Einsätze versprochen. Darauf habe ich mich verlassen. So kann es nicht weitergehen.', AUSREDE);
       continue;
     }
-    if (briefe >= 2 || !lange(w, s, 70) || vereinbarung(w, s.id) || s.verletzt || s.versprochen) continue;
+    if (briefe >= 2 || !lange(w, s, 70) || vereinbarung(w, s.id) || s.verletzt || s.versprochen || s.karriereende) continue;
     if (s.zufrieden < 48 && n >= 5 && anteil < soll * 0.6 && z.chance(0.5)) {
       briefe++; spielerPost(w, s, 'Ich möchte mehr spielen', `Ich stehe bei ${gesamt(s).sp} ${gesamt(s).sp === 1 ? 'Einsatz' : 'Einsätzen'} in ${n} Spielen. Das reicht mir nicht. Wie planst du mit mir?`, SPIELZEIT);
     } else if (s.stat.sp >= 5 && s.form > 6 && z.chance(0.12)) {
@@ -66,6 +67,8 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
   p.beantwortet = nr; p.gelesen = true;
   switch (a.art) {
     case 'versprechen': stimme(s, 16); s.versprochen = { bis: plusTage(w.datum, 56), sp: gesamt(s).sp }; return `${s.name} vertraut dir und erwartet in den nächsten acht Wochen mindestens drei Einsätze.`;
+    case 'abschied': stimme(s, 10); return `${s.name} freut sich auf die letzten Spiele.`;
+    case 'weitermachen': return ueberrede(w, s);
     case 'plan': stimme(s, 8); return `${s.name} freut sich auf die Gespräche.`;
     case 'entschuldigen': stimme(s, 9); return `${s.name} nimmt die Entschuldigung an.`;
     case 'hart': stimme(s, -8); return `${s.name} ist enttäuscht.`;
