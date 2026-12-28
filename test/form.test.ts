@@ -52,8 +52,7 @@ test('Phasen sind individuell: kurze und sehr lange, schwache und heftige, best�
 });
 test('ein Tief ohne R체ckkehr bleibt, auch 체ber den Saisonwechsel, und wird nach einem halben Jahr gemeldet', () => {
   const w = testwelt(), s = kader(w, 'v0').find(s => s.geb > '1998')!; s.vertragBis = '2030-06-30'; s.phase = { kraft: -4, seit: '2026-12-01', bis: '9999-12-31' };
-  // Der Test braucht den eigenen Verein bis zum Schluss, eine Entlassung w체rde ihn verf채lschen.
-  while (w.datum < '2027-07-10') { w.vorstand!.vertrauen = 70; const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKurz(w, m)); spieleDesTages(w); } weiter(w, 'tag'); }
+  while (w.datum < '2027-07-10') { w.vorstand!.vertrauen = 80; /* Eine Entlassung w체rde die Meldung verhindern. */ const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKurz(w, m)); spieleDesTages(w); } weiter(w, 'tag'); }
   expect(dauerhaft(w.spieler[s.id])).toBe(true); expect(w.post.filter(p => p.titel === `Sorgen um ${s.name}`).length).toBe(1);
 });
 test('Trainer der anderen Vereine setzen bei 채hnlicher St채rke auf den Spieler in Form', () => {
