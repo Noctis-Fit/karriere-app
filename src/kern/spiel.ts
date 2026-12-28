@@ -7,14 +7,15 @@
 import { ablaufVon, type Ablauf } from './ablauf.ts';
 import { beginne, bewerte, erfasse, vorSchritt, type Mitschrift } from './analyse.ts';
 import { FORMATIONEN } from './formationen.ts';
-import { abzug, staerke, staerkeAuf } from './staerke.ts';
-import { besteElf, kader } from './aufstellung.ts';
+import { abzug, staerkeAuf } from './staerke.ts';
+import { besteElf, kaderstaerke } from './aufstellung.ts';
 import { formwert } from './form.ts';
 import { trainerbonus } from './stab.ts';
 import { stilId } from './stile.ts';
 import { wirkung, type Wirkung } from './taktikwirkung.ts';
 import { rolleAusIdee, eignung, SPIELERROLLEN, spielweise } from './rollen.ts';
 import { kiPlan, NEUTRAL, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
+import { spieleDerLiga } from './spielbuch.ts';
 import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
@@ -67,7 +68,7 @@ export function hinspielTore(w: Welt, s: Spiel): [number, number] | null {
   return hinspiel(w, s);
 }
 function hinspiel(w: Welt, s: Spiel): [number, number] {
-  const e = w.spiele.find(x => x.liga === s.liga && x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
+  const e = spieleDerLiga(w.spiele, s.liga).find(x => x.paar === s.paar && x.tag === 1)?.erg; return e ? [e[1], e[0]] : [0, 0];
 }
 const HEIMVORTEIL = 2.5;
 /**
@@ -78,7 +79,6 @@ const AUSGLEICH = 0.35;
 /** Jeder Verein erwischt bessere und schlechtere Halbserien, unabhängig vom Kader. */
 const SCHWANKUNG = 1.8;
 /** Zählt der ganze Kader, nicht die Elf. Eine schwache Aufstellung oder ein Loch in der Abwehr wird deshalb nicht ausgeglichen. */
-const kaderstaerke = (w: Welt, v: string) => { const l = kader(w, v).map(staerke).sort((a, b) => b - a).slice(0, 14); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 50; };
 const saisonverlauf = (w: Welt, verein: string) => new Zufall(streuwert(`${w.saat}/${w.saison}/${verein}/${w.datum.slice(5) < '07-01' ? 2 : 1}`)).normal() * SCHWANKUNG;
 const leer = (): TeamWerte => ({ schuesse: 0, aufsTor: 0, xg: 0, besitz: 0, ecken: 0, fouls: 0, paesse: 0, angekommen: 0, graetschen: 0, geblockt: 0 });
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
@@ -100,7 +100,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
   p.zufall = z.s; if (w.verein && (s.h === w.verein || s.a === w.verein)) p.analyse = beginne();
-  const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein)), ausgleich = (x - y) * AUSGLEICH / 2;
+  const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein, 50)), ausgleich = (x - y) * AUSGLEICH / 2;
   p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.`);
   return p;

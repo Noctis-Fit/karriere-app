@@ -6,7 +6,7 @@ import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, we
 import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
 import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
 import type { Amt, Anweisung, Modus, Rolle, Startdaten, Strategie, Taktik, Welt } from './kern/typen.ts';
-import { stelleUm } from './kern/version.ts';
+import { stelleUm, VERSION } from './kern/version.ts';
 import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
@@ -25,8 +25,10 @@ import { handle, type Aktion } from './kern/netz.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
 import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } from './kern/jugend.ts';
 import { beantwortePost } from './kern/post.ts';
-import { plusTage, tageZwischen } from './kern/datum.ts';
+import { plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
+import { entferneDoppelte, pruefeWelt } from './kern/pruefung.ts';
+import { GEWICHTE } from './kern/staerke.ts';
 import { streuwert } from './kern/zufall.ts';
 import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
@@ -52,8 +54,12 @@ export function pruefeStartdaten(d: any): Startdaten {
   if (d?.format !== 1 || !Array.isArray(d.vereine) || !Array.isArray(d.spieler) || !Array.isArray(d.wettbewerbe)) throw new Error('Das ist keine gültige Kaderdatei.');
   const v = new Set(d.vereine.map((x: any) => x.id)), falsch = d.spieler.find((s: any) => !v.has(s.verein));
   if (falsch) throw new Error(`Kaderdatei fehlerhaft: ${falsch.name} gehört zu einem unbekannten Verein.`);
+  // Eine unbekannte Position ließe später das Anlegen der Karriere scheitern. Solche Feldspieler beginnen im Mittelfeld, als Schätzung gekennzeichnet.
+  for (const s of d.spieler) if (!Object.hasOwn(GEWICHTE, s.pos)) { s.pos = 'ZM'; s.posStatus = 'geschätzt'; }
   return d;
 }
+/** Ein Programmfehler während einer Berechnung. `cause` enthält den Auslöser für das Fehlerprotokoll. */
+export class Rechenfehler extends Error { override name = 'Rechenfehler'; }
 export class Sitzung {
   private w: Welt | null = null; private p: Partie | null = null; private platz = '';
   private ablage: Ablage; private saat: () => number;
@@ -78,7 +84,7 @@ export class Sitzung {
     try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p })); }
     catch (e) { this.offen = was; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)), welt = stelleUm(roh); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -88,7 +94,7 @@ export class Sitzung {
     const m = new Map((await this.ablage.uebersicht()).map(x => [x.platz, x])), d = await this.datenKurz();
     // Der Startbildschirm zeigt die zuletzt gespielte Karriere. Ältere Stände haben noch keine Kurzfassung, dann wird sie einmal berechnet.
     const zuletzt = [...m.values()].sort((a, b) => b.gespeichert.localeCompare(a.gespeichert))[0] as Meta | undefined;
-    if (zuletzt && zuletzt.lage === undefined) try { zuletzt.lage = kurzlage((await this.lies((await this.ablage.gepackt(zuletzt.platz)).inhalt)).welt); } catch { /* Beim Öffnen erscheint die Fehlermeldung. */ }
+    if (zuletzt && zuletzt.lage === undefined) try { zuletzt.lage = kurzlage((await this.ablage.erste(zuletzt.platz, b => this.lies(b))).inhalt.welt); } catch { /* Beim Öffnen erscheint die Fehlermeldung. */ }
     return { zuletzt: zuletzt?.platz ?? null, plaetze: PLAETZE.map(p => ({ ...p, stand: (m.get(p.platz) ?? null) as Meta | null })),
       daten: d };
   }
@@ -101,13 +107,29 @@ export class Sitzung {
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
     await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
   }
-  async lade(platz: string) {
-    await this.sichereJetzt(); this.w = this.p = null; const g = await this.ablage.gepackt(platz), i = await this.lies(g.inhalt), spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
+  /** `fassung`: genau diese ältere Sicherung zurückholen. Der bisherige Stand bleibt dabei als Sicherung erhalten. */
+  async lade(platz: string, fassung?: number) {
+    await this.sichereJetzt(); this.w = this.p = null; let umgestellt = false;
+    const g = await this.ablage.erste(platz, b => this.lies(b, () => { umgestellt = true; }), fassung), i = g.inhalt, spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
     if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => uebernimmTrainer(i.welt, d)); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
-    this.w = i.welt; this.p = i.partie; this.platz = platz;
-    return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
+    // Der Stand von vorher bleibt, falls mit der Umstellung oder dem älteren Stand etwas nicht stimmt.
+    if (fassung !== undefined) await this.ablage.behalte(platz, undefined, fassung); else if (umgestellt || g.beschaedigt) await this.ablage.behalte(platz, g.fassung);
+    this.w = i.welt; this.p = i.partie; this.platz = platz; if (fassung !== undefined) { this.offen = 'alles'; await this.sichereJetzt(); }
+    return { live: !!i.partie, hinweis: g.beschaedigt ? `Die neueste Fassung war beschädigt. Geladen wurde der Stand vom ${zeigeTag(i.welt.datum)}.` : null };
+  }
+  /**
+   * Führt eine Berechnung aus, die viele Teile der Spielwelt ändert. Bricht sie mit einem Programmfehler ab, wäre die Welt nur halb geändert
+   * und dürfte nie gespeichert werden. Dann gilt wieder der letzte gespeicherte Stand. Gewöhnliche Hinweise an den Nutzer ändern nichts und gehen nur weiter.
+   */
+  private async sicher<T>(f: () => T): Promise<T> {
+    try { return f(); } catch (e) {
+      if (!(e instanceof Error) || e.name === 'Error') throw e;
+      const { platz } = this, datum = this.w?.datum; this.offen = 'nein'; this.gesichert = null; this.w = this.p = null; let danach = 'Bitte öffne die Karriere neu.';
+      try { await this.lade(platz); danach = 'Der letzte gespeicherte Stand ist wieder geladen.'; } catch { /* Dann bleibt keine Karriere geöffnet. */ }
+      throw new Rechenfehler(`Beim Berechnen ist ein Fehler aufgetreten (${datum}). ${danach}`, { cause: e });
+    }
   }
   async schliesse() { if (this.w) { this.offen = 'alles'; await this.sichereJetzt(); } this.w = this.p = null; }
   /** Nummern der eigenen Videos, die Beiträge dieser Karriere noch zeigen */
@@ -125,29 +147,28 @@ export class Sitzung {
     // Die Ansicht des Nationalteams mischt zwei Spielwelten, dort gilt der Zwischenspeicher nicht.
     return name === 'nationalteam' ? f() : mitKaderspeicher(f); }
   async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
-  async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = weiter(this.welt, ziel); await this.sichere(); return h; }
+  async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = await this.sicher(() => weiter(this.welt, ziel)); await this.sichere(); return h; }
 
   /**
    * Rechnet eine Etappe auf dem Weg zum Tag `bis`. Die Oberfläche ruft sie auf, bis `halt` gesetzt ist, und beendet eine vom Nutzer abgebrochene Simulation mit `simulationEnde`.
    * Am Zieltag ist es Morgen: Ein eigenes Spiel an diesem Tag ist noch nicht gespielt. `spiele`: eigene Spiele unterwegs berechnen statt davor anzuhalten. `nachrichten`: bei wichtigen Nachrichten anhalten.
    * Verliert oder wechselt der Nutzer sein Amt, hält die Simulation immer an.
    */
-  async simuliere(bis: string, o: { spiele: boolean; nachrichten: boolean }): Promise<Etappe> {
+  async simuliere(bis: string, o: { spiele: boolean; nachrichten: boolean; /** So viele Tage rechnet eine Etappe höchstens. Ohne Angabe entscheidet nur die Zeit. */ tage?: number }): Promise<Etappe> {
     const w = this.ohneSpiel(); if (!/^\d{4}-\d\d-\d\d$/.test(bis) || bis > plusTage(w.datum, WEITESTER)) throw new Error('So weit lässt sich nicht vorausrechnen.');
     const e: Etappe = { datum: w.datum, halt: null, spiele: [], post: [] }, beginn = Date.now(), amt = () => `${w.verein}/${w.nationaltrainer?.land ?? ''}/${aktuell(w)}`, vorher = amt();
-    this.gesichert ??= w.datum;
-    try {
-      while (!e.halt) {
+    this.gesichert ??= w.datum; const stopp = o.tage ? plusTage(w.datum, o.tage) : bis;
+    await this.sicher(() => mitKaderspeicher(() => { while (!e.halt) {
         if (w.datum >= bis) { e.halt = 'ziel'; break; } const neu = w.zaehler, heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w);
         if (heute) { if (!o.spiele) { e.halt = 'spiel'; break; } this.rechneSpiel(); e.spiele.push(spielZeile(w, heute)); }
         if (amt() === vorher) weiter(w, 'tag');
         const post = w.post.filter(n => n.id >= neu && n.wichtig).reverse(); if (amt() !== vorher) e.halt = 'amt'; else if (o.nachrichten && post.length) e.halt = 'nachricht';
         if (e.halt) e.post = post.map(n => ({ id: n.id, von: n.von ?? 'Geschäftsstelle', titel: n.titel, text: n.text }));
-        if (Date.now() - beginn > ETAPPE) break;
-      }
-      // Am Zieltag ist das Ziel erreicht, auch wenn die Zeit der Etappe gerade ablief.
-      if (!e.halt && w.datum >= bis) e.halt = 'ziel';
-    } finally { e.datum = w.datum; if (e.halt) await this.simulationEnde(); else if (tageZwischen(this.gesichert!, w.datum) >= SICHERN) { await this.sichere(); this.gesichert = w.datum; } }
+        if (w.datum >= stopp || Date.now() - beginn > ETAPPE) break;
+      } }));
+    // Am Zieltag ist das Ziel erreicht, auch wenn die Zeit der Etappe gerade ablief.
+    if (!e.halt && w.datum >= bis) e.halt = 'ziel';
+    e.datum = w.datum; if (e.halt) await this.simulationEnde(); else if (tageZwischen(this.gesichert!, w.datum) >= SICHERN) { await this.sichere(); this.gesichert = w.datum; }
     return e;
   }
   private gesichert: string | null = null;
@@ -261,11 +282,12 @@ export class Sitzung {
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
-  async liveAbschluss() { const id = this.werte(); await this.sichere(); return id; }
+  async liveAbschluss() { const id = await this.sicher(() => this.werte()); await this.sichere(); return id; }
   private werte() { const w = this.welt, p = this.partie, l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }
-  async sofort() { const id = this.rechneSpiel(); await this.sichere(); return id; }
+  async sofort() { const id = await this.sicher(() => this.rechneSpiel()); await this.sichere(); return id; }
   /** Berechnet das heutige oder schon laufende eigene Spiel bis zum Ende, ohne zu speichern. */
-  private rechneSpiel() {
+  private rechneSpiel() { return mitKaderspeicher(() => this.rechne()); }
+  private rechne() {
     const w = this.welt, a = this.arena; if (this.p) { while (schritt(a, this.p)); return this.werte(); }
     const l = eigenesLaenderspiel(w); if (l) { vorDemSpiel(a, l); this.p = berechneKomplett(a, l); return this.werte(); }
     const s = eigenesSpielHeute(w); if (!s) throw new Error('Heute ist kein Spiel.');
