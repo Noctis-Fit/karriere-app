@@ -39,6 +39,7 @@ import { arbeitVon, BEREICHE, coacht, istCheftrainer, istCoTrainer, istJugendtra
 import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts';
 import { eignung, rolleAusIdee, rollenFuer, spielweise } from './kern/rollen.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
+import { passung } from './kern/taktikwirkung.ts';
 import { vorliebeVon, vorliebe } from './kern/trainertaktik.ts';
 /** Spielidee des Trainers für Vereins- und Personalseite, mit Herkunft der Angabe */
 const trainertaktik = (w: Welt, v: Welt['vereine'][string]) => { const x = vorliebeVon(w, v), u = v.taktik.umstellung; return x && { idee: ideenname(x.stil), stil: x.stil, formation: x.formation, andere: x.andere, belegt: x.belegt, bekannt: x.bekannt, quelle: x.quelle ?? null, flexibel: x.flexibel, jetzt: u ? { formation: u.formation, idee: ideenname(u.stil) } : null }; };
@@ -163,7 +164,7 @@ export const ansichten = {
     const t = w.vereine[w.verein].taktik, pl = FORMATIONEN[t.formation], drin = new Set([...t.elf, ...t.bank]);
     const m = (id: string | null, pos?: Pos) => { const s = id ? w.spieler[id] : null; return s && s.verein === w.verein && !s.leiheAn ? { ...zeile(w, s), hier: Math.round(staerkeAuf(s, pos ?? s.pos)), anweisung: t.anweisungen[s.id] ?? null, ...rolle(s, pos ?? s.pos) } : null; };
     const rolle = (s: Spieler, pos: Pos) => { const stil = stilId(s); return { rolle: t.rollen?.[s.id] ?? null, auto: rolleAusIdee(s, t.stil, pos, stil) ?? null, rollen: rollenFuer(pos).map(id => ({ id, passt: Math.round(eignung(s, id, pos, stil) * 100) / 100 })).sort((a, b) => b.passt - a.passt) }; };
-    return { stil: t.stil ?? 'ausgewogen', vorgaben: vorgabenVon(t), angepasst: !!t.vorgaben, plan: t.plan ?? {}, schuetzen: t.schuetzen ?? {}, werte: Object.fromEntries(kader(w, w.verein).filter(s => !s.leiheAn).map(s => [s.id, { name: s.name, ecke: Math.round(s.attr[3]), freistoss: Math.round((s.attr[4] + s.attr[3]) / 2), elfmeter: Math.round((s.attr[4] * 2 + s.attr[22]) / 3) }])),  formation: t.formation, formationen: Object.keys(FORMATIONEN), ausrichtung: t.ausrichtung, pressing: t.pressing, auto: t.auto, darf: coacht(w), trainer: w.vereine[w.verein].trainer,
+    return { stil: t.stil ?? 'ausgewogen', vorgaben: vorgabenVon(t), passt: passung(pl.flatMap((p, i) => { const s = w.spieler[t.elf[i] ?? '']; return s && s.verein === w.verein && !s.leiheAn ? [{ s, pos: p.pos, fit: s.fit }] : []; }), { ...vorgabenVon(t), pressing: t.pressing }), angepasst: !!t.vorgaben, plan: t.plan ?? {}, schuetzen: t.schuetzen ?? {}, werte: Object.fromEntries(kader(w, w.verein).filter(s => !s.leiheAn).map(s => [s.id, { name: s.name, ecke: Math.round(s.attr[3]), freistoss: Math.round((s.attr[4] + s.attr[3]) / 2), elfmeter: Math.round((s.attr[4] * 2 + s.attr[22]) / 3) }])),  formation: t.formation, formationen: Object.keys(FORMATIONEN), ausrichtung: t.ausrichtung, pressing: t.pressing, auto: t.auto, darf: coacht(w), trainer: w.vereine[w.verein].trainer,
       plaetze: pl.map((p, i) => ({ ...p, spieler: m(t.elf[i], p.pos) })), bank: t.bank.map(id => m(id)!).filter(x => !!x), rest: sortiert(kader(w, w.verein).filter(s => !drin.has(s.id))).map(s => m(s.id)!), maengel: aufstellungsMaengel(w) };
   },
   liga(w: Welt, p: { liga?: string; tag?: number } = {}) {

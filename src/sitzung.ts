@@ -116,6 +116,8 @@ export class Sitzung {
     return { live: !!i.partie, hinweis: g.beschaedigt ? 'Die neueste Fassung war beschädigt. Geladen wurde die vorherige.' : null };
   }
   async schliesse() { if (this.w) { this.offen = 'alles'; await this.sichereJetzt(); } this.w = this.p = null; }
+  /** Nummern der eigenen Videos, die Beiträge dieser Karriere noch zeigen */
+  async videos() { return { platz: this.platz, ids: (this.welt.medien?.beitraege ?? []).flatMap(b => b.video ? [b.video.id] : []) }; }
   async loesche(platz: string) { if (this.platz === platz) { this.w = this.p = null; this.offen = 'nein'; } await this.ablage.loesche(platz); }
   async exportiere(platz: string) { await this.sichereJetzt(); const m = (await this.ablage.uebersicht()).find(x => x.platz === platz); return { name: `karriere-${m?.verein}-${m?.datum}.karriere`, inhalt: (await this.ablage.gepackt(platz)).inhalt }; }
   async importiere(platz: string, b: Uint8Array) {

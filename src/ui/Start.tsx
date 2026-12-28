@@ -3,6 +3,7 @@ import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
 import { abstuerze } from './absturz.ts';
 import { kern } from './kern.ts';
+import { loescheVideos } from '../speicher/videos.ts';
 import direktor from './bilder/direktor.webp';
 import tafel from './bilder/trainer.webp';
 import { Logo, Winkel, Zeichen } from './Symbole.tsx';
@@ -88,5 +89,5 @@ function Verwalten({ platz, name, zu }: { platz: string; name: string; zu: () =>
   const { tu, melde } = useApp(), [sicher, setSicher] = useState(false);
   return <Fenster titel={name} zu={zu}><p>Sichere die Karriere als Datei, zum Beispiel in der Dateien-App. Damit kannst du sie auch auf ein anderes Gerät übertragen.</p>
     <div className="fuss"><button className="haupt" onClick={async () => { if ((globalThis as any).VORSCHAU) return melde('In der Vorschau sind keine Dateien möglich. Das geht erst in der installierten App.'); const d = await tu(kern.exportiere(platz)); if (d) await gibDatei(d.name, d.inhalt); }}>Als Datei sichern</button>
-      {sicher ? <button className="gefahr" onClick={async () => { await tu(kern.loesche(platz)); zu(); }}>Endgültig löschen</button> : <button onClick={() => setSicher(true)}>Karriere löschen</button>}</div></Fenster>;
+      {sicher ? <button className="gefahr" onClick={async () => { await tu(kern.loesche(platz).then(() => loescheVideos(platz).catch(() => {}))); zu(); }}>Endgültig löschen</button> : <button onClick={() => setSicher(true)}>Karriere löschen</button>}</div></Fenster>;
 }

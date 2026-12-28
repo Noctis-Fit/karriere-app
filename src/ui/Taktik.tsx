@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TAKTIKEN } from '../kern/taktiken.ts';
 import type { Anweisung, Schuetzen } from '../kern/typen.ts';
 import { kern } from './kern.ts';
-import { eignungsKlasse, IdeeWahl, RollenWahl, rollenname, VorgabenWahl } from './Spielidee.tsx';
+import { eignungsKlasse, IdeeWahl, Passt, RollenWahl, rollenname, VorgabenWahl } from './Spielidee.tsx';
 import { Fenster, Fit, Karte, Phase, Staerke, useAnsicht, useApp, Wahl } from './teile.tsx';
 
 export const AUSRICHTUNG: [-1 | 0 | 1, string][] = [[-1, 'Defensiv'], [0, 'Ausgewogen'], [1, 'Offensiv']], PRESSING: [-1 | 0 | 1, string][] = [[-1, 'Tief stehen'], [0, 'Normal'], [1, 'Hoch pressen']];
@@ -24,8 +24,8 @@ export function Taktik({ kurz }: { kurz?: boolean } = {}) {
     <Wahl name="Bereich" wert={teil} optionen={TEILE} onWahl={setTeil} />
     {teil === 'idee' && <div className="taktik"><Karte titel="Spielidee"><div className="regler"><IdeeWahl stil={t.stil} angepasst={t.angepasst} darf={t.darf} onWahl={x => mach(kern.taktik({ stil: x }))} zurueck={() => mach(kern.taktik({ stil: t.stil }))} />
       <div className="feld">Ausrichtung<Wahl name="Ausrichtung" aus={!t.darf} wert={t.ausrichtung} optionen={AUSRICHTUNG} onWahl={x => mach(kern.taktik({ ausrichtung: x }))} /></div>
-      <div className="feld">Pressing<Wahl name="Pressing" aus={!t.darf} wert={t.pressing} optionen={PRESSING} onWahl={x => mach(kern.taktik({ pressing: x }))} /></div></div></Karte>
-      <Karte titel="Vorgaben für die Mannschaft"><div className="regler"><VorgabenWahl v={t.vorgaben} darf={t.darf} onWahl={x => mach(kern.taktik({ vorgaben: x }))} /></div></Karte></div>}
+      <div className="feld">Pressing<Wahl name="Pressing" aus={!t.darf} wert={t.pressing} optionen={PRESSING} onWahl={x => mach(kern.taktik({ pressing: x }))} /><Passt id="pressing" wert={t.pressing} passt={t.passt} /></div></div></Karte>
+      <Karte titel="Vorgaben für die Mannschaft"><div className="regler"><VorgabenWahl v={t.vorgaben} passt={t.passt} darf={t.darf} onWahl={x => mach(kern.taktik({ vorgaben: x }))} /></div></Karte></div>}
     {teil === 'rollen' && <Karte titel="Rollen der Startelf" eng><p className="unter innen">{t.darf ? 'Tippe auf einen Spieler, um ihm eine Rolle zu geben. Ohne eigene Wahl entscheidet die Spielidee.' : 'Die Rollen vergibt der Trainer nach seiner Spielidee.'}</p>
       {t.darf && <div className="leiste innen"><button onClick={() => mach(kern.rollenVorschlag(true))}>Beste Rolle für alle</button><button className="leise" onClick={() => mach(kern.rollenVorschlag(false))}>Alle automatisch</button></div>}
       <ul className="liste">{t.plaetze.map((p, i) => { const s = p.spieler, id = s && (s.rolle ?? s.auto), e = s?.rollen.find(r => r.id === id)?.passt; return <li key={i}><button disabled={!t.darf || !s} onClick={() => setZ({ ort: 'elf', nr: i })}><span><i className="pos">{p.pos}</i> {s?.name ?? 'Frei'}<small>{s?.stil}</small></span><span className="rollenwert">{rollenname(id ?? null) ?? 'Freies Spiel'}<small>{s?.rolle ? 'von dir gewählt' : 'automatisch'}</small></span>{e !== undefined && <i className={`punkt ${eignungsKlasse(e)}`} aria-label={eignungsKlasse(e)} />}</button></li>; })}</ul></Karte>}

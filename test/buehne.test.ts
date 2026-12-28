@@ -53,7 +53,7 @@ test('Bei Ecken und Freistößen halten die Gegner Abstand, bis der Ball gespiel
     const p = neuePartie(w, s), b = new Buehne(); p.zufall += k; b.setze(spielbild(w, p)); let da = true;
     while (da) { const ruhe = p.ruhe; da = schritt(w, p); const bild = spielbild(w, p); b.setze(bild); for (let t = 0; t < zeiten(bild).dauer; t += 0.025) { const x = b.sperre; b.schritt(0.025); if (x && !b.sperre && ruhe && nah[ruhe]) nah[ruhe].push(Math.min(...[...b.figuren.values()].filter(f => f.team !== x.team && !f.geht).map(f => Math.hypot(f.x - x.ort.x, f.y - x.ort.y)))); } }
   }
-  expect(nah.ecke.length).toBeGreaterThan(20); expect(Math.min(...nah.ecke)).toBeGreaterThan(9.15); const l = nah.freistoss.sort((a, b) => a - b); expect(l[Math.floor(l.length * 0.15)]).toBeGreaterThan(8.8);
+  expect(nah.ecke.length).toBeGreaterThan(20); expect(Math.min(...nah.ecke)).toBeGreaterThan(9.15); expect(nah.freistoss.length).toBeGreaterThan(20); expect(Math.min(...nah.freistoss)).toBeGreaterThan(8.5);
 });
 test('Grätschen und Taktik sind in der 2D-Ansicht zu sehen', () => {
   const w = testwelt(), s = w.spiele[0]; let rutscht = 0; const hoehe = [0, 0], breite = [0, 0];
