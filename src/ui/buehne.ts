@@ -103,7 +103,12 @@ export class Buehne {
   private beendeGleiten() { const g = this.gleit!; for (const [id, [, z]] of g.ziele) { const f = this.figuren.get(id); if (f) { f.x = z.x; f.y = z.y; f.vx = f.vy = 0; } } this.ball = { ...g.ball[1], h: 0 }; this.gleit = null; }
   /** Hält Gegner auf Abstand zum ruhenden Ball. Ihr Ziel rückt auf den Rand des gesperrten Bereichs, in Richtung des eigenen Tors. */
   private gesperrt(f: Figur, ziel: Ort): Ort {
-    const s = this.sperre; if (!s || f.team === s.team || f.geht) return ziel; const r = s.r + 0.8, dx = ziel.x - s.ort.x, dy = ziel.y - s.ort.y, d = Math.hypot(dx, dy); if (d >= r) return ziel;
+    const s = this.sperre; if (!s || f.team === s.team || f.geht) return ziel; const r = s.r + 0.8;
+    // Wer noch im Kreis steht, geht auf dem kürzesten Weg hinaus. Wer außen steht, läuft um den Kreis herum statt hindurch.
+    const fx = f.x - s.ort.x, fy = f.y - s.ort.y, fd = Math.hypot(fx, fy), zx = ziel.x - f.x, zy = ziel.y - f.y, zl = zx * zx + zy * zy, u = zl ? grenze(-(fx * zx + fy * zy) / zl, 0, 1) : 0, nx = fx + zx * u, ny = fy + zy * u;
+    if (fd < s.r && fd > 0.5) ziel = { x: s.ort.x + fx / fd * (r - 0.1), y: s.ort.y + fy / fd * (r - 0.1) };
+    else if (u > 0 && u < 1 && Math.hypot(nx, ny) < s.r) { const seite = fx * zy - fy * zx > 0 ? 1 : -1, w = Math.atan2(fy, fx) + seite * 0.5, weg = Math.max(r + 0.3, Math.min(fd, r + 3)); return { x: s.ort.x + Math.cos(w) * weg, y: s.ort.y + Math.sin(w) * weg }; }
+    const dx = ziel.x - s.ort.x, dy = ziel.y - s.ort.y, d = Math.hypot(dx, dy); if (d >= r) return ziel;
     let ex = dx / (d || 1), ey = dy / (d || 1); const passt = (x: number, y: number) => s.ort.x + x * r > 0.5 && s.ort.x + x * r < LAENGE - 0.5 && s.ort.y + y * r > 0.5 && s.ort.y + y * r < BREITE - 0.5;
     // Neben der Eckfahne liegt der Rand teils außerhalb des Felds, dann geht es ins Feld hinein.
     if (d < 0.5 || !passt(ex, ey)) { const zx = LAENGE / 2 - s.ort.x, zy = BREITE / 2 - s.ort.y, w = Math.atan2(zy, zx), a = Math.atan2(ey, ex); let v = a - w; v -= Math.round(v / 2 / Math.PI) * 2 * Math.PI; for (let k = 1; k >= -0.01; k -= 0.1) { ex = Math.cos(w + v * k); ey = Math.sin(w + v * k); if (passt(ex, ey)) break; } }
