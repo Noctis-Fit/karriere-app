@@ -11,11 +11,16 @@ import { alltag, follower, klangFuer, kommentare, konto, kontoVon, kuerze, lege,
 import { ABSICHTEN, ANTWORTEN, CHATANTWORT, FANPOST, FIRMEN, KLAENGE, LIVEFRAGEN, SPIELTAG, UMFRAGEN, type Absicht, type Laune, type Umfrageart } from './netztexte.ts';
 import type { Beitrag, Chat, Filter, Form, Motiv, Netzname, Umfrage, Welt } from './typen.ts';
 import { meineLiga, vereinsName } from './welt.ts';
+import { zeitraum } from './leben.ts';
+import type { Zeitraum } from './lebenstexte.ts';
 import type { Zufall } from './zufall.ts';
 
-export const MOTIVE: Record<Motiv, string> = { tafel: 'Anzeigetafel', jubel: 'Jubel', tor: 'Torszene', kurve: 'Fankurve', stadion: 'Stadion', training: 'Training', trick: 'Balltrick', kabine: 'Kabine', tanz: 'Kabinentanz', trikot: 'Trikot', portrait: 'Porträt', taktik: 'Taktiktafel', bus: 'Mannschaftsbus', pokal: 'Pokal', torte: 'Torte', reha: 'Aufbautraining', bau: 'Baustelle' };
+export const MOTIVE: Record<Motiv, string> = { tafel: 'Anzeigetafel', jubel: 'Jubel', tor: 'Torszene', kurve: 'Fankurve', stadion: 'Stadion', training: 'Training', trick: 'Balltrick', kabine: 'Kabine', tanz: 'Kabinentanz', trikot: 'Trikot', portrait: 'Porträt', taktik: 'Taktiktafel', bus: 'Mannschaftsbus', pokal: 'Pokal', torte: 'Torte', reha: 'Aufbautraining', bau: 'Baustelle',
+  strand: 'Strand', pool: 'Pool', berge: 'Berge', schnee: 'Schnee', flug: 'Abflug', stadt: 'In der Stadt', cafe: 'Café', kueche: 'Küche', grill: 'Grillen', zocken: 'Konsole', hund: 'Mit Hund', golf: 'Golf', fitness: 'Kraftraum', lager: 'Trainingslager', nacht: 'Nachts', auto: 'Auto' };
 /** Pokal und Anzeigetafel stehen nur zur Wahl, wenn es dafür einen Anlass gibt. */
-export const eigeneMotive = (w: Welt): Motiv[] => (Object.keys(MOTIVE) as Motiv[]).filter(m => m === 'pokal' ? w.archiv.some(a => a.pokale?.some(p => p.sieger === w.verein) || Object.values(a.tabellen).some(t => t[0]?.verein === w.verein)) : m === 'tafel' ? eigeneSpiele(w).length > 0 : m === 'bau' ? !!w.vereine[w.verein]?.finanzen?.bau.length : m !== 'torte' && m !== 'reha');
+const PAUSE: Partial<Record<Motiv, Zeitraum[]>> = { strand: ['sommer', 'winter'], pool: ['sommer'], berge: ['sommer'], schnee: ['winter'], flug: ['sommer', 'winter'], lager: ['lager'] };
+/** Urlaubsbilder gibt es nur in den Pausen. */
+export const eigeneMotive = (w: Welt): Motiv[] => (Object.keys(MOTIVE) as Motiv[]).filter(m => PAUSE[m] ? !!w.verein && PAUSE[m].includes(zeitraum(w, w.verein) ?? 'alltag') : m === 'nacht' || m === 'auto' ? false : m === 'pokal' ? w.archiv.some(a => a.pokale?.some(p => p.sieger === w.verein) || Object.values(a.tabellen).some(t => t[0]?.verein === w.verein)) : m === 'tafel' ? eigeneSpiele(w).length > 0 : m === 'bau' ? !!w.vereine[w.verein]?.finanzen?.bau.length : m !== 'torte' && m !== 'reha');
 export const FILTER: Record<Filter, string> = { normal: 'Ohne', gold: 'Goldene Stunde', grau: 'Schwarzweiß', nacht: 'Nacht' };
 const FORMEN: Record<Netzname, Form[]> = { gewitter: ['text', 'foto'], boom: ['foto', 'karussell', 'story'], trak: ['video'] };
 const netz = (w: Welt) => w.medien!.netz!, finde = (w: Welt, id: number) => { const b = w.medien!.beitraege.find(x => x.id === id); if (!b) throw new Error('Dieser Beitrag wurde inzwischen gelöscht.'); return b; };

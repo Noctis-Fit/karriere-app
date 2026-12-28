@@ -85,26 +85,32 @@ export function kopftextur(m: Merkmale, breit: 1024 | 512) {
   return textur(c);
 }
 
-export interface Trikot { haupt: string; zweit: string; hose: string; stutzen: string; schrift: string; nr: number | null; name: string; /** Einlaufjacke statt Trikot */ jacke?: boolean; handschuh?: string }
+export interface Trikot { haupt: string; zweit: string; hose: string; stutzen: string; schrift: string; nr: number | null; name: string; /** Einlaufjacke statt Trikot */ jacke?: boolean; handschuh?: string; /** Freizeitkleidung für Bilder aus dem Alltag, `lang` mit langer Hose */ freizeit?: { muster: 'uni' | 'streifen' | 'blumen' | 'pulli'; lang?: boolean } }
+/** Hemd oder Pullover ohne Vereinsfarben. Muster aus einfachen Formen */
+function freizeithemd(t: Trikot, r: (f: string, x: number, y: number, b: number, h: number) => void, g: CanvasRenderingContext2D, e: number) {
+  r(t.haupt, 0, 0, 1024, 512); const m = t.freizeit!.muster; if (m === 'streifen') for (let y = 110; y < 512; y += 46) r(t.zweit, 0, y, 1024, 15);
+  if (m === 'blumen') { const z = new Zufall(5); for (let i = 0; i < 90; i++) { const x = z.next() * 1024, y = z.next() * 512, q = 9 + z.next() * 13; g.fillStyle = i % 3 ? t.zweit : t.schrift; for (let k = 0; k < 5; k++) { const w = k * 1.257 + i; g.beginPath(); g.ellipse((x + Math.cos(w) * q) * e, (y + Math.sin(w) * q) * e, q * 0.75 * e, q * 0.45 * e, w, 0, 7); g.fill(); } } }
+  for (const o of [0, 512]) r(m === 'pulli' ? t.haupt : t.zweit, o, 492, 512, 20);
+}
 /** Trikot, Hose, Stutzen, Haut und Schuhe auf einem Bogen. Schlichte Vereinsfarben, keine Wappen, Hersteller oder Sponsoren. */
 export function trikottextur(t: Trikot, m: Merkmale, breit: 1024 | 512) {
   const [c, g] = leinwand(breit, breit), e = breit / 1024, r = (f: string, x: number, y: number, b: number, h: number) => { g.fillStyle = f; g.fillRect(x * e, y * e, b * e, h * e); }, haut = `rgb(${misch(hautfarbe(m.haut), [38, 14, 10], 0.07).map(Math.round)})`;
   // Ausschnitt der Figur je Trikotseite: x -0,35 bis 0,35, y 0,88 bis 1,54
   const X = (x: number) => 256 + x / 0.35 * 256, Y = (y: number) => (1.54 - y) / 0.66 * 512, linie = (f: string, b: number, p: [number, number][]) => { g.strokeStyle = f; g.lineWidth = b * e; g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x * e, y * e) : g.moveTo(x * e, y * e)); g.stroke(); };
-  for (const o of [0, 512]) {
+  const frei = t.freizeit; if (frei) freizeithemd(t, r, g, e); else for (const o of [0, 512]) {
     r(t.jacke ? '#17191d' : t.haupt, o, 0, 512, 512);
     if (t.jacke) { g.fillStyle = t.haupt; g.beginPath(); [[0, 0], [512, 0], [512, Y(1.18)], [X(0.17), Y(1.2)], [X(0), Y(1.29)], [X(-0.17), Y(1.2)], [0, Y(1.18)]].forEach(([x, y], i) => i ? g.lineTo((o + x) * e, y * e) : g.moveTo((o + x) * e, y * e)); g.fill(); linie('#d7b25f', 7, [[o, Y(1.18)], [o + X(-0.17), Y(1.2)], [o + X(0), Y(1.29)], [o + X(0.17), Y(1.2)], [o + 512, Y(1.18)]]); }
     else for (const s of [-1, 1]) r(t.zweit, o + X(s * 0.166) - 4, Y(1.3), 8, 512);
     r(t.jacke ? '#17191d' : t.zweit, o + X(-0.09), 0, X(0.09) - X(-0.09), o ? Y(1.492) : Y(1.474)); r(t.zweit, o, Y(0.905), 512, 40);
   }
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (t.jacke) linie('#0b0c0e', 4, [[256, Y(1.5)], [256, 512]]);
+  if (frei) { if (frei.muster === 'pulli') { linie(t.zweit, 5, [[X(-0.05), Y(1.47)], [X(-0.045), Y(1.36)]]); linie(t.zweit, 5, [[X(0.05), Y(1.47)], [X(0.045), Y(1.36)]]); } } else if (t.jacke) linie('#0b0c0e', 4, [[256, Y(1.5)], [256, 512]]);
   else if (t.nr) {
     const zahl = (x: number, y: number, h: number, f = t.schrift) => { g.fillStyle = f; g.font = `800 ${h * e}px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif`; g.fillText(String(t.nr), x * e, y * e); };
     zahl(768, Y(1.2), 205); zahl(X(0), Y(1.27), 62); g.font = `700 ${46 * e}px "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif`; g.fillText(t.name.toUpperCase(), 768 * e, Y(1.385) * e, 250 * e);
   }
-  r(t.hose, 0, 512, 512, 256); for (const x of [6, 238, 262, 494]) r(t.zweit, x, 512, 12, 256); if (t.nr) { g.fillStyle = t.schrift; g.font = `800 ${44 * e}px "Arial Narrow", system-ui, sans-serif`; g.fillText(String(t.nr), (128 + 52) * e, (512 + 178) * e); }
-  r(haut, 512, 512, 256, 256); r(t.stutzen, 768, 512, 256, 256); r(t.zweit, 768, 522, 256, 9); r(t.zweit, 768, 538, 256, 9);
+  r(t.hose, 0, 512, 512, 256); if (!frei) for (const x of [6, 238, 262, 494]) r(t.zweit, x, 512, 12, 256); if (t.nr) { g.fillStyle = t.schrift; g.font = `800 ${44 * e}px "Arial Narrow", system-ui, sans-serif`; g.fillText(String(t.nr), (128 + 52) * e, (512 + 178) * e); }
+  r(frei?.lang ? t.hose : haut, 512, 512, 256, 256); r(frei ? frei.lang ? t.hose : haut : t.stutzen, 768, 512, 256, 256); if (!frei) { r(t.zweit, 768, 522, 256, 9); r(t.zweit, 768, 538, 256, 9); }
   r(m.schuhe, 0, 768, 256, 256); r('#101113', 0, 768 + 212, 256, 44); r('#ffffff', 0, 768 + 204, 256, 9); r('rgba(0,0,0,.55)', 56, 768 + 60, 22, 80); r('rgba(0,0,0,.55)', 178, 768 + 60, 22, 80);
   r(t.handschuh ?? haut, 256, 768, 256, 256); if (t.handschuh) for (let y = 0; y < 256; y += 18) r('rgba(20,22,26,.16)', 256, 768 + y, 256, 5);
   // Feines Gewebe, damit große Flächen nicht nach Plastik aussehen
