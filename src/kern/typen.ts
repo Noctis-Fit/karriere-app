@@ -65,7 +65,7 @@ export interface Spieler {
   /** Absturz: verliert von `seit` bis `bis` jeden Monat `tempo` Punkte. `vorher`: Stärke zu Beginn, `ende`: vorbei, `comeback`: findet zurück */ absturz?: { seit: string; bis: string; vorher: number; tempo: number; grund: 'form' | 'verletzung'; gemeldet?: boolean; ende?: boolean; comeback?: boolean };
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
-  stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
+  stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; /** Stand der laufenden Saison bei jedem Vereinswechsel, damit Tore und Spiele beim richtigen Verein stehen (saisonwerte.ts) */ teile?: { verein: string; stat: Statistik; pokal?: Statistik }[]; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
   herkunft: { geb: Herkunft; pos: Herkunft; staerke: Herkunft; vertrag: Herkunft };
 }
 export type Anweisung = 'offensiver' | 'defensiver' | 'härter' | 'schonen';
@@ -259,7 +259,46 @@ export interface Jugend {
   titel: { saison: number; meister: Record<string, string> }[]; /** Die Besten je Land am Saisonende, für die Youth League */ folge?: Record<string, string[]>;
   /** Taktik des Nutzers als Jugendtrainer */ taktik?: Taktik; yl?: { /** Die Kader enthalten Verstärkung aus U21 und erster Mannschaft */ verstaerkt?: boolean; teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
 }
+/* ---------- Fußballgeschichte (geschichte.ts). Kurze Listen statt Objekten, weil sie über Jahrzehnte wachsen. ---------- */
+/** Spieler, Wert, Verein und, bei Bestwerten einer Saison, die Saison */
+export type Bestwert = [id: string, wert: number, verein: string, saison?: number];
+export type Ergebnis = [saison: number, heim: string, gast: string, tore: number, gegen: number];
+/** Ewige Tabelle: Saisons, Spiele, Siege, Unentschieden, Niederlagen, Tore, Gegentore, Punkte, Meisterschaften, bester Platz */
+export type Ewig = [saisons: number, sp: number, s: number, u: number, n: number, tore: number, gegen: number, punkte: number, meister: number, bester: number];
+/** Rekorde eines Wettbewerbs. Schlüssel ist die Kennung der Liga oder `pokal/Name`. */
+export interface Wettbewerbsrekorde {
+  sieg?: Ergebnis; torreich?: Ergebnis; punkte?: [saison: number, verein: string, wert: number, spiele: number]; wenigste?: [saison: number, verein: string, wert: number, spiele: number]; angriff?: [saison: number, verein: string, wert: number]; abwehr?: [saison: number, verein: string, wert: number];
+  /** Spiele ohne Niederlage am Stück innerhalb einer Saison */ serie?: [saison: number, verein: string, wert: number];
+  /** Meiste Tore in einer Saison */ jaeger: Bestwert[]; tore: Bestwert[]; spiele: Bestwert[]; vorlagen: Bestwert[];
+}
+export interface Vereinsrekorde { sieg?: Ergebnis; pleite?: Ergebnis; tore: Bestwert[]; spiele: Bestwert[]; /** Spieler, Ablöse, anderer Verein, Saison */ kauf?: Bestwert; verkauf?: Bestwert }
+/** Spieler, Trainer, bestes Talent und Torschützenkönig einer Liga */
+export interface Ligaehrung { s?: string; t?: string; n?: string; j?: [id: string, tore: number] }
+export interface Geschichtssaison {
+  saison: number; /** Liga: Meister und dessen Trainer */ meister: Record<string, [verein: string, trainer?: string]>; pokale: [name: string, sieger: string, trainer?: string][];
+  ehrungen?: Record<string, Ligaehrung>; /** Elf der Saison im 4-3-3, vom Torwart zum Sturm */ elf?: Record<string, string[]>; /** Meistbeschäftigte Elf des Meisters */ mannschaft?: Record<string, string[]>;
+  /** Meister, dessen Kader nur auf Rang `rang` der Liga lag */ ueberraschung?: [liga: string, verein: string, rang: number][];
+  /** Vergeben im Herbst und Winter nach der Saison: die besten zehn mit ihren Punkten */ ballon?: [id: string, punkte: number, verein: string][]; weltfussballer?: [id: string, punkte: number, verein: string][]; welttalent?: string; welttrainer?: string;
+}
+export interface Trainerstation { verein: string; von: string; bis?: string; sp: number; s: number; u: number; n: number }
+export interface Trainerakte { st: Trainerstation[]; titel: [saison: number, wettbewerb: string][]; /** Mehrere Trainer tragen diesen Namen, deshalb zählt er nicht für Rekorde */ mehrere?: true }
+/** Laufbahn eines Spielers, der aufgehört hat */
+export interface Laufbahn { ruf: number; ende: string; st: [von: number, bis: number, verein: string, sp: number, tore: number, vor: number][]; titel: [saison: number, wettbewerb: string][]; ehrungen: [saison: number, was: string][] }
+export interface Ruhm { art: 'spieler' | 'trainer'; /** Kennung des Spielers oder Name des Trainers */ id: string; saison: number; grund: string }
+export interface Derbybilanz { /** Spiele, Siege von a, Unentschieden, Siege von b, Tore von a, Tore von b */ b: [number, number, number, number, number, number]; hoch?: Ergebnis; letzte: Ergebnis[] }
+export interface Geschichte {
+  /** Erste Saison mit vollständigen Angaben. Aus früheren Saisons des Spielstands sind nur Tabellen, Sieger und aktive Spieler bekannt. */ seit: number;
+  saisons: Geschichtssaison[]; ewig: Record<string, Record<string, Ewig>>;
+  /** Je Verein: erste Saison, Ligen ab Saison, je Saison vier Zeichen für Platz und Punkte */ vereine: Record<string, { ab: number; ligen: [saison: number, liga: string][]; reihe: string }>;
+  /** Name, Nation und Position aller Spieler, die in Listen stehen */ leute: Record<string, [name: string, nat: string, pos: Pos]>;
+  wettbewerbe: Record<string, Wettbewerbsrekorde>; vereinsrekorde: Record<string, Vereinsrekorde>; welt: { tore: Bestwert[]; spiele: Bestwert[]; vorlagen: Bestwert[]; titel: Bestwert[] };
+  /** Spieler, Ablöse, neuer Verein, Saison, alter Verein */ transfers: [id: string, abloese: number, nach: string, saison: number, von: string][];
+  /** Vorsprung des Favoriten in Stärkepunkten, Wettbewerb, Ergebnis */ sensationen: [abstand: number, wettbewerb: string, ergebnis: Ergebnis, elfer?: [number, number]][];
+  derbys: Record<string, Derbybilanz>; trainer: Record<string, Trainerakte>; laufbahnen: Record<string, Laufbahn>; ruhm: Ruhm[];
+  /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
+}
 export interface Welt {
+  geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;
   medien?: Medien;

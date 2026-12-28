@@ -1,3 +1,4 @@
+import { merkeStand } from './saisonwerte.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { formwert } from './form.ts';
 import { staerke, staerkeAuf } from './staerke.ts';
@@ -23,7 +24,7 @@ export function baueKaderspeicher(w: Welt): (s: Spieler) => void { if (!speicher
 export function wechsleImSpeicher(s: Spieler, nach: string | null) {
   if (s.verein) gemerkt.delete(s.verein); if (nach) gemerkt.delete(nach);
   const alt = s.verein && speicher?.get(s.verein), i = alt ? alt.indexOf(s) : -1; if (i >= 0) (alt as Spieler[]).splice(i, 1);
-  s.verein = nach; if (nach && speicher?.size && !s.leiheAn) { const k = speicher.get(nach); if (k) k.push(s); else speicher.set(nach, [s]); }
+  if (s.verein !== nach) merkeStand(s); s.verein = nach; if (nach && speicher?.size && !s.leiheAn) { const k = speicher.get(nach); if (k) k.push(s); else speicher.set(nach, [s]); }
 }
 export function kader(w: Welt, verein: string): Spieler[] {
   if (!speicher) return Object.values(w.spieler).filter(s => s.verein === verein && !s.leiheAn);

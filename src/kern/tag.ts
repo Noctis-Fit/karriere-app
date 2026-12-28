@@ -23,6 +23,8 @@ import { einfluss, stabsommer } from './stab.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { spieleAm, spieleVonVerein } from './spielbuch.ts';
 import { staerke } from './staerke.ts';
+import { ergaenzeGeschichte, geschichtstag, schreibeSaison, trainerbilanz } from './geschichte.ts';
+import { saisoneintraege } from './saisonwerte.ts';
 import { beraterAngebot, ligawechsel, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
 import { GAST, istLigaspiel, neuePokale, planePokale, pokalLiga } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
@@ -32,7 +34,7 @@ import { neueSuperpokale, planeSuperpokale, superteilnehmer } from './superpokal
 import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './turnier.ts';
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
-import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, saisonwerte, schaetzePotenzial, vereinsName } from './welt.ts';
+import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
 import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
 import { haltJugendsaisonFest, setzeWunschspieler, setzeWunschsystem, trainingserholung, trainingsmonat } from './trainerarbeit.ts';
@@ -86,6 +88,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   const z = new Zufall(p.zufall), eigenes = s.h === w.verein || s.a === w.verein, liga = istLigaspiel(w, s), europa = !!w.pokale?.some(q => q.art === 'europa' && pokalLiga(q.id) === s.liga), stat = (x: Spieler) => liga ? x.stat : x.pokal ??= leereStatistik();
   s.erg = [...p.tore]; s.hz = p.hz; mitKaderspeicher(() => spieltag(w, s)); if (p.ende3) s.verlaengert = true;
   const elfer = elferstand(p); if (elfer) s.elfer = elfer; else entscheideRueckspiel(w, s, z);
+  trainerbilanz(w, s);
   if (eigenes && s.elfer) nachricht(w, (s.elfer[0] > s.elfer[1]) === (s.h === w.verein) ? 'Sieg im Elfmeterschießen' : 'Niederlage im Elfmeterschießen', `${s.verlaengert ? 'Auch nach der Verlängerung' : 'Nach 90 Minuten'} gab es keinen Sieger. ${vereinsName(w, s.elfer[0] > s.elfer[1] ? s.h : s.a)} gewinnt das Elfmeterschießen mit ${Math.max(...s.elfer)}:${Math.min(...s.elfer)}.`, true, 'Geschäftsstelle');
   if (eigenes) { s.ereignisse = p.ereignisse; s.werte = p.werte; mitKaderspeicher(() => begleite(w, s)); }
   for (const i of [0, 1] as const) {
@@ -141,18 +144,18 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
     if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
-    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); netztag(w);
+    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); netztag(w); geschichtstag(w);
   });
   w.zufall = z.s;
 }
 
 /** Abschluss einer Saison am 30. Juni und Start der nächsten am 1. Juli. */
 function saisonwechsel(w: Welt, z: Zufall) {
-  haltJugendsaisonFest(w); jugendabschluss(w); const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
+  haltJugendsaisonFest(w); jugendabschluss(w); ergaenzeGeschichte(w); const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +((u21Meister(w, l) ?? t[0].verein) === w.verein) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, ...(w.ligen.some(x => x.art) && { meister: Object.fromEntries(w.ligen.flatMap(x => { const m = u21Meister(w, x); return m ? [[x.id, m]] : []; })) }), torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
-  const u21 = u21Meister(w, l);
+  mitKaderspeicher(() => schreibeSaison(w, tabellen)); const u21 = u21Meister(w, l);
   const ligaVorher = new Map(Object.values(w.vereine).map(v => [v.id, v.liga])), tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger, alt);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
   saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));
@@ -160,8 +163,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   for (const s of spaetstarter(w, z)) if (s.verein === w.verein) nachricht(w, `${s.name} überrascht alle`, `${s.name} hat eine starke Saison gespielt und kann noch deutlich besser werden, als wir dachten. Andere Vereine werden das bald bemerken.`, false, 'Scout');
   w.saison++; w.datum = saisonStart(w.saison); mitKaderspeicher(() => vereinsjahr(w, tabellen, alt, ligaVorher));
   for (const s of Object.values(w.spieler)) {
-    if ((s.stat.sp || s.pokal) && s.verein) s.hist.push({ ...saisonwerte(s.stat), saison: alt, verein: s.verein, ...(s.pokal && { pokal: saisonwerte(s.pokal) }) });
-    s.stat = leereStatistik(); delete s.pokal; delete s.europa; s.gelb = 0; s.form = 0;
+    s.hist.push(...saisoneintraege(s, alt)); s.stat = leereStatistik(); delete s.pokal; delete s.teile; delete s.europa; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;
     if (s.leiheVon) { if (w.vereine[s.leiheVon]) { s.verein = s.leiheVon; s.leiheVon = null; if (!s.leiheEnde && s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison + 1); delete s.leiheEnde; } else { delete w.spieler[s.id]; continue; } }
     beendeKarriere(w, s);
