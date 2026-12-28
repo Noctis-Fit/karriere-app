@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
-import { abstuerze } from './absturz.ts';
+import { abstuerze, APPSTAND, leereProtokoll, protokollText } from './absturz.ts';
 import { kern } from './kern.ts';
 import { loescheVideos } from '../speicher/videos.ts';
 import direktor from './bilder/direktor.webp';
@@ -36,7 +36,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
   if (!l) return <p className="leer">Lädt …</p>;
   const fehler = einst ? abstuerze() : [];
   const frisch = () => setAnsicht(n => n + 1);
-  const lade = async (p: string, ziel?: Seite) => { if (beschaeftigt.current) return; beschaeftigt.current = true; setLaedt('Karriere wird geladen …'); const r = await tu(kern.lade(p)); beschaeftigt.current = false; setLaedt(''); if (r) auf(r.live, r.hinweis, ziel); };
+  const lade = async (p: string, ziel?: Seite, fassung?: number) => { if (beschaeftigt.current) return; beschaeftigt.current = true; setLaedt('Karriere wird geladen …'); const r = await tu(kern.lade(p, fassung)); beschaeftigt.current = false; setLaedt(''); if (r) auf(r.live, r.hinweis, ziel); };
   const daten = async (f: File) => { setLaedt('Kaderdatei wird geladen …'); await tu(kern.ladeDaten(f).then(() => melde('Kaderdatei geladen.'))); setLaedt(''); frisch(); };
   const z = l.plaetze.find(p => p.platz === l.zuletzt)?.stand, lage = z?.lage ?? null;
   return <div className="start">
@@ -54,10 +54,13 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
     {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
       <h3>Karrieren sichern</h3><p className="unter">Öffne Sportdirektor oder Cheftrainer und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p>
-      {fehler.length > 0 && <><h3>Letzte Abstürze</h3><p className="unter">Beendet sich die App unerwartet, steht hier der letzte Schritt. Die Liste bleibt auf diesem Gerät. Ein Bildschirmfoto davon hilft bei der Fehlersuche.</p><ul className="abstuerze">{fehler.map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt}</li>)}</ul></>}</Fenster>}
+      {fehler.length > 0 && <><h3>Fehlerprotokoll</h3><p className="unter">Beendet sich die App unerwartet oder scheitert eine Berechnung, steht es hier. Die Liste bleibt auf diesem Gerät. Kopiere sie, wenn du einen Fehler meldest.</p>
+        <ul className="abstuerze">{fehler.slice(0, 8).map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt.split(' | ')[0].slice(0, 200)}{a.mal ? ` (${a.mal} Mal)` : ''}</li>)}</ul>{fehler.length > 8 && <p className="unter">Dazu {fehler.length - 8} ältere Einträge.</p>}
+        <div className="fuss"><button onClick={() => { void navigator.clipboard.writeText(protokollText()).then(() => melde('Fehlerprotokoll kopiert.'), () => melde('Kopieren ist hier nicht erlaubt.')); }}>Protokoll kopieren</button><button onClick={() => { leereProtokoll(); setEinst(false); }}>Protokoll leeren</button></div></>}
+      <p className="unter">App-Stand {APPSTAND}</p></Fenster>}
     {laedt && <div className="laedt" role="status">{laedt}</div>}
     {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}
-    {weg && <Verwalten platz={weg} name={l.plaetze.find(p => p.platz === weg)!.stand!.vereinName} zu={() => { setWeg(null); frisch(); }} />}
+    {weg && <Verwalten platz={weg} stand={l.plaetze.find(p => p.platz === weg)!.stand!} hole={nr => { const p = weg; setWeg(null); void lade(p, undefined, nr); }} zu={() => { setWeg(null); frisch(); }} />}
   </div>;
 }
 /** Große Ligen, die ohne eigene Auswahl mitspielen. Das Land des gewählten Vereins kommt immer dazu. */
@@ -83,9 +86,11 @@ function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => 
     <div className="fuss"><button className="haupt" disabled={!verein || !name.trim() || zahl > HOECHSTENS || baut} onClick={los}>{baut ? 'Karriere wird angelegt …' : 'Am 1. Juli 2026 beginnen'}</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
   </Fenster>;
 }
-function Verwalten({ platz, name, zu }: { platz: string; name: string; zu: () => void }) {
-  const { tu, melde } = useApp(), [sicher, setSicher] = useState(false);
-  return <Fenster titel={name} zu={zu}><p>Sichere die Karriere als Datei, zum Beispiel in der Dateien-App. Damit kannst du sie auch auf ein anderes Gerät übertragen.</p>
+function Verwalten({ platz, stand, hole, zu }: { platz: string; stand: NonNullable<Lage['plaetze'][number]['stand']>; hole: (nr: number) => void; zu: () => void }) {
+  const { tu, melde } = useApp(), [sicher, setSicher] = useState(false), [wahl, setWahl] = useState<number>(), alt = [...stand.sicherungen ?? []].filter(x => x.nr !== stand.fassungen.at(-1)).reverse();
+  return <Fenster titel={stand.vereinName} zu={zu}><p>Sichere die Karriere als Datei, zum Beispiel in der Dateien-App. Damit kannst du sie auch auf ein anderes Gerät übertragen.</p>
     <div className="fuss"><button className="haupt" onClick={async () => { if ((globalThis as any).VORSCHAU) return melde('In der Vorschau sind keine Dateien möglich. Das geht erst in der installierten App.'); const d = await tu(kern.exportiere(platz)); if (d) await gibDatei(d.name, d.inhalt); }}>Als Datei sichern</button>
-      {sicher ? <button className="gefahr" onClick={async () => { await tu(kern.loesche(platz).then(() => loescheVideos(platz).catch(() => {}))); zu(); }}>Endgültig löschen</button> : <button onClick={() => setSicher(true)}>Karriere löschen</button>}</div></Fenster>;
+      {sicher ? <button className="gefahr" onClick={async () => { await tu(kern.loesche(platz).then(() => loescheVideos(platz).catch(() => {}))); zu(); }}>Endgültig löschen</button> : <button onClick={() => setSicher(true)}>Karriere löschen</button>}</div>
+    <h3>Ältere Sicherungen</h3><p className="unter">Etwa alle vier Monate der Spielzeit bleibt ein Stand liegen, höchstens drei.{alt.length ? ' Holst du einen zurück, bleibt dein jetziger Stand als Sicherung erhalten.' : ' Noch gibt es keine ältere.'}</p>
+    {alt.map(x => <div key={x.nr} className="platz voll"><button onClick={() => setWahl(wahl === x.nr ? undefined : x.nr)}><b>{zeige(x.datum)}</b><span>Gespeichert am {new Date(x.gespeichert).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span></button>{wahl === x.nr && <button className="haupt" onClick={() => hole(x.nr)}>Zurückholen</button>}</div>)}</Fenster>;
 }
