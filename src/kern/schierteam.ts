@@ -21,12 +21,13 @@ export const SCHIERTEAM: readonly Mitarbeiter[] = [
   { name: 'Hansi Klüpper', rolle: 'kommentar', thema: 'Fußballkommentare', reichweite: 150_000 },
   { name: 'Corni Krümel', rolle: 'kommentar', thema: 'Fußballkommentare', reichweite: 160_000 },
   { name: 'Lothar Matjes', rolle: 'experte', thema: 'Experte für Bundesliga, Bayern und Nationalmannschaft', reichweite: 900_000 },
-  { name: 'Didi Hähnchen', rolle: 'experte', thema: 'Experte für Bundesliga, Taktik und Transfers', reichweite: 520_000 },
+  { name: 'Didi Hähnchen', rolle: 'experte', thema: 'Experte für Bundesliga, Taktik und Transfers. Steile Thesen inklusive', reichweite: 520_000 },
   { name: 'Erik Eier', rolle: 'experte', thema: 'Analysen zur Bundesliga', reichweite: 170_000 },
   { name: 'Tabea Klemme', rolle: 'experte', thema: 'Italien und Bundesliga', reichweite: 310_000 },
   { name: 'Fredi Bobitz', rolle: 'experte', thema: 'Bundesliga und Vereinsanalysen', reichweite: 280_000 },
   { name: 'Lodda mathemäus', rolle: 'experte', thema: 'Kommentator und Experte für LaLiga und Ligue 1', reichweite: 450_000 },
 ];
+export const DIDI = 'Didi Hähnchen';
 export const BETTENBERG = 'Plorian Bettenberg';
 const NACH_NAME = new Map(SCHIERTEAM.map(m => [m.name, m]));
 export const mitarbeiter = (name: string) => NACH_NAME.get(name);

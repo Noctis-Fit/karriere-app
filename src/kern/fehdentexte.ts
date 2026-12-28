@@ -72,6 +72,13 @@ export const DREHBUCH: Record<Fehdenart, Drehbuch> = {
     nachlegen: ['Gerade noch einmal telefoniert, {b}. Ich bleibe bei {e} skeptisch.', 'Laut ist nicht dasselbe wie richtig, {b}. Warten wir ab.'], konter: ['Abwarten, {a}. Wer zuletzt postet, postet am besten.', 'Schreib es dir in den Kalender, {a}. Bei {e} reden wir bald wieder.'],
     friedenA: ['{b} und ich haben gewettet: Wer bei {e} falschliegt, zahlt das Eis.'], friedenB: ['{a} ist ein guter Kollege. Bei {e} entscheidet am Ende die Zeit.'],
   },
+  hottake: {
+    titel: 'Widerspruch gegen eine steile These',
+    auftakt: ['Bei allem Respekt, {b}: Da bin ich komplett anderer Meinung.', '{b}, das kannst du nicht ernst meinen. Schau dir die Spiele noch einmal an.', 'Steile These, {b}. Leider nur steil und keine These.'],
+    antwort: ['Ich nehme davon kein Wort zurück, {a}. Ich lege sogar noch eins drauf!', 'Wenn alle widersprechen, liege ich meistens richtig, {a}.'],
+    nachlegen: ['Lauter wird es dadurch nicht richtiger, {b}.', 'Ich hebe mir deine These auf, {b}. Wir lesen sie am Saisonende gemeinsam.'], konter: ['Heb sie ruhig auf, {a}. Am besten eingerahmt.', 'Unpopuläre Meinung, {a}: Du weißt längst, dass ich recht habe.'],
+    friedenA: ['{b} und ich haben telefoniert. Einig sind wir uns nicht, aber gelacht haben wir.'], friedenB: ['{a} hat gute Argumente. Meine sind trotzdem lauter. Alles gut zwischen uns.'],
+  },
   nutzer: {
     titel: 'Jemand legt sich mit dir an',
     auftakt: ['{n} redet viel über Pläne. Gesehen habe ich gegen uns keinen.', 'Vielleicht erklärt mir {n} einmal, was {w} da eigentlich spielen will.', '{n} grüßt freundlich und beschwert sich dann beim vierten Offiziellen. Kann man machen.'],
@@ -82,7 +89,7 @@ export const DREHBUCH: Record<Fehdenart, Drehbuch> = {
 };
 export const FEHDENECHO = ['Popcorn ist fertig.', 'Team {a}!', 'Team {b}!', 'Endlich mal wieder was los hier.', '{b} hat hier klar verloren.', 'Punkt für {a}.', 'Klärt das auf dem Platz!', 'Ich lese nur noch mit und lache.', 'Das nächste Duell wird ein Fest.', 'Kann bitte jemand das WLAN abschalten?'] as const;
 export const VERPUFFT = ['{a} gegen {b}: Seit gestern herrscht Funkstille. Versöhnt klingt anders.', 'Keine Antwort mehr: Der Streit zwischen {a} und {b} ruht. Vorerst.'] as const;
-export const REAKTIONSVIDEO = ['{a} gegen {b}: Auf wessen Seite seid ihr? #Beef', 'Ich fasse den Streit zwischen {a} und {b} in 20 Sekunden zusammen. #Beef'] as const;
+export const REAKTIONSVIDEO = ['{a} gegen {b}: Auf wessen Seite seid ihr?', 'Ich fasse den Streit zwischen {a} und {b} in 20 Sekunden zusammen.'] as const;
 /** Was der Nutzer schreibt */
 export const EINMISCHUNG = {
   fuer: ['Hier muss ich {x} recht geben.', 'Ich stehe in dieser Sache bei {x}.'], schlichten: ['Leute, es ist Fußball. Setzt euch zusammen und redet miteinander.', 'Ich lade beide Seiten auf einen Kaffee ein. Die Rechnung geht auf mich.'], oel: ['Also ich habe mir dazu Popcorn geholt. Macht bitte weiter.', 'War das schon alles? Da geht doch noch mehr.'],

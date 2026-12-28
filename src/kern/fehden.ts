@@ -5,7 +5,7 @@
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen } from './datum.ts';
 import { istDerby } from './derbys.ts';
-import { BETTENBERG } from './schierteam.ts';
+import { BETTENBERG, DIDI } from './schierteam.ts';
 import { DREHBUCH, EINMISCHUNG, FAZIT, FEHDENECHO, REAKTIONSVIDEO, VERPUFFT, type Drehbuch } from './fehdentexte.ts';
 import { niveau } from './markt.ts';
 import { fanname, fans, klemme, laune, poste, team, vertrauen, wuerfel } from './medien.ts';
@@ -17,7 +17,7 @@ import type { Beitrag, Fehde, Fehdenart, Haus, Partei, Spiel, Spieler, Welt } fr
 import { meineLiga, vereinsName } from './welt.ts';
 import type { Zufall } from './zufall.ts';
 
-const HOECHSTENS = 2, MERKE = 12;
+const HOECHSTENS = 1, MERKE = 12;
 export type Einmischung = 'a' | 'b' | 'schlichten' | 'oel';
 export const laufend = (w: Welt) => (w.medien!.fehden ?? []).filter(f => !f.ende);
 const kurz = (p: Partei) => p.name.split(', ')[0];
@@ -39,10 +39,10 @@ function sage(w: Welt, z: Zufall, f: Fehde, wer: 'a' | 'b', text: string): Beitr
   const b = poste(w, z, { thema: 'fehde', art: p.art, name: p.art === 'ich' ? w.nutzer : p.name, ...(p.haus && { haus: p.haus }), s: p.spieler ? w.spieler[p.spieler] : undefined, verein: p.verein ?? f.a.verein ?? f.b.verein, text: fuelle(w, f, text), mix: [], wucht: 1 + f.hitze / 50, extra: { fehde: f.id, ...(letzter && { zitat: { id: letzter.id, name: letzter.name, text: letzter.text } }) } });
   const echo = [...FEHDENECHO]; for (let i = z.zahl(2, 4); i--;) b.kommentare.push({ name: fanname(z), art: 'fan', text: fuelle(w, f, echo.splice(z.zahl(0, echo.length - 1), 1)[0]) }); f.letzter = b.id; return b;
 }
-export function beginne(w: Welt, z: Zufall, art: Fehdenart, a: Partei, b: Partei, e?: string): Fehde {
-  const m = w.medien!, l = m.fehden ??= [], f: Fehde = { id: m.nr++, art, a, b, datum: w.datum, naechste: plusTage(w.datum, z.zahl(1, 2)), runde: 1, runden: z.zahl(2, 5), hitze: z.zahl(30, 60), ...(e && { e }) };
+export function beginne(w: Welt, z: Zufall, art: Fehdenart, a: Partei, b: Partei, e?: string, /** Beitrag, auf den der erste Satz antwortet */ zu?: number): Fehde {
+  const m = w.medien!, l = m.fehden ??= [], f: Fehde = { id: m.nr++, art, a, b, datum: w.datum, naechste: plusTage(w.datum, z.zahl(1, 2)), runde: 1, runden: z.zahl(2, 5), hitze: z.zahl(30, 60), ...(e && { e }), ...(zu !== undefined && { letzter: zu }) };
   l.unshift(f); if (l.length > MERKE) m.fehden = l.filter((x, i) => !x.ende || i < MERKE); sage(w, z, f, 'a', z.aus(DREHBUCH[art].auftakt));
-  if (b.art === 'ich') melde(w, 'gewitter', `${kurz(a)} legt sich mit dir an. Willst du antworten?`, f.letzter); else if (w.verein && (a.verein === w.verein || b.verein === w.verein)) melde(w, 'gewitter', `Beef: ${kurz(a)} gegen ${kurz(b)}. Du kannst dich einmischen.`, f.letzter);
+  if (b.art === 'ich') melde(w, 'gewitter', `${kurz(a)} legt sich mit dir an. Willst du antworten?`, f.letzter); else if (w.verein && (a.verein === w.verein || b.verein === w.verein)) melde(w, 'gewitter', `${kurz(a)} gegen ${kurz(b)}. Du kannst dich einmischen.`, f.letzter);
   return f;
 }
 function beende(w: Welt, z: Zufall, f: Fehde, frieden: boolean, wer: 'a' | 'b' = z.chance(0.5) ? 'a' : 'b') {
@@ -61,7 +61,7 @@ function weiter(w: Welt, z: Zufall, f: Fehde) {
   if (f.runde !== 2) return; const verein = f.a.verein ?? f.b.verein, likes = w.medien!.beitraege[0].likes * 3;
   if (z.chance(0.6)) { const x = Math.round(z.zahl(28, 52)), y = z.zahl(24, 40); poste(w, z, { thema: 'fehde', art: 'presse', haus: f.a.haus === 'twofootball' || f.b.haus === 'twofootball' ? 'schier' : 'twofootball', verein, text: fuelle(w, f, '{a} gegen {b}: Wer hat recht?'), mixThema: 'meldung', mix: ['fan'], extra: { fehde: f.id, umfrage: { optionen: [kurz(f.a), kurz(f.b), 'Beide sollen spielen'], stimmen: [x, y, 100 - x - y] } } }); }
   if (z.chance(0.6)) lege(w, z, { netz: 'trak', name: fanname(z), art: 'fan', verein, text: fuelle(w, f, z.aus(REAKTIONSVIDEO)), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
-  if (z.chance(0.45)) lege(w, z, { netz: 'boom', name: HAEUSER.mord1.name, art: 'presse', verein, text: fuelle(w, f, '{a} gegen {b}: Es wird lauter! #Beef'), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
+  if (z.chance(0.45)) lege(w, z, { netz: 'boom', name: HAEUSER.mord1.name, art: 'presse', verein, text: fuelle(w, f, '{a} gegen {b}: Es wird lauter!'), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
 }
 
 /* ---------- Anlässe ---------- */
@@ -90,9 +90,15 @@ function rechneAb(w: Welt, z: Zufall) {
     f.fazit = true; if (g) { f.ende = 'versöhnt'; sage(w, z, f, g.ausgang === 'wahr' ? 'a' : 'b', z.aus(FAZIT[g.ausgang === 'wahr' ? 'zweifel' : 'melder'])); }
   }
 }
+/** Jemand widerspricht einer steilen These von Didi Hähnchen: der betroffene Verein, sein Trainer oder ein anderer Experte. */
+export function widersprich(w: Welt, z: Zufall, these: number, verein?: string) {
+  const m = w.medien!; if (laufend(w).length >= HOECHSTENS || (m.fehden ?? []).some(f => f.art === 'hottake' && tageZwischen(f.datum, w.datum) < 60)) return;
+  const experte = (): Partei => ({ art: 'presse', name: z.aus(['Lothar Matjes', 'Fredi Bobitz', 'Erik Eier']), haus: 'schier' }), a = (verein && z.chance(0.6) ? z.chance(0.6) ? alsTrainer(w, verein) : alsVerein(w, verein) : null) ?? experte();
+  beginne(w, z, 'hottake', a, { art: 'presse', name: DIDI, haus: 'schier' }, undefined, these);
+}
 export function fehdentag(w: Welt) {
   const z = wuerfel(w, 'fehden'); rechneAb(w, z); for (const f of laufend(w)) if (f.naechste <= w.datum) weiter(w, z, f);
-  const n = laufend(w).length, derby = w.spiele.some(s => s.datum === plusTage(w.datum, -1) && s.erg && istDerby(s.h, s.a) && (s.h === w.verein || s.a === w.verein)); if (n < HOECHSTENS && z.chance(derby ? 0.85 : n ? 0.12 : 0.35)) anlass(w, z); kuerze(w);
+  const n = laufend(w).length, derby = w.spiele.some(s => s.datum === plusTage(w.datum, -1) && s.erg && istDerby(s.h, s.a) && (s.h === w.verein || s.a === w.verein)); if (n < HOECHSTENS && z.chance(derby ? 0.35 : 0.07)) anlass(w, z); kuerze(w);
 }
 
 /* ---------- Der Nutzer mischt mit ---------- */
