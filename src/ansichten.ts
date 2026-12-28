@@ -31,6 +31,7 @@ import { termine, WEITESTER } from './kern/kalender.ts';
 import { ansageplatz, postsperre, serie, THEMEN, themen, TOENE, type Ton } from './kern/medien.ts';
 import { partner, verschiebeGrund } from './kern/zweite.ts';
 import { jugendansichten, team } from './jugendansichten.ts';
+import { geschichtsansichten } from './geschichtsansichten.ts';
 import { runterGrund, teamFuer } from './kern/jugend.ts';
 import { eigeneJugendspiele, type Jugendspiel } from './kern/jugendliga.ts';
 import { betreutesSpielHeute, jugendlage, jugendspieleHeute } from './kern/jugendspiel.ts';
@@ -125,7 +126,7 @@ export const ansichten = {
     return { ...nationalamt(w)!, turnier: t ? { id: t.id, name: t.name, beginn: t.beginn } : null, darf, abreise: t ? plusTage(t.beginn, -ABREISE) : null, nominierungAm: naechstes(w) ? plusTage(naechstes(w)!.beginn, -NOMINIERUNG) : null,
       kader: t ? sortiere(t.kader[n.land]).map(x => z(x)) : [], auswahl: auswahl ? (darf ? kandidaten(w, auswahl, n.land).slice(0, 60).map(x => z(x, abstellGrund(w, auswahl, x))) : t ? [] : kandidaten(w, { ...auswahl, kader: {} }, n.land).slice(0, 40).map(x => z(x))) : [] };
   },
-  ...netzansichten, ...showansichten, ...jugendansichten,
+  ...netzansichten, ...showansichten, ...jugendansichten, ...geschichtsansichten,
   kopf(w: Welt) {
     const heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w), jung = betreutesSpielHeute(w), l = meineLiga(w), land = w.nationaltrainer?.land ?? '';
     return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: land ? 'Nationaltrainer' : amt(w), nation: land || null, freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, land || w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : jung ? jugendZeile(w, jung) : null, /** Weitere Spiele der U19 und U17 zum Ansehen */ jugendHeute: w.verein ? jugendspieleHeute(w).filter(s => s.id !== jung?.id).map(s => jugendZeile(w, s)) : [], coacht: coacht(w), /** Mannschaft des Jugendtrainers */ betreut: istJugendtrainer(w) ? arbeitVon(w).team : null, arbeit: istCoTrainer(w) ? 'cotrainer' as const : istJugendtrainer(w) ? 'jugendtrainer' as const : null, interim: !!w.interim, ungelesen: w.post.filter(n => !n.gelesen).length, fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0, netz: ungelesenNetz(w) };
@@ -149,7 +150,7 @@ export const ansichten = {
   },
   /** Frühere Spieler und was sie heute im Fußball machen: alle des eigenen Vereins und die bekanntesten der übrigen. */
   ehemalige(w: Welt) {
-    const z = (e: Ehemaliger) => ({ id: e.id, name: e.name, pos: e.pos, nat: e.nat, alter: alter(e.geb, w.datum), ruf: e.ruf, ende: e.ende, grund: e.grund, verein: w.vereine[e.vereine[0]]?.name ?? null, amt: (a => a && { was: EXROLLEN[a.was], verein: a.verein && w.vereine[a.verein] ? { id: a.verein, name: w.vereine[a.verein].name } : null, seit: a.von })(amtVon(e)), stationen: e.stationen.filter(a => a.bis).map(a => `${EXROLLEN[a.was]}${a.verein ? ` bei ${w.vereine[a.verein]?.name ?? a.verein}` : ''} (${a.von.slice(0, 4)} bis ${a.bis!.slice(0, 4)})`) });
+    const z = (e: Ehemaliger) => ({ id: e.id, akte: !!w.geschichte?.laufbahnen[e.id], name: e.name, pos: e.pos, nat: e.nat, alter: alter(e.geb, w.datum), ruf: e.ruf, ende: e.ende, grund: e.grund, verein: w.vereine[e.vereine[0]]?.name ?? null, amt: (a => a && { was: EXROLLEN[a.was], verein: a.verein && w.vereine[a.verein] ? { id: a.verein, name: w.vereine[a.verein].name } : null, seit: a.von })(amtVon(e)), stationen: e.stationen.filter(a => a.bis).map(a => `${EXROLLEN[a.was]}${a.verein ? ` bei ${w.vereine[a.verein]?.name ?? a.verein}` : ''} (${a.von.slice(0, 4)} bis ${a.bis!.slice(0, 4)})`) });
     const l = [...(w.ehemalige ?? [])].sort((a, b) => b.ruf - a.ruf); return { mein: l.filter(e => e.mein).map(z), amt: l.filter(e => amtVon(e)).slice(0, 100).map(z), alle: l.slice(0, 100).map(z) };
   },
   spieler(w: Welt, id: string) {

@@ -4,6 +4,7 @@
  * Wechsel werden nur zum 1. Januar und 1. Juli wirksam, vereinbart werden dürfen sie jederzeit vorher.
  */
 import { medienthema } from './medien.ts';
+import { merkeLaufbahn } from './geschichte.ts';
 import { kader, kaderstaerke, mitKaderspeicher, rangImKader, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { buche, monatsbuchung } from './finanzen.ts';
@@ -213,7 +214,7 @@ export function vertragsende(w: Welt) { mitKaderspeicher(() => endeVertraege(w))
 function endeVertraege(w: Welt) {
   for (const s of Object.values(w.spieler)) {
     // Wer eine ganze Saison lang keinen Verein findet, hört auf. Um starke Spieler bemüht sich noch ein zweites Jahr jemand.
-    if (!s.verein) { if (s.vertragBis < plusTage(w.datum, staerke(s) >= TOP ? -400 : -300)) { if (alter(s.geb, w.datum) > 30) verabschiede(w, s); delete w.spieler[s.id]; } continue; }
+    if (!s.verein) { if (s.vertragBis < plusTage(w.datum, staerke(s) >= TOP ? -400 : -300)) { if (alter(s.geb, w.datum) > 30) { merkeLaufbahn(w, s); verabschiede(w, s); } delete w.spieler[s.id]; } continue; }
     if (s.leiheVon || s.vertragBis >= w.datum || vereinbarung(w, s.id)) continue;
     const v = w.vereine[s.verein], k = kader(w, v.id);
     // KI-Vereine behalten so viele Spieler, dass sie antreten können.
@@ -226,7 +227,7 @@ export function loeseAuf(w: Welt, id: string) {
   const s = w.spieler[id], v = w.vereine[w.verein], k = abfindung(w, s);
   if (s.verein !== v.id || s.leiheVon || s.leiheAn) throw new Error('Dieser Vertrag lässt sich nicht auflösen.'); if (vereinbarung(w, id)) throw new Error('Für diesen Spieler gibt es schon eine Vereinbarung.');
   if (kuenftig(w, v.id) <= MIN_KADER) throw new Error(`Du brauchst mindestens ${MIN_KADER} Spieler.`); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');
-  buche(v, 'gehaelter', -k); raeumePlatz(v, id); s.verein = null; s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
+  buche(v, 'gehaelter', -k); raeumePlatz(v, id); wechsleImSpeicher(s, null); s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
 }
 export const abfindung = (w: Welt, s: Spieler) => runde(s.gehalt * Math.max(0, tageZwischen(w.datum, s.vertragBis) / 365) * 0.5);
 
