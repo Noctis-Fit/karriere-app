@@ -1,4 +1,5 @@
 /** Erzeugt aus den Startdaten eine neue Spielwelt. Alle Schätzwerte entstehen hier und werden gekennzeichnet. */
+import type { Amt } from './typen.ts';
 import { besteElf, kader, mitKaderspeicher } from './aufstellung.ts';
 import { alter, plusTage } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
@@ -7,6 +8,7 @@ import { paarungen, spieltermine } from './spielplan.ts';
 import { GEWICHTE, rohwert } from './staerke.ts';
 import { ATTRIBUTE, type Liga, type Modus, type Pos, type Rolle, type Spiel, type Spieler, type Startdaten, type Statistik, type Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
+import { istCoTrainer } from './trainerteam.ts';
 import { VERSION } from './version.ts';
 import { ergaenzeMarkt } from './markt.ts';
 import { ergaenzeFinanzen } from './finanzen.ts';
@@ -73,22 +75,22 @@ export function beschraenke(d: Startdaten, laender: string[], verein: string, un
   const jugend = d.jugend && { ...d.jugend, spieler: d.jugend.spieler.filter(s => drin.has(s[0])), gruppen: Object.fromEntries(Object.entries(d.jugend.gruppen).map(([id, g]) => [id, g.map(l => l.map(team))])), meister: d.jugend.meister.map(([l, v]): [string, string] => [l, laenderDa.has(l) ? team(v) : `~${name.get(v) ?? v.replace(/^~/, '')}`]) };
   return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.id)), vereine, spieler, ...(jugend && { jugend }) };
 }
-export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; verein: string; saat: number; laender?: string[]; unten?: boolean }): Welt {
+export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; /** Beginn als Co-Trainer oder Jugendtrainer, nur im Trainermodus */ amt?: Extract<Amt, 'trainer' | 'cotrainer' | 'jugendtrainer'>; verein: string; saat: number; laender?: string[]; unten?: boolean }): Welt {
   const d = o.laender ? beschraenke(alles, o.laender, o.verein, o.unten) : alles;
   const datum = saisonStart(ERSTE_SAISON), kennungen = new Set(d.vereine.map(v => v.id));
   if (!kennungen.has(o.verein)) throw new Error('Unbekannter Verein');
-  const w: Welt = {
-    version: VERSION, id: o.id, name: o.name, nutzer: o.nutzer, saat: o.saat, zufall: o.saat, datum, saison: ERSTE_SAISON, modus: o.modus, verein: o.verein,
+  const chef = o.modus === 'trainer' && (o.amt ?? 'trainer') === 'trainer', w: Welt = {
+    ...(o.modus === 'trainer' && { amt: o.amt ?? 'trainer' }), version: VERSION, id: o.id, name: o.name, nutzer: o.nutzer, saat: o.saat, zufall: o.saat, datum, saison: ERSTE_SAISON, modus: o.modus, verein: o.verein,
     datenstand: `${d.stand} (${d.status})`, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, ...(l.art && { art: l.art }), ...(l.ueber && { ueber: l.ueber }), vereine: d.vereine.filter(v => v.liga === l.id).map(v => v.id) })),
     vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1, wechsel: [], angebote: [], wuensche: [], gespraeche: {},
   };
   for (const v of d.vereine) {
     // Bekannte Trainer beginnen mit ihrer üblichen Formation. Der Nutzer übernimmt die zuletzt gespielte des Vereins.
-    const ueblich = d.trainer && Object.hasOwn(d.trainer, v.trainer) && !(o.modus === 'trainer' && v.id === o.verein) && FORMATIONEN[d.trainer[v.trainer].formation] ? d.trainer[v.trainer].formation : v.formation;
+    const ueblich = d.trainer && Object.hasOwn(d.trainer, v.trainer) && !(chef && v.id === o.verein) && FORMATIONEN[d.trainer[v.trainer].formation] ? d.trainer[v.trainer].formation : v.formation;
     if (!FORMATIONEN[v.formation]) throw new Error(`Formation ${v.formation} von ${v.name} ist unbekannt`);
     w.vereine[v.id] = {
       id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, liga: v.liga, stadion: v.stadion, kapazitaet: v.kapazitaet, niveau: v.staerke, quelle: v.quelle, ...(v.land && { land: v.land }), ...(v.ort && { ort: v.ort }), ...(v.hauptverein && kennungen.has(v.hauptverein) && { hauptverein: v.hauptverein }), konto: undefined as unknown as number, einnahmen: 0, lohnrahmen: 0,
-      trainer: o.modus === 'trainer' && v.id === o.verein ? o.nutzer : v.trainer,
+      trainer: chef && v.id === o.verein ? o.nutzer : v.trainer,
       taktik: { formation: ueblich, ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: true },
     };
   }
@@ -113,9 +115,11 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
   mitKaderspeicher(() => { for (const v of Object.values(w.vereine)) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); ergaenzeMarkt(w); });
   const mein = w.vereine[o.verein];
-  mein.taktik.auto = o.modus !== 'trainer';
-  nachricht(w, `Willkommen bei ${mein.name}`, o.modus === 'trainer'
+  mein.taktik.auto = !chef;
+  nachricht(w, `Willkommen bei ${mein.name}`, chef
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
+    : o.amt === 'cotrainer' ? `Du bist neuer Co-Trainer von ${mein.trainer}. Du leitest das Training und berätst ihn vor und während der Spiele. Beides findest du unter „Team“ und dann „Training“.`
+    : o.amt === 'jugendtrainer' ? `Du bist neuer Trainer unserer U19. Unter „Team“ stellst du auf, planst das Training und siehst deinen Kader. Statt der U19 kannst du in den ersten zwei Wochen auch die U17 übernehmen.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
   mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); ergaenzeMedien(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d);
   return w;
@@ -176,6 +180,7 @@ export function neuerSpielplan(w: Welt, l: Liga): Spiel[] {
 /** Mitarbeiter schreiben unter ihrem Namen. */
 const ABSENDER: Record<string, Rolle> = { 'Co-Trainer': 'cotrainer', Torwarttrainer: 'torwarttrainer', Athletiktrainer: 'athletiktrainer', Spielanalyst: 'analyst', Mannschaftsarzt: 'arzt', Physiotherapeut: 'physio', Jugendleiter: 'jugendleiter', Sportdirektor: 'sportdirektor', 'Geschäftsführung': 'geschaeftsfuehrer' };
 export function nachricht(w: Welt, titel: string, text: string, wichtig = false, von = 'Geschäftsstelle') {
+  if (von === 'Co-Trainer' && istCoTrainer(w)) von = 'Spielanalyst'; // Der Nutzer schreibt sich nicht selbst.
   const p = ABSENDER[von] && w.stab?.verein === w.verein && w.stab.personen[ABSENDER[von]]; if (p) von = `${von === 'Geschäftsführung' ? 'Geschäftsführer' : von} ${p.name}`;
   w.post.unshift({ id: w.zaehler++, datum: w.datum, titel, text, wichtig, von, gelesen: false });
   if (w.post.length > 200) w.post.length = 200;
