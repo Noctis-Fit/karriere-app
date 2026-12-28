@@ -56,7 +56,7 @@ test('Abgegebene Transfers: Große Summen brauchen die Freigabe des Nutzers', ()
   for (let i = 0; i < 60 && !w.fuehrung!.freigaben.length; i++) { marktwoche(w, z); n++; } const f = w.fuehrung!.freigaben[0]; expect(f, `nach ${n} Wochen`).toBeTruthy(); expect(w.wechsel.some(x => x.spieler === f.spieler)).toBe(false); expect(ansichten.personal(w)!.fuehrung!.freigaben[0].id).toBe(f.id);
   const t = entscheideFreigabe(w, f.id, true); expect(t).toContain('freigegeben'); expect(w.wechsel.find(x => x.spieler === f.spieler)!.nach).toBe(f.nach); delegiere(w, false); expect(selbst(w, 'v1')).toBe(true);
 });
-test('Ältere Spielstände bekommen Stab und Amt nachträglich', () => { const w = welt('trainer'); for (const k of ['stab', 'trainer', 'amt', 'start', 'fuehrung'] as const) delete w[k]; ergaenzeStab(w); expect(w.amt).toBe('trainer'); expect(Object.keys(w.trainer!).length).toBe(17); for (let i = 0; i < 10; i++) tag(w); expect(ansichten.personal(w)!.stab.length).toBe(11); });
+test('Ältere Spielstände bekommen Stab und Amt nachträglich', () => { const w = welt('trainer'); for (const k of ['stab', 'trainer', 'amt', 'start', 'fuehrung'] as const) delete w[k]; ergaenzeStab(w); expect(w.amt).toBe('trainer'); expect(Object.keys(w.trainer!).length).toBe(17); for (let i = 0; i < 10; i++) tag(w); expect(ansichten.personal(w)!.stab.length).toBe(12); });
 test('ein guter Trainer hilft im Spiel, ein schwacher schadet, der Nutzer selbst ist neutral', () => {
   const w = testwelt(), v = w.vereine.v3, p = profil(w, v.trainer);
   p.koennen = v.niveau + 20; expect(trainerbonus(w, v)).toBeCloseTo(0.8); p.koennen = v.niveau - 30; expect(trainerbonus(w, v)).toBeCloseTo(-0.8);

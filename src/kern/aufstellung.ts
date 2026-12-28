@@ -9,14 +9,17 @@ import type { Spieler, Taktik, Verein, Welt } from './typen.ts';
  * dürfen sich darin nur ändern, wenn danach `baueKaderspeicher` oder `verwirfKaderspeicher` folgt, denn auch die Stärken je Verein werden gemerkt.
  */
 let speicher: Map<string, Spieler[]> | null = null;
+/** Spieler, zu denen der Zwischenspeicher gehört. Jugend- und Länderspiele laufen in einer eigenen kleinen Spielwelt, beim Wechsel der Welt entsteht er neu. */
+let gehoert: Welt['spieler'] | null = null;
+const pruefe = (w: Welt) => { if (gehoert !== w.spieler) { verwirfKaderspeicher(); gehoert = w.spieler; } };
 /** Stärken je Verein, absteigend. Entsteht bei Bedarf und verfällt mit jedem Wechsel. */
 let gemerkt = new Map<string, number[]>();
-export function mitKaderspeicher<T>(f: () => T): T { if (speicher) return f(); speicher = new Map(); try { return f(); } finally { speicher = null; gemerkt = new Map(); } }
+export function mitKaderspeicher<T>(f: () => T): T { if (speicher) return f(); speicher = new Map(); try { return f(); } finally { speicher = gehoert = null; gemerkt = new Map(); } }
 /** Nach Änderungen, die am Zwischenspeicher vorbeigehen. Beim nächsten Zugriff entsteht er neu. */
 export function verwirfKaderspeicher() { if (speicher) { speicher = new Map(); gemerkt = new Map(); } }
 const lege = (m: Map<string, Spieler[]>, s: Spieler) => { if (!s.verein || s.leiheAn) return; const k = m.get(s.verein); if (k) k.push(s); else m.set(s.verein, [s]); };
 /** Baut den Zwischenspeicher nebenbei neu auf, wenn ohnehin alle Spieler durchlaufen werden. Die Rückgabe nimmt jeden Spieler einmal entgegen. */
-export function baueKaderspeicher(): (s: Spieler) => void { if (!speicher) return () => {}; const m = speicher = new Map(); gemerkt = new Map(); return s => lege(m, s); }
+export function baueKaderspeicher(w: Welt): (s: Spieler) => void { if (!speicher) return () => {}; gehoert = w.spieler; const m = speicher = new Map(); gemerkt = new Map(); return s => lege(m, s); }
 /** Vereinswechsel eines Spielers im Zwischenspeicher nachführen, statt alles neu zu lesen. */
 export function wechsleImSpeicher(s: Spieler, nach: string | null) {
   if (s.verein) gemerkt.delete(s.verein); if (nach) gemerkt.delete(nach);
@@ -25,12 +28,12 @@ export function wechsleImSpeicher(s: Spieler, nach: string | null) {
 }
 export function kader(w: Welt, verein: string): Spieler[] {
   if (!speicher) return Object.values(w.spieler).filter(s => s.verein === verein && !s.leiheAn);
-  if (!speicher.size) for (const s of Object.values(w.spieler)) lege(speicher, s);
+  pruefe(w); if (!speicher.size) for (const s of Object.values(w.spieler)) lege(speicher, s);
   return (speicher.get(verein) ?? []).slice();
 }
 /** Stärken aller Spieler eines Vereins, die stärkste zuerst. Nur lesen, die Liste gehört dem Zwischenspeicher. */
 export function staerken(w: Welt, verein: string): readonly number[] {
-  let l = speicher ? gemerkt.get(verein) : undefined;
+  if (speicher) pruefe(w); let l = speicher ? gemerkt.get(verein) : undefined;
   if (!l) { l = kader(w, verein).map(staerke).sort((a, b) => b - a); if (speicher) gemerkt.set(verein, l); }
   return l;
 }
@@ -43,13 +46,14 @@ export function rangImKader(w: Welt, s: Spieler): number { const l = staerken(w,
 export const einsatzbereit = (s: Spieler) => !s.verletzt && s.sperre === 0 && !s.abgestellt;
 export const BANK = 9;
 
-const wert = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + formwert(s) * 1.2;
+/** Was ein Spieler heute auf dieser Position bringt */
+export const guete = (s: Spieler, pos: Parameters<typeof staerkeAuf>[1]) => staerkeAuf(s, pos) * (0.55 + 0.45 * Math.min(1, s.fit / 92)) + formwert(s) * 1.2;
 
 /** Wählt die bestmögliche Elf: erst gierig, dann durch paarweisen Tausch verbessert. */
 export function besteElf(spieler: Spieler[], formation: string): { elf: (string | null)[]; bank: string[] } {
   const plaetze = FORMATIONEN[formation], da = spieler.filter(einsatzbereit), n = da.length, elf: number[] = plaetze.map(() => -1);
   // Jeder Wert wird nur einmal berechnet: g[Platz][Spieler]
-  const jePos = new Map<string, number[]>(), g = plaetze.map(p => { let l = jePos.get(p.pos); if (!l) jePos.set(p.pos, l = da.map(s => wert(s, p.pos))); return l; });
+  const jePos = new Map<string, number[]>(), g = plaetze.map(p => { let l = jePos.get(p.pos); if (!l) jePos.set(p.pos, l = da.map(s => guete(s, p.pos))); return l; });
   const paare: { i: number; s: number; w: number }[] = []; for (let i = 0; i < plaetze.length; i++) for (let s = 0; s < n; s++) paare.push({ i, s, w: g[i][s] });
   paare.sort((a, b) => b.w - a.w);
   const drin = new Array<boolean>(n).fill(false);
@@ -63,7 +67,7 @@ export function besteElf(spieler: Spieler[], formation: string): { elf: (string 
       for (let s = 0; s < n; s++) if (!drin[s] && elf[i] >= 0 && g[i][s] > g[i][elf[i]] + 0.01) { drin[elf[i]] = false; elf[i] = s; drin[s] = true; }
     }
   }
-  const rest = da.filter((_, i) => !drin[i]).map(s => ({ s, w: wert(s, s.pos) })).sort((a, b) => b.w - a.w).map(x => x.s);
+  const rest = da.filter((_, i) => !drin[i]).map(s => ({ s, w: guete(s, s.pos) })).sort((a, b) => b.w - a.w).map(x => x.s);
   const tw = rest.find(s => s.pos === 'TW');
   return { elf: elf.map(i => da[i]?.id ?? null), bank: [...(tw ? [tw] : []), ...rest.filter(s => s.pos !== 'TW')].slice(0, BANK).map(s => s.id) };
 }
@@ -86,12 +90,12 @@ export function bereiteVor(w: Welt, v: Verein): Taktik {
   t.elf = plaetze.map((_, i) => { const id = t.elf[i]; if (id && frei.has(id) && !benutzt.has(id)) { benutzt.add(id); return id; } return null; });
   t.elf = t.elf.map((id, i) => {
     if (id) return id;
-    const s = [...frei.values()].filter(x => !benutzt.has(x.id)).sort((a, b) => wert(b, plaetze[i].pos) - wert(a, plaetze[i].pos))[0];
+    const s = [...frei.values()].filter(x => !benutzt.has(x.id)).sort((a, b) => guete(b, plaetze[i].pos) - guete(a, plaetze[i].pos))[0];
     if (s) benutzt.add(s.id); return s?.id ?? null;
   });
   const rest = [...frei.values()].filter(s => !benutzt.has(s.id));
   t.bank = t.bank.filter(id => rest.some(s => s.id === id)).slice(0, BANK);
-  for (const s of rest.sort((a, b) => wert(b, b.pos) - wert(a, a.pos))) if (t.bank.length < BANK && !t.bank.includes(s.id)) t.bank.push(s.id);
+  for (const s of rest.sort((a, b) => guete(b, b.pos) - guete(a, a.pos))) if (t.bank.length < BANK && !t.bank.includes(s.id)) t.bank.push(s.id);
   return t;
 }
 
