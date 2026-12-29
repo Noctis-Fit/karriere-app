@@ -4,7 +4,7 @@ import type { Buch, Posten } from '../kern/typen.ts';
 import { kern } from './kern.ts';
 import { Betrag, Fenster, geld, Karte, useAnsicht, useApp, Wahl, zeige } from './teile.tsx';
 
-const NAME: Record<Posten, string> = { tv: 'Fernsehgelder', sponsoren: 'Sponsoren und Fanartikel', spieltag: 'Spieltage', praemien: 'Prämien', verkaeufe: 'Spielerverkäufe', gehaelter: 'Gehälter', kaeufe: 'Ablösen', handgeld: 'Handgelder', betrieb: 'Zusätzlicher Unterhalt', zinsen: 'Zinsen', bau: 'Bauprojekte' };
+const NAME: Record<Posten, string> = { tv: 'Fernsehgelder', sponsoren: 'Sponsoren und Fanartikel', spieltag: 'Spieltage', praemien: 'Prämien', verkaeufe: 'Spielerverkäufe', gehaelter: 'Gehälter', kaeufe: 'Ablösen', handgeld: 'Handgelder', provision: 'Provisionen der Berater', betrieb: 'Zusätzlicher Unterhalt', zinsen: 'Zinsen', bau: 'Bauprojekte' };
 const summe = (b: Buch) => Object.values(b).reduce((a, x) => a + x, 0), betrag = (n: number) => n < 0 ? `−${geld(-n)}` : geld(n);
 const PREIS: [number, string][] = [[0.8, 'Günstig'], [1, 'Normal'], [1.2, 'Teuer'], [1.4, 'Sehr teuer']], GROESSE: [number, string][] = [[1000, '1.000'], [2000, '2.000'], [5000, '5.000'], [10000, '10.000']];
 export function Finanzen() {

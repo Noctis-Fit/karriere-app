@@ -6,7 +6,7 @@ type Profil = NonNullable<NonNullable<ReturnType<Ansichten['kader']>>['profil']>
 const Feld = ({ n, w }: { n: string; w: string }) => <><dt>{n}</dt><dd>{w}</dd></>;
 /** Ziel, wirtschaftliche Lage und die letzten Jahre eines Vereins */
 export function Vereinsprofil({ p }: { p: Profil }) {
-  return <Karte titel="Entwicklung des Vereins"><dl><Feld n="Ziel" w={p.ziel} /><Feld n="Lage" w={p.lage ?? ''} />{p.rang && <Feld n="Ansehen" w={p.rang} />}{p.investor && <Feld n="Investor" w={`${p.investor.name}, ${p.investor.art}, seit ${p.investor.seit}`} />}{p.umbauBis && <Feld n="Umbau" w={`bis Sommer ${p.umbauBis}`} />}</dl><p className="unter">{p.text}</p>
+  return <Karte titel="Entwicklung des Vereins"><dl><Feld n="Ziel" w={p.ziel} /><Feld n="Lage" w={p.lage ?? ''} /><Feld n="Transfers" w={p.transfers.name} />{p.rang && <Feld n="Ansehen" w={p.rang} />}{p.investor && <Feld n="Investor" w={`${p.investor.name}, ${p.investor.art}, seit ${p.investor.seit}`} />}{p.umbauBis && <Feld n="Umbau" w={`bis Sommer ${p.umbauBis}`} />}</dl><p className="unter">{p.text} {p.transfers.text}</p>
     {p.verlauf.length > 0 && <><h3>Letzte Saisons</h3><dl>{p.verlauf.map(x => <Feld key={x.saison} n={x.saison} w={`${x.liga}, Platz ${x.platz}`} />)}</dl></>}
     {p.ereignisse.length > 0 && <><h3>Chronik</h3>{p.ereignisse.map(e => <p key={e.id}><small>{zeige(e.datum)}</small><br />{e.text}</p>)}</>}</Karte>;
 }

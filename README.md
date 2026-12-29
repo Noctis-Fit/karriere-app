@@ -6,6 +6,8 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/vereinswelt.ts`: langfristige Entwicklung der Vereine (Tradition, Schwung, Ziele, Investoren, Finanzkrisen), einmal je Sommer. `trageEin` schreibt in die gemeinsame Chronik `w.chronik`, die alle Systeme nutzen
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
+- `src/kern/transferstrategie.ts`: Transferlinien der Vereine, Preisgrenzen der KI-Vereine, Wechselwünsche und Kaderplanung
+- `src/kern/klauseln.ts`: Ausstiegsklauseln, Beteiligung am Weiterverkauf, Provision der Berater
 - `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
 - `src/kern/geschichte.ts`, `ehrungen.ts`: Fußballgeschichte der Karriere mit ewigen Tabellen, Rekorden, Derbys, Laufbahnen, Auszeichnungen, Wahlen und Hall of Fame. Geschrieben wird einmal im Jahr in `saisonwechsel`, alles liegt in `w.geschichte`. Sichten in `src/geschichtsansichten.ts`, Seiten in `src/ui/Geschichte.tsx`
 - `src/kern/saisonwerte.ts`: Spiele und Tore einer Saison je Verein. Wer den Verein eines Spielers ändert, muss `wechsleImSpeicher` benutzen, sonst zählt die ganze Saison beim neuen Verein

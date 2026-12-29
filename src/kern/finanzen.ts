@@ -24,7 +24,7 @@ export const ANLAGEN: Record<Anlage, { name: string; wirkung: string; kosten: nu
   fanshop: { name: 'Fanshops', wirkung: 'Mehr Einnahmen aus Sponsoring und Fanartikeln.', kosten: [0.4, 1.2, 3.5, 9, 20], tage: 40 },
 };
 export const ARTEN = Object.keys(ANLAGEN) as Anlage[];
-export const leeresBuch = (): Buch => ({ tv: 0, sponsoren: 0, spieltag: 0, praemien: 0, verkaeufe: 0, gehaelter: 0, kaeufe: 0, handgeld: 0, betrieb: 0, zinsen: 0, bau: 0 });
+export const leeresBuch = (): Buch => ({ tv: 0, sponsoren: 0, spieltag: 0, praemien: 0, verkaeufe: 0, gehaelter: 0, kaeufe: 0, handgeld: 0, provision: 0, betrieb: 0, zinsen: 0, bau: 0 });
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const staerkeVon = (w: Welt, id: string) => kaderstaerke(w, id, 55);
 /** Übliche Größe der Anhängerschaft nach sportlicher Stärke. */
@@ -46,7 +46,8 @@ export function ergaenzeFinanzen(w: Welt) {
 }
 const f = (v: Verein) => v.finanzen!;
 /** Bucht einen Betrag auf das Transferbudget (oder die Rücklage) und in die Jahresübersicht. */
-export function buche(v: Verein, posten: Posten, betrag: number, topf: 'konto' | 'ruecklage' = 'konto') { const n = Math.round(betrag); if (topf === 'konto') v.konto += n; else f(v).ruecklage += n; if (v.finanzen) v.finanzen.buch[posten] += n; }
+/** Alte Spielstände kennen neue Posten noch nicht, deshalb der Ersatzwert 0. */
+export function buche(v: Verein, posten: Posten, betrag: number, topf: 'konto' | 'ruecklage' = 'konto') { const n = Math.round(betrag); if (topf === 'konto') v.konto += n; else f(v).ruecklage += n; if (v.finanzen) v.finanzen.buch[posten] = (v.finanzen.buch[posten] ?? 0) + n; }
 const heimspiele = (w: Welt, v: Verein) => { const l = w.ligen.find(l => l.id === v.liga); if (!l) return 0; if (l.art === 'u21') return U21_SPIELE / 2; const n = l.vereine.length, t = teilung(l); return ((n - 1) * durchgaenge(l) + (t ? Math.max(...t.gruppen.map(g => (g.plaetze - 1) * g.durchgaenge)) : 0)) / 2; };
 /** Laufende Kosten einer Anlage im Jahr */
 export const unterhalt = (art: Anlage, stufe: number) => stufe <= 1 ? 0 : ANLAGEN[art].kosten.slice(0, stufe - 1).reduce((a, b) => a + b, 0) * MIO * 0.06;

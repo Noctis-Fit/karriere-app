@@ -20,7 +20,7 @@ export interface Vorschlag { spiel: string; art: 'spieler' | 'formation' | 'idee
 /** Arbeit als Co-Trainer oder Jugendtrainer. `foerdern`: Spieler mit Einzeltraining und ihre Stärke bei Beginn, `team`: vom Jugendtrainer betreute Mannschaft, `aufgerueckt`: Talente, die auf seine Empfehlung zu den Profis kamen */
 export interface Trainerarbeit { verein: string; amt: Amt; seit: string; schwerpunkt: Schwerpunkt; foerdern: { id: string; bereich: Bereich; ab: number }[]; vorschlaege?: Vorschlag[]; team: 'U19' | 'U17'; aufgerueckt: number; /** Abschluss der letzten Jugendsaison */ saison?: { platz: number; ziel: number; titel: boolean } }
 export type Strategie = 'ausgewogen' | 'jugend' | 'titel' | 'sparen';
-export interface Freigabe { id: number; spieler: string; nach: string; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string }
+export interface Freigabe { id: number; spieler: string; nach: string; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string; weiter?: number; gezogen?: boolean }
 export interface Fuehrung { strategie: Strategie; anspruch: -1 | 0 | 1; /** Der Sportdirektor führt die Transfers */ delegiert: boolean; freigaben: Freigabe[]; /** Saison der letzten Änderung am Gehaltsrahmen */ rahmen?: number; sponsor?: { name: string; faktor: number; bonus: number; bis: string }; /** Tag des letzten Einstiegs */ investor?: string }
 
 export const ATTRIBUTE = [
@@ -57,6 +57,8 @@ export interface Spieler {
   wert?: number; werte?: [string, number][];
   /** Steht zum Verkauf */
   liste: boolean;
+  /** Ausstiegsklausel: Für diese Summe darf der Spieler gehen (klauseln.ts) */ klausel?: number; /** Der frühere Verein bekommt diesen Anteil von allem, was ein Verkauf über `basis` hinaus bringt */ weiter?: { an: string; anteil: number; basis: number };
+  /** Warum der Spieler wechseln möchte (transferstrategie.ts) */ wunsch?: Wechselwunsch;
   leiheEnde?: string;
   /** 0 bis 100, Normalwert 70. Beeinflusst Leistung und Verhandlungen. */
   zufrieden: number;
@@ -123,7 +125,7 @@ export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'z
 /** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
 export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; verein: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
-export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'betrieb' | 'zinsen' | 'bau';
+export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'provision' | 'betrieb' | 'zinsen' | 'bau';
 export type Buch = Record<Posten, number>;
 export interface Projekt { art: 'stadion' | Anlage; fertig: string; kosten: number; plaetze?: number; /** Während des Baus gesperrte Plätze */ gesperrt?: number }
 export interface Finanzen {
@@ -161,14 +163,15 @@ export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; a
 export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
 export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' }
-export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
+export type Wechselwunsch = 'spielzeit' | 'aufstieg' | 'geld';
+export interface Wechsel { /** Honorar der Berater, vom neuen Verein bezahlt */ provision?: number; /** Anteil des abgebenden Vereins am nächsten Verkauf */ weiter?: number; /** Zahlung an einen früheren Verein */ beteiligt?: { an: string; summe: number }; /** Ausstiegsklausel im neuen Vertrag */ neueKlausel?: number; /** Der Wechsel kam durch eine Ausstiegsklausel zustande */ gezogen?: boolean; /** Weitere Vereine, die sich bemüht haben */ rivalen?: number; id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
 export type Verbindung = 'jugend' | 'frueher' | 'heimat';
 /** Aufgaben nach der Karriere als Spieler */
 export type Exrolle = 'cheftrainer' | 'cotrainer' | 'jugendtrainer' | 'torwarttrainer' | 'sportdirektor' | 'sportvorstand' | 'geschaeftsfuehrer' | 'praesident' | 'jugendleiter' | 'scout' | 'berater' | 'experte';
 /** Früherer Spieler. `ruf`: Stärke in der besten Zeit, `ziel`: Berufswunsch, `ab`: sucht ab diesem Tag eine Aufgabe, `trainer`: steht als Cheftrainer zur Verfügung, `mein`: spielte für den Verein des Nutzers */
 export interface Ehemaliger { id: string; name: string; geb: string; nat: string; pos: Pos; ruf: number; ende: string; grund: 'alter' | 'verletzung'; vereine: string[]; mein?: boolean; koennen: number; ziel?: Exrolle; ab?: string; trainer?: boolean; stationen: { was: Exrolle; verein: string | null; von: string; bis?: string }[] }
 /** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
-export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean }
+export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean; /** Der Verein zahlt die Ausstiegsklausel. Nach Ablauf der Frist wechselt der Spieler, außer sein Vertrag wurde vorher erneuert. */ klausel?: boolean; /** Beteiligung am Weiterverkauf */ weiter?: number }
 export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
 export interface Pokal {
   id: string; name: string; art: 'ko' | 'europa' | 'super'; land?: string; /** Termin und Ort des Finales bei Superpokalen */ finale?: string; ort?: string;
@@ -347,7 +350,7 @@ export interface Welt {
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
   /** Wichtige Ereignisse der Fußballwelt, das jüngste zuerst (vereinswelt.ts) */ chronik?: Weltereignis[];
   /** Spieler, die ihre Karriere beendet haben (ehemalige.ts) */ ehemalige?: Ehemaliger[];
-  wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
+  wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean; weiter?: number; klausel?: boolean }>; /** Ausstiegsklauseln der Startverträge sind angelegt */ klauseln?: boolean;
 }
 
 /** Format der importierten Startdaten (erzeugt vom Import-Werkzeug im Daten-Repository). */
