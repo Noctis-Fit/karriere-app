@@ -19,6 +19,8 @@ export const moeglich = (p: Partie, mein: 0 | 1) => p.elfer ? p.elfer.dran === m
 export function auftragAus(p: Partie, mein: 0 | 1, konter: boolean, torwart: string | undefined): Auftrag | null {
   const i = p.zug.findIndex(q => q.team === mein && q.ausgang), q = p.zug[i]; if (!q || !(q.elfmeter || (q.xg ?? 0) >= (q.freistoss ? AB_FREISTOSS : AB_GUETE))) return null;
   const vor = p.zug[i - 1] as Zug | undefined, pass = vor && vor.an === q.von && vor.von !== q.von && vor.von !== torwart ? vor : null, [x0, y0] = q.ab ?? [0.5, 0.5], [x, y] = mein ? [1 - x0, 1 - y0] : [x0, y0], weit = Math.hypot((1 - x) * 105, (y - 0.5) * 68), xg = q.xg ?? 0.77;
+  // Wer erst in diesem Schritt eingewechselt wurde, steht im Stand davor noch nicht auf dem Platz. Dann zählt die Berechnung.
+  if (p.teams[mein].elf.some(m => m.seit === p.schritt && (m.id === q.von || m.id === pass?.von))) return null;
   const quote = q.elfmeter ? 0.77 : Math.min(0.7, Math.max(0.1, xg * 1.3));
   const art: Szenenart = q.elfmeter ? 'elfmeter' : q.freistoss ? 'freistoss' : q.art === 'kopfball' && pass ? 'flanke' : konter && pass ? 'konter' : pass ? (Math.abs(y - 0.5) > 0.06 && weit < 14 ? 'rueckraum' : 'steil') : weit > 17 || quote < 0.42 ? 'distanz' : 'allein';
   return { art, am: art === 'elfmeter' || art === 'freistoss' || !pass ? q.von : pass.von, ziel: pass ? q.von : null, seite: y >= 0.5 ? 1 : -1, quote, saat: p.zufall };

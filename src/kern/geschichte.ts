@@ -5,6 +5,7 @@
  */
 import { INTERIM } from './karriere.ts';
 import { ehre, ruhmeshalle, stelleWahlAuf, waehle } from './ehrungen.ts';
+import { rivalitaet } from './fans.ts';
 import { istDerby } from './derbys.ts';
 import { niveau } from './markt.ts';
 import { GAST, pokalLiga } from './pokal.ts';
@@ -110,7 +111,7 @@ function werteSpiele(w: Welt, g: Geschichte, stark: Map<string, number>) {
     if (ligen.has(s.liga)) for (const [v, x] of [[s.h, d], [s.a, -d]] as const) {
       const n = x < 0 ? 0 : (serie.get(v) ?? 0) + 1; serie.set(v, n); const r = wettbewerb(g, s.liga); if (n > (r.serie?.[2] ?? 4)) r.serie = [w.saison, v, n];
     }
-    if (istDerby(s.h, s.a)) {
+    if (istDerby(s.h, s.a) || rivalitaet(w, s.h, s.a) === 2) {
       const [a, b] = [s.h, s.a].sort(), x = g.derbys[`${a}/${b}`] ??= { b: [0, 0, 0, 0, 0, 0], letzte: [] }, um = s.h !== a, da = um ? -d : d;
       x.b[0]++; x.b[da > 0 ? 1 : da ? 3 : 2]++; x.b[4] += s.erg[um ? 1 : 0]; x.b[5] += s.erg[um ? 0 : 1]; if (d && abstand(e) > abstand(x.hoch)) x.hoch = e; x.letzte.unshift(e); if (x.letzte.length > 6) x.letzte.length = 6;
     }
