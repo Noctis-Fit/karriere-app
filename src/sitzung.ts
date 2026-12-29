@@ -6,9 +6,9 @@ import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
 import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
-import type { Amt, Anweisung, Bereich, Modus, Rolle, Schwerpunkt, Startdaten, Strategie, Taktik, Vorschlag, Welt } from './kern/typen.ts';
+import type { Amt, Anweisung, Belastung, Bereich, Gespraechsthema, Modus, Rolle, Schwerpunkt, Spielart, Startdaten, Strategie, Taktik, Trainingsziel, Vorschlag, Welt } from './kern/typen.ts';
 import { stelleUm, VERSION } from './kern/version.ts';
-import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
+import { ERSTE_SAISON, neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
@@ -21,7 +21,7 @@ import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Ver
 import { ANLAGEN, baue, ergaenzeFinanzen, PREISE, schichteUm, tilge, type Plan } from './kern/finanzen.ts';
 import { bewirb, ergaenzeKarriere, lehneAb, nimmAn, tritZurueck } from './kern/karriere.ts';
 import { beauftrage, beobachte, brichAb, entlasse, ergaenzeScouting, plane, stelleEin, type Bestellung } from './kern/scouting.ts';
-import { aendereRahmen, aktuell, AMTSNAME, bewirbIntern, delegiere, entscheideFreigabe, holeInvestor, setzeAnspruch, setzeStrategie, unterschreibeSponsor } from './kern/aemter.ts';
+import { aendereRahmen, aktuell, amtsname, bewirbIntern, delegiere, entscheideFreigabe, holeInvestor, setzeAnspruch, setzeStrategie, unterschreibeSponsor } from './kern/aemter.ts';
 import { besetzeRolle, entlasseTrainer, ergaenzeStab, verpflichteTrainer } from './kern/stab.ts';
 import { ergaenzeGeschichte } from './kern/geschichte.ts';
 import { ergaenzeFans, fanschritt, type Fanschritt } from './kern/fans.ts';
@@ -35,9 +35,11 @@ import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } 
 import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
 import { berechneJugendspiel, betreutesSpielHeute, jugendspieleHeute, jugendwelt, vorJugendspiel, werteJugendspiel } from './kern/jugendspiel.ts';
 import { betreue, empfehle, foerdere, rate, schlageVor, setzeSchwerpunkt } from './kern/trainerarbeit.ts';
-import { arbeitVon, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
+import { arbeitVon, binIch, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, istSpieler, unterChef } from './kern/trainerteam.ts';
 import { beantwortePost } from './kern/post.ts';
-import { plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
+import { holeMitspieler, kuendigeEndeAn, lehneAngebotAb, nimmAngebotAn, setzeTraining, setzeVerhalten, sprich, verhandle, type Spielerwahl } from './kern/spielerkarriere.ts';
+import { saisonStart } from './kern/regeln.ts';
+import { alter, plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
 import { entferneDoppelte, pruefeWelt } from './kern/pruefung.ts';
 import { GEWICHTE } from './kern/staerke.ts';
@@ -45,7 +47,7 @@ import { streuwert } from './kern/zufall.ts';
 import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
-export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
+export const PLAETZE: { platz: string; modus: Spielart; nr: number }[] = (['trainer', 'sportdirektor', 'spieler', 'alles'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
 /** Das Wenige aus der Kaderdatei, das der Startbildschirm braucht. Die Fassung steigt, wenn sich der Aufbau ändert. */
 const KURZFASSUNG = 2;
 /** Kommen nur neue Aussehensmerkmale dazu, soll ein laufender Spielstand sie trotzdem übernehmen. */
@@ -85,7 +87,7 @@ export class Sitzung {
   private get arena(): Welt { const w = this.welt, j = this.jugendspiel; if (j) return this.jugendarena(j); const l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
   private get welt() { if (!this.w) throw new Error(KEIN_STAND); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
-  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
+  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: amtsname(w), datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
   /**
    * Merkt vor, dass sich etwas geändert hat. Mit Planer wird gesammelt und erst nach einer Pause gesichert, denn ein großer Spielstand
    * kostet auf dem iPhone mehrere Sekunden und viel Arbeitsspeicher. Im laufenden Spiel ändert sich nur die Partie, dann genügt sie.
@@ -116,12 +118,15 @@ export class Sitzung {
   /** Nimmt die Datei selbst entgegen, damit ihr Text nicht zusätzlich in der Oberfläche liegt. */
   async ladeDaten(datei: string | Blob) { let d; try { d = JSON.parse(typeof datei === 'string' ? datei : await datei.text()); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } pruefeStartdaten(d); await this.ablage.setzeDaten(d, fasseKurz(d)); }
   /** `laender`: Diese Länder spielt die App vollständig mit. Ohne Angabe sind es alle. */
-  async neu(o: { platz: string; verein: string; nutzer: string; /** Nur im Trainermodus: Beginn als Co-Trainer oder Jugendtrainer */ amt?: 'trainer' | 'cotrainer' | 'jugendtrainer'; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
+  async neu(o: { platz: string; verein: string; nutzer: string; /** Nur im Trainermodus: Beginn als Co-Trainer oder Jugendtrainer */ amt?: 'trainer' | 'cotrainer' | 'jugendtrainer'; /** Der eigene Spieler, als Fußballer und im gemeinsamen Modus */ ich?: Spielerwahl; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
+    const spielt = ort.modus === 'spieler' || ort.modus === 'alles', modus: Modus = ort.modus === 'spieler' ? 'trainer' : ort.modus === 'alles' ? 'sportdirektor' : ort.modus;
+    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus, ...(spielt && { ich: o.ich }), ...(ort.modus === 'spieler' && { amt: 'spieler' as const }), ...(ort.modus === 'alles' && { vereint: true }), verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
   }
+  /** Spieler eines Vereins, die der Nutzer verkörpern kann: alle ab 18 Jahren, die dem Verein gehören */
+  async uebernehmbar(verein: string) { const d = await this.ablage.daten<Startdaten>(); return (d?.spieler ?? []).filter(s => s.verein === verein && !s.leiheVon && !s.leiheAn && s.geb && alter(s.geb, saisonStart(ERSTE_SAISON)) >= (s.gebStatus === 'geschätzt' ? 22 : 18)).map(s => ({ name: s.name, pos: s.pos, nr: s.nr, alter: alter(s.geb!, saisonStart(ERSTE_SAISON)) })); }
   /** `fassung`: genau diese ältere Sicherung zurückholen. Der bisherige Stand bleibt dabei als Sicherung erhalten. */
   async lade(platz: string, fassung?: number) {
     await this.sichereJetzt(); this.w = this.p = this.a = null; let umgestellt = false;
@@ -155,7 +160,7 @@ export class Sitzung {
   async importiere(platz: string, b: Uint8Array) {
     const i = await this.lies(b), ort = PLAETZE.find(p => p.platz === platz)!;
     if ((await this.ablage.uebersicht()).some(m => m.platz === platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    const beginn = i.welt.start ?? i.welt.modus; if (beginn !== ort.modus) throw new Error(`Diese Karriere gehört in den Modus ${beginn === 'trainer' ? 'Trainer' : 'Sportdirektor'}.`);
+    const beginn = i.welt.start ?? i.welt.modus; if (beginn !== ort.modus) throw new Error(`Diese Karriere gehört in den Modus ${{ trainer: 'Cheftrainer', sportdirektor: 'Sportdirektor', spieler: 'Fußballer', alles: 'Alles in einem' }[beginn]}.`);
     await this.ablage.speichere(this.meta(platz, i.welt), schreibeZeilen(i));
   }
 
@@ -196,7 +201,7 @@ export class Sitzung {
   async angebotVerein(id: string, betrag: number, leihe = false) { const r = bieteVerein(this.haendler(), id, betrag, leihe); await this.sichere(); return r; }
   async angebotSpieler(id: string, a: Vertragsangebot) { const r = bieteSpieler(this.haendler(), id, a); await this.sichere(); return r; }
   async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number) { const r = beantworte(this.haendler(), id, wie); await this.sichere(); return r; }
-  async transferliste(id: string, an: boolean) { const s = this.haendler().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); s.liste = an; await this.sichere(); }
+  async transferliste(id: string, an: boolean) { const s = this.haendler().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); if (binIch(this.welt, id)) throw new Error('Das bist du selbst.'); s.liste = an; await this.sichere(); }
   async vertragAufloesen(id: string) { loeseAuf(this.haendler(), id); await this.sichere(); }
   private bestimmt() { const w = this.welt; if (unterChef(w) && !w.interim) throw new Error('Das entscheidet der Cheftrainer.'); }
   /** Als Co-Trainer oder Jugendtrainer: ein Talent für die Profis vorschlagen */
@@ -216,7 +221,7 @@ export class Sitzung {
     if (an) { if (w.wuensche.length >= MAX_WUENSCHE) throw new Error(`Du kannst höchstens ${MAX_WUENSCHE} Wunschspieler nennen.`); if (w.spieler[id]?.verein === w.verein) throw new Error('Dieser Spieler ist schon im Verein.'); w.wuensche.push(id); } await this.sichere();
   }
   private ohneSpiel() { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); return this.welt; }
-  async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); uebernimmVerein(this.welt); ergaenzeScouting(this.welt); await this.sichere(); }
+  async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); holeMitspieler(this.welt); uebernimmVerein(this.welt); ergaenzeScouting(this.welt); await this.sichere(); }
   async jobAblehnen(id: number) { lehneAb(this.welt, id); await this.sichere(); }
   async bewerbe(verein: string) { bewirb(this.welt, verein); await this.sichere(); }
   async verbandBewerben(land: string) { bewirbVerband(this.ohneSpiel(), land); await this.sichere(); }
@@ -225,9 +230,23 @@ export class Sitzung {
   async nominiere(raus: string, rein: string) { tauscheNominierten(this.ohneSpiel(), raus, rein); await this.sichere(); }
   async ruecktritt() { const w = this.ohneSpiel(); if (w.nationaltrainer) tritAlsNationaltrainerZurueck(w); else tritZurueck(w); await this.sichere(); }
   async berater(b: Partial<NonNullable<Welt['berater']>>) { Object.assign(this.welt.berater!, b); await this.sichere(); }
-  async scoutauftrag(scout: number, b: Bestellung | null) { if (b) beauftrage(this.welt, scout, b); else brichAb(this.welt, scout); await this.sichere(); }
-  async beobachte(id: string, an: boolean) { beobachte(this.welt, id, an); await this.sichere(); }
-  async spielbesuch(verein: string | null) { plane(this.welt, verein); await this.sichere(); }
+  /* Karriere als Fußballer */
+  async ichTraining(ziel: Trainingsziel, last: Belastung) { setzeTraining(this.ohneSpiel(), ziel, last); await this.sichere(); }
+  async ichSprich(t: Gespraechsthema) { const w = this.ohneSpiel(), r = mitKaderspeicher(() => sprich(w, t)); await this.sichere(); return r; }
+  async ichNimmAn(id: number) { const w = this.ohneSpiel(), r = mitKaderspeicher(() => nimmAngebotAn(w, id)); await this.sichere(); return r; }
+  async ichLehneAb(id: number) { lehneAngebotAb(this.ohneSpiel(), id); await this.sichere(); }
+  async ichVerhandle(id: number) { const r = verhandle(this.ohneSpiel(), id); await this.sichere(); return r; }
+  async ichVerhalten(a: Anweisung | null) { setzeVerhalten(this.ohneSpiel(), a); await this.sichere(); }
+  async ichEnde(an: boolean) { kuendigeEndeAn(this.ohneSpiel(), an); await this.sichere(); }
+  /** Eigene Spielweise während des Spiels. Sie gilt auch für die nächsten Spiele. */
+  async liveVerhalten(a: Anweisung | null, ab = 0) {
+    const w = this.welt, p = this.partie, i = p.teams.findIndex(t => t.verein === w.verein) as 0 | 1, id = w.ich?.id; if (!id || !istSpieler(w) || this.arena !== w || i as number < 0) throw new Error('In diesem Spiel stehst du nicht im Kader.');
+    setzeVerhalten(w, a); const n = { ...p.teams[i].anweisungen }; delete n[id]; if (a) n[id] = a; aendereTaktik(w, p, i, { anweisungen: n }); await this.sichere(); return spielbild(w, p, ab);
+  }
+  private scouts() { const w = this.welt; if (istSpieler(w)) throw new Error('Um das Scouting kümmert sich der Verein.'); return w; }
+  async scoutauftrag(scout: number, b: Bestellung | null) { this.scouts(); if (b) beauftrage(this.welt, scout, b); else brichAb(this.welt, scout); await this.sichere(); }
+  async beobachte(id: string, an: boolean) { beobachte(this.scouts(), id, an); await this.sichere(); }
+  async spielbesuch(verein: string | null) { plane(this.scouts(), verein); await this.sichere(); }
   private personal() { const w = this.ohneSpiel(); if (w.modus !== 'sportdirektor') throw new Error('Über das Personal entscheidet der Sportdirektor.'); return w; }
   async scoutEinstellen(id: number) { stelleEin(this.personal(), id); await this.sichere(); }
   async scoutEntlassen(id: number) { entlasse(this.personal(), id); await this.sichere(); }
@@ -296,11 +315,11 @@ export class Sitzung {
    * dann den Spielzug davor und die Szene selbst. Alles dazwischen läuft nur auf der Uhr weiter.
    */
   async liveSzene(ab: number, anzahl = 0, selbst = false): Promise<Spielbild[]> {
-    let p = this.partie, warten: Auftrag | null = null; const w = this.arena, mein = this.seite(); let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
+    let p = this.partie, warten: Auftrag | null = null; const w = this.arena, mein = this.seite(), nur = istSpieler(this.welt) ? this.welt.ich?.id : undefined; if (istSpieler(this.welt) && w !== this.welt) selbst = false; /* Als Fußballer spielt man nur die eigenen Szenen. */ let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
     do {
       // Bringt der Schritt eine eigene Chance, geht das Spiel auf den Stand davor zurück und wartet auf das Ergebnis der gespielten Szene.
-      const vorher = selbst && moeglich(p, mein) ? JSON.stringify(p) : null, konter = p.konter; schritt(w, p);
-      if (vorher && (warten = auftragAus(p, mein, konter, p.teams[mein].elf.find(m => FORMATIONEN[p.teams[mein].formation][m.platz].pos === 'TW')?.id))) { p = this.p = JSON.parse(vorher) as Partie; warten.saat = p.zufall; const b = { ...spielbild(w, p, anzahl), gewicht: 4 as const, chance: chancenbild(w, p, warten, mein) }; if (l.length) l[l.length - 1] = b; else l.push({ ...b, raffer: true }); wichtig = true; break; }
+      const vorher = selbst && moeglich(p, mein) && (!nur || p.teams[mein].elf.some(m => m.id === nur)) ? JSON.stringify(p) : null, konter = p.konter; schritt(w, p);
+      if (vorher && (warten = auftragAus(p, mein, konter, p.teams[mein].elf.find(m => FORMATIONEN[p.teams[mein].formation][m.platz].pos === 'TW')?.id, nur))) { p = this.p = JSON.parse(vorher) as Partie; warten.saat = p.zufall; const b = { ...spielbild(w, p, anzahl), gewicht: 4 as const, chance: chancenbild(w, p, warten, mein) }; if (l.length) l[l.length - 1] = b; else l.push({ ...b, raffer: true }); wichtig = true; break; }
       const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; }
     } while (!wichtig && !p.pause && !p.fertig);
     if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };

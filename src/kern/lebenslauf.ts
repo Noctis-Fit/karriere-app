@@ -18,6 +18,7 @@ import { GAST } from './pokal.ts';
 import { saisonEnde } from './regeln.ts';
 import { staerke } from './staerke.ts';
 import type { Antwort, Spieler, Verbindung, Welt } from './typen.ts';
+import { binIch } from './trainerteam.ts';
 import { istU21 } from './u21.ts';
 import { nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -107,7 +108,7 @@ const ABSCHIED: Antwort[] = [{ text: 'Danke für alles. Du bekommst einen würdi
 export function karriereentscheidung(w: Welt) {
   const monat = +w.datum.slice(5, 7), datum = saisonEnde(w.saison);
   for (const s of Object.values(w.spieler)) {
-    const a = alter(s.geb, w.datum) - (s.pos === 'TW' ? 3 : 0); if (a < 33 || s.karriereende) continue; const ohne = !s.verein && tageZwischen(s.vertragBis, w.datum) > 150;
+    const a = alter(s.geb, w.datum) - (s.pos === 'TW' ? 3 : 0); if (a < 33 || s.karriereende || binIch(w, s.id)) continue; const ohne = !s.verein && tageZwischen(s.vertragBis, w.datum) > 150;
     if (!ohne && monat !== 2 + (streuwert(`${s.id}/${w.saison}`) >>> 0) % 4) continue; if (vereinbarung(w, s.id)) continue;
     const st = staerke(s), min = s.stat.min + (s.pokal?.min ?? 0), p = a >= 40 ? 1 : ENDE[a] * (st >= TOP ? 0.6 : 1) * (min > 1500 ? 0.75 : min < 450 ? 1.5 : 1) * (s.vertragBis > datum ? 0.7 : 1) * (ohne ? 2 : 1);
     if (wurf(w, s, `ende/${w.datum}`) >= p) continue; s.karriereende = { am: datum, grund: 'alter' }; s.liste = false; w.angebote = w.angebote.filter(o => o.spieler !== s.id);
@@ -124,7 +125,7 @@ export function ueberrede(w: Welt, s: Spieler): string {
 /** Nach einer schweren Verletzung: Selten ist sie das Ende der Laufbahn, manchmal findet ein Spieler danach nicht mehr zurück. */
 export function nachVerletzung(w: Welt, s: Spieler, tage: number) {
   if (tage < 60) return; const a = alter(s.geb, w.datum), schwer = tage >= 150 ? 1 : 0.25, z = new Zufall(streuwert(`${w.saat}/${w.datum}/${s.id}/schwer`)), oft = 1 + (s.schwere ?? 0) * 0.8; s.schwere = (s.schwere ?? 0) + 1;
-  if (s.karriereende) return;
+  if (s.karriereende || binIch(w, s.id)) return; // Beim Spieler des Nutzers bleibt es bei der Verletzung.
   if (z.chance((a < 28 ? 0.012 : a < 31 ? 0.03 : a < 33 ? 0.07 : 0.16) * schwer * oft)) {
     // Der Vertrag läuft bis zum Sommer weiter, gespielt wird nicht mehr.
     s.karriereende = { am: saisonEnde(w.saison), grund: 'verletzung' }; s.verletzt = { art: `Karriereende nach ${s.verletzt!.art}`, bis: plusTage(saisonEnde(w.saison), 1) }; s.liste = false; w.angebote = w.angebote.filter(o => o.spieler !== s.id);
@@ -140,9 +141,9 @@ function storniere(w: Welt, id: number) {
 }
 /** Am 1. Juli: Wer aufgehört hat, verlässt die Spielwelt als Spieler. Gibt true zurück, wenn der Spieler nicht mehr da ist. */
 export function beendeKarriere(w: Welt, s: Spieler): boolean {
-  if (!s.karriereende || s.karriereende.am >= w.datum) return false; const mein = s.verein && s.verein === w.verein;
+  if (!s.karriereende || s.karriereende.am >= w.datum) return false; const ich = binIch(w, s.id), mein = s.verein && s.verein === w.verein && !ich;
   if (mein) nachricht(w, `${s.name} beendet die Karriere`, `Mit ${alter(s.geb, w.datum)} Jahren hört ${s.name} auf${s.karriereende.grund === 'verletzung' ? ', weil die Verletzung keine Rückkehr zulässt' : ''}. Danke für alles.`, false, 'Geschäftsstelle');
-  if (s.verein) raeumePlatz(w.vereine[s.verein], s.id); merkeLaufbahn(w, s); verabschiede(w, s); delete w.spieler[s.id]; return true;
+  if (s.verein) raeumePlatz(w.vereine[s.verein], s.id); merkeLaufbahn(w, s); if (!ich) verabschiede(w, s); delete w.spieler[s.id]; return true;
 }
 
 /* ---------- Absturz ---------- */
@@ -154,7 +155,7 @@ function stuerzeAb(w: Welt, s: Spieler, grund: 'form' | 'verletzung', ab: string
 /** Einmal je Woche: Wer seit einem halben Jahr in einem Tief ohne Rückkehr steckt, stürzt in jedem dritten Fall völlig ab. */
 export function absturzwoche(w: Welt) {
   for (const s of Object.values(w.spieler)) {
-    if (!s.absturz && dauerhaft(s)) { const tage = tageZwischen(s.phase!.seit, w.datum); if (tage >= 182 && tage < 189 && wurf(w, s, 'absturz') < 0.34) stuerzeAb(w, s, 'form', w.datum); }
+    if (!s.absturz && !binIch(w, s.id) && dauerhaft(s)) { const tage = tageZwischen(s.phase!.seit, w.datum); if (tage >= 182 && tage < 189 && wurf(w, s, 'absturz') < 0.34) stuerzeAb(w, s, 'form', w.datum); }
     const x = s.absturz; if (!x || x.ende || x.gemeldet || tageZwischen(x.seit, w.datum) < 120) continue; x.gemeldet = true;
     if (s.verein === w.verein && w.verein) { nachricht(w, `${s.name} stürzt ab`, `${x.grund === 'verletzung' ? 'Seit der schweren Verletzung' : 'Seit dem langen Formtief'} baut ${s.name} immer weiter ab. Aus einem Spieler mit Stärke ${x.vorher} ist in wenigen Monaten einer mit Stärke ${staerke(s)} geworden. Wir müssen überlegen, wie es weitergeht.`, true, 'Co-Trainer'); w.post[0].spieler = s.id; }
     if (w.medien && s.verein && x.vorher >= 80) poste(w, wuerfel(w, `absturz/${s.id}`), { thema: 'kritikspieler', art: 'presse', verein: s.verein, s, text: `Vom Leistungsträger zum Sorgenkind: ${s.name} findet bei ${vereinsName(w, s.verein)} einfach nicht mehr zu alter Stärke.`, mix: ['fan', 'fan', 'talk'] });

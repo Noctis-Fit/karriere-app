@@ -41,7 +41,8 @@ import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
 import { trainersaison } from './trainerwelt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
-import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
+import { binIch, istCoTrainer, istJugendtrainer, meinSpieler } from './trainerteam.ts';
+import { folgeVerein, meinSpielVorbei, neueSpielersaison, setzeMich, spielererholung, spielerkarrierewoche, spielermonat, spielersaison } from './spielerkarriere.ts';
 import { haltJugendsaisonFest, setzeWunschspieler, setzeWunschsystem, trainingserholung, trainingsmonat } from './trainerarbeit.ts';
 import { betreutesSpielHeute, jugendspieleHeute } from './jugendspiel.ts';
 import { Zufall } from './zufall.ts';
@@ -73,7 +74,7 @@ function laufe(w: Welt, ziel: Ziel): Halt {
 }
 
 /** Vor dem eigenen Spiel: prüft die Aufstellung und stellt den Gegner auf. */
-export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { const x = w.vereine[v]; rufeZurueck(w, kader(w, v)); waehleTaktik(w, x, s); setzeWunschsystem(w, x, s); bereiteVor(w, x); setzeWunschspieler(w, x, s); } }
+export function vorDemSpiel(w: Welt, s: Spiel) { for (const v of [s.h, s.a]) { const x = w.vereine[v]; rufeZurueck(w, kader(w, v)); waehleTaktik(w, x, s); setzeWunschsystem(w, x, s); bereiteVor(w, x); setzeWunschspieler(w, x, s); setzeMich(w, x, s); } }
 export const aufstellungsMaengel = (w: Welt) => !w.verein || w.vereine[w.verein].taktik.auto ? [] : maengel(w, w.vereine[w.verein]);
 
 export function spieleDesTages(w: Welt, ausser?: string) {
@@ -110,6 +111,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     }
   }
   if (eigenes) s.analyse = analysiereSpiel(w, p, einsatzminuten(w, p), noten);
+  haltMeinSpielFest(w, s, p, noten);
   for (const e of p.ereignisse) {
     const x = e.spieler ? w.spieler[e.spieler] : null; if (!x) continue;
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
@@ -122,6 +124,11 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   }
   mitKaderspeicher(() => fanspiel(w, s, p.ereignisse.filter(e => e.art === 'rot').length));
   if (eigenes) { mitKaderspeicher(() => { medienspiel(w, s); analysebeitrag(w, s); }); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
+}
+/** Einsatz, Note und Tore des Spielers, den der Nutzer verkörpert */
+function haltMeinSpielFest(w: Welt, s: Spiel, p: Partie, noten: Map<string, number>) {
+  const ich = meinSpieler(w), i = p.teams.findIndex(t => t.verein === ich?.verein) as 0 | 1 | -1; if (!ich || i < 0) return; const m = einsaetze(w, p, i as 0 | 1).find(([m]) => m.id === ich.id), tore = p.ereignisse.filter(e => e.art === 'tor');
+  meinSpielVorbei(w, s, m?.[0], m ? gespielteMinuten(p, m[0], m[1]) : 0, noten.get(ich.id), tore.filter(e => e.spieler === ich.id).length, tore.filter(e => e.vorlage === ich.id).length, p.teams[i as 0 | 1].bank.includes(ich.id), !!ich.verletzt || !!ich.abgestellt || !m && ich.sperre > 0);
 }
 /** Alle eingesetzten Spieler eines Teams mit dem Schritt, in dem ihr Einsatz endete */
 function einsaetze(w: Welt, p: Partie, i: 0 | 1): [Mann, number][] {
@@ -144,21 +151,21 @@ function naechsterTag(w: Welt) {
   spieleTurniere(w);
   w.datum = plusTage(w.datum, 1);
   const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
-  if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) wechseltag(w);
+  if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) { wechseltag(w); mitKaderspeicher(() => folgeVerein(w)); }
   planeGruppen(w); planeRelegation(w); planeU21(w); planePokale(w); planeSuperpokale(w); turnierkalender(w); baufortschritt(w);
   const erholung = new Map<string | null, number>(), merke = baueKaderspeicher(w);
   for (const s of Object.values(w.spieler)) {
     merke(s);
     if (s.fit >= 99 && !s.verletzt && !monat) continue;
     let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3 + (s.verein === w.verein && istCoTrainer(w) ? trainingserholung(w) : 0));
-    if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40) * 10) / 10);
+    if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40 + spielererholung(w, s.id)) * 10) / 10);
     if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72 + einfluss(w, s.verein, 'physio') * 6; }
     if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }
   mitKaderspeicher(() => {
-    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
+    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); spielermonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); folgeVerein(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w);
   });
   w.zufall = z.s;
@@ -166,7 +173,7 @@ function naechsterTag(w: Welt) {
 
 /** Abschluss einer Saison am 30. Juni und Start der nächsten am 1. Juli. */
 function saisonwechsel(w: Welt, z: Zufall) {
-  haltJugendsaisonFest(w); jugendabschluss(w); ergaenzeGeschichte(w); const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
+  spielersaison(w); haltJugendsaisonFest(w); jugendabschluss(w); ergaenzeGeschichte(w); const alt = w.saison, tabellen = alleTabellen(w), sieger = relegationssieger(w);
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +((u21Meister(w, l) ?? t[0].verein) === w.verein) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, ...(w.ligen.some(x => x.art) && { meister: Object.fromEntries(w.ligen.flatMap(x => { const m = u21Meister(w, x); return m ? [[x.id, m]] : []; })) }), torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
@@ -199,7 +206,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   nachricht(w, `Saison ${saisonName(alt)} beendet`, `${vereinsName(w, u21 ?? t[0].verein)} ist Meister der ${l.name}. ${w.verein ? `${vereinsName(w, w.verein)} beendet die Saison auf Platz ${platz}.` : ''}${jaeger[0] ? ` Bester Torschütze ist ${jaeger[0].name} mit ${jaeger[0].tore} Toren.` : ''}${tausch.filter(x => w.ligen.find(y => y.id === x.liga)!.land === l.land).map(x => ` Aufsteiger in die ${w.ligen.find(y => y.id === x.liga)!.name}: ${x.auf.map(v => vereinsName(w, v)).join(', ')}. Absteiger: ${x.ab.map(v => vereinsName(w, v)).join(', ')}.`).join('')}`, true);
   const hoch = tausch.some(x => x.auf.includes(w.verein)); if (hoch || tausch.some(x => x.ab.includes(w.verein))) nachricht(w, hoch ? 'Aufstieg geschafft' : 'Wir sind abgestiegen', `Wir spielen jetzt in der ${meineLiga(w).name}. ${hoch ? 'Einnahmen und Gehaltsrahmen steigen.' : 'Einnahmen und Gehaltsrahmen sinken, alle Gehälter werden um 20 % gekürzt.'}`, true, 'Vorstand');
   if (neue.length) nachricht(w, 'Neue Spieler aus der Jugend', `In den Profikader rücken auf: ${neue.map(s => `${s.name} (${s.pos}, ${alter(s.geb, w.datum)})`).join(', ')}.`, false, 'Jugendleiter');
-  mitKaderspeicher(() => { saisonurteil(w, platz, tausch.some(x => x.ab.includes(w.verein)), titel); vorstandsziel(w); stabsommer(w); });
+  mitKaderspeicher(() => { const vorher = w.verein; folgeVerein(w); neueSpielersaison(w); if (w.verein !== vorher) { stabsommer(w); return; } saisonurteil(w, platz, tausch.some(x => x.ab.includes(w.verein)), titel); vorstandsziel(w); stabsommer(w); });
 }
 
 const SOLL: [Pos, number][] = [['TW', 3], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 2], ['LA', 2], ['RA', 2], ['ST', 3]];
@@ -236,7 +243,7 @@ function verkleinere(w: Welt, verein: string) {
   const wert = (s: Spieler) => staerke(s) + Math.max(0, s.pot - staerke(s)) * (alter(s.geb, w.datum) < 24 ? 0.7 : 0);
   let tw = k.filter(s => s.pos === 'TW').length; const grenze = Math.min(...Object.values(w.vereine).filter(v => v.liga !== GAST).map(v => v.niveau)) - 7;
   let rest = zuviel;
-  for (const s of k.filter(s => !s.leiheVon).sort((a, b) => wert(a) - wert(b))) {
+  for (const s of k.filter(s => !s.leiheVon && !binIch(w, s.id)).sort((a, b) => wert(a) - wert(b))) {
     if (!rest) break; if (s.pos === 'TW' && tw-- <= 3) continue; rest--; // mindestens drei Torhüter bleiben
     wechsleImSpeicher(s, null); if (staerke(s) < grenze) delete w.spieler[s.id]; else { s.nr = 0; s.liste = false; s.vertragBis = plusTage(w.datum, -1); }
   }

@@ -18,7 +18,7 @@ import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 import { wirkung } from './fans.ts';
 import { abschiedstext, rivalitaet } from './trainerwelt.ts';
-import { unterChef } from './trainerteam.ts';
+import { binIch, unterChef } from './trainerteam.ts';
 
 const INTERIM = 'Interimstrainer', NORMAL = 60, FRIST = 14;
 export const klemme = (x: number, a = 0, b = 100) => Math.min(b, Math.max(a, x));
@@ -195,16 +195,16 @@ function eigeneWoche(w: Welt, z: Zufall) {
   if (stark.length && z.chance(0.3) && faellig(w, 'lob', 14)) { const s = z.aus(stark); poste(w, z, { thema: 'lobspieler', art: 'presse', s, mix: ['fan', 'fan', 'spieler'] }); laune(s, 1); }
   if (schwach.length && se.siege < 2 && z.chance(0.35) && faellig(w, 'kritik', 14)) { const s = z.aus(schwach); poste(w, z, { thema: 'kritikspieler', art: 'presse', s, mix: ['fan', 'fan', 'talk', 'spieler'] }); laune(s, -2); }
   // Unzufriedene Spieler werden öffentlich laut, disziplinierte seltener.
-  const erwachsen = k.filter(s => !geschuetzt(w, s)), laut = erwachsen.filter(s => s.zufrieden < 38 && !s.verletzt && !s.versprochen);
+  const erwachsen = k.filter(s => !geschuetzt(w, s) && !binIch(w, s.id)), laut = erwachsen.filter(s => s.zufrieden < 38 && !s.verletzt && !s.versprochen);
   if (laut.length && z.chance(0.4) && faellig(w, 'forderung', 35)) { const s = z.gewichtet(laut, x => 110 - x.attr[19]); poste(w, z, { thema: 'forderung', art: 'spieler', s, mix: ['fan', 'fan', 'presse', 'vorstand'], mixThema: 'forderung|schlecht' }); frage(w, z, 'forderung', `${s.name} zeigt öffentlich Unzufriedenheit. Wie gehst du damit um?`, { spieler: s.id }); }
   const leicht = erwachsen.filter(s => s.attr[19] < 55 && s.zufrieden < 58); if (leicht.length && z.chance(0.05) && faellig(w, 'disziplin', 120)) { const s = z.aus(leicht); poste(w, z, { thema: 'disziplin', art: 'presse', s, mix: ['fan', 'fan', 'vorstand'], mixThema: 'disziplin|schlecht' }); fans(m, -1); frage(w, z, 'disziplin', `Es heißt, ${s.name} halte sich nicht an die Regeln. Was sind die Folgen?`, { spieler: s.id }); }
   const hitzig = erwachsen.filter(s => s.attr[20] > 68); if (hitzig.length > 1 && se.sieglos >= 3 && z.chance(0.12) && faellig(w, 'streit', 120)) { const a = z.aus(hitzig), b = z.aus(hitzig.filter(x => x !== a)); poste(w, z, { thema: 'streit', art: 'presse', s: a, f: { x: b.name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'streit', `${a.name} und ${b.name} sollen aneinandergeraten sein. Wie reagierst du?`, { spieler: a.id, zweiter: b.id }); }
-  const ende = k.filter(s => staerke(s) >= n && tageZwischen(w.datum, s.vertragBis) < 500 && s.zufrieden < 66); if (ende.length && z.chance(0.06) && faellig(w, 'interview', 60)) poste(w, z, { thema: 'interview', art: 'spieler', s: z.aus(ende), mix: ['fan', 'fan', 'fan'] });
+  const ende = k.filter(s => !binIch(w, s.id) && staerke(s) >= n && tageZwischen(w.datum, s.vertragBis) < 500 && s.zufrieden < 66); if (ende.length && z.chance(0.06) && faellig(w, 'interview', 60)) poste(w, z, { thema: 'interview', art: 'spieler', s: z.aus(ende), mix: ['fan', 'fan', 'fan'] });
   // Trainerdebatte und Kritik an der Führung nur bei wirklich schlechter Lage
   const tief = sp >= 6 && !!w.ziel && platz > w.ziel + 3, krise = se.niederlagen >= 3 || se.sieglos >= 5, tr = w.vereine[w.verein].trainer;
   if ((krise || tief) && se.siege < 2 && tr !== INTERIM && z.chance(krise && tief ? 0.8 : 0.35) && faellig(w, 'debatte', 21)) {
     poste(w, z, { thema: 'debatte', art: z.chance(0.5) ? 'talk' : 'presse', f: { t: tr, n: platz }, mix: ['fan', 'fan', 'vorstand'] }); fans(m, -1.5);
-    if (w.modus === 'trainer') frage(w, z, 'krise', `${name} steht auf Platz ${platz}. Wer trägt die Verantwortung?`); else frage(w, z, 'trainer', `Ist ${tr} noch der richtige Trainer?`);
+    if (w.modus === 'trainer' || w.vereint) frage(w, z, 'krise', `${name} steht auf Platz ${platz}. Wer trägt die Verantwortung?`); else frage(w, z, 'trainer', `Ist ${tr} noch der richtige Trainer?`);
   } else if (krise && z.chance(0.4) && faellig(w, 'krise', 28)) frage(w, z, 'krise', `Seit ${se.sieglos} Spielen kein Sieg. Was läuft falsch?`);
   if (m.stimmung < 36 && w.modus === 'sportdirektor' && z.chance(0.4) && faellig(w, 'fuehrung', 35)) { poste(w, z, { thema: 'fuehrung', art: 'presse', mix: ['fan', 'fan', 'vorstand'] }); vertrauen(w, -1); }
   if (se.siege >= 3 && z.chance(0.35) && faellig(w, 'erfolg', 45)) frage(w, z, 'interview', `${se.siege} Siege in Folge und Platz ${platz}. Wohin führt der Weg?`);
@@ -295,7 +295,7 @@ export function themen(w: Welt): { id: Thema; spieler: Spieler[] }[] {
   if (d === 1) l.push({ id: 'sieg', spieler: [] }); if (d === -1) l.push({ id: 'niederlage', spieler: [] });
   const neu = w.wechsel.filter(x => x.nach === w.verein && x.vollzogen && tageZwischen(x.termin, w.datum) <= 30).map(x => w.spieler[x.spieler]).filter(s => s?.verein === w.verein); if (neu.length) l.push({ id: 'zugang', spieler: neu });
   const nachForm = [...k].sort((a, b) => b.form - a.form || staerke(b) - staerke(a)); if (k.length) l.push({ id: 'lob', spieler: nachForm }, { id: 'kritik', spieler: [...nachForm].reverse().filter(s => !geschuetzt(w, s)) }); const muede = [...nachForm].reverse().filter(s => s.form < 0 && s.stat.sp > 0); if (muede.length) l.push({ id: 'schutz', spieler: muede });
-  if (w.modus === 'sportdirektor' && w.vereine[w.verein].trainer !== INTERIM) l.push({ id: 'trainer', spieler: [] });
+  if (w.modus === 'sportdirektor' && !w.vereint && w.vereine[w.verein].trainer !== INTERIM) l.push({ id: 'trainer', spieler: [] });
   if (!w.medien.ansage && (w.ziel ?? 1) > 1 && t.sp < 24 && !ruhe(w)) l.push({ id: 'ziel', spieler: [] });
   l.push({ id: 'fans', spieler: [] }, { id: 'frei', spieler: [] }); return l;
 }

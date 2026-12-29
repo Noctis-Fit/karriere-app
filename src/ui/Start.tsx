@@ -6,13 +6,19 @@ import { kern } from './kern.ts';
 import { loescheVideos } from '../speicher/videos.ts';
 import direktor from './bilder/direktor.webp';
 import tafel from './bilder/trainer.webp';
+import ball from './bilder/ball.webp';
+import pokal from './bilder/pokal.webp';
+import type { Spielart } from '../kern/typen.ts';
+import { Spielerformular, fertig, STARTWAHL } from './Spielerformular.tsx';
 import { Logo, Winkel, Zeichen } from './Symbole.tsx';
 import { Fenster, FLAGGE, LAND, LigaWahl, useApp, Wahl, zeige, type Seite } from './teile.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
 
-type Modus = 'trainer' | 'sportdirektor';
+type Modus = Spielart;
 type Lage = Awaited<ReturnType<Sitzung['start']>>;
-const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzelanweisungen vor und greifst im Spiel ein.', 'Taktik bestimmen & Team coachen'], sportdirektor: ['Sportdirektor', 'Du führst den Verein, der Trainer stellt auf. Spiele siehst du live an.', 'Verein führen & Transfers gestalten'] } as const;
+const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzelanweisungen vor und greifst im Spiel ein.', 'Taktik bestimmen & Team coachen'], sportdirektor: ['Sportdirektor', 'Du führst den Verein, der Trainer stellt auf. Spiele siehst du live an.', 'Verein führen & Transfers gestalten'],
+  spieler: ['Fußballer', 'Du bist selbst Spieler: Du trainierst, erkämpfst dir deinen Platz, spielst deine Szenen im Live-Spiel und wählst deine Vereine.', 'Selbst spielen & Karriere machen'], alles: ['Alles in einem', 'Du bist Cheftrainer, Sportdirektor und Spieler desselben Vereins: Du planst den Kader, stellst auf und spielst selbst mit.', 'Coachen, führen & selbst spielen'] } as const;
+const REIHE = ['sportdirektor', 'trainer', 'spieler', 'alles'] as const, BILD = { trainer: tafel, sportdirektor: direktor, spieler: ball, alles: pokal }, BILDZEICHEN = { trainer: 'trainer', sportdirektor: 'direktor', spieler: 'ball', alles: 'team' } as const;
 
 export async function gibDatei(name: string, inhalt: Uint8Array) {
   const datei = new File([inhalt as BlobPart], name, { type: 'application/octet-stream' });
@@ -44,8 +50,8 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
     <div className="inhalt">
       {!l.daten && <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section>}
       {z && <Vereinskarte name={z.vereinName} v={{ kurz: lage?.kurz ?? '–', farbe: z.farbe }} l={lage} unter={zeige(z.datum)} onClick={() => lade(z.platz)} />}
-      <div className="modi">{(['sportdirektor', 'trainer'] as const).map(m => { const n = l.plaetze.filter(p => p.modus === m && p.stand).length; return <button key={m} className="modus" style={{ backgroundImage: `linear-gradient(90deg, #111215 15%, #111215b8 60%, #11121566), url("${m === 'trainer' ? tafel : direktor}")` }} onClick={() => setModus(m)}>
-        <Zeichen n={m === 'trainer' ? 'trainer' : 'direktor'} /><b>{MODI[m][0]}</b><span>{MODI[m][2]}</span><small>{n ? `${n} von 3 Karrieren` : 'Neue Karriere'}</small><i><Winkel /></i></button>; })}</div>
+      <div className="modi">{REIHE.map(m => { const n = l.plaetze.filter(p => p.modus === m && p.stand).length; return <button key={m} className="modus" style={{ backgroundImage: `linear-gradient(90deg, #111215 15%, #111215b8 60%, #11121566), url("${BILD[m]}")` }} onClick={() => setModus(m)}>
+        <Zeichen n={BILDZEICHEN[m]} /><b>{MODI[m][0]}</b><span>{MODI[m][2]}</span><small>{n ? `${n} von 3 Karrieren` : 'Neue Karriere'}</small><i><Winkel /></i></button>; })}</div>
       {z && lage && <><Uebersicht l={lage} spiel alle={() => lade(z.platz, { art: 'liga' })} /><TopNews l={lage} alle={() => lade(z.platz, { art: 'medien' })} /></>}
     </div>
     {modus && <Fenster titel={MODI[modus][0]} zu={() => setModus(null)}><p className="unter">{MODI[modus][1]}</p>
@@ -53,7 +59,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
         ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[modus][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => { setModus(null); setWeg(p.platz); }}>Verwalten</button></div>
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
     {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
-      <h3>Karrieren sichern</h3><p className="unter">Öffne Sportdirektor oder Cheftrainer und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p>
+      <h3>Karrieren sichern</h3><p className="unter">Öffne einen Modus und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p>
       {fehler.length > 0 && <><h3>Fehlerprotokoll</h3><p className="unter">Beendet sich die App unerwartet oder scheitert eine Berechnung, steht es hier. Die Liste bleibt auf diesem Gerät. Kopiere sie, wenn du einen Fehler meldest.</p>
         <ul className="abstuerze">{fehler.slice(0, 8).map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt.split(' | ')[0].slice(0, 200)}{a.mal ? ` (${a.mal} Mal)` : ''}</li>)}</ul>{fehler.length > 8 && <p className="unter">Dazu {fehler.length - 8} ältere Einträge.</p>}
         <div className="fuss"><button onClick={() => { void navigator.clipboard.writeText(protokollText()).then(() => melde('Fehlerprotokoll kopiert.'), () => melde('Kopieren ist hier nicht erlaubt.')); }}>Protokoll kopieren</button><button onClick={() => { leereProtokoll(); setEinst(false); }}>Protokoll leeren</button></div></>}
@@ -70,22 +76,25 @@ const HOECHSTENS = 1800;
 type Umfang = 'grosse' | 'alle' | 'eigene';
 const AMT = { trainer: MODI.trainer, cotrainer: ['Co-Trainer', 'Du leitest das Training der Profis und berätst den Cheftrainer vor und während der Spiele. Muss er gehen, springst du ein.'], jugendtrainer: ['Jugendtrainer', 'Du trainierst die U19 oder die U17, coachst ihre Spiele live und empfiehlst Talente für die Profis.'] } as const;
 function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => void; auf: () => void; frisch: () => void }) {
-  const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), [liga, setLiga] = useState(l.daten!.ligen[0].id), modus = platz.split('-')[0] as 'trainer' | 'sportdirektor', [amt, setAmt] = useState<'trainer' | 'cotrainer' | 'jugendtrainer'>('trainer');
+  const { tu, melde } = useApp(), [name, setName] = useState(''), [verein, setVerein] = useState(''), [liga, setLiga] = useState(l.daten!.ligen[0].id), modus = platz.split('-')[0] as Modus, selbst = modus === 'spieler' || modus === 'alles', [ich, setIch] = useState(STARTWAHL), [amt, setAmt] = useState<'trainer' | 'cotrainer' | 'jugendtrainer'>('trainer');
   const [suche, setSuche] = useState(''), glatt = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), wort = glatt(suche.trim());
   const v = l.daten!.vereine.filter(x => wort ? glatt(x.name).includes(wort) : x.liga === liga).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const [unten, setUnten] = useState<'heim' | 'alle'>('heim'), [umfang, setUmfang] = useState<Umfang>('grosse'), [eigene, setEigene] = useState<string[]>(GROSSE), landVon = (x: string) => l.daten!.ligen.find(y => y.id === l.daten!.vereine.find(v => v.id === x)?.liga)?.land ?? '';
   const laender = [...new Set(l.daten!.ligen.map(x => x.land))].sort((a, b) => (LAND[a] ?? a).localeCompare(LAND[b] ?? b, 'de')), heim = landVon(verein), dabei = laender.filter(x => umfang === 'alle' || x === heim || (umfang === 'eigene' ? eigene : GROSSE).includes(x)), spielt = (x: { land: string; stufe: number }) => dabei.includes(x.land) && (x.land === heim || unten === 'alle' || !untereLiga(x)), mit = new Set(l.daten!.ligen.filter(spielt).map(x => x.id)), zahl = l.daten!.vereine.filter(v => mit.has(v.liga)).length, tief = l.daten!.ligen.some(untereLiga);
-  const [baut, setBaut] = useState(false), los = async () => { setBaut(true); const gut = await tu(kern.neu({ platz, verein, nutzer: name.trim(), ...(modus === 'trainer' && { amt }), ...(mit.size < l.daten!.ligen.length && { laender: dabei, unten: unten === 'alle' }) }).then(() => true)); setBaut(false); if (gut) auf(); };
+  // Ein übernommener Spieler gehört zum gewählten Verein. Wechselt der Verein, ist er neu zu wählen.
+  const ohneEcht = () => setIch(i => i.art === 'echt' ? { ...i, name: '' } : i);
+  const [baut, setBaut] = useState(false), los = async () => { setBaut(true); const gut = await tu(kern.neu({ platz, verein, nutzer: selbst ? ich.name.trim() : name.trim(), ...(selbst && { ich: fertig(ich) }), ...(modus === 'trainer' && { amt }), ...(mit.size < l.daten!.ligen.length && { laender: dabei, unten: unten === 'alle' }) }).then(() => true)); setBaut(false); if (gut) auf(); };
   const datei = async (f: File) => { if (await tu(f.arrayBuffer().then(b => kern.importiere(platz, new Uint8Array(b))).then(() => true))) { melde('Spielstand geladen.'); zu(); frisch(); } };
   return <Fenster titel={`Neue Karriere als ${modus === 'trainer' ? AMT[amt][0] : MODI[modus][0]}`} zu={zu}>
     {modus === 'trainer' && <><h3>Dein Amt</h3><Wahl name="Dein Amt" wert={amt} optionen={[['trainer', 'Cheftrainer'], ['cotrainer', 'Co-Trainer'], ['jugendtrainer', 'Jugendtrainer']]} onWahl={setAmt} /><p className="unter">{AMT[amt][1]}</p></>}
-    <label className="feld">Dein Name<input value={name} maxLength={40} autoComplete="off" onChange={e => setName(e.target.value)} /></label>
-    <h3>Verein</h3>{l.daten!.ligen.length > 1 && <div className="suche"><LigaWahl ligen={l.daten!.ligen} wert={liga} onWahl={x => { setLiga(x); setVerein(''); setSuche(''); }} /><input type="search" aria-label="Verein suchen" placeholder="Verein suchen" value={suche} onChange={e => { setSuche(e.target.value); setVerein(''); }} /></div>}{!v.length && <p className="leer">Kein Verein gefunden.</p>}<div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => setVerein(x.id)} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{suche ? l.daten!.ligen.find(y => y.id === x.liga)!.name : x.stadion}</small></button>)}</div>
+    {!selbst && <label className="feld">Dein Name<input value={name} maxLength={40} autoComplete="off" onChange={e => setName(e.target.value)} /></label>}{selbst && <p className="unter">{MODI[modus][1]}</p>}
+    <h3>Verein</h3>{l.daten!.ligen.length > 1 && <div className="suche"><LigaWahl ligen={l.daten!.ligen} wert={liga} onWahl={x => { setLiga(x); setVerein(''); ohneEcht(); setSuche(''); }} /><input type="search" aria-label="Verein suchen" placeholder="Verein suchen" value={suche} onChange={e => { setSuche(e.target.value); setVerein(''); ohneEcht(); }} /></div>}{!v.length && <p className="leer">Kein Verein gefunden.</p>}<div className="vereinswahl">{v.map(x => <button key={x.id} aria-pressed={x.id === verein} onClick={() => { setVerein(x.id); ohneEcht(); }} style={{ '--verein': x.farbe } as React.CSSProperties}>{x.name}<small>{suche ? l.daten!.ligen.find(y => y.id === x.liga)!.name : x.stadion}</small></button>)}</div>
+    {selbst && (verein ? <Spielerformular wert={ich} setze={setIch} verein={l.daten!.vereine.find(x => x.id === verein)!} /> : <p className="unter">Wähle zuerst den Verein, dann deinen Spieler.</p>)}
     {laender.length > GROSSE.length && <><h3>Länder, die mitspielen</h3><Wahl name="Länder, die mitspielen" wert={umfang} optionen={[['grosse', 'Große Ligen'], ['alle', 'Alle Länder'], ['eigene', 'Eigene Auswahl']]} onWahl={setUmfang} />
       {tief && <><h3>Untere Ligen</h3><Wahl name="Untere Ligen" wert={unten} optionen={[['heim', 'Nur im eigenen Land'], ['alle', 'In allen Ländern']]} onWahl={setUnten} /></>}
       <p className="unter">{dabei.length} Länder mit {zahl} Vereinen{heim ? ', das Land deines Vereins ist immer dabei' : ''}. {zahl > HOECHSTENS ? `Das sind zu viele für ein iPhone, möglich sind ${HOECHSTENS}. Wähle weniger Länder oder die unteren Ligen nur im eigenen Land.` : zahl > 1200 ? 'Bei so vielen Vereinen dauert jeder Spieltag auf dem iPhone deutlich länger.' : 'Mehr Vereine heißt auch längere Rechenzeit.'} Später ändern lässt sich die Auswahl nicht. Aus den anderen Ländern spielen nur die Vereine im Europapokal mit.</p>
       {umfang === 'eigene' && <div className="laenderwahl">{laender.map(x => <button key={x} aria-pressed={dabei.includes(x)} disabled={x === heim} onClick={() => setEigene(e => e.includes(x) ? e.filter(y => y !== x) : [...e, x])}>{FLAGGE[x] ? `${FLAGGE[x]} ` : ''}{LAND[x] ?? x}</button>)}</div>}</>}
-    <div className="fuss"><button className="haupt" disabled={!verein || !name.trim() || zahl > HOECHSTENS || baut} onClick={los}>{baut ? 'Karriere wird angelegt …' : 'Am 1. Juli 2026 beginnen'}</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
+    <div className="fuss"><button className="haupt" disabled={!verein || (selbst ? !fertig(ich) : !name.trim()) || zahl > HOECHSTENS || baut} onClick={los}>{baut ? 'Karriere wird angelegt …' : 'Am 1. Juli 2026 beginnen'}</button><DateiKnopf text="Gesicherten Spielstand laden" onDatei={datei} /></div>
   </Fenster>;
 }
 function Verwalten({ platz, stand, hole, zu }: { platz: string; stand: NonNullable<Lage['plaetze'][number]['stand']>; hole: (nr: number) => void; zu: () => void }) {

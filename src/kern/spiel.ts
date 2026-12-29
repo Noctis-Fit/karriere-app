@@ -12,7 +12,7 @@ import { abzug, staerkeAuf } from './staerke.ts';
 import { besteElf, kaderstaerke } from './aufstellung.ts';
 import { formwert } from './form.ts';
 import { trainerbonus } from './stab.ts';
-import { coacht } from './trainerteam.ts';
+import { binIch, coacht, zuneigung } from './trainerteam.ts';
 import type { Chancenergebnis } from './selbst.ts';
 import { stilId } from './stile.ts';
 import { wirkung, type Wirkung } from './taktikwirkung.ts';
@@ -638,8 +638,8 @@ function kiWechsel(w: Welt, p: Partie, i: 0 | 1, z: Zufall) {
   if (t.wechsel >= maxWechsel(p) || !t.bank.length) return;
   const feld = t.bank.map(id => w.spieler[id]).filter(s => s.pos !== 'TW');
   const kandidaten = t.elf.filter(m => pl[m.platz].pos !== 'TW').map(m => {
-    const pos = pl[m.platz].pos, neu = bester(feld, pos);
-    return neu ? { m, neu, plus: wirksam(neu, pos, neu.fit) - wirksam(w.spieler[m.id], pos, m.fit) + (m.gelb ? 1.5 : 0) } : null;
+    const pos = pl[m.platz].pos; let neu = bester(feld, pos); const lust = (id: string) => binIch(w, id) ? zuneigung(w) : 0, ich = feld.find(s => binIch(w, s.id)); if (ich && neu && wirksam(ich, pos, ich.fit) + lust(ich.id) > wirksam(neu, pos, neu.fit)) neu = ich;
+    return neu ? { m, neu, plus: wirksam(neu, pos, neu.fit) - wirksam(w.spieler[m.id], pos, m.fit) + (m.gelb ? 1.5 : 0) + lust(neu.id) - lust(m.id) } : null;
   }).filter(x => !!x).sort((a, b) => b.plus - a.plus);
   if (kandidaten[0] && kandidaten[0].plus > (spaet ? -6 : -1) && z.chance(0.85)) wechsle(w, p, i, kandidaten[0].m.id, kandidaten[0].neu.id);
 }

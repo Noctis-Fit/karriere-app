@@ -25,6 +25,7 @@ import { vergiss } from './taktiken.ts';
 import { ergaenzeWerte, istWerttag, kaderwert, kurve, marktwert, runde, vertragsaufschlag, werttag } from './marktwert.ts';
 export { marktwert } from './marktwert.ts';
 import { haltung } from './vereinswelt.ts';
+import { binIch } from './trainerteam.ts';
 
 const STAMM = 17;
 export const MIN_KADER = 20, MAX_KADER = 36, MAX_WUENSCHE = 3, VERSUCHE = 3;
@@ -86,7 +87,9 @@ const geld = (n: number) => n >= MIO ? `${(n / MIO).toLocaleString('de', { maxim
 export const zeigeGeld = geld;
 
 /** Darf und kann dieser Spieler überhaupt verpflichtet werden? Gibt den Hinderungsgrund zurück. */
-export function hindernis(w: Welt, s: Spieler, nach: string): string | null {
+export function hindernis(w: Welt, s: Spieler, nach: string): string | null { return binIch(w, s.id) ? `Über seine Zukunft entscheidet ${s.name} selbst.` : wechselhindernis(w, s, nach); }
+/** Dieselbe Prüfung auch für den Spieler des Nutzers. Ihn fragt nur spielerkarriere.ts. */
+export function wechselhindernis(w: Welt, s: Spieler, nach: string): string | null {
   if (s.verein === nach) return `${s.name} spielt schon bei dir.`;
   if (s.verein && partner(w, nach) === s.verein) return `${s.name} gehört schon zum Verein und kann ohne Transfer zwischen erster und zweiter Mannschaft wechseln.`;
   if (istU21(w, nach) && zuAltFuerU21(w, s)) return `${s.name} ist für die U21 zu alt.`;
@@ -100,7 +103,7 @@ export function hindernis(w: Welt, s: Spieler, nach: string): string | null {
 /** Wie `hindernis`, aber ohne Begründung und für viele Spieler nacheinander. Was nur am Käufer liegt, wird einmal geprüft. */
 function kaufpruefung(w: Welt, nach: string): (s: Spieler) => boolean {
   const zweite = partner(w, nach), u21 = istU21(w, nach), voll = kuenftig(w, nach) >= MAX_KADER, seit = plusTage(w.datum, -300), o = wechselListe(w);
-  return s => !voll && !(s.verein && (s.verein === zweite || s.verein === nach)) && !s.leiheVon && !s.leiheAn && !s.karriereende && !(u21 && zuAltFuerU21(w, s)) && !o.offen.has(s.id) && !(s.verein && (o.letzter.get(s.id) ?? '') > seit);
+  return s => !voll && !binIch(w, s.id) && !(s.verein && (s.verein === zweite || s.verein === nach)) && !s.leiheVon && !s.leiheAn && !s.karriereende && !(u21 && zuAltFuerU21(w, s)) && !o.offen.has(s.id) && !(s.verein && (o.letzter.get(s.id) ?? '') > seit);
 }
 export const abloesefrei = (w: Welt, s: Spieler) => !s.verein || vorvertragErlaubt(w.datum, s.vertragBis);
 
@@ -171,7 +174,7 @@ export function bieteSpieler(w: Welt, id: string, a: Vertragsangebot): Antwort {
   return { ok: true, text: x.vollzogen ? `${s.name} ist da und sofort spielberechtigt.` : `${s.name} kommt am ${zeige(x.termin)}.` };
 }
 /** Vertragsende immer am 30. Juni. `jahre` zählt ab dem Wechseltermin. */
-const laufzeit = (ab: string, jahre: number) => saisonEnde(+ab.slice(0, 4) - (ab.slice(5) < '07-01' ? 1 : 0) + jahre - 1);
+export const laufzeit = (ab: string, jahre: number) => saisonEnde(+ab.slice(0, 4) - (ab.slice(5) < '07-01' ? 1 : 0) + jahre - 1);
 
 /** Trägt einen Wechsel ein und bucht das Geld. An einem Wechseltag wird er sofort vollzogen. */
 export function vereinbare(w: Welt, s: Spieler, nach: string, a: Vertragsangebot & { abloese: number; leihe?: boolean; grund?: Verbindung }): Wechsel {
@@ -181,7 +184,7 @@ export function vereinbare(w: Welt, s: Spieler, nach: string, a: Vertragsangebot
   const grund = a.grund ?? (!x.leihe && spaeteJahre(w, s) >= 0 ? verbindung(w, s, nach) : null); if (grund) x.grund = grund;
   buche(v, 'kaeufe', -x.abloese); buche(v, 'handgeld', -x.handgeld); if (x.von) buche(w.vereine[x.von], 'verkaeufe', x.abloese);
   trageEin(w, x); w.angebote = w.angebote.filter(o => o.spieler !== s.id); w.wuensche = w.wuensche.filter(i => i !== s.id);
-  if (x.von === w.verein || x.nach === w.verein) nachricht(w, x.nach === w.verein ? `${s.name} kommt` : `${s.name} geht`, `${s.name} wechselt ${termin === w.datum ? 'sofort' : `zum ${zeige(termin)}`} ${x.leihe ? 'auf Leihbasis ' : ''}von ${x.von ? vereinsName(w, x.von) : 'der Liste der Vereinslosen'} zu ${v.name}. ${x.abloese ? `${x.leihe ? 'Leihgebühr' : 'Ablöse'}: ${geld(x.abloese)}.` : 'Ablösefrei.'}${x.grund ? ` ${s.name} ${WARUM[x.grund]}.` : ''}`, x.nach !== w.verein || w.modus === 'trainer', w.modus === 'trainer' ? 'Sportdirektor' : 'Geschäftsstelle');
+  if ((x.von === w.verein || x.nach === w.verein) && !binIch(w, s.id)) nachricht(w, x.nach === w.verein ? `${s.name} kommt` : `${s.name} geht`, `${s.name} wechselt ${termin === w.datum ? 'sofort' : `zum ${zeige(termin)}`} ${x.leihe ? 'auf Leihbasis ' : ''}von ${x.von ? vereinsName(w, x.von) : 'der Liste der Vereinslosen'} zu ${v.name}. ${x.abloese ? `${x.leihe ? 'Leihgebühr' : 'Ablöse'}: ${geld(x.abloese)}.` : 'Ablösefrei.'}${x.grund ? ` ${s.name} ${WARUM[x.grund]}.` : ''}`, x.nach !== w.verein || w.modus === 'trainer', w.modus === 'trainer' ? 'Sportdirektor' : 'Geschäftsstelle');
   if (termin === w.datum) vollziehe(w, x);
   return x;
 }
@@ -204,18 +207,19 @@ export function vertragsende(w: Welt) { mitKaderspeicher(() => endeVertraege(w))
 function endeVertraege(w: Welt) {
   for (const s of Object.values(w.spieler)) {
     // Wer eine ganze Saison lang keinen Verein findet, hört auf. Um starke Spieler bemüht sich noch ein zweites Jahr jemand.
+    if (binIch(w, s.id) && (!s.verein || w.vereint)) { if (s.verein && s.vertragBis < w.datum && !s.leiheVon) s.vertragBis = laufzeit(w.datum, 1); continue; } // Der Nutzer entscheidet selbst, wann Schluss ist.
     if (!s.verein) { if (s.vertragBis < plusTage(w.datum, staerke(s) >= TOP ? -400 : -300)) { if (alter(s.geb, w.datum) > 30) { merkeLaufbahn(w, s); verabschiede(w, s); } delete w.spieler[s.id]; } continue; }
     if (s.leiheVon || s.vertragBis >= w.datum || vereinbarung(w, s.id)) continue;
     const v = w.vereine[s.verein], k = kader(w, v.id);
     // KI-Vereine behalten so viele Spieler, dass sie antreten können.
     if (!selbst(w, v.id) && (k.length <= MIN_KADER || (s.pos === 'TW' && k.filter(x => x.pos === 'TW').length <= 2))) { s.vertragBis = laufzeit(w.datum, 1); continue; }
-    raeumePlatz(v, s.id); if (v.id === w.verein) nachricht(w, `${s.name} verlässt den Verein`, `Der Vertrag von ${s.name} ist ausgelaufen.`);
+    raeumePlatz(v, s.id); if (v.id === w.verein && !binIch(w, s.id)) nachricht(w, `${s.name} verlässt den Verein`, `Der Vertrag von ${s.name} ist ausgelaufen.`);
     wechsleImSpeicher(s, null); s.nr = 0; s.liste = false;
   }
 }
 export function loeseAuf(w: Welt, id: string) {
   const s = w.spieler[id], v = w.vereine[w.verein], k = abfindung(w, s);
-  if (s.verein !== v.id || s.leiheVon || s.leiheAn) throw new Error('Dieser Vertrag lässt sich nicht auflösen.'); if (vereinbarung(w, id)) throw new Error('Für diesen Spieler gibt es schon eine Vereinbarung.');
+  if (binIch(w, id)) throw new Error('Deinen eigenen Vertrag kannst du nicht auflösen.'); if (s.verein !== v.id || s.leiheVon || s.leiheAn) throw new Error('Dieser Vertrag lässt sich nicht auflösen.'); if (vereinbarung(w, id)) throw new Error('Für diesen Spieler gibt es schon eine Vereinbarung.');
   if (kuenftig(w, v.id) <= MIN_KADER) throw new Error(`Du brauchst mindestens ${MIN_KADER} Spieler.`); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');
   buche(v, 'gehaelter', -k); raeumePlatz(v, id); wechsleImSpeicher(s, null); s.nr = 0; s.vertragBis = w.datum; w.angebote = w.angebote.filter(a => a.spieler !== id);
 }
@@ -272,7 +276,7 @@ function verlaengere(w: Welt, v: Verein, z: Zufall) {
   const n = niveau(w, v.id);
   for (const s of kader(w, v.id)) {
     // Um Leistungsträger bemüht sich jeder Verein früher und geht beim Gehalt weiter.
-    if (s.leiheVon || s.karriereende || tageZwischen(w.datum, s.vertragBis) > 420) continue; const wichtig = staerke(s) >= n - 1; if (vereinbarung(w, s.id) || !z.chance(wichtig ? 0.09 : 0.045)) continue;
+    if (s.leiheVon || s.karriereende || binIch(w, s.id) || tageZwischen(w.datum, s.vertragBis) > 420) continue; const wichtig = staerke(s) >= n - 1; if (vereinbarung(w, s.id) || !z.chance(wichtig ? 0.09 : 0.045)) continue;
     const a = alter(s.geb, w.datum), taugt = staerke(s) >= n - (a < 23 ? 14 : a > 31 ? 5 : 9); if (!taugt || a > 36) continue;
     const f = forderung(w, s, v.id); if (f.absage || geplanterLohn(w, v.id) + f.gehalt - s.gehalt > v.lohnrahmen * (wichtig ? 1.15 : 1.03)) continue;
     s.gehalt = f.gehalt; s.vertragBis = laufzeit(w.datum, a > 31 ? 2 : z.zahl(3, 4)); s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -Math.min(Math.max(0, v.konto), f.handgeld)); if (v.id === w.verein) medienthema(w, 'vertrag', { s });
@@ -339,7 +343,7 @@ export function beraterAngebot(w: Welt, z: Zufall) {
 export function monatsabschluss(w: Welt) {
   monatsbuchung(w);
   if (w.verein && selbst(w, w.verein)) {
-    const m = w.datum.slice(5, 7), l = kader(w, w.verein).filter(s => !s.leiheVon && !vereinbarung(w, s.id) && s.vertragBis <= saisonEnde(w.saison)).map(s => s.name);
+    const m = w.datum.slice(5, 7), l = kader(w, w.verein).filter(s => !s.leiheVon && !binIch(w, s.id) && !vereinbarung(w, s.id) && s.vertragBis <= saisonEnde(w.saison)).map(s => s.name);
     if (l.length && ['11', '01', '04'].includes(m)) nachricht(w, `${l.length} ${l.length === 1 ? 'Vertrag läuft' : 'Verträge laufen'} aus`, `Am ${zeige(saisonEnde(w.saison))} enden die Verträge von ${l.join(', ')}.${m !== '11' ? ' Andere Vereine dürfen jetzt mit ihnen verhandeln.' : ' Ab dem 1. Januar dürfen andere Vereine mit ihnen verhandeln.'}`, true, 'Geschäftsführung');
   }
 }
