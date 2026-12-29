@@ -4,6 +4,8 @@ import { ansichten } from '../src/ansichten.ts';
 import { bekannteFreunde, bekannteRivalen, istDerby } from '../src/kern/derbys.ts';
 import { andrang, anspruch, befreundet, ergaenzeFans, erwartungen, fandruck, fanhindernis, fanjahr, fanschritt, fanspiel, fanwoche, fahrtkosten, kulisse, rivalitaet, rueckhalt, stimme, stimmung, szene, wirkung } from '../src/kern/fans.ts';
 import { interesse } from '../src/kern/finanzen.ts';
+import { karrierewoche } from '../src/kern/karriere.ts';
+import { Zufall } from '../src/kern/zufall.ts';
 import { berechneKomplett, neuePartie } from '../src/kern/spiel.ts';
 import { eigenesSpielHeute, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
 import type { Protestgrund, Spiel, TabellenZeile, Welt } from '../src/kern/typen.ts';
@@ -73,4 +75,10 @@ test('Namen der Fanszenen: Bezug zum Verein, keiner doppelt, weniger bekannte tr
   const l = [...FESTE_NAMEN.values()]; expect(l.length).toBeGreaterThan(250); expect(new Set(l.map(x => x.name)).size).toBe(l.length); expect(l.every(x => x.name && x.bezug?.endsWith('.'))).toBe(true);
   expect(fanname({ id: 'schalke', name: 'FC Schalke 04', liga: 'de2' }, 3).name).toContain('Königsblau'); expect(fanname({ id: 'x', name: 'TSV 1860 Rosenheim', liga: 'de5' }, 0)).toEqual({ name: 'Block 1860 Rosenheim' }); expect(fanname({ id: 'x', name: 'Grimsby Town', liga: 'en4' }, 0).name).toBe('Grimsby Town Faithful');
   const w = testwelt(); let n = 0; for (const v of Object.values(w.vereine)) { const x = szene(v); if (x) { n++; expect(x.name).toContain(v.name.split(' ').at(-1)!); } } expect(n).toBeGreaterThan(5);
+});
+test('Protest gegen den Trainer führt bei schwachem Tabellenplatz öfter zur Trennung', () => {
+  const w = testwelt(); w.datum = '2026-12-07'; const l = w.ligen.find(l => l.vereine.includes('v0'))!, v = [...l.vereine].filter(id => id !== w.verein).sort((a, b) => w.vereine[b].niveau - w.vereine[a].niveau)[0];
+  for (const s of w.spiele) if (s.liga === l.id && s.datum < w.datum) s.erg = s.h === v ? [0, 3] : s.a === v ? [3, 0] : [1, 1]; // Der Favorit verliert alles
+  const quote = (stufe: 0 | 3) => { let n = 0; for (let i = 0; i < 400; i++) { const x = structuredClone(w); if (stufe) protest(x, v, 'trainer', stufe, x.vereine[v].trainer); karrierewoche(x, new Zufall(i)); if (x.stellen!.some(s => s.verein === v && s.amt === 'trainer')) n++; } return n; };
+  const ohne = quote(0), mit = quote(3); expect(ohne).toBeGreaterThan(10); expect(mit).toBeGreaterThan(ohne * 1.3);
 });

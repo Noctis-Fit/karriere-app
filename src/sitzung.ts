@@ -1,7 +1,8 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
+import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern/selbst.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
 import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
@@ -12,6 +13,7 @@ import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
 import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
+import { ergaenzeTrainerwelt, uebernimmNationaltrainer, uebernimmTrainerdaten } from './kern/trainerwelt.ts';
 import { ergaenzeWerte } from './kern/marktwert.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
@@ -126,7 +128,8 @@ export class Sitzung {
     const g = await this.ablage.erste(platz, b => this.lies(b, () => { umgestellt = true; }), fassung), i = g.inhalt, spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
-    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => uebernimmTrainer(i.welt, d)); ergaenzeNationen(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    if (kennung !== i.welt.daten || !i.welt.nationen || !i.welt.jugend) { const d = await this.ablage.daten<Startdaten>(); if (d) { uebernimmStile(i.welt, d); uebernimmAussehen(i.welt, d); uebernimmLaufbahn(i.welt, d); mitKaderspeicher(() => { uebernimmTrainer(i.welt, d); uebernimmTrainerdaten(i.welt, d); }); ergaenzeNationen(i.welt, d); uebernimmNationaltrainer(i.welt, d); i.welt.daten = kennung; } ergaenzeJugend(i.welt, d ?? undefined); }
+    mitKaderspeicher(() => ergaenzeTrainerwelt(i.welt));
     // Der Stand von vorher bleibt, falls mit der Umstellung oder dem älteren Stand etwas nicht stimmt.
     if (fassung !== undefined) await this.ablage.behalte(platz, undefined, fassung); else if (umgestellt || g.beschaedigt) await this.ablage.behalte(platz, g.fassung);
     this.w = i.welt; this.p = i.partie; this.platz = platz; if (fassung !== undefined) { this.offen = 'alles'; await this.sichereJetzt(); }
@@ -292,13 +295,23 @@ export class Sitzung {
    * Rechnet bis zur nächsten Szene ab der Wichtigkeit `ab` (siehe `gewicht`) und liefert die Bilder dazu: zuerst den Stand vor der Szene,
    * dann den Spielzug davor und die Szene selbst. Alles dazwischen läuft nur auf der Uhr weiter.
    */
-  async liveSzene(ab: number, anzahl = 0): Promise<Spielbild[]> {
-    const p = this.partie, w = this.arena; let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
-    do { schritt(w, p); const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; } } while (!wichtig && !p.pause && !p.fertig);
+  async liveSzene(ab: number, anzahl = 0, selbst = false): Promise<Spielbild[]> {
+    let p = this.partie, warten: Auftrag | null = null; const w = this.arena, mein = this.seite(); let l: Spielbild[] = [], uebersprungen = 0, wichtig = false; const start = p.schritt;
+    do {
+      // Bringt der Schritt eine eigene Chance, geht das Spiel auf den Stand davor zurück und wartet auf das Ergebnis der gespielten Szene.
+      const vorher = selbst && moeglich(p, mein) ? JSON.stringify(p) : null, konter = p.konter; schritt(w, p);
+      if (vorher && (warten = auftragAus(p, mein, konter, p.teams[mein].elf.find(m => FORMATIONEN[p.teams[mein].formation][m.platz].pos === 'TW')?.id))) { p = this.p = JSON.parse(vorher) as Partie; warten.saat = p.zufall; const b = { ...spielbild(w, p, anzahl), gewicht: 4 as const, chance: chancenbild(w, p, warten, mein) }; if (l.length) l[l.length - 1] = b; else l.push({ ...b, raffer: true }); wichtig = true; break; }
+      const b = spielbild(w, p, anzahl); wichtig = b.gewicht >= ab; l.push(b); if (l.length > 3) { l.shift(); uebersprungen++; }
+    } while (!wichtig && !p.pause && !p.fertig);
     if (!wichtig) l = [{ ...l.at(-1)!, raffer: true }]; else if (l.length === 3) l[0] = { ...l[0], raffer: uebersprungen > 0 || ab > 0 };
     const alle = l.at(-1)!.ereignisse; let n = anzahl; l = l.map(b => { const e = alle.slice(n - anzahl, b.anzahl - anzahl); n = b.anzahl; return { ...b, ereignisse: e }; });
     if (p.pause || p.fertig || Math.floor(start / 30) !== Math.floor(p.schritt / 30)) await this.sichere('spiel'); return l;
   }
+  /** Setzt das Spiel nach einer selbst gespielten Chance fort. Ohne Ergebnis entscheidet die Berechnung. */
+  async liveChance(ergebnis: Chancenergebnis | null, ab = 0): Promise<Spielbild> {
+    const p = this.partie, w = this.arena; if (!moeglich(p, this.seite())) throw new Error('Diese Chance ist schon vorbei.'); if (ergebnis) p.fest = ergebnis; schritt(w, p); await this.sichere('spiel'); return { ...spielbild(w, p, ab), raffer: true };
+  }
+  private seite(): 0 | 1 { const s = this.arena.spiele.find(x => x.id === this.partie.id)!; return s.h === this.arena.verein ? 0 : 1; }
   /** Analyse vor dem nächsten Spiel, bei schon geladenem Spiel mit der Taktik von dort */
   async vorbericht(): Promise<Vorbericht> {
     if (this.jugendspiel) throw new Error('Für Jugendspiele gibt es keine Analyse.');
