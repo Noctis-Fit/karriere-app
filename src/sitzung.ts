@@ -260,11 +260,11 @@ export class Sitzung {
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
   /** Alles, was der Nutzer in den drei Netzwerken tut */
   async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }
-  /** Tibbico: Wettschein abgeben oder vorzeitig auszahlen lassen */
+  /** Wett-App: Schein abgeben oder vorzeitig auszahlen lassen */
   async wette(a: Abgabe) { const w = this.ohneSpiel(), id = mitKaderspeicher(() => gibAb(w, a)); await this.sichere(); return id; }
   async wetteAuszahlen(id: number) { const w = this.ohneSpiel(), n = mitKaderspeicher(() => zahleAus(w, id)); await this.sichere(); return n; }
   async spiellimit(n: number | null) { setzeLimit(this.ohneSpiel(), n); await this.sichere(); }
-  /** Die Sonne Lacht: ein Zug in einem Casinospiel */
+  /** Casino: ein Zug in einem Casinospiel */
   async casino(z: Zug) { const r = casinozug(this.ohneSpiel(), z); await this.sichere(); return r; }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 

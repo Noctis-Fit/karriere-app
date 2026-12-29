@@ -1,4 +1,4 @@
-/** Die Sonne Lacht: Verzeichnis aller Spiele und die einzige Stelle, an der ein Zug Geld bewegt. Alles ist Spielgeld der eigenen Figur. */
+/** Das Casino: Verzeichnis aller Spiele und die einzige Stelle, an der ein Zug Geld bewegt. Alles ist Spielgeld der eigenen Figur. */
 import { ergaenzePrivat, euro, setzeEinsatz, zahleGewinn } from '../privat.ts';
 import type { Welt } from '../typen.ts';
 import { Zufall } from '../zufall.ts';
@@ -27,7 +27,7 @@ export const SPIELE: Record<string, Spieleintrag> = {
   keno: { name: 'Keno', gruppe: 'lose', motto: 'Bis zu zehn Zahlen, 20 werden gezogen', min: 1, max: 1000, spiel: keno },
   bingo: { name: 'Bingo', gruppe: 'lose', motto: 'Bis zu vier Karten, 40 Kugeln', min: 1, max: 1000, spiel: bingo },
   pferde: { name: 'Pferderennen', gruppe: 'lose', motto: 'Sieg, Platz oder Zweierwette', min: 1, max: 20_000, spiel: pferde },
-  lotto: { name: 'Sonnenlotto', gruppe: 'lose', motto: 'Ziehung mittwochs und samstags', min: 1.5, max: 18 },
+  lotto: { name: 'Zahlenlotterie', gruppe: 'lose', motto: 'Ziehung mittwochs und samstags', min: 1.5, max: 18 },
   rubbellos: { name: 'Rubbellose', gruppe: 'lose', motto: 'Dreimal derselbe Betrag gewinnt', min: 1, max: 20, spiel: rubbellos },
 };
 /** Was die Oberfläche schickt. Ohne `was` beginnt eine neue Runde. */
@@ -48,7 +48,7 @@ export function casinozug(w: Welt, zug: Zug): Zugergebnis {
     if (zug.spiel === 'dreikarten') { const x = Number((zug.wahl as { paar?: number } | undefined)?.paar) || 0; if (x) pruefe(x, e); }
     r = e.spiel.start(z, ein, zug.wahl); if (frei && zug.spiel !== 'pferde') pruefe(r.einsatz, e);
   }
-  const text = `Die Sonne Lacht, ${e.name}`; r.einsatz = cent(r.einsatz); r.gewinn = cent(r.gewinn); if (r.einsatz) setzeEinsatz(w, 'casino', r.einsatz, text); p.zufall = z.s;
+  const text = `Casino, ${e.name}`; r.einsatz = cent(r.einsatz); r.gewinn = cent(r.gewinn); if (r.einsatz) setzeEinsatz(w, 'casino', r.einsatz, text); p.zufall = z.s;
   const lief = zug.spiel === 'pferde' ? 0 : (t?.gesetzt as number) ?? 0, gesetzt = cent(lief + r.einsatz);
   if (r.tisch) p.tisch = { spiel: zug.spiel, stand: r.tisch, gesetzt }; else { delete p.tisch; const b = p.bilanz[zug.spiel] ??= [0, 0, 0, 0]; b[0]++; b[1] = cent(b[1] + gesetzt); b[2] = cent(b[2] + r.gewinn); b[3] = Math.max(b[3], r.gewinn); }
   if (r.gewinn) zahleGewinn(w, 'casino', r.gewinn, text);

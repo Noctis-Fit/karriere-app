@@ -1,5 +1,5 @@
 /**
- * Das private Geld des Nutzers. Am Monatsersten kommt das Nettogehalt, davon geht der Lebensunterhalt ab. Der Rest lässt sich bei Tibbico und
+ * Das private Geld des Nutzers. Am Monatsersten kommt das Nettogehalt, davon geht der Lebensunterhalt ab. Der Rest lässt sich in der Wett-App und
  * im Casino einsetzen. Alles ist Spielgeld im Spielstand, es gibt keine Verbindung zu echten Zahlungen oder Anbietern.
  */
 import { zeige } from './datum.ts';

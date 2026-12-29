@@ -1,5 +1,5 @@
 /**
- * Tibbico, die Sportwetten-App im Spiel. Gewettet wird auf Spiele der Vereine, der Jugend und der Nationalteams. Die Quoten folgen aus den
+ * Die Sportwetten-App im Spiel. Gewettet wird auf Spiele der Vereine, der Jugend und der Nationalteams. Die Quoten folgen aus den
  * Mannschaftsstärken und sind an 11.000 berechneten Ligaspielen geeicht, darauf kommt die Marge des Anbieters.
  */
 import { ablaufVon } from './ablauf.ts';
@@ -105,7 +105,7 @@ export function gibAb(w: Welt, x: Abgabe): number {
     if (!maerkteFuer(t.art).includes(t.markt) || !MAERKTE[t.markt].wahl.includes(t.wahl)) throw new Error('Diesen Tipp gibt es nicht.');
     return { art: t.art, liga: t.liga, spiel: t.spiel, datum: s.datum, h: s.hName, a: s.aName, markt: t.markt, wahl: t.wahl, quote: quoten(w, s, [t.markt])[0].quoten.find(q => q.wahl === t.wahl)!.quote };
   });
-  const einsatz = cent(x.einsatz); setzeEinsatz(w, 'wetten', einsatz, 'Tibbico, Einsätze'); const id = p.nr++;
+  const einsatz = cent(x.einsatz); setzeEinsatz(w, 'wetten', einsatz, 'Wetten, Einsätze'); const id = p.nr++;
   p.scheine.unshift({ id, datum: w.datum, einsatz, richtige: k, tipps, stand: 'offen' });
   for (const t of tipps) merkeVerstoss(w, t, finde(w, t.art, t.liga, t.spiel)!, einsatz); return id;
 }
@@ -126,9 +126,9 @@ function rechneAb(w: Welt, s: Wettschein) {
   const falsch = s.tipps.filter(t => t.aus === 'nein').length, n = s.tipps.length;
   if (n - falsch < s.richtige) { s.stand = 'verloren'; s.auszahlung = 0; return; } if (s.tipps.some(t => !t.aus)) return;
   const storno = s.tipps.every(t => t.aus === 'storno'); s.stand = storno ? 'storno' : 'gewonnen'; s.auszahlung = hoechstgewinn(s.einsatz, s.tipps.map(t => t.aus === 'ja' ? t.quote : t.aus === 'nein' ? 0 : 1), s.richtige);
-  if (storno) { w.privat!.monat.wetten = cent(w.privat!.monat.wetten - s.auszahlung); bucheprivat(w, s.auszahlung, 'Tibbico, Rückzahlung'); } else zahleGewinn(w, 'wetten', s.auszahlung, 'Tibbico, Gewinne');
+  if (storno) { w.privat!.monat.wetten = cent(w.privat!.monat.wetten - s.auszahlung); bucheprivat(w, s.auszahlung, 'Wetten, Rückzahlung'); } else zahleGewinn(w, 'wetten', s.auszahlung, 'Wetten, Gewinne');
 }
-/** Betrag, den Tibbico für einen offenen Schein sofort zahlt. `null`: Zurzeit gibt es kein Angebot. */
+/** Betrag, den die App für einen offenen Schein sofort zahlt. `null`: Zurzeit gibt es kein Angebot. */
 export function auszahlungswert(w: Welt, s: Wettschein): number | null {
   if (s.stand !== 'offen') return null; const q: number[] = [];
   for (const t of s.tipps) { if (t.aus) { q.push(t.aus === 'ja' ? t.quote : t.aus === 'storno' ? 1 : 0); continue; } const x = finde(w, t.art, t.liga, t.spiel, t.datum); if (!x || x.erg) return null; q.push(t.quote * chance(lage(w, x), t.markt, t.wahl)); }
@@ -136,5 +136,5 @@ export function auszahlungswert(w: Welt, s: Wettschein): number | null {
 }
 export function zahleAus(w: Welt, id: number): number {
   const s = w.privat?.scheine.find(x => x.id === id); if (!s || s.stand !== 'offen') throw new Error('Dieser Schein ist schon abgerechnet.'); if (wettsperre(w)) throw new Error('Dein Wettkonto ist gesperrt.');
-  const n = auszahlungswert(w, s); if (n === null) throw new Error('Für diesen Schein gibt es gerade kein Angebot.'); s.stand = 'ausgezahlt'; s.auszahlung = n; zahleGewinn(w, 'wetten', n, 'Tibbico, vorzeitige Auszahlung'); return n;
+  const n = auszahlungswert(w, s); if (n === null) throw new Error('Für diesen Schein gibt es gerade kein Angebot.'); s.stand = 'ausgezahlt'; s.auszahlung = n; zahleGewinn(w, 'wetten', n, 'Wetten, vorzeitige Auszahlung'); return n;
 }

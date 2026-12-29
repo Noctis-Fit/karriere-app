@@ -22,10 +22,10 @@ export const bingo: Casinospiel = { start(z, einsatz, wahl) {
 } };
 
 /* ---------- Glücksrad mit 54 Feldern ---------- */
-export type Radfeld = '1' | '2' | '5' | '10' | '20' | 'sonne' | 'mond';
-export const RAD: Record<Radfeld, { felder: number; zahlt: number }> = { 1: { felder: 24, zahlt: 1 }, 2: { felder: 15, zahlt: 2 }, 5: { felder: 7, zahlt: 5 }, 10: { felder: 4, zahlt: 10 }, 20: { felder: 2, zahlt: 20 }, sonne: { felder: 1, zahlt: 47 }, mond: { felder: 1, zahlt: 47 } };
+export type Radfeld = '1' | '2' | '5' | '10' | '20' | 'krone' | 'mond';
+export const RAD: Record<Radfeld, { felder: number; zahlt: number }> = { 1: { felder: 24, zahlt: 1 }, 2: { felder: 15, zahlt: 2 }, 5: { felder: 7, zahlt: 5 }, 10: { felder: 4, zahlt: 10 }, 20: { felder: 2, zahlt: 20 }, krone: { felder: 1, zahlt: 47 }, mond: { felder: 1, zahlt: 47 } };
 /** Reihenfolge auf dem Rad: gleichmäßig verteilt, die hohen Felder liegen weit auseinander */
-export const RADFELDER: Radfeld[] = (() => { const r: (Radfeld | null)[] = Array(54).fill(null); for (const k of ['sonne', 'mond', '20', '10', '5', '2', '1'] as Radfeld[]) { const n = RAD[k].felder; for (let i = 0; i < n; i++) { let p = Math.floor((i + (k === 'mond' ? 0.5 : k === '20' ? 0.25 : 0)) * 54 / n) % 54; while (r[p]) p = (p + 1) % 54; r[p] = k; } } return r as Radfeld[]; })();
+export const RADFELDER: Radfeld[] = (() => { const r: (Radfeld | null)[] = Array(54).fill(null); for (const k of ['krone', 'mond', '20', '10', '5', '2', '1'] as Radfeld[]) { const n = RAD[k].felder; for (let i = 0; i < n; i++) { let p = Math.floor((i + (k === 'mond' ? 0.5 : k === '20' ? 0.25 : 0)) * 54 / n) % 54; while (r[p]) p = (p + 1) % 54; r[p] = k; } } return r as Radfeld[]; })();
 export const gluecksrad: Casinospiel = { start(z, _, wahl) {
   const l = Object.entries((wahl ?? {}) as Record<string, number>).filter(([k, n]) => k in RAD && n > 0); if (!l.length) fehler('Setze zuerst auf ein Feld.'); const nr = z.zahl(0, 53), feld = RADFELDER[nr], g = l.find(([k]) => k === feld);
   return { einsatz: l.reduce((n, x) => n + x[1], 0), gewinn: g ? cent(g[1] * (RAD[feld].zahlt + 1)) : 0, sicht: { nr, feld } };
@@ -58,9 +58,9 @@ const rennsicht = (l: Pferd[]) => ({ pferde: l.map(({ p: _, ...x }) => x), zweie
 /* ---------- Rubbellose: drei gleiche Beträge gewinnen ---------- */
 export interface Los { name: string; preis: number; /** Vielfaches des Preises und Chance */ gewinne: [number, number][] }
 export const LOSE: Record<string, Los> = {
-  sonnenschein: { name: 'Sonnenschein', preis: 1, gewinne: [[1, 0.12], [2, 0.08], [5, 0.025], [10, 0.008], [50, 0.0012], [500, 0.00008], [10000, 0.000002]] },
+  kleeblatt: { name: 'Kleeblatt', preis: 1, gewinne: [[1, 0.12], [2, 0.08], [5, 0.025], [10, 0.008], [50, 0.0012], [500, 0.00008], [10000, 0.000002]] },
   goldstrand: { name: 'Goldstrand', preis: 5, gewinne: [[1, 0.13], [2, 0.09], [4, 0.035], [10, 0.01], [40, 0.0018], [1000, 0.00005], [20000, 0.0000015]] },
-  millionaer: { name: 'Sonnenkönig', preis: 20, gewinne: [[1, 0.14], [2, 0.1], [5, 0.035], [10, 0.011], [50, 0.0015], [500, 0.00012], [50000, 0.0000008]] },
+  schatzkiste: { name: 'Schatzkiste', preis: 20, gewinne: [[1, 0.14], [2, 0.1], [5, 0.035], [10, 0.011], [50, 0.0015], [500, 0.00012], [50000, 0.0000008]] },
 };
 export const rubbellos: Casinospiel = { start(z, _, wahl) {
   const l = LOSE[String(wahl)]; if (!l) fehler('Dieses Los gibt es nicht.'); let q = z.next(), f = 0; for (const [x, p] of l.gewinne) { if (q < p) { f = x; break; } q -= p; }

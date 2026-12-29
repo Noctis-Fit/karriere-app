@@ -346,7 +346,7 @@ export interface Geschichte {
   derbys: Record<string, Derbybilanz>; trainer: Record<string, Trainerakte>; laufbahnen: Record<string, Laufbahn>; ruhm: Ruhm[];
   /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
 }
-/* ---------- Privates Geld des Nutzers: Konto, Tibbico und Die Sonne Lacht. Alles Spielgeld in Euro. ---------- */
+/* ---------- Privates Geld des Nutzers: Konto, Wetten und Casino. Alles Spielgeld in Euro. ---------- */
 export type Wettmarkt = 'sieger' | 'doppelt' | 'tore' | 'beide' | 'vorsprung' | 'halbzeit' | 'ergebnis';
 /** Woher das Spiel stammt: Vereinsspiele, Jugendwettbewerbe oder Turniere der Nationalteams */
 export type Wettart = 'verein' | 'jugend' | 'land';

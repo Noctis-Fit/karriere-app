@@ -64,7 +64,7 @@ export const baccarat: Casinospiel = {
 export const STUDZAHLT = [1, 1, 2, 3, 4, 5, 7, 20, 50, 100];
 const ASSKOENIG = bewerte([12, 11 + 13, 0, 1, 2]);
 interface Studtisch extends Tisch { ich: number[]; bank: number[]; einsatz: number }
-const studSicht = (t: Studtisch) => ({ ich: t.ich, bank: [t.bank[0], null, null, null, null], blatt: BLATT[blatt(bewerte(t.ich))] });
+const studSicht = (t: Studtisch) => ({ einsatz: t.einsatz, ich: t.ich, bank: [t.bank[0], null, null, null, null], blatt: BLATT[blatt(bewerte(t.ich))] });
 export const caribbean: Casinospiel = {
   start(z, einsatz) { const s = mische(z), t: Studtisch = { ich: s.splice(-5), bank: s.splice(-5), einsatz }; return { tisch: t, einsatz, gewinn: 0, sicht: studSicht(t) }; },
   zug(_, t0, was) {
@@ -78,7 +78,7 @@ export const caribbean: Casinospiel = {
 /* ---------- Three Card Poker ---------- */
 export const PAARPLUS = [0, 1, 4, 6, 30, 40], ANTEBONUS = [0, 0, 0, 1, 4, 5], DAMEHOCH = bewerteDrei([10, 13, 14]);
 interface Dreitisch extends Tisch { ich: number[]; bank: number[]; einsatz: number; paar: number }
-const dreiSicht = (t: Dreitisch) => ({ ich: t.ich, bank: [null, null, null], blatt: DREIBLATT[blatt(bewerteDrei(t.ich))], paar: t.paar });
+const dreiSicht = (t: Dreitisch) => ({ einsatz: t.einsatz, ich: t.ich, bank: [null, null, null], blatt: DREIBLATT[blatt(bewerteDrei(t.ich))], paar: t.paar });
 export const dreikarten: Casinospiel = {
   start(z, einsatz, wahl) { const s = mische(z), paar = Math.max(0, Number((wahl as { paar?: number } | undefined)?.paar) || 0), t: Dreitisch = { ich: s.splice(-3), bank: s.splice(-3), einsatz, paar }; return { tisch: t, einsatz: einsatz + paar, gewinn: 0, sicht: dreiSicht(t) }; },
   zug(_, t0, was) {
