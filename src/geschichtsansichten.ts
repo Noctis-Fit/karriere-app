@@ -84,7 +84,8 @@ export const geschichtsansichten = {
     return { ...person(w, id), ruf: l.ruf, ende: l.ende, ruhm: r ? { saison: saisonName(r.saison), grund: r.grund } : null, spiele: l.st.reduce((a, x) => a + x[3], 0), tore: l.st.reduce((a, x) => a + x[4], 0), vorlagen: l.st.reduce((a, x) => a + x[5], 0), stationen: [...l.st].reverse().map(x => ({ zeit: x[0] === x[1] ? saisonName(x[0]) : `${saisonName(x[0])} bis ${saisonName(x[1])}`, v: verein(w, x[2]), liga: ((y = ligaIn(g, x[2], x[1])) => y ? wettbewerbsname(w, y) : '')(), sp: x[3], tore: x[4], vor: x[5] })),
       titel: buendle(l.titel.map(([saison, t]) => ({ saison, name: titelname(w, t) }))), orden: buendle(l.ehrungen.map(([saison, t]) => { const i = t.indexOf('/'); return { saison, name: i < 0 ? ordenname(w, t) : ordenname(w, t.slice(0, i), t.slice(i + 1)) }; })), danach: w.ehemalige?.find(e => e.id === id)?.stationen.length ?? 0 };
   },
-  trainerakte(w: Welt, name: string) {
+  /** Bilanz eines Trainers, Teil seiner Akte (traineransichten.ts) */
+  trainerbilanz(w: Welt, name: string) {
     const g = akte(w), a = g.trainer[name]; if (!a || name === INTERIM) return null; const b = summe(a), r = g.ruhm.find(x => x.art === 'trainer' && x.id === name);
     return { name, ...b, mehrere: !!a.mehrere, ruhm: r ? { saison: saisonName(r.saison), grund: r.grund } : null, stationen: [...a.st].reverse().map(t => ({ ...t, v: verein(w, t.verein) })), titel: buendle(a.titel.map(([saison, t]) => ({ saison, name: titelname(w, t) }))), orden: buendle(g.saisons.flatMap(s => [...(s.welttrainer === name ? [{ saison: s.saison, name: 'Welttrainer' }] : []), ...Object.entries(s.ehrungen ?? {}).filter(([, e]) => e.t === name).map(([l]) => ({ saison: s.saison, name: `Trainer der Saison ${wettbewerbsname(w, l)}` }))])) };
   },

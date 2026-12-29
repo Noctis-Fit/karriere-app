@@ -39,6 +39,7 @@ import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
+import { trainersaison } from './trainerwelt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
 import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
 import { haltJugendsaisonFest, setzeWunschspieler, setzeWunschsystem, trainingserholung, trainingsmonat } from './trainerarbeit.ts';
@@ -168,7 +169,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +((u21Meister(w, l) ?? t[0].verein) === w.verein) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, ...(w.ligen.some(x => x.art) && { meister: Object.fromEntries(w.ligen.flatMap(x => { const m = u21Meister(w, x); return m ? [[x.id, m]] : []; })) }), torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
-  mitKaderspeicher(() => schreibeSaison(w, tabellen)); const u21 = u21Meister(w, l);
+  mitKaderspeicher(() => { schreibeSaison(w, tabellen); trainersaison(w, tabellen); }); const u21 = u21Meister(w, l);
   const ligaVorher = new Map(Object.values(w.vereine).map(v => [v.id, v.liga])), tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger, alt);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
   saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));

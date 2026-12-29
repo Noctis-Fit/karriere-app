@@ -16,6 +16,7 @@ import type { Beitrag, Fragenart, Haus, Kommentar, Medien, Spiel, Spieler, Netzn
 import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
+import { abschiedstext, rivalitaet } from './trainerwelt.ts';
 import { unterChef } from './trainerteam.ts';
 
 const INTERIM = 'Interimstrainer', NORMAL = 60, FRIST = 14;
@@ -124,7 +125,7 @@ function trainerbeitraege(w: Welt, z: Zufall) {
   for (const id of meineLiga(w).vereine) {
     const t = w.vereine[id].trainer, alt = m.trainer[id]; neu[id] = t; if (!alt || alt === t || t === w.nutzer) continue;
     if (t === INTERIM && alt !== w.nutzer) {
-      poste(w, z, { thema: 'entlassung', art: 'verein', verein: id, f: { t: alt }, mix: ['fan', 'fan', 'presse'] });
+      poste(w, z, { thema: 'entlassung', art: 'verein', verein: id, f: { t: alt }, ...((text = abschiedstext(w, id, alt)) => text && { text })(), mix: ['fan', 'fan', 'presse'] });
       const wort = id === w.verein && m.wort.find(x => x.art === 'trainer' && x.wer === alt && x.bis >= w.datum); if (wort && w.modus === 'sportdirektor') brich(w, z, wort, `${alt} sollte Trainer bleiben. Das hattest du öffentlich gesagt.`);
     } else if (t !== INTERIM) poste(w, z, { thema: 'neutrainer', art: 'verein', verein: id, f: { t }, mix: ['fan', 'fan', 'presse'] });
   }
@@ -206,7 +207,7 @@ function eigeneWoche(w: Welt, z: Zufall) {
   if (m.stimmung < 36 && w.modus === 'sportdirektor' && z.chance(0.4) && faellig(w, 'fuehrung', 35)) { poste(w, z, { thema: 'fuehrung', art: 'presse', mix: ['fan', 'fan', 'vorstand'] }); vertrauen(w, -1); }
   if (se.siege >= 3 && z.chance(0.35) && faellig(w, 'erfolg', 45)) frage(w, z, 'interview', `${se.siege} Siege in Folge und Platz ${platz}. Wohin führt der Weg?`);
   const naechstes = w.spiele.find(s => !s.erg && (s.h === w.verein || s.a === w.verein)), g = naechstes && (naechstes.h === w.verein ? naechstes.a : naechstes.h);
-  if (g && tageZwischen(w.datum, naechstes.datum) <= 7 && !!sprecher(w, g) && (istDerby(w.verein, g) ? z.chance(0.7) : z.chance(0.06)) && faellig(w, 'provokation', 30)) { poste(w, z, { thema: 'provokation', art: 'trainer', name: `${w.vereine[g].trainer}, Trainer ${vereinsName(w, g)}`, verein: g, f: { v: name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'provokation', `Hast du die Worte von ${w.vereine[g].trainer} vor dem Spiel gegen ${vereinsName(w, g)} gehört?`); }
+  if (g && tageZwischen(w.datum, naechstes.datum) <= 7 && !!sprecher(w, g) && z.chance(istDerby(w.verein, g) ? 0.7 : rivalitaet(w, w.vereine[g].trainer, w.vereine[w.verein].trainer) ? 0.5 : 0.06) && faellig(w, 'provokation', 30)) { poste(w, z, { thema: 'provokation', art: 'trainer', name: `${w.vereine[g].trainer}, Trainer ${vereinsName(w, g)}`, verein: g, f: { v: name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'provokation', `Hast du die Worte von ${w.vereine[g].trainer} vor dem Spiel gegen ${vereinsName(w, g)} gehört?`); }
 }
 /** Themen aus der übrigen Liga: Tabellenspitze, Tabellenende, Trainerdebatten, Überraschungen und Spieler in Form. */
 function ligawoche(w: Welt, z: Zufall) {

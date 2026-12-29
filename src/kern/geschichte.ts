@@ -13,6 +13,7 @@ import { SUPERPOKALE } from './superpokal.ts';
 import { saisoneintraege } from './saisonwerte.ts';
 import type { Bestwert, Ergebnis, Ewig, Geschichte, Geschichtssaison, Spiel, Spieler, TabellenZeile, Trainerakte, Vereinsrekorde, Welt, Wettbewerbsrekorde } from './typen.ts';
 import { staerke } from './staerke.ts';
+import { duell } from './trainerwelt.ts';
 
 const LISTE = 10, WELTLISTE = 25, VEREINSLISTE = 5, SENSATIONEN = 40, TRANSFERS = 40, LAUFBAHNEN = 1500;
 export const pokalschluessel = (name: string) => `pokal/${name}`;
@@ -131,6 +132,7 @@ export function trainerbilanz(w: Welt, s: Spiel) {
     const a: Trainerakte = g.trainer[v.trainer] ??= { st: [], titel: [] }; let t = a.st.find(y => !y.bis && y.verein === id); if (!t) a.st.push(t = { verein: id, von: w.datum, sp: 0, s: 0, u: 0, n: 0 });
     t.sp++; t[x > 0 ? 's' : x ? 'n' : 'u']++;
   }
+  duell(w, s, d);
 }
 /** Schließt Stationen, die nicht mehr laufen, und erkennt Namensgleichheit */
 function schliesseStationen(w: Welt, g: Geschichte) {
