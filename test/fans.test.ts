@@ -1,3 +1,4 @@
+import { FESTE_NAMEN, fanname } from '../src/kern/fannamen.ts';
 import { expect, test, vi } from 'vitest';
 import { ansichten } from '../src/ansichten.ts';
 import { bekannteFreunde, bekannteRivalen, istDerby } from '../src/kern/derbys.ts';
@@ -67,4 +68,9 @@ test('Eine ganze Saison läuft durch, bleibt im Rahmen und übersteht das Speich
   const w = testwelt('sportdirektor', 5); while (w.saison === 2026) { const s = eigenesSpielHeute(w); if (s) { vorDemSpiel(w, s); uebernimm(w, s, berechneKomplett(w, s)); } weiter(w, 'tag'); }
   const l = Object.values(w.vereine).map(v => stimmung(w, v.id)); expect(Math.min(...l)).toBeGreaterThanOrEqual(0); expect(Math.max(...l)).toBeLessThanOrEqual(100); expect(ansichten.fussballwelt(w).proteste).toBeTruthy();
   const zeilen = [...schreibeZeilen({ welt: w, partie: null })]; const r = await liesZeilen((async function* () { yield* zeilen; })()); expect(r.welt.vereine).toEqual(JSON.parse(JSON.stringify(w.vereine))); expect(r.welt.fankultur).toEqual(w.fankultur);
+});
+test('Namen der Fanszenen: Bezug zum Verein, keiner doppelt, weniger bekannte tragen den Vereinsnamen', () => {
+  const l = [...FESTE_NAMEN.values()]; expect(l.length).toBeGreaterThan(250); expect(new Set(l.map(x => x.name)).size).toBe(l.length); expect(l.every(x => x.name && x.bezug?.endsWith('.'))).toBe(true);
+  expect(fanname({ id: 'schalke', name: 'FC Schalke 04', liga: 'de2' }, 3).name).toContain('Königsblau'); expect(fanname({ id: 'x', name: 'TSV 1860 Rosenheim', liga: 'de5' }, 0)).toEqual({ name: 'Block 1860 Rosenheim' }); expect(fanname({ id: 'x', name: 'Grimsby Town', liga: 'en4' }, 0).name).toBe('Grimsby Town Faithful');
+  const w = testwelt(); let n = 0; for (const v of Object.values(w.vereine)) { const x = szene(v); if (x) { n++; expect(x.name).toContain(v.name.split(' ').at(-1)!); } } expect(n).toBeGreaterThan(5);
 });

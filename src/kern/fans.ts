@@ -4,6 +4,7 @@
  * Bekannte Rivalitäten und Freundschaften stehen mit Quellen in derbys.ts, neue entstehen im Spiel. Namen und Wesen der Fangruppen sind erfunden.
  * Eigener Zufall aus der Saat, damit Fans den Ablauf der übrigen Welt nur über ihre Wirkung verändern. Alle Stärken der Wirkung sind gewählt, nicht gemessen.
  */
+import { fanname } from './fannamen.ts';
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen } from './datum.ts';
 import { bekannteFreunde, bekannteRivalen, paar } from './derbys.ts';
@@ -48,7 +49,6 @@ export function erwartungen(w: Welt, liga: { vereine: string[] }) { const a = ne
 function ruhepuls(v: Verein, platz: number, erwartet: number, vereine: number, gespielt: number) { return NORMAL + (gespielt >= 6 ? klemme((erwartet - platz) / vereine * 55, -22, 20) : 0) - ((v.finanzen?.preis ?? 1) - 1) * 35; }
 
 /* ---------- Fanszene ---------- */
-const FORM = ['Kollektiv', 'Bündnis', 'Szene', 'Block', 'Freundeskreis'], WORT = ['Morgenrot', 'Leuchtfeuer', 'Sturmglocke', 'Rückenwind', 'Windrose', 'Paukenschlag', 'Wellenbrecher', 'Funkenflug', 'Nachtwache', 'Donnerhall', 'Dauerton', 'Fernweh', 'Wolkenbruch', 'Kompass'];
 export const WESEN = {
   laut: { name: 'laut', text: 'Sie singen 90 Minuten durch. Der Heimvorteil ist etwas größer.', heim: 0.06, protest: 1 },
   kritisch: { name: 'kritisch', text: 'Sie sagen offen ihre Meinung und protestieren schneller.', heim: 0, protest: 1.5 },
@@ -58,7 +58,7 @@ export const WESEN = {
 /** Aktive Fanszene eines Vereins. Folgt fest aus seiner Kennung und wird nicht gespeichert. Sehr kleine Vereine haben keine. */
 export function szene(v: Verein) {
   const n = v.finanzen?.nachfrage ?? 0; if (!v.fans || n < 1200) return null; const h = Math.abs(streuwert(`${v.id}/fanszene`)), art = (Object.keys(WESEN) as (keyof typeof WESEN)[])[(h >>> 3) % 4];
-  return { name: `${FORM[h % FORM.length]} ${WORT[(h >>> 8) % WORT.length]}`, art, mitglieder: Math.round(n * (0.02 + (h % 100) / 5000) / 10) * 10 };
+  return { ...fanname(v, h >>> 8), art, mitglieder: Math.round(n * (0.02 + (h % 100) / 5000) / 10) * 10 };
 }
 
 /* ---------- Rivalen und Freunde ---------- */

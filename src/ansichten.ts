@@ -63,7 +63,7 @@ function profil(w: Welt, id: string) {
 /** Fans eines Vereins: Stimmung, Erwartung, Fanszene, Rivalen und Freunde. Fehlt bei Zweitvertretungen und Gastvereinen. */
 function fanlage(w: Welt, id: string) {
   const v = w.vereine[id], f = v?.fans; if (!f) return null; const l = w.ligen.find(x => x.id === v.liga)!, t = ligatabelle(l, w.spiele), x = szene(v), p = f.protest;
-  return { stimmung: Math.round(stimmung(w, id)), erwartet: erwartungen(w, l).get(id)!, platz: t[0]?.sp ? t.findIndex(z => z.verein === id) + 1 : null, szene: x && { name: x.name, mitglieder: x.mitglieder, wesen: WESEN[x.art].name, text: WESEN[x.art].text }, beirat: !!f.beirat,
+  return { stimmung: Math.round(stimmung(w, id)), erwartet: erwartungen(w, l).get(id)!, platz: t[0]?.sp ? t.findIndex(z => z.verein === id) + 1 : null, szene: x && { name: x.name, bezug: x.bezug, mitglieder: x.mitglieder, wesen: WESEN[x.art].name, text: WESEN[x.art].text }, beirat: !!f.beirat,
     protest: p ? { text: protesttext(w, id)!, grund: p.grund, stufe: p.stufe, seit: p.seit } : null, rivalen: rivalen(w, id).slice(0, 8).map(r => ({ ...vk(w, r.id), art: r.art })), freunde: freunde(w, id).map(r => vk(w, r)) };
 }
 const imAmt = (w: Welt, id: string) => (w.ehemalige ?? []).flatMap(e => { const a = amtVon(e); return a?.verein === id ? [{ name: e.name, was: EXROLLEN[a.was], hier: e.vereine.includes(id) }] : []; });
