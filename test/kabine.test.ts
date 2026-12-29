@@ -10,6 +10,7 @@ import { beantwortePost } from '../src/kern/post.ts';
 import { neuePartie, passePartieAn, schritt, type Partie } from '../src/kern/spiel.ts';
 import type { Spiel, Ton, Welt } from '../src/kern/typen.ts';
 import { Zufall } from '../src/kern/zufall.ts';
+import { entpackeWelt, packeWelt } from '../src/speicher/packen.ts';
 import { testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 120000 });
@@ -68,4 +69,8 @@ test('Konflikte: selten, mit drei Antworten, ohne Antwort leidet das Zusammenspi
   const w = testwelt('trainer'); w.datum = '2026-09-07'; const z = new Zufall(3); let n = 0; const wochen = 400;
   for (let i = 0; i < wochen; i++) { w.datum = plusTage(w.datum, 7); const alt = w.zaehler; kabinenwoche(w, z); const p = w.post.find(p => p.id >= alt && p.spieler2); if (!p) continue; const [a, b] = [w.spieler[p.spieler!], w.spieler[p.spieler2!]]; expect(a.verein === w.verein && b.verein === w.verein).toBe(true); p.antworten!.length === 3 && n % 4 < 3 && expect(beantwortePost(w, p.id, n % 4)).toContain(a.name); if (n % 4 === 3) { w.datum = plusTage(w.datum, 7); kabinenwoche(w, z); expect(p.beantwortet).toBe(2); } n++; for (const s of [a, b]) s.zufrieden = 70; }
   console.log('Konflikte je Saison', n / wochen * 43); expect(n).toBeGreaterThan(3); expect(n / wochen * 43).toBeLessThan(4);
+});
+test('Spielstand: Kabine, Vertrauen und Vereinsbeitritt überstehen das Speichern', () => {
+  const w = welt(), p = neuePartie(w, spiel(w)); halteAnsprache(w, p, 'fordern'); while (schritt(w, p)); nachDerKabine(w, p); const ids = elf(w, p).elf.map(m => m.id); zaehleGemeinsam(w, new Map(ids.map(id => [id, 90]))); w.spieler[ids[0]].seit = w.datum; setzeKapitaen(w, ids[1]);
+  const x = entpackeWelt(packeWelt(w)); expect(x.kabine).toEqual(w.kabine); expect(x.spieler[ids[0]].seit).toBe(w.datum); expect(ansichten.kabine(x)).toEqual(ansichten.kabine(w));
 });
