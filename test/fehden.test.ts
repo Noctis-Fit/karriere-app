@@ -16,7 +16,7 @@ const streit = (w: Welt, art: Fehdenart, a: Partei, b: Partei) => beginne(w, wue
 const laufe = (w: Welt, f: Fehde) => { for (let i = 0; i < 25 && !f.ende; i++) { w.datum = plusTage(w.datum, 1); fehdentag(w); } };
 
 test('ein Streit geht hin und her, zitiert den Gegner und endet', () => {
-  const w = testwelt(), f = streit(w, 'trainer', trainer(3), trainer(5)); expect(ansichten.netz(w, 'gewitter').beef[0]).toMatchObject({ titel: 'Zoff nach dem Spiel', gewaehlt: null }); laufe(w, f); expect(f.ende).toBeTruthy();
+  const w = testwelt(), f = streit(w, 'trainer', trainer(3), trainer(5)); expect(ansichten.netz(w, 'meckerecke').beef[0]).toMatchObject({ titel: 'Zoff nach dem Spiel', gewaehlt: null }); laufe(w, f); expect(f.ende).toBeTruthy();
   const worte = zu(w, f).filter(b => b.art === 'trainer').reverse(); expect(worte.length).toBeGreaterThan(1); expect(worte[0].name).toContain('Trainer 3'); expect(worte[1]).toMatchObject({ name: 'Trainer 5, Trainer Verein 5', zitat: { id: worte[0].id } }); expect(new Set(worte.map(b => b.text)).size).toBe(worte.length); expect(laufend(w)).not.toContain(f);
 });
 test('Partei ergreifen: eigener Spieler freut sich, gegen die eigenen Leute kostet es, nur einmal', () => {
@@ -25,14 +25,14 @@ test('Partei ergreifen: eigener Spieler freut sich, gegen die eigenen Leute kost
 });
 test('Schlichten kann gelingen oder scheitern, Öl ins Feuer verlängert und bringt Follower', () => {
   let gut = 0; for (let i = 0; i < 40; i++) { const w = testwelt('sportdirektor', i + 1), f = streit(w, 'fans', { art: 'fan', name: 'Fanlager Verein 3', verein: 'v3' }, { art: 'fan', name: 'Fanlager Verein 4', verein: 'v4' }); misch(w, f.id, 'schlichten'); if (f.ende === 'versöhnt') gut++; else expect(f.ende).toBeUndefined(); } expect(gut).toBeGreaterThan(8); expect(gut).toBeLessThan(36);
-  const w = testwelt(), f = streit(w, 'trainer', trainer(3), trainer(5)), h = f.hitze, n = w.medien!.netz!.ich.gewitter, v = w.vorstand!.vertrauen; misch(w, f.id, 'oel'); expect(f.hitze).toBeGreaterThan(h); expect(w.medien!.netz!.ich.gewitter).toBeGreaterThan(n); expect(w.vorstand!.vertrauen).toBeLessThan(v);
+  const w = testwelt(), f = streit(w, 'trainer', trainer(3), trainer(5)), h = f.hitze, n = w.medien!.netz!.ich.meckerecke, v = w.vorstand!.vertrauen; misch(w, f.id, 'oel'); expect(f.hitze).toBeGreaterThan(h); expect(w.medien!.netz!.ich.meckerecke).toBeGreaterThan(n); expect(w.vorstand!.vertrauen).toBeLessThan(v);
 });
 test('gegen den Nutzer: niemand antwortet für ihn, Kontern hält den Streit am Laufen', () => {
   const w = testwelt(), f = streit(w, 'nutzer', trainer(3), ich(w)); expect(w.medien!.netz!.hinweise[0].text).toContain('legt sich mit dir an'); expect(() => misch(w, f.id, 'a')).toThrow('geht hier nicht'); laufe(w, f); expect(f.ende).toBe('verpufft'); expect(zu(w, f).some(b => b.art === 'ich')).toBe(false);
   const x = testwelt(), g = streit(x, 'nutzer', trainer(3), ich(x)); misch(x, g.id, 'b'); laufe(x, g); expect(g.ende).toBeTruthy(); expect(zu(x, g).filter(b => b.art === 'ich').length).toBe(1); expect(zu(x, g).filter(b => b.art === 'trainer').length).toBeGreaterThan(1);
 });
 test('entlassene Trainer, verkaufte Spieler und ein Vereinswechsel beenden den Streit still', () => {
-  const w = testwelt(), f = streit(w, 'trainer', trainer(3), trainer(5)), g = streit(w, 'nutzer', trainer(4), ich(w)), n = zu(w, f).length; w.vereine.v5.trainer = 'Neu'; w.verein = 'v9'; laufe(w, f); laufe(w, g); expect([f.ende, g.ende]).toEqual(['verpufft', 'verpufft']); expect(zu(w, f).length).toBe(n); w.verein = ''; expect(() => ansichten.netz(w, 'gewitter')).not.toThrow();
+  const w = testwelt(), f = streit(w, 'trainer', trainer(3), trainer(5)), g = streit(w, 'nutzer', trainer(4), ich(w)), n = zu(w, f).length; w.vereine.v5.trainer = 'Neu'; w.verein = 'v9'; laufe(w, f); laufe(w, g); expect([f.ende, g.ende]).toEqual(['verpufft', 'verpufft']); expect(zu(w, f).length).toBe(n); w.verein = ''; expect(() => ansichten.netz(w, 'meckerecke')).not.toThrow();
 });
 test('über eine Saison gibt es ab und zu Beef aus verschiedenen Anlässen, nie zwei zugleich, ohne Markierung im Beitrag', () => {
   const w = testwelt('sportdirektor', 4), arten = new Map<number, Fehdenart>(), alle = new Map<number, Beitrag>(); for (let i = 0; i < 44; i++) { weiter(w, 'woche'); if (eigenesSpielHeute(w)) spieleDesTages(w); expect(laufend(w).length).toBeLessThanOrEqual(1); for (const f of w.medien!.fehden ?? []) arten.set(f.id, f.art); for (const b of w.medien!.beitraege) if (b.fehde) alle.set(b.id, b); }
