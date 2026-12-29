@@ -1,6 +1,7 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
 import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
+import { alsEingriff, benenneUm, entferne, findeVariante, gespielt, leereBibliothek, merke, merkeFormation, vergissFormation, wendeAn, wendeLiveAn, type Bibliothek, type Ziel as Merkziel } from './kern/bibliothek.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern/selbst.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -12,7 +13,7 @@ import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from '
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
-import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
+import { setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
 import { ergaenzeTrainerwelt, uebernimmNationaltrainer, uebernimmTrainerdaten } from './kern/trainerwelt.ts';
 import { ergaenzeWerte } from './kern/marktwert.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
@@ -277,6 +278,22 @@ export class Sitzung {
   async rollenVorschlag(an: boolean) { const w = this.feld, t = this.eigeneTaktik(w).taktik; t.rollen = an ? Object.fromEntries(t.elf.flatMap((id, i) => { const s = id ? w.spieler[id] : null, r = s && besteRolle(s, FORMATIONEN[t.formation][i].pos, stilId(s)); return r ? [[id!, r]] : []; })) : {}; await this.sichere(); }
   async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
 
+  /* Die Taktikbibliothek gehört keiner Karriere. Sie liegt neben den Spielständen auf dem Gerät und wird sofort gesichert. */
+  private async liesBibliothek() { return await this.ablage.sammlung<Bibliothek>('taktiken') ?? leereBibliothek(); }
+  private async aendereBibliothek<T>(f: (b: Bibliothek) => T): Promise<T> { const b = await this.liesBibliothek(), r = f(b); await this.ablage.setzeSammlung('taktiken', b); return r; }
+  /** Alle gespeicherten Taktiken und welche davon gerade gespielt wird, im laufenden Spiel nach dem Stand auf dem Platz */
+  async bibliothek() {
+    const b = await this.liesBibliothek(), p = this.p; if (p) { const t = p.teams[this.seite()]; return { ...b, jetzt: gespielt(b, t, t.vorgaben, Array.from({ length: 11 }, (_, i) => t.elf.find(m => m.platz === i)?.id), t.rollen) }; }
+    const w = this.feld, t = w.vereine[w.verein]?.taktik; return { ...b, jetzt: t ? gespielt(b, t, vorgabenVon(t), t.elf, t.rollen ?? {}) : null };
+  }
+  async taktikMerken(z: Merkziel) { const w = this.feld, t = this.eigeneTaktik(w).taktik; return this.aendereBibliothek(b => merke(b, w, t, z)); }
+  /** Übernimmt eine gespeicherte Taktik und nennt Spieler der gespeicherten Startelf, die heute fehlen. */
+  async taktikAnwenden(eintrag: number, nr: number) { const x = findeVariante(await this.liesBibliothek(), eintrag, nr), w = this.feld, fehlt = wendeAn(w, this.eigeneTaktik(w), x); await this.sichere(); return fehlt; }
+  async taktikUmbenennen(eintrag: number, name: string, nr?: number) { await this.aendereBibliothek(b => benenneUm(b, eintrag, name, nr)); }
+  async taktikLoeschen(eintrag: number, nr?: number) { await this.aendereBibliothek(b => entferne(b, eintrag, nr)); }
+  async formationMerken(f: string, statt?: string) { await this.aendereBibliothek(b => merkeFormation(b, f, statt)); }
+  async formationLoeschen(f: string) { await this.aendereBibliothek(b => vergissFormation(b, f)); }
+
   /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
   async liveStart(id?: string): Promise<Spielbild> {
     if (this.p) return spielbild(this.arena, this.p);
@@ -326,6 +343,11 @@ export class Sitzung {
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
     if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.'); await this.frage(n);
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
+  }
+  /** Wechselt im laufenden Spiel auf eine gespeicherte Taktik. Als Co-Trainer zählt das als ein Rat. */
+  async liveGespeichert(eintrag: number, nr: number, ab = 0) {
+    const x = findeVariante(await this.liesBibliothek(), eintrag, nr), i = this.meins(); await this.frage(alsEingriff(this.partie.teams[i], x));
+    wendeLiveAn(this.arena, this.partie, i, x); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
   async liveAbschluss() { const id = await this.sicher(() => this.werte()); await this.sichere(); return id; }

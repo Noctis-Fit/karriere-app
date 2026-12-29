@@ -121,5 +121,8 @@ export class Ablage {
   /** `kurz` ist die kleine Zusammenfassung für den Startbildschirm. Die ganze Kaderdatei wird nur für eine neue Karriere gelesen. */
   async setzeDaten(d: unknown, kurz: unknown) { const t = this.db.transaction('daten', 'readwrite'), ende = beendet(t); if (d) t.objectStore('daten').put(d, 'start'); t.objectStore('daten').put(kurz, 'kurz'); await ende; }
   async datenKurz<T>(): Promise<T | null> { return (await fertig(this.db.transaction('daten').objectStore('daten').get('kurz'))) ?? null; }
+  /** Kleine Sammlungen, die für alle Karrieren gelten, zum Beispiel gespeicherte Taktiken */
+  async sammlung<T>(name: string): Promise<T | null> { return (await fertig(this.db.transaction('daten').objectStore('daten').get(`sammlung/${name}`))) ?? null; }
+  async setzeSammlung(name: string, x: unknown) { const t = this.db.transaction('daten', 'readwrite'), ende = beendet(t); t.objectStore('daten').put(x, `sammlung/${name}`); await ende; }
   async daten<T>(): Promise<T | null> { return (await fertig(this.db.transaction('daten').objectStore('daten').get('start'))) ?? null; }
 }
