@@ -6,7 +6,7 @@ import { PROFIL, stilId, STILE, stileFuer, verschiebe } from '../src/kern/stile.
 import { ATTRIBUTE, type Attribut, type Pos, type Spieler, type Welt } from '../src/kern/typen.ts';
 import { attributeFuer, neueWelt, uebernimmStile } from '../src/kern/welt.ts';
 import { Zufall } from '../src/kern/zufall.ts';
-import { echteDaten, testdaten, testwelt } from './hilfe.ts';
+import { ohneTrainer, echteDaten, testdaten, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 120000 });
 const POS: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
@@ -16,7 +16,7 @@ function beobachte(pos: Pos, vor: (s: Spieler) => void, n = 1000) {
   const s = w.vereine.v8.taktik.elf.map(i => w.spieler[i!]).find(x => x.pos === pos)!; s.stil = stilId(s); vor(s);
   const r = { tore: 0, vorlagen: 0, dribblings: 0, gewonnen: 0, mitte: 0, mitteGewonnen: 0, steil: 0, flanken: 0, paesse: 0, kurz: 0, kopf: 0, gegen: 0 };
   for (let i = 0; i < n; i++) {
-    const p = neuePartie(w, { id: `b${i}`, liga: 'de1', tag: 1, datum: '2026-08-28', h: 'v8', a: 'v9', erg: null });
+    const p = ohneTrainer(neuePartie(w, { id: `b${i}`, liga: 'de1', tag: 1, datum: '2026-08-28', h: 'v8', a: 'v9', erg: null })); // Reagierende Trainer würden den Unterschied zum Teil ausgleichen
     do { const zone = p.zone; schritt(w, p); for (const z of p.zug) {
       if (z.von === s.id) { if (z.art === 'dribbling') { r.dribblings++; if (z.ok) r.gewonnen++; if (zone === 1) { r.mitte++; if (z.ok) r.mitteGewonnen++; } } if (z.art === 'flanke') r.flanken++; if (z.art === 'steil') r.paesse++; if (z.kurz) r.kurz++; if (z.art === 'kopfball' && z.ausgang === 'tor') r.kopf++; }
       if (z.an === s.id && z.art === 'steil' && z.ok) r.steil++;
