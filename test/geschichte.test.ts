@@ -38,6 +38,10 @@ test('Jede Saison hat Ehrungen, eine Elf mit elf verschiedenen Spielern und Wahl
   for (const s of g().saisons) { const e = s.ehrungen!.de1; expect(e.s && e.t && e.j).toBeTruthy(); expect(new Set(s.elf!.de1).size).toBe(11); expect(new Set(s.mannschaft!.de1).size).toBe(11); }
   const [a, b, c] = g().saisons; for (const s of [a, b]) { expect(s.ballon!.length).toBeGreaterThan(2); expect(s.weltfussballer!.length).toBeGreaterThan(2); expect(s.ballon![0][1]).toBeGreaterThanOrEqual(s.ballon![1][1]); } expect(c.ballon).toBeUndefined(); expect(g().wahl!.saison).toBe(c.saison);
 });
+test('Auszeichnungen, Wahlen und Hall of Fame stehen in der gemeinsamen Chronik', () => {
+  const c = w.chronik!, a = c.filter(e => e.art === 'auszeichnung'); expect(a.filter(e => e.text.includes('Ballon d’Or')).length).toBe(2); expect(a.filter(e => e.text.includes('Spieler der Saison')).length).toBe(3);
+  for (const e of c) expect(w.vereine[e.verein]).toBeTruthy(); expect(ansichten.fussballwelt(w, 'alle').chronik.some(e => e.art === 'auszeichnung')).toBe(true);
+});
 test('Eine Wahl wirkt auf den Spieler und steht im Postfach', () => {
   const x = structuredClone(w), o = x.geschichte!.wahl!, s = Object.values(x.spieler).find(y => y.verein === 'dortmund')!; o.spieler = [[s.id, 99, 'dortmund'], ...o.spieler.filter(y => y[0] !== s.id)]; s.zufrieden = 50; x.verein = 'dortmund'; x.datum = `${o.saison + 1}-10-26`;
   waehle(x, x.geschichte!); expect(x.geschichte!.saisons.at(-1)!.ballon![0][0]).toBe(s.id); expect(s.zufrieden).toBeGreaterThan(50); expect(x.post[0].titel).toContain('Ballon');
@@ -56,7 +60,7 @@ test('Trainerbilanz zählt nach Stationen und Verein', () => {
 test('Die Laufbahn eines Großen bleibt nach dem Karriereende und führt in die Hall of Fame', () => {
   const x = structuredClone(w), h = x.geschichte!, id = h.saisons[0].mannschaft!.de1[3], s = x.spieler[id] ?? Object.values(x.spieler).find(y => y.hist.length === 3)!;
   for (const y of h.saisons.slice(0, 2)) y.weltfussballer = y.ballon = [[s.id, 900, 'dortmund'], ['zweiter', 100, 'dortmund']];
-  merkeLaufbahn(x, s); delete x.spieler[s.id]; expect(h.laufbahnen[s.id].titel.length).toBe(spielertitel(h, s.hist).length); expect(h.ruhm.some(r => r.id === s.id)).toBe(true); const l = ansichten.legende(x, s.id)!; expect(l.name).toBe(s.name); expect(l.ruhm).toBeTruthy(); expect(ansichten.ruhmeshalle(x)[0].offen).toBe(true);
+  merkeLaufbahn(x, s); delete x.spieler[s.id]; expect(h.laufbahnen[s.id].titel.length).toBe(spielertitel(h, s.hist).length); expect(h.ruhm.some(r => r.id === s.id)).toBe(true); expect(x.chronik!.some(e => e.art === 'ruhm' && e.text.startsWith(s.name))).toBe(true); const l = ansichten.legende(x, s.id)!; expect(l.name).toBe(s.name); expect(l.ruhm).toBeTruthy(); expect(ansichten.ruhmeshalle(x)[0].offen).toBe(true);
   expect(l.spiele).toBe(s.hist.reduce((a, y) => a + y.sp + (y.pokal?.sp ?? 0), 0));
 });
 test('Ein alter Spielstand bekommt Tabellen, Sieger und Werte aktiver Spieler nachgetragen', () => {
