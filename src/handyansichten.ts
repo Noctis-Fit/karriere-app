@@ -1,4 +1,4 @@
-/** Lesende Sichten auf das Handy: Messenger What’s up und die Zahlen auf dem Startbildschirm */
+/** Lesende Sichten auf das Handy: Messenger Flüsterpost und die Zahlen auf dem Startbildschirm */
 import { tageZwischen } from './kern/datum.ts';
 import { ergaenzeMessenger, fragenAn, kontakte, kurzantworten, NAH, nahe, personen, type Kontakt } from './kern/messenger.ts';
 import { FRAGEN } from './kern/messengertexte.ts';

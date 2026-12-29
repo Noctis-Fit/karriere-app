@@ -1,4 +1,4 @@
-/** Texte des Messengers What’s up. Alles Persönliche bleibt harmlos: keine Familie, keine Gesundheit außer Verletzungen aus dem Spiel, keine echten Orte. */
+/** Texte des Messengers Flüsterpost. Alles Persönliche bleibt harmlos: keine Familie, keine Gesundheit außer Verletzungen aus dem Spiel, keine echten Orte. */
 
 /** `nah`: Wirkung auf das Verhältnis, `laune`: Wirkung auf die Zufriedenheit eines Spielers, `echo`: Reaktion am nächsten Tag */
 export interface Kurzantwort { text: string; nah: number; laune?: number; echo?: string }

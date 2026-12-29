@@ -258,7 +258,7 @@ export class Sitzung {
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
   /** Alles, was der Nutzer in den drei Netzwerken tut */
   async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }
-  /** Schreiben und antworten im Messenger What’s up */
+  /** Schreiben und antworten im Messenger Flüsterpost */
   async messenger(a: Messengeraktion) { mitKaderspeicher(() => messenger(this.ohneSpiel(), a)); await this.sichere(); }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 

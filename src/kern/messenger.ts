@@ -1,5 +1,5 @@
 /**
- * Messenger What’s up auf dem Handy: Spieler und Mitarbeiter, zu denen der Nutzer ein gutes Verhältnis hat, schreiben ihm privat.
+ * Messenger Flüsterpost auf dem Handy: Spieler und Mitarbeiter, zu denen der Nutzer ein gutes Verhältnis hat, schreiben ihm privat.
  * Jeder Anlass folgt aus der Spielwelt. Eigener Zufall, der Rest der Spielwelt bleibt davon unberührt.
  * Minderjährige kommen hier nie vor, weder als Kontakt noch als Thema.
  */

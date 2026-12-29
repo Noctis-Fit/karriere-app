@@ -261,7 +261,7 @@ export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** 
 export interface Messengerzeile { datum: string; ich: boolean; text: string; post?: number; spieler?: string }
 /** `anlass`: Nachricht, auf die der Nutzer noch antworten kann, `frage`: seine Frage oder `echo/Text`, die Reaktion folgt am nächsten Tag, `hinweis`: Folge der letzten Antwort */
 export interface Messengerchat { id: string; name: string; was: string; zeilen: Messengerzeile[]; anlass?: string; frage?: string; neu?: boolean; hinweis?: string }
-/** What’s up (messenger.ts). `naehe`: Verhältnis je Person, 0 bis 100, `zuletzt`: letzter Tag je Person oder Ereignis */
+/** Flüsterpost (messenger.ts). `naehe`: Verhältnis je Person, 0 bis 100, `zuletzt`: letzter Tag je Person oder Ereignis */
 export interface Messenger { verein: string; naehe: Record<string, number>; chats: Messengerchat[]; zuletzt: Record<string, string> }
 export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
 /** Angebot für einen bezahlten Beitrag. Das Geld geht an den Verein. */
