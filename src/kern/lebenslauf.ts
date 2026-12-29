@@ -6,6 +6,7 @@
 import { kader } from './aufstellung.ts';
 import { brauchtFreigabe, legeVor } from './aemter.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
+import { rivalitaet } from './fans.ts';
 import { istDerby } from './derbys.ts';
 import { verabschiede } from './ehemalige.ts';
 import { merkeLaufbahn } from './geschichte.ts';
@@ -48,7 +49,7 @@ export const anspruch = (st: number) => Math.min(83, 75.5 + (st - TOP));
 /** Warum der Spieler grundsätzlich nicht zu diesem Verein will. null: Gespräche sind möglich. */
 export function absage(w: Welt, s: Spieler, nach: string): string | null {
   const st = staerke(s); if (st < 74) return null; const ziel = ansehen(w, nach), spaet = spaeteJahre(w, s), jetzt = s.verein ? ansehen(w, s.verein) : 0, wichtig = !!s.verein && st >= jetzt - 2, vertraut = spaet >= 0 ? verbindung(w, s, nach) : null;
-  if (s.verein && wichtig && istDerby(s.verein, nach) && wurf(w, s, `rivale/${s.verein}`) < 0.65) return `${s.name} will nicht zu einem Erzrivalen wechseln.`;
+  if (s.verein && wichtig && (istDerby(s.verein, nach) || rivalitaet(w, s.verein, nach) === 2) && wurf(w, s, `rivale/${s.verein}`) < 0.65) return `${s.name} will nicht zu einem Erzrivalen wechseln.`;
   if (st < TOP) return null;
   if (vertraut && ziel >= st - (vertraut === 'heimat' ? 15 : 20)) return null;
   // Mit den Jahren, auf der Transferliste und ohne Verein sinken die Ansprüche. Wenige Spieler gehen auch in der besten Zeit einen ungewöhnlichen Weg.

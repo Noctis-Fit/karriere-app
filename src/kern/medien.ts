@@ -16,6 +16,8 @@ import type { Beitrag, Fragenart, Haus, Kommentar, Medien, Spiel, Spieler, Netzn
 import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
+import { wirkung } from './fans.ts';
+import { abschiedstext, rivalitaet } from './trainerwelt.ts';
 import { unterChef } from './trainerteam.ts';
 
 const INTERIM = 'Interimstrainer', NORMAL = 60, FRIST = 14;
@@ -29,7 +31,8 @@ export function ergaenzeMedien(w: Welt) {
   const letzter = w.wechsel.reduce((n, x) => Math.max(n, x.id), 0);
   w.medien ??= { verein: w.verein, nr: 1, beitraege: [], fragen: [], stimmung: NORMAL, glaube: 70, wechsel: letzter, trainer: {}, wort: [], eigene: [], zuletzt: {} };
   const m = w.medien; ergaenzeNetz(w); if (m.verein === w.verein) return;
-  m.verein = w.verein; m.stimmung = NORMAL; m.wort = []; m.eigene = []; m.zuletzt = {}; delete m.ansage; for (const f of m.fragen) if (f.gewaehlt === undefined) f.frist = '';
+  // Die Stimmung bleibt beim alten Verein. Im neuen zählt die der dortigen Fans, ein Neuanfang mildert sie.
+  const alt = w.vereine[m.verein]?.fans; if (alt) alt.stimmung = Math.round(m.stimmung * 10) / 10; m.stimmung = (NORMAL + (w.vereine[w.verein]?.fans?.stimmung ?? NORMAL)) / 2; m.verein = w.verein; m.wort = []; m.eigene = []; m.zuletzt = {}; delete m.ansage; for (const f of m.fragen) if (f.gewaehlt === undefined) f.frist = '';
   m.fragen = m.fragen.filter(f => f.frist);
 }
 export const fans = (m: Medien, d: number) => { m.stimmung = klemme(m.stimmung + d); };
@@ -79,7 +82,7 @@ export function serie(w: Welt) {
 export function medienspiel(w: Welt, s: Spiel) {
   const m = w.medien; if (!m || !w.verein) return; const z = wuerfel(w, s.id), heim = s.h === w.verein, g = heim ? s.a : s.h, d = ausgang(w, s), derby = istDerby(w.verein, g), tore = heim ? s.erg! : [s.erg![1], s.erg![0]];
   const vorteil = niveau(w, w.verein) - niveau(w, g) + (s.neutral ? 0 : heim ? 2.5 : -2.5), erwartet = 1 / (1 + 10 ** (-vorteil / 13)), hoch = Math.abs(tore[0] - tore[1]) >= 4, coup = d > 0 && erwartet < 0.3;
-  fans(m, ((d > 0 ? 1 : d === 0 ? 0.45 : 0) - erwartet) * 7 * (derby ? 1.7 : 1) - (d < 0 && hoch ? 3 : 0));
+  fans(m, wirkung(w, w.verein, s));
   const f: Felder = { g: vereinsName(w, g), e: `${tore[0]}:${tore[1]}${s.elfer ? ` (Elfmeterschießen ${s.elfer[heim ? 0 : 1]}:${s.elfer[heim ? 1 : 0]})` : ''}` }, k = kader(w, w.verein), treffer = new Map<string, number>(); for (const e of s.ereignisse ?? []) if (e.art === 'tor' && e.spieler && w.spieler[e.spieler]?.verein === w.verein) treffer.set(e.spieler, (treffer.get(e.spieler) ?? 0) + 1);
   if (d > 0) {
     const thema = derby ? 'derbysieg' : 'sieg', fan = coup ? 'ueberraschung' : thema;
@@ -124,7 +127,7 @@ function trainerbeitraege(w: Welt, z: Zufall) {
   for (const id of meineLiga(w).vereine) {
     const t = w.vereine[id].trainer, alt = m.trainer[id]; neu[id] = t; if (!alt || alt === t || t === w.nutzer) continue;
     if (t === INTERIM && alt !== w.nutzer) {
-      poste(w, z, { thema: 'entlassung', art: 'verein', verein: id, f: { t: alt }, mix: ['fan', 'fan', 'presse'] });
+      poste(w, z, { thema: 'entlassung', art: 'verein', verein: id, f: { t: alt }, ...((text = abschiedstext(w, id, alt)) => text && { text })(), mix: ['fan', 'fan', 'presse'] });
       const wort = id === w.verein && m.wort.find(x => x.art === 'trainer' && x.wer === alt && x.bis >= w.datum); if (wort && w.modus === 'sportdirektor') brich(w, z, wort, `${alt} sollte Trainer bleiben. Das hattest du öffentlich gesagt.`);
     } else if (t !== INTERIM) poste(w, z, { thema: 'neutrainer', art: 'verein', verein: id, f: { t }, mix: ['fan', 'fan', 'presse'] });
   }
@@ -184,7 +187,7 @@ export function interessent(w: Welt, z: Zufall, s: Spieler) {
 }
 function eigeneWoche(w: Welt, z: Zufall) {
   const m = w.medien!, k = kader(w, w.verein).filter(s => !s.leiheVon), n = niveau(w, w.verein), se = serie(w), t = ligatabelle(meineLiga(w), w.spiele), platz = t.findIndex(x => x.verein === w.verein) + 1, name = vereinsName(w, w.verein), sp = t[platz - 1].sp;
-  m.stimmung += (NORMAL - m.stimmung) * 0.04; m.glaube += (70 - m.glaube) * 0.01;
+  if (!w.vereine[w.verein].fans) m.stimmung += (NORMAL - m.stimmung) * 0.04; m.glaube += (70 - m.glaube) * 0.01;
   vertrauen(w, (m.stimmung < 35 ? -0.6 : m.stimmung > 78 ? 0.3 : 0) * (w.amt === 'praesident' ? 2 : 1));
   if (ruhe(w)) return;
   // Spieler im Blickpunkt
@@ -206,7 +209,7 @@ function eigeneWoche(w: Welt, z: Zufall) {
   if (m.stimmung < 36 && w.modus === 'sportdirektor' && z.chance(0.4) && faellig(w, 'fuehrung', 35)) { poste(w, z, { thema: 'fuehrung', art: 'presse', mix: ['fan', 'fan', 'vorstand'] }); vertrauen(w, -1); }
   if (se.siege >= 3 && z.chance(0.35) && faellig(w, 'erfolg', 45)) frage(w, z, 'interview', `${se.siege} Siege in Folge und Platz ${platz}. Wohin führt der Weg?`);
   const naechstes = w.spiele.find(s => !s.erg && (s.h === w.verein || s.a === w.verein)), g = naechstes && (naechstes.h === w.verein ? naechstes.a : naechstes.h);
-  if (g && tageZwischen(w.datum, naechstes.datum) <= 7 && !!sprecher(w, g) && (istDerby(w.verein, g) ? z.chance(0.7) : z.chance(0.06)) && faellig(w, 'provokation', 30)) { poste(w, z, { thema: 'provokation', art: 'trainer', name: `${w.vereine[g].trainer}, Trainer ${vereinsName(w, g)}`, verein: g, f: { v: name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'provokation', `Hast du die Worte von ${w.vereine[g].trainer} vor dem Spiel gegen ${vereinsName(w, g)} gehört?`); }
+  if (g && tageZwischen(w.datum, naechstes.datum) <= 7 && !!sprecher(w, g) && z.chance(istDerby(w.verein, g) ? 0.7 : rivalitaet(w, w.vereine[g].trainer, w.vereine[w.verein].trainer) ? 0.5 : 0.06) && faellig(w, 'provokation', 30)) { poste(w, z, { thema: 'provokation', art: 'trainer', name: `${w.vereine[g].trainer}, Trainer ${vereinsName(w, g)}`, verein: g, f: { v: name }, mix: ['fan', 'fan', 'fan'] }); frage(w, z, 'provokation', `Hast du die Worte von ${w.vereine[g].trainer} vor dem Spiel gegen ${vereinsName(w, g)} gehört?`); }
 }
 /** Themen aus der übrigen Liga: Tabellenspitze, Tabellenende, Trainerdebatten, Überraschungen und Spieler in Form. */
 function ligawoche(w: Welt, z: Zufall) {
@@ -228,6 +231,7 @@ export function medienwoche(w: Welt) {
 export function medienthema(w: Welt, thema: 'vertrag' | 'preis' | 'preisrunter' | 'investor' | 'sponsor' | 'ausbau', o: { s?: Spieler; x?: string } = {}) {
   if (!w.verein || !w.medien) return; ergaenzeMedien(w); const m = w.medien, z = wuerfel(w, thema);
   if (thema === 'vertrag') { const wichtig = staerke(o.s!) >= niveau(w, w.verein) - 1; fans(m, wichtig ? 2.5 : 0.3); if (wichtig || z.chance(0.4)) poste(w, z, { thema, art: 'spieler', s: o.s, mix: ['fan', 'fan', 'spieler'] }); return; }
+  if (thema === 'preis' && w.vereine[w.verein].fans?.beirat) fans(m, -5); // Der Fanbeirat fühlt sich übergangen.
   fans(m, { preis: -6, preisrunter: 5, investor: -7, sponsor: -4, ausbau: 3 }[thema]);
   poste(w, z, { thema, art: thema === 'ausbau' ? 'verein' : 'presse', f: { x: o.x }, mix: thema === 'investor' ? ['fan', 'fan', 'fan', 'talk'] : ['fan', 'fan', 'fan'], wucht: 1.3 });
 }
