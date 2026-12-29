@@ -10,17 +10,17 @@ import { balltextur, baueStadion, type Stadion } from './stadion.ts';
 
 export type Blick = 'tv' | 'nah' | 'tor';
 type Mann = Spielbild['teams'][0]['elf'][0];
-interface Spieler { f: Figur3D; m: Mann; team: 0 | 1; phase: number; weg: number; /** Zuletzt gezeigter Ort und Versatz am Beginn einer neuen Szene, der schnell verschwindet */ ort: [number, number, number] | null; versatz: [number, number, number] }
+export interface Spieler { f: Figur3D; m: Mann; team: 0 | 1; phase: number; weg: number; /** Zuletzt gezeigter Ort und Versatz am Beginn einer neuen Szene, der schnell verschwindet */ ort: [number, number, number] | null; versatz: [number, number, number] }
 const hell = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 150; }, nachname = (n: string) => n.split(' ').at(-1)!, winkel = (d: number) => d - Math.round(d / 2 / Math.PI) * 2 * Math.PI;
 const TORWART = ['#e2683c', '#58b368'];
 /** Was über dem Bild stehen soll */
 export interface Anzeige { name: string; text: string; var: boolean; karte: 'gelb' | 'rot' | null }
 
 export class Szene3D {
-  private r: WebGLRenderer; private s = new Scene(); private k = new PerspectiveCamera(30, 1, 0.1, 420); private sonne = new DirectionalLight('#fff4e2', 3.1); private stadion: Stadion; private ball: Mesh; private abseits: Mesh; private leute = new Map<string, Spieler>(); private farben: [string, string];
-  private film = new Verfilmung(); private a: Aufnahme | null = null; private einlaufen = false; private uhr = 0; private zeit = 0; private blick: Blick = 'tv'; private ziel = new Vector3(); private ort = new Vector3(); private neu = true; private seite = 1; private jubelnah = false; private z = { x: 0, z: 0, blick: 0, v: 0, weg: 0 }; private wartet: { m: Mann; team: 0 | 1; jacke: boolean }[] = [];
+  protected r: WebGLRenderer; protected s = new Scene(); protected k = new PerspectiveCamera(30, 1, 0.1, 420); protected sonne = new DirectionalLight('#fff4e2', 3.1); protected stadion: Stadion; protected ball: Mesh; protected abseits: Mesh; protected leute = new Map<string, Spieler>(); protected farben: [string, string];
+  private film = new Verfilmung(); private a: Aufnahme | null = null; private einlaufen = false; protected uhr = 0; private zeit = 0; protected blick: Blick = 'tv'; protected ziel = new Vector3(); protected ort = new Vector3(); protected neu = true; private seite = 1; private jubelnah = false; private z = { x: 0, z: 0, blick: 0, v: 0, weg: 0 }; protected wartet: { m: Mann; team: 0 | 1; jacke: boolean }[] = [];
   anzeige: Anzeige = { name: '', text: '', var: false, karte: null };
-  constructor(leinwand: HTMLCanvasElement, b: Spielbild, sparsam = false) {
+  constructor(leinwand: HTMLCanvasElement, b: { teams: { farbe: string }[] }, sparsam = false) {
     this.farben = trikots(b.teams[0].farbe, b.teams[1].farbe); this.r = new WebGLRenderer({ canvas: leinwand, antialias: !sparsam, powerPreference: sparsam ? 'default' : 'high-performance' }); this.r.toneMapping = ACESFilmicToneMapping; this.r.toneMappingExposure = 1.12; this.r.shadowMap.enabled = true; this.r.shadowMap.type = PCFShadowMap;
     this.s.background = new Color('#07080c'); this.s.fog = new Fog('#0b0d12', 90, 330);
     this.s.add(new HemisphereLight('#c9d8f2', '#48603c', 1.25)); const l = this.sonne; l.castShadow = true; l.shadow.mapSize.setScalar(sparsam ? 1024 : 2048); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.025; this.s.add(l, l.target);
@@ -28,7 +28,7 @@ export class Szene3D {
     this.stadion = baueStadion(this.farben); this.ball = new Mesh(new SphereGeometry(0.112, 24, 16), new MeshStandardMaterial({ map: balltextur(), roughness: 0.4 })); this.ball.castShadow = true;
     this.abseits = new Mesh(new PlaneGeometry(0.14, 68), new MeshBasicMaterial({ color: '#e3bd72', transparent: true, opacity: 0.85, depthWrite: false })); this.abseits.rotation.x = -Math.PI / 2; this.abseits.position.y = 0.012; this.abseits.renderOrder = 2; this.abseits.visible = false; this.s.add(this.stadion.gruppe, this.ball, this.abseits);
   }
-  private figur(m: Mann, team: 0 | 1, jacke: boolean) {
+  protected figur(m: Mann, team: 0 | 1, jacke: boolean) {
     const f = this.farben, tw = m.pos === 'TW', haupt = tw && !jacke ? TORWART[team] : f[team], licht = hell(haupt);
     const t: Trikot = { haupt, zweit: licht ? '#1b2436' : '#f3f3f1', hose: tw ? '#1c1f24' : licht ? '#f3f3f1' : haupt, stutzen: tw ? haupt : f[team], schrift: licht ? '#1b2436' : '#ffffff', nr: m.nr ?? null, name: nachname(m.name), jacke, handschuh: tw && !jacke ? '#eef0ee' : undefined };
     if (jacke && tw) { t.hose = '#1c1f24'; t.stutzen = TORWART[team]; } const x = new Figur3D(merkmale(m.id, m.cm, m.aussehen), t, !!m.aussehen); x.gruppe.visible = false; this.s.add(x.gruppe);
@@ -60,9 +60,9 @@ export class Szene3D {
     [...this.leute.values()].map(p => ({ p, d: p.f.gruppe.position.distanceTo(this.k.position) * Math.tan(this.k.fov * Math.PI / 360) })).sort((x, y) => x.d - y.d).forEach(({ p, d }, i) => p.f.stufe(i < 4 && d < 2.2 ? 'nah' : 'fern'));
     this.r.render(this.s, this.k);
   }
-  private blicke(ort: Vector3, ziel: Vector3, fov: number, dt: number, traege: number) { const e = this.neu ? 1 : 1 - Math.exp(-dt * traege); this.ort.lerp(ort, e); this.ziel.lerp(ziel, e); this.k.position.copy(this.ort); this.k.lookAt(this.ziel); if (Math.abs(this.k.fov - fov) > 0.01) { this.k.fov += (fov - this.k.fov) * e; this.k.updateProjectionMatrix(); } }
+  protected blicke(ort: Vector3, ziel: Vector3, fov: number, dt: number, traege: number) { const e = this.neu ? 1 : 1 - Math.exp(-dt * traege); this.ort.lerp(ort, e); this.ziel.lerp(ziel, e); this.k.position.copy(this.ort); this.k.lookAt(this.ziel); if (Math.abs(this.k.fov - fov) > 0.01) { this.k.fov += (fov - this.k.fov) * e; this.k.updateProjectionMatrix(); } }
 
-  private spiel(dt: number, hoch: boolean) {
+  protected spiel(dt: number, hoch: boolean) {
     const a = this.a; if (!a) return; const t = Math.min(this.zeit, a.dauer), steht = this.zeit > a.dauer, jubel = a.taten.find(x => x.art === 'jubel') as Extract<Aufnahme['taten'][0], { art: 'jubel' }> | undefined, n = Math.min(a.bilder - 1, t * 30), i = Math.floor(n), j = Math.min(a.bilder - 1, i + 1), u = n - i, bl = [0, 1, 2].map(q => a.ball[i * 3 + q] + (a.ball[j * 3 + q] - a.ball[i * 3 + q]) * u), b = this.ball.position, alt = b.clone(); b.set(bl[0], bl[2] + 0.112, bl[1]);
     let naechster: Spieler | null = null, weit = 9; const jubelt0 = jubel ? weich(jubel.t - 0.4, jubel.t + 0.5, t) * (jubel.team ? 0.3 : 1) : 0; this.stadion.jubel.value += (jubelt0 - this.stadion.jubel.value) * (1 - Math.exp(-dt * 3)); const rest = Math.exp(-dt * 7);
     for (const p of this.leute.values()) {
