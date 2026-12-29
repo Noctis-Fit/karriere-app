@@ -11,6 +11,7 @@ import { FORMATIONEN } from './formationen.ts';
 import { abzug, staerkeAuf } from './staerke.ts';
 import { besteElf, kaderstaerke } from './aufstellung.ts';
 import { formwert } from './form.ts';
+import { chemiebonus } from './chemie.ts';
 import { trainerbonus } from './stab.ts';
 import { coacht } from './trainerteam.ts';
 import type { Chancenergebnis } from './selbst.ts';
@@ -19,7 +20,7 @@ import { wirkung, type Wirkung } from './taktikwirkung.ts';
 import { rolleAusIdee, eignung, SPIELERROLLEN, spielweise } from './rollen.ts';
 import { kiPlan, NEUTRAL, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 import { spieleDerLiga } from './spielbuch.ts';
-import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
+import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Ansprache, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 export interface Mann { id: string; platz: number; fit: number; seit: number; gelb: boolean; note: number; /** Erwartete Tore und Vorlagen in diesem Spiel */ xg?: number; xa?: number }
@@ -28,7 +29,7 @@ export interface Team {
   elf: Mann[]; bank: string[]; raus: string[]; wechsel: number; ki: boolean; anweisungen: Record<string, Anweisung>;
   /** Spielidee und die daraus folgenden, vollständigen Vorgaben */ stil?: string; vorgaben: Vorgaben; /** Rolle je Spieler */ rollen: Record<string, string>; schuetzen: Schuetzen;
   plan?: Taktik['plan']; /** Taktik vor der Umstellung in der Schlussphase */ vorher?: Pick<Team, 'stil' | 'vorgaben' | 'ausrichtung' | 'pressing'>; /** Für welchen Spielstand zuletzt umgestellt wurde */ lage?: -1 | 0 | 1;
-  k: Kraefte; /** Zuschlag auf die Mannschaftsteile für dieses Spiel (Saisonverlauf und Abstand zum Gegner) */ bonus?: number;
+  k: Kraefte; /** Zuschlag auf die Mannschaftsteile für dieses Spiel (Saisonverlauf und Abstand zum Gegner) */ bonus?: number; /** Zuschlag je Spieler durch Ansprachen (kabine.ts) */ laune?: Record<string, number>;
 }
 /** Stärken eines Teams je Mannschaftsteil. Flanken: 0 = links, 1 = Mitte, 2 = rechts (aus eigener Sicht). */
 interface Kraefte { aufbau: number; mitte: number; angriff: [number, number, number]; abwehr: [number, number, number]; tw: Torwart; m: Record<string, Koennen>; /** Wirkung der taktischen Vorgaben */ w: Wirkung }
@@ -60,6 +61,7 @@ export interface Partie {
   /** Vorteil aus der letzten Aktion: 1 nach gewonnenem Dribbling, 2 nach Steilpass hinter die Abwehr */
   frei: 0 | 1 | 2; vorher: string | null; zug: Zug[]; /** Der Gegner setzt nach dem Ballverlust sofort nach: Der nächste Schritt wird schwerer */ hetze?: number;
   tore: [number, number]; hz: [number, number]; werte: [TeamWerte, TeamWerte]; ereignisse: Ereignis[]; zufall: number;
+  /** Ansprachen des Nutzers in diesem Spiel (kabine.ts) */ ansprachen?: Ansprache[];
   /** Kurz berechnet, ohne einzelne Aktionen */ kurz?: true;
   /** Vorgegebener Ausgang der nächsten eigenen Chance, vom Nutzer selbst gespielt (selbst.ts) */ fest?: Chancenergebnis;
   /** Mitschrift für die Spielanalyse, nur bei Spielen des Nutzers (analyse.ts) */ analyse?: Mitschrift;
@@ -106,7 +108,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
   };
   p.zufall = z.s; if (!s.ohneReporter && w.verein && (s.h === w.verein || s.a === w.verein)) p.analyse = beginne();
   const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein, 50)), ausgleich = (x - y) * AUSGLEICH / 2;
-  p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
+  p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + chemiebonus(w, t.verein, w.vereine[t.verein].taktik) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); });
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.${kulisse(w, s)}`);
   return p;
 }
@@ -142,7 +144,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
   const m: Record<string, Koennen> = {}, pl = FORMATIONEN[t.formation], su = { aufbau: 0, mitte: 0, aufbauG: 0, mitteG: 0 };
   const an = [0, 0, 0], anG = [0, 0, 0], ab = [0, 0, 0], abG = [0, 0, 0]; let tw: Torwart = { schuss: 15, hoch: 15, eins: 15 };
   for (const x of t.elf) {
-    const { pos, y } = pl[x.platz], s = w.spieler[x.id], anw = t.anweisungen[x.id], v = wirksam(s, pos, x.fit, anw) + (t.bonus ?? 0);
+    const { pos, y } = pl[x.platz], s = w.spieler[x.id], anw = t.anweisungen[x.id], v = wirksam(s, pos, x.fit, anw) + (t.bonus ?? 0) + (t.laune?.[x.id] ?? 0);
     m[x.id] = koennen(s, pos, x.fit, anw, t.k?.m?.[x.id]?.stil ?? stilId(s), t);
     if (pos === 'TW') { const st = staerkeAuf(s, pos), a = s.attr; tw = { schuss: v + ((a[23] + a[24]) / 2 - st) * 0.7, hoch: v + ((a[25] * 0.6 + a[23] * 0.4) - st) * 0.8, eins: v + ((a[27] + a[23]) / 2 - st) * 0.8 }; }
     const g = TEIL[pos], sw = spielweise(m[x.id]), offensiv = (anw === 'offensiver' ? 1.3 : anw === 'defensiver' ? 0.65 : 1) * sw.vorn, defensiv = (anw === 'offensiver' ? 0.7 : anw === 'defensiver' ? 1.3 : anw === 'härter' ? 1.12 : 1) * sw.hinten;
@@ -164,7 +166,7 @@ export function kraefte(w: Welt, t: Team): Kraefte {
 }
 function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, stil: string, t: Team): Koennen {
   const gewollt = t.rollen?.[s.id], rolle = gewollt && SPIELERROLLEN[gewollt]?.pos.includes(pos) ? gewollt : rolleAusIdee(s, t.stil, pos, stil), passt = rolle ? eignung(s, rolle, pos, stil) : 0;
-  const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5 + passt * 2;
+  const a = s.attr, f = 0.72 + 0.28 * Math.min(1, fit / 90), plus = formwert(s) + (s.zufrieden - 70) * 0.025 - (anw === 'schonen' ? 3 : 0) - abzug(s.pos, pos) * 0.5 + passt * 2 + (t.laune?.[s.id] ?? 0);
   const w = (x: number) => Math.round((x * f + plus) * 10) / 10;
   return {
     stil, ...(rolle && { rolle }), eignung: Math.round(passt * 100) / 100, pass: w(a[2] * 0.55 + a[18] * 0.2 + a[6] * 0.1 + a[16] * 0.15), dribbling: w(a[1] * 0.55 + a[0] * 0.2 + a[12] * 0.25),
@@ -174,6 +176,8 @@ function koennen(s: Spieler, pos: Pos, fit: number, anw: Anweisung | undefined, 
     zweikampf: w(a[7] * 0.6 + a[11] * 0.2 + a[20] * 0.2) + (anw === 'härter' ? 3 : 0), stellung: w(a[15] * 0.5 + a[14] * 0.25 + a[17] * 0.25), ruhe: w(a[6] * 0.6 + a[0] * 0.2 + a[11] * 0.2),
   };
 }
+/** Rechnet die Stärken nach einer Ansprache neu. */
+export const erneuereKraefte = (w: Welt, t: Team) => { t.k = kraefte(w, t); };
 /** Ergänzt laufende Spiele aus älteren App-Versionen um neue Angaben. */
 export function passePartieAn(w: Welt, p: Partie | null): Partie | null {
   if (p) { p.zug ??= []; p.frei ??= 0; p.vorher ??= null; for (const t of p.teams) { if (!t.vorgaben) { const v = w.vereine[t.verein]?.taktik; t.stil = v?.stil; t.vorgaben = vorgabenVon(v ?? {}); t.rollen = { ...v?.rollen }; t.schuetzen = { ...v?.schuetzen }; t.k = kraefte(w, t); } else if (!t.k?.m || !t.k.w) t.k = kraefte(w, t); } const s = p.regel ? null : w.spiele.find(x => x.id === p.id); if (s) p.regel = ablaufVon(w, s); }
@@ -364,7 +368,7 @@ function zeitpunkt(w: Welt, p: Partie, z: Zufall): boolean {
   const n = p.schritt, stand = `${p.tore[0]}:${p.tore[1]}`, gleich = !!p.hin && p.tore[0] + p.hin[0] === p.tore[1] + p.hin[1];
   /** Tafel mit der Nachspielzeit: Grundwert plus Unterbrechungen durch Tore, Wechsel, Karten, Verletzungen und VAR. */
   const tafel = (grund: number) => { const m = nummer(Math.round(grund + (p.ausfall ?? 0) / 60 + z.next() * 0.8 - 0.4), 0, 12); p.nach = m; p.ausfall = 0; if (m) melde(p, 'nachspielzeit', null, m === 1 ? 'Es gibt eine Minute Nachspielzeit.' : `Es gibt ${m} Minuten Nachspielzeit.`); return n + m * 3 + (m ? z.zahl(0, 1) : 0); };
-  const pause = (text: string) => { p.pause = true; melde(p, 'halbzeit', null, text); for (const t of [0, 1] as const) if (p.teams[t].ki) kiWechsel(w, p, t, z); p.ausfall = 0; };
+  const pause = (text: string) => { p.pause = true; melde(p, 'halbzeit', null, text); /* Worte von vorhin wirken nur noch halb. */ for (const t of p.teams) if (t.laune) { for (const id in t.laune) t.laune[id] /= 2; t.k = kraefte(w, t); } for (const t of [0, 1] as const) if (p.teams[t].ki) kiWechsel(w, p, t, z); p.ausfall = 0; };
   if (n === 135) { p.ende1 = tafel(0.3); p.ende2 = p.ende1 + 150; }
   else if (n === p.ende1 + 135) p.ende2 = tafel(0.5);
   else if (p.halb3 && n === p.ende2 + 45) { p.halb3 = tafel(0.4); p.ende3 = p.halb3 + 48; }

@@ -12,6 +12,8 @@ import { stabmonat } from './stab.ts';
 import { istCheftrainer, istJugendtrainer, unterChef } from './trainerteam.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './markt.ts';
+import { charakter } from './charakter.ts';
+import { loese, vertrauen } from './kabine.ts';
 import { kraefte, type Team } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
@@ -41,7 +43,7 @@ export function spielerwoche(w: Welt, z: Zufall) {
   for (const s of k) {
     const { n, anteil } = einsatz(w, s), rang = s.pos === 'TW' ? (k.some(x => x.pos === 'TW' && staerke(x) > staerke(s)) ? 99 : 0) : reihe.indexOf(s) + (alter(s.geb, w.datum) < 19 ? 6 : 0), soll = rang < 11 ? 0.65 : rang < 16 ? 0.35 : rang < 22 ? 0.12 : 0;
     s.zufrieden += (70 - s.zufrieden) * 0.02;
-    if (n >= 4 && !s.verletzt) stimme(s, anteil < soll * 0.6 ? -2.2 : anteil >= soll ? 0.8 : -0.5);
+    if (n >= 4 && !s.verletzt) stimme(s, anteil < soll * 0.6 ? -2.2 * (1 + (charakter(w, s).ehrgeiz - 50) / 125) * (1 - (vertrauen(w, s.id) - 50) / 200) : anteil >= soll ? 0.8 : -0.5);
     if (s.versprochen && s.versprochen.bis <= w.datum) {
       const gehalten = gesamt(s).sp - s.versprochen.sp >= 3; delete s.versprochen; stimme(s, gehalten ? 14 : -22);
       if (!gehalten) spielerPost(w, s, 'Du hast dein Wort nicht gehalten', 'Du hattest mir mehr Einsätze versprochen. Darauf habe ich mich verlassen. So kann es nicht weitergehen.', AUSREDE);
@@ -70,6 +72,7 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
   if (a.art === 'trainerbleibt' || a.art === 'trainergeht') { p.beantwortet = nr; p.gelesen = true; return antworteTrainervertrag(w, a.art, p.titel); }
   if (!s || s.verein !== w.verein) { p.beantwortet = nr; p.gelesen = true; return 'Der Spieler ist nicht mehr im Verein.'; }
   p.beantwortet = nr; p.gelesen = true;
+  if (a.art === 'schlichten' || a.art === 'ermahnen' || a.art === 'laufenlassen') { const b = p.spieler2 ? w.spieler[p.spieler2] : null; return !b || b.verein !== w.verein ? 'Die Sache hat sich erledigt.' : loese(w, s, b, a.art); }
   switch (a.art) {
     case 'versprechen': stimme(s, 16); s.versprochen = { bis: plusTage(w.datum, 56), sp: gesamt(s).sp }; return `${s.name} vertraut dir und erwartet in den nächsten acht Wochen mindestens drei Einsätze.`;
     case 'abschied': stimme(s, 10); return `${s.name} freut sich auf die letzten Spiele.`;

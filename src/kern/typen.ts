@@ -49,7 +49,7 @@ export interface Spieler {
   /** Hinterlegter Spielstil (Kennung aus stile.ts). Fehlt er, wird der Stil aus den Attributen abgeleitet. */
   stil?: string;
   aussehen?: Aussehen;
-  verein: string | null;
+  verein: string | null; /** Tag des letzten Vereinswechsels im Spiel, für die Eingewöhnung (chemie.ts) */ seit?: string;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
   leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string; /** Jugendklubs und frühere Vereine aus der Kaderdatei, dazu jeder Verein, den er im Spiel verlassen hat */ jugendvereine?: string[]; frueher?: string[];
   /** An einen Verein außerhalb des Spiels verliehen. */
@@ -174,12 +174,19 @@ export interface Spielanalyse {
   /** Je Team: Ballverluste in der eigenen Hälfte und das xG des Gegners unmittelbar danach in Tausendstel */ verluste: [[number, number], [number, number]];
   /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
 }
-export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; /** Zweiter Beteiligter bei einem Konflikt */ spieler2?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
 export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
 export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
+/** Ton einer Ansprache in der Kabine (kabine.ts) */
+export type Ton = 'motivieren' | 'beruhigen' | 'fordern' | 'kritisieren' | 'loben';
+export type Reaktion = 'zuendet' | 'gut' | 'nichts' | 'verunsichert' | 'sauer';
+/** Gehaltene Ansprache in einem laufenden Spiel. `wer` fehlt, wenn sie der ganzen Mannschaft galt. `wirkung`: Stärkepunkte je Spieler */
+export interface Ansprache { wann: 'vor' | 'pause'; ton: Ton; wer?: string; stand: [number, number]; wirkung: Record<string, number>; reaktion: Record<string, Reaktion> }
+/** Kabine beim Verein des Nutzers. `vertrauen`: in den Nutzer als Trainer, 0 bis 100, ohne Eintrag 50. `paare`: gemeinsame Spiele zweier Spieler. `reden`: die letzten Ansprachen */
+export interface Kabine { verein: string; seit: string; vertrauen: Record<string, number>; paare: Record<string, number>; kapitaen?: string; reden: { datum: string; gegner: string; wann: 'vor' | 'pause'; ton: Ton; wer?: string; gut: number; schlecht: number; erg: [number, number] }[]; /** Letzter Konflikt */ streit?: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
-export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' }
+export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' | 'schlichten' | 'ermahnen' | 'laufenlassen' }
 export interface Wechsel { id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
 export type Verbindung = 'jugend' | 'frueher' | 'heimat';
 /** Aufgaben nach der Karriere als Spieler */
@@ -347,6 +354,7 @@ export interface Geschichte {
   /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
 }
 export interface Welt {
+  kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
   geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;

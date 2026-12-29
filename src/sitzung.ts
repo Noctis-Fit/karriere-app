@@ -6,7 +6,7 @@ import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
 import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
-import type { Amt, Anweisung, Bereich, Modus, Rolle, Schwerpunkt, Startdaten, Strategie, Taktik, Vorschlag, Welt } from './kern/typen.ts';
+import type { Amt, Anweisung, Bereich, Modus, Rolle, Schwerpunkt, Startdaten, Strategie, Taktik, Ton, Vorschlag, Welt } from './kern/typen.ts';
 import { stelleUm, VERSION } from './kern/version.ts';
 import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from './kern/welt.ts';
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
@@ -36,6 +36,7 @@ import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
 import { berechneJugendspiel, betreutesSpielHeute, jugendspieleHeute, jugendwelt, vorJugendspiel, werteJugendspiel } from './kern/jugendspiel.ts';
 import { betreue, empfehle, foerdere, rate, schlageVor, setzeSchwerpunkt } from './kern/trainerarbeit.ts';
 import { arbeitVon, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
+import { halteAnsprache, setzeKapitaen } from './kern/kabine.ts';
 import { beantwortePost } from './kern/post.ts';
 import { plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
@@ -327,6 +328,9 @@ export class Sitzung {
     if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.'); await this.frage(n);
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
+  /** Ansprache an die Mannschaft oder an einen Spieler, vor dem Anpfiff oder in der Halbzeitpause */
+  async liveAnsprache(ton: Ton, wer: string | null, ab = 0) { halteAnsprache(this.arena, this.partie, ton, wer ?? undefined); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
+  async kapitaen(id: string) { setzeKapitaen(this.ohneSpiel(), id); await this.sichere(); }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
   async liveAbschluss() { const id = await this.sicher(() => this.werte()); await this.sichere(); return id; }
   private werte() { const w = this.welt, p = this.partie, j = this.jugendspiel; if (j) { werteJugendspiel(w, j, p); this.p = this.a = null; return j.id; } const l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }

@@ -24,6 +24,8 @@ import { pressetag } from './presse.ts';
 import { showtag } from './shows.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss, stabsommer } from './stab.ts';
+import { kabinenwoche, nachDerKabine } from './kabine.ts';
+import { zaehleGemeinsam } from './chemie.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { spieleAm, spieleVonVerein } from './spielbuch.ts';
 import { staerke } from './staerke.ts';
@@ -110,6 +112,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     }
   }
   if (eigenes) s.analyse = analysiereSpiel(w, p, einsatzminuten(w, p), noten);
+  if (eigenes) { nachDerKabine(w, p); zaehleGemeinsam(w, einsatzminuten(w, p)); }
   for (const e of p.ereignisse) {
     const x = e.spieler ? w.spieler[e.spieler] : null; if (!x) continue;
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
@@ -158,7 +161,7 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w, z); karrierewoche(w, z); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w);
   });
   w.zufall = z.s;
