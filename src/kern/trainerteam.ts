@@ -11,8 +11,10 @@ export const istCoTrainer = (w: Welt) => !!w.verein && amtVonNutzer(w) === 'cotr
 export const istJugendtrainer = (w: Welt) => !!w.verein && amtVonNutzer(w) === 'jugendtrainer';
 /** Co-Trainer oder Jugendtrainer. Über ihnen steht ein Cheftrainer, den der Computer führt. */
 export const unterChef = (w: Welt) => istCoTrainer(w) || istJugendtrainer(w);
+/** Hat das Sportgericht den Nutzer gesperrt? Dann ruht sein Amt (wettskandal.ts). */
+export const gesperrt = (w: Welt) => !!w.privat?.sperre && w.privat.sperre.bis > w.datum;
 /** Stellt der Nutzer die Mannschaft auf? Das gilt für Cheftrainer und für Co-Trainer, die gerade als Interimstrainer einspringen. */
-export const coacht = (w: Welt) => istCheftrainer(w) || (istCoTrainer(w) && !!w.interim);
+export const coacht = (w: Welt) => !gesperrt(w) && (istCheftrainer(w) || (istCoTrainer(w) && !!w.interim));
 
 export const BEREICHE: Record<Bereich, { name: string; von: number; bis: number }> = {
   technik: { name: 'Technik', von: 0, bis: 8 }, athletik: { name: 'Athletik', von: 8, bis: 14 }, kopf: { name: 'Spielverständnis', von: 14, bis: 23 }, tor: { name: 'Torwartspiel', von: 23, bis: 29 },

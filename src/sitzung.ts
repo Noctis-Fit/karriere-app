@@ -32,8 +32,11 @@ import { ergaenzeJugend, schickRunter, uebernimmVerein, wechsleTeam, ziehHoch } 
 import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
 import { berechneJugendspiel, betreutesSpielHeute, jugendspieleHeute, jugendwelt, vorJugendspiel, werteJugendspiel } from './kern/jugendspiel.ts';
 import { betreue, empfehle, foerdere, rate, schlageVor, setzeSchwerpunkt } from './kern/trainerarbeit.ts';
-import { arbeitVon, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
+import { arbeitVon, coacht, gesperrt, istCheftrainer, istCoTrainer, istJugendtrainer, unterChef } from './kern/trainerteam.ts';
 import { beantwortePost } from './kern/post.ts';
+import { casinozug, type Zug } from './kern/casino/index.ts';
+import { ergaenzePrivat, setzeLimit } from './kern/privat.ts';
+import { gibAb, zahleAus, type Abgabe } from './kern/wetten.ts';
 import { plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
 import { WEITESTER } from './kern/kalender.ts';
 import { entferneDoppelte, pruefeWelt } from './kern/pruefung.ts';
@@ -96,7 +99,7 @@ export class Sitzung {
     try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p })); }
     catch (e) { this.offen = was; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeGeschichte(welt); ergaenzePrivat(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -117,7 +120,7 @@ export class Sitzung {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; this.platz = o.platz; await this.sichere();
+    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus: ort.modus, verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; ergaenzePrivat(this.w); this.platz = o.platz; await this.sichere();
   }
   /** `fassung`: genau diese ältere Sicherung zurückholen. Der bisherige Stand bleibt dabei als Sicherung erhalten. */
   async lade(platz: string, fassung?: number) {
@@ -187,7 +190,7 @@ export class Sitzung {
   /** Speichert den Stand einer beendeten oder angehaltenen Simulation. */
   async simulationEnde() { this.gesichert = null; this.offen = 'alles'; await this.sichereJetzt(); }
 
-  private chef() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Das entscheidet die Vereinsführung.'); return w; }
+  private chef() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Das entscheidet die Vereinsführung.'); if (gesperrt(w)) throw new Error(`Du bist bis zum ${zeigeTag(w.privat!.sperre!.bis)} gesperrt. So lange ruht dein Amt.`); return w; }
   private haendler() { const w = this.chef(); if (w.fuehrung?.delegiert) throw new Error('Transfers und Verträge führt zurzeit dein Sportdirektor.'); return w; }
   async angebotVerein(id: string, betrag: number, leihe = false) { const r = bieteVerein(this.haendler(), id, betrag, leihe); await this.sichere(); return r; }
   async angebotSpieler(id: string, a: Vertragsangebot) { const r = bieteSpieler(this.haendler(), id, a); await this.sichere(); return r; }
@@ -252,6 +255,12 @@ export class Sitzung {
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
   /** Alles, was der Nutzer in den drei Netzwerken tut */
   async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }
+  /** Tibbico: Wettschein abgeben oder vorzeitig auszahlen lassen */
+  async wette(a: Abgabe) { const w = this.ohneSpiel(), id = mitKaderspeicher(() => gibAb(w, a)); await this.sichere(); return id; }
+  async wetteAuszahlen(id: number) { const w = this.ohneSpiel(), n = mitKaderspeicher(() => zahleAus(w, id)); await this.sichere(); return n; }
+  async spiellimit(n: number | null) { setzeLimit(this.ohneSpiel(), n); await this.sichere(); }
+  /** Die Sonne Lacht: ein Zug in einem Casinospiel */
+  async casino(z: Zug) { const r = casinozug(this.ohneSpiel(), z); await this.sichere(); return r; }
   async antworte(id: number, nr: number) { const t = beantwortePost(this.welt, id, nr); await this.sichere(); return t; }
 
   /** Als Nationaltrainer arbeitet die Aufstellung in der kleinen Welt des Turniers. Die Taktik selbst liegt im Spielstand. */
