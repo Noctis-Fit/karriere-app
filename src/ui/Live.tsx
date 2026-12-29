@@ -88,7 +88,7 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
       {will3d && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker">{b.reportage && <Mikrofon r={b.reportage} />}<Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {vorher && <Vorberichtfenster zu={() => setVorher(false)} live={b.darf ? { anweisungen: ich.anweisungen, setze: x => eingriff(kern.liveTaktik(x, b.anzahl)) } : undefined} />}
     {analyse && <Fenster titel="Analyse bis hierher" zu={() => setAnalyse(null)}><Analyse d={analyse} h={h} a={a} live /></Fenster>}
-    {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
+    {bank && <Eingriff b={b} ich={ich} er={b.teams[1 - b.mein]} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }
 /** Zählt nach übersprungenen Phasen sichtbar bis zur neuen Minute hoch. */
@@ -105,7 +105,9 @@ function Punkte({ e, h, a }: { e: NonNullable<Spielbild['elfer']>; h: string; a:
   const n = Math.max(5, e.serie[0].length, e.serie[1].length);
   return <div className="elfer">{([0, 1] as const).map(t => <div key={t}><span>{t ? a : h}</span><i role="img" aria-label={e.serie[t].map(x => x ? 'getroffen' : 'verschossen').join(', ')}>{Array.from({ length: n }, (_, i) => <b key={i} className={e.serie[t][i] === undefined ? '' : e.serie[t][i] ? 'drin' : 'daneben'}>{e.serie[t][i] === false ? '×' : ''}</b>)}</i><strong>{e.stand[t]}</strong></div>)}</div>;
 }
-function Eingriff({ b, ich, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][0]; zu: () => void; mach: (p: Promise<Spielbild>) => Promise<boolean> }) {
+/** Name einer Stufe, wie er auch auf den Schaltern steht */
+const wort = <T,>(l: readonly (readonly [T, string])[], x: T) => (l.find(y => y[0] === x)?.[1] ?? '').toLowerCase();
+function Eingriff({ b, ich, er, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][0]; er: Spielbild['teams'][0]; zu: () => void; mach: (p: Promise<Spielbild>) => Promise<boolean> }) {
   const [raus, setRaus] = useState<string | null>(null), s = ich.elf.find(m => m.id === raus), n = b.anzahl;
   return <Fenster titel={s ? s.name : b.rat !== null ? 'Rat an den Cheftrainer' : 'Eingreifen'} zu={zu}>{s ? <>
     <button className="zurueck" onClick={() => setRaus(null)}>‹ Zur Elf</button>
@@ -118,7 +120,8 @@ function Eingriff({ b, ich, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][
       <div className="feld">Ausrichtung<Wahl name="Ausrichtung" wert={ich.ausrichtung} optionen={AUSRICHTUNG} onWahl={x => mach(kern.liveTaktik({ ausrichtung: x }, n))} /></div>
       <div className="feld">Pressing<Wahl name="Pressing" wert={ich.pressing} optionen={PRESSING} onWahl={x => mach(kern.liveTaktik({ pressing: x }, n))} /></div></div>
     <details className="auf"><summary>Spielidee: {ideeText(ich.stil).name}</summary><div className="regler"><IdeeWahl stil={ich.stil} angepasst={false} darf onWahl={x => mach(kern.liveTaktik({ stil: x }, n))} /><VorgabenWahl v={ich.vorgaben} darf onWahl={x => mach(kern.liveTaktik({ vorgaben: x }, n))} /></div></details>
+    <p className="unter">{er.name} spielt {er.formation}, {ideeText(er.stil).name}. Ausrichtung: {wort(AUSRICHTUNG, er.ausrichtung)}, Pressing: {wort(PRESSING, er.pressing)}.{b.tipp && ` Der Co-Trainer rät: ${b.tipp}.`}</p>
     <h3>Auf dem Platz, noch {ich.wechselFrei} Wechsel</h3>
-    <ul className="liste">{ich.elf.map(m => <li key={m.id}><button onClick={() => setRaus(m.id)}><span><i className="pos">{m.pos}</i> {m.name}{m.gelb && <i className="gelbe" aria-label="Gelbe Karte" />}<small>{[m.stil, ich.anweisungen[m.id]].filter(Boolean).join(', ')}</small></span><Fit n={m.fit} /><em>{m.note.toFixed(1).replace('.', ',')}</em></button></li>)}</ul></>}
+    <ul className="liste">{ich.elf.map(m => <li key={m.id}><button onClick={() => setRaus(m.id)}><span><i className="pos">{m.pos}</i> {m.name}{m.gelb && <i className="gelbe" aria-label="Gelbe Karte" />}<small>{[m.stil, ich.anweisungen[m.id], m.laune].filter(Boolean).join(', ')}</small></span><Fit n={m.fit} /><em>{m.note.toFixed(1).replace('.', ',')}</em></button></li>)}</ul></>}
   </Fenster>;
 }

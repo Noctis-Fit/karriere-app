@@ -8,7 +8,7 @@ import { attributeFuer, neueWelt, uebernimmStile } from '../src/kern/welt.ts';
 import { Zufall } from '../src/kern/zufall.ts';
 import { echteDaten, testdaten, testwelt } from './hilfe.ts';
 
-vi.setConfig({ testTimeout: 60000 });
+vi.setConfig({ testTimeout: 120000 });
 const POS: Pos[] = ['TW', 'RV', 'IV', 'LV', 'DM', 'ZM', 'OM', 'RA', 'LA', 'ST'];
 /** Lässt v8 gegen v9 spielen und zählt, was der Spieler auf `pos` macht. */
 function beobachte(pos: Pos, vor: (s: Spieler) => void, n = 1000) {

@@ -6,7 +6,8 @@
  */
 import { FORMATIONEN } from './formationen.ts';
 import { formwert } from './form.ts';
-import { fertigeMaenner, neuePartie, type Mann, type Partie, type Team } from './spiel.ts';
+import { fertigeMaenner, LAUFARBEIT, neuePartie, PAUSE, type Mann, type Partie, type Team } from './spiel.ts';
+import { vorteil } from './taktikwirkung.ts';
 import type { EreignisArt, Pos, Spiel, Welt } from './typen.ts';
 import { Zufall } from './zufall.ts';
 
@@ -17,10 +18,10 @@ const zahlAus = (z: Zufall, erwartet: number) => { let n = 0, p = Math.exp(-erwa
 
 export function berechneKurz(w: Welt, s: Spiel): Partie {
   const p = neuePartie(w, s), z = new Zufall(p.zufall), pos = (t: Team, m: Mann) => FORMATIONEN[t.formation][m.platz].pos;
-  const erwartet = ([0, 1] as const).map(i => { const a = p.teams[i], b = p.teams[1 - i]; return Math.exp(0.311 + (p.neutral ? 0.078 : i ? 0 : 0.155) + (schnitt(a.k.angriff) - schnitt(b.k.abwehr)) * 0.043 + a.pressing * 0.11 + b.k.w.raum * 0.3 - b.k.w.passiv * 0.12 - (b.k.w.geduld - 1) * 0.09); });
+  const erwartet = ([0, 1] as const).map(i => { const a = p.teams[i], b = p.teams[1 - i]; return Math.exp(0.311 + (p.neutral ? 0.078 : i ? 0 : 0.155) + (schnitt(a.k.angriff) - schnitt(b.k.abwehr)) * 0.043 + a.pressing * 0.11 + b.k.w.raum * 0.3 - b.k.w.passiv * 0.12 - (b.k.w.geduld - 1) * 0.09 + vorteil(a.vorgaben, { ...b.vorgaben, pressing: b.pressing }) * 0.35); });
   const koennen = (m: Mann, attribut: number) => Math.max(5, w.spieler[m.id].attr[attribut] + formwert(w.spieler[m.id]));
   const melde = (min: number, art: EreignisArt, team: 0 | 1, text: string, spieler: string, vorlage?: string) => p.ereignisse.push({ min: `${min}`, art, team, text, spieler, ...(vorlage && { vorlage }) });
-  const verschleiss = (t: Team, m: Mann, minuten: number) => { m.fit = Math.max(20, m.fit - minuten * (0.52 - w.spieler[m.id].attr[10] / 330) * (1 + t.pressing * 0.16)); };
+  const verschleiss = (t: Team, m: Mann, minuten: number) => { m.fit = Math.max(20, m.fit - minuten * (0.52 - w.spieler[m.id].attr[10] / 330) * (1 + t.pressing * 0.16) * LAUFARBEIT[pos(t, m)]); };
   const schrittBei = (min: number) => min <= 45 ? min * 3 : min <= 90 ? p.ende1 + (min - 45) * 3 : p.ende2 + (min - 90) * 3;
   const raus = (t: Team, m: Mann) => { fertigeMaenner(t).push(m); t.elf = t.elf.filter(x => x !== m); };
   const tausche = (i: 0 | 1, m: Mann, neu: string, min: number) => {
@@ -48,7 +49,7 @@ export function berechneKurz(w: Welt, s: Spiel): Partie {
   };
   /** Bester Ersatz derselben Position, sonst ein beliebiger Feldspieler */
   const ersatz = (t: Team, m: Mann) => { const da = t.bank.map(id => w.spieler[id]), tw = pos(t, m) === 'TW'; return (da.find(x => x.pos === pos(t, m)) ?? da.find(x => (x.pos === 'TW') === tw))?.id ?? null; };
-  abschnitt(0, 15); abschnitt(15, 30); abschnitt(30, 45); p.hz = [...p.tore];
+  abschnitt(0, 15); abschnitt(15, 30); abschnitt(30, 45); p.hz = [...p.tore]; for (const t of p.teams) for (const m of t.elf) m.fit = Math.min(99, m.fit + PAUSE);
   for (const [von, bis] of [[45, 60], [60, 75], [75, 90]]) {
     abschnitt(von, bis); if (bis === 90) break;
     for (const i of [0, 1] as const) { const t = p.teams[i]; for (let n = bis === 60 ? 1 : 3; n > 0 && t.wechsel < 5; n--) { const m = t.elf.filter(x => pos(t, x) !== 'TW' && !x.seit).sort((a, b) => a.fit - b.fit)[0], neu = m && ersatz(t, m); if (m && neu && z.chance(0.92)) tausche(i, m, neu, bis); } }

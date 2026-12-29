@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { spielbild } from '../src/ansichten.ts';
 import { neuePartie, schritt } from '../src/kern/spiel.ts';
 import { Buehne, hoechsttempo, LAENGE, zeiten } from '../src/ui/buehne.ts';
-import { testwelt } from './hilfe.ts';
+import { ohneTrainer, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 60000 }); // Hier laufen ganze Spiele Bild für Bild
 
@@ -58,7 +58,7 @@ test('Bei Ecken und Freistößen halten die Gegner Abstand, bis der Ball gespiel
 test('Grätschen und Taktik sind in der 2D-Ansicht zu sehen', () => {
   const w = testwelt(), s = w.spiele[0]; let rutscht = 0; const hoehe = [0, 0], breite = [0, 0];
   for (const [i, linie] of ([-1, 1] as const).entries()) {
-    const p = neuePartie(w, s), b = new Buehne(); p.teams[1].vorgaben = { ...p.teams[1].vorgaben, linie, breite: linie }; b.setze(spielbild(w, p)); let da = true, n = 0;
+    const p = ohneTrainer(neuePartie(w, s)), b = new Buehne(); p.teams[1].vorgaben = { ...p.teams[1].vorgaben, linie, breite: linie }; b.setze(spielbild(w, p)); let da = true, n = 0;
     while (da) { da = schritt(w, p); const bild = spielbild(w, p); b.setze(bild); const alt = new Set<string>(); for (let t = 0; t < zeiten(bild).dauer; t += 0.05) { b.schritt(0.05); for (const id of b.rutschen.keys()) if (!alt.has(id)) { alt.add(id); rutscht++; } } const l = [...b.figuren.values()].filter(f => f.team === 1 && !f.geht && f.m.pos !== 'TW' && f.m.x < 0.36); if (l.length) { hoehe[i] += l.reduce((q, f) => q + LAENGE - f.x, 0) / l.length; breite[i] += Math.max(...l.map(f => f.y)) - Math.min(...l.map(f => f.y)); n++; } }
     hoehe[i] /= n; breite[i] /= n;
   }

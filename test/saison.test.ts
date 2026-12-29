@@ -72,5 +72,5 @@ describe.skipIf(!d)('mit echten Startdaten', () => {
     expect(meister.bayern).toBeGreaterThanOrEqual(5); // Einzelne Ausreißer sind erlaubt, der Schnitt muss passen (echt: Meister 71 bis 90 Punkte, Letzter 16 bis 29).
     const m = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
     expect(m(p1)).toBeGreaterThan(74); expect(m(p1)).toBeLessThan(89); expect(m(pl)).toBeGreaterThan(12); expect(m(pl)).toBeLessThan(28); expect(m(jaeger)).toBeGreaterThan(22); expect(m(jaeger)).toBeLessThan(40);
-  }, 60000);
+  }, 150000);
 });

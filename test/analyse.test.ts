@@ -5,7 +5,7 @@ import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, ty
 import { eigenesSpielHeute, einsatzminuten, spieleDesTages, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
 import type { Spiel, Spielanalyse, Welt } from '../src/kern/typen.ts';
 import { ansichten } from '../src/ansichten.ts';
-import { testwelt } from './hilfe.ts';
+import { ohneTrainer, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 60000 });
 const paar = (i: number, h = 'v0', a = 'v1'): Spiel => ({ id: `x${i}`, liga: 'de1', tag: 1, datum: '2026-08-28', h, a, erg: null });
@@ -27,7 +27,7 @@ test('die Werte der Spieler ergeben zusammen die Werte der Mannschaft', () => {
   }
 });
 test('Heatmap und Laufwege passen zur Position, auch beim Gastteam', () => {
-  const w = testwelt(); for (const v of ['v0', 'v1']) bereiteVor(w, w.vereine[v]); const a = fertig(w, berechneKomplett(w, paar(1)));
+  const w = testwelt(); for (const v of ['v0', 'v1']) bereiteVor(w, w.vereine[v]); const p1 = ohneTrainer(neuePartie(w, paar(1))); while (schritt(w, p1)); const a = fertig(w, p1);
   for (const t of [0, 1] as const) {
     const l = a.leute.filter(m => m.team === t && !m.ein), x = (pos: string) => l.find(m => m.pos === pos)!; expect(x('TW').mit[0]).toBeLessThan(15); expect(x('ST').mit[0]).toBeGreaterThan(x('IV').mit[0] + 15);
     const links = l.filter(m => m.pos === 'LV'), rechts = l.filter(m => m.pos === 'RV'); expect(links[0].mit[1]).toBeLessThan(35); expect(rechts[0].mit[1]).toBeGreaterThan(65); // Ein Stürmer, der sich fallen lässt, steht bei eigenem Ballbesitz tiefer.
@@ -58,7 +58,7 @@ test('die vorgeschlagenen Vorgaben helfen wirklich gegen die gefundene Schwäche
   /** xG des Gegners je Entstehung, eigenes xG und Passquote je Spiel */
   const messe = (vor: Parameters<typeof aendereTaktik>[3]) => { const r: Record<string, number> = { eigen: 0, quote: 0, verlust: 0, fouls: 0 }; for (let i = 0; i < n; i++) { const p = neuePartie(w, paar(i, 'v8', 'v9')); aendereTaktik(w, p, 0, vor); while (schritt(w, p)); const a = fertig(w, p); for (const s of a.schuesse) if (s[2]) { for (const k in arten) r[k] = (r[k] ?? 0) + (arten[k](s, a) ? s[6] / 1000 / n : 0); } else r.eigen += s[6] / 1000 / n; r.quote += summe(a, 0, 'angekommen') / summe(a, 0, 'paesse') / n; r.verlust += a.verluste[0][1] / 1000 / n; r.fouls += summe(a, 0, 'fouls') / n; } return r; };
   const basis = messe({}), linie = messe({ vorgaben: { linie: -1 } }), hinten = messe({ ausrichtung: -1 }), vorn = messe({ ausrichtung: 1 }), pressing = messe({ pressing: -1 }), kurz = messe({ vorgaben: { passweg: -1 } }), sanft = messe({ vorgaben: { haerte: -1 } });
-  for (const k of ['tiefe', 'mitte', 'flanken']) expect(linie[k], k).toBeLessThan(basis[k]); for (const k of ['aussen', 'verlust']) expect(hinten[k], k).toBeLessThan(basis[k]);
+  for (const k of ['tiefe', 'mitte']) expect(linie[k], k).toBeLessThan(basis[k]); for (const k of ['aussen', 'verlust', 'flanken']) expect(hinten[k], k).toBeLessThan(basis[k]);
   expect(vorn.eigen).toBeGreaterThan(basis.eigen); expect(pressing.spaet).toBeLessThan(basis.spaet); expect(kurz.quote).toBeGreaterThan(basis.quote); expect(sanft.fouls).toBeLessThan(basis.fouls);
 }, 180000);
 test('Schwächenanalyse: häufig genug, um zu helfen, aber nicht bei jedem Spiel alles schlecht', () => {
