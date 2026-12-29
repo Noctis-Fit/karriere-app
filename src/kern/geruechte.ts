@@ -7,9 +7,9 @@ import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { einigung, marktwert, niveau, offen, vereinbarung, zeigeGeld } from './markt.ts';
 import { faellig, fans, frage, interessent, poste, ruhe, wuerfel } from './medien.ts';
-import { waehleReporter } from './schier.ts';
-import { mitarbeiter } from './schierteam.ts';
-import { REPORTERECHO, REPORTERTON } from './schiertexte.ts';
+import { waehleReporter } from './grashalm.ts';
+import { mitarbeiter } from './grashalmteam.ts';
+import { REPORTERECHO, REPORTERTON } from './grashalmtexte.ts';
 import { HAEUSER, HAUSLISTE, landVon, sprecher } from './medienhaeuser.ts';
 import { AUSGANG, GERUECHTE, HAUSECHO, HAUSTON, NUTZERECHO } from './meldungstexte.ts';
 import { geschuetzt } from './schutz.ts';
@@ -29,7 +29,7 @@ export function streue(w: Welt, z: Zufall, haus: Haus, wahr: boolean, f: Fall, v
   const m = w.medien!, s = f.spieler ? w.spieler[f.spieler] : undefined, id = m.nr++, l = m.geruechte ??= [], eigen = !!w.verein && (f.verein === w.verein || f.ziel === w.verein), heim = meineLiga(w).land;
   // Der Beitrag gehört zu dem Verein, der dem Nutzer näher liegt. Daran hängt auch das Konto mit Länderkürzel.
   const bezug = [f.verein, f.ziel].find(v => v && v === w.verein) ?? [f.verein, f.ziel].find(v => v && landVon(w, v) === heim) ?? f.verein ?? f.ziel!;
-  const b = poste(w, z, { thema: 'geruecht', art: 'presse', haus, ...(von && { name: von }), verein: bezug, s, gross: !!s && marktwert(w, s) >= 60e6, text: fuelle(w, z.aus(von ? REPORTERTON[f.art] : HAUSTON[haus]?.[f.art] ?? GERUECHTE[f.art]), f), mixThema: REAKTION[f.art], mix: f.art === 'nutzer' ? [] : eigen && f.verein === w.verein && f.ziel ? ['fan', 'fan', 'gegner'] : ['fan', 'fan'], wucht: haus === 'bambizimo' ? 2 : 1.2, extra: { geruecht: id } });
+  const b = poste(w, z, { thema: 'geruecht', art: 'presse', haus, ...(von && { name: von }), verein: bezug, s, gross: !!s && marktwert(w, s) >= 60e6, text: fuelle(w, z.aus(von ? REPORTERTON[f.art] : HAUSTON[haus]?.[f.art] ?? GERUECHTE[f.art]), f), mixThema: REAKTION[f.art], mix: f.art === 'nutzer' ? [] : eigen && f.verein === w.verein && f.ziel ? ['fan', 'fan', 'gegner'] : ['fan', 'fan'], wucht: haus === 'koffer' ? 2 : 1.2, extra: { geruecht: id } });
   const echo = (texte: readonly string[], name: string) => b.kommentare.push({ name, art: 'fan', text: z.aus(texte) });
   if (f.art === 'nutzer') { echo(NUTZERECHO.slice(0, 2), `kurvenkind_${z.zahl(10, 99)}`); echo(NUTZERECHO.slice(2), `dauerkarte_${z.zahl(10, 99)}`); }
   const hall = von ? REPORTERECHO : HAUSECHO[haus]; if (hall && z.chance(0.6)) echo(hall, `newsticker_${z.zahl(10, 99)}`);
@@ -82,8 +82,8 @@ function suche(w: Welt, z: Zufall, art: Geruechteart, wahr: boolean, nur?: strin
 const PAUSE: Record<Geruechteart, number> = { einigung: 2, interesse: 12, wunsch: 14, unruhe: 12, trainer: 16, nutzer: 50 };
 export function geruechtetag(w: Welt) {
   const z = wuerfel(w, 'geruechte'); klaere(w, z); const monat = w.datum.slice(5, 7); if (!z.chance(['12', '01', '05', '06', '07', '08'].includes(monat) ? 0.42 : 0.24)) return;
-  // Bei Schier Sports meldet meistens ein Reporter. Wer einen Verein begleitet, bleibt bei seinem Verein.
-  const haus = z.gewichtet(HAUSLISTE, h => HAEUSER[h].gewicht), m = haus === 'schier' && z.chance(0.85) ? waehleReporter(w, z) : undefined, nur = m?.vereine && !m.vereine.includes(w.verein) ? [...m.vereine] : undefined, wahr = z.chance(m?.quote ?? HAEUSER[haus].quote), arten: Geruechteart[] = nur ? ['einigung', 'einigung', 'unruhe', 'trainer'] : haus === 'bambizimo' ? ['einigung', 'einigung', 'einigung', 'interesse', 'wunsch', 'nutzer', 'unruhe'] : ['einigung', 'einigung', 'interesse', 'interesse', 'wunsch', 'wunsch', 'unruhe', 'unruhe', 'trainer', 'nutzer'];
+  // Bei Grashalm Sport meldet meistens ein Reporter. Wer einen Verein begleitet, bleibt bei seinem Verein.
+  const haus = z.gewichtet(HAUSLISTE, h => HAEUSER[h].gewicht), m = haus === 'grashalm' && z.chance(0.85) ? waehleReporter(w, z) : undefined, nur = m?.vereine && !m.vereine.includes(w.verein) ? [...m.vereine] : undefined, wahr = z.chance(m?.quote ?? HAEUSER[haus].quote), arten: Geruechteart[] = nur ? ['einigung', 'einigung', 'unruhe', 'trainer'] : haus === 'koffer' ? ['einigung', 'einigung', 'einigung', 'interesse', 'wunsch', 'nutzer', 'unruhe'] : ['einigung', 'einigung', 'interesse', 'interesse', 'wunsch', 'wunsch', 'unruhe', 'unruhe', 'trainer', 'nutzer'];
   while (arten.length) {
     const art = arten.splice(z.zahl(0, arten.length - 1), 1)[0], letztes = w.medien!.geruechte?.find(g => g.art === art); if (letztes && tageZwischen(letztes.datum, w.datum) < PAUSE[art]) continue;
     const f = suche(w, z, art, wahr, nur); if (!f) continue; const g = streue(w, z, haus, wahr, f, m?.name);
