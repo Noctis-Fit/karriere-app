@@ -2,7 +2,8 @@
  * U19 und U17. Nur der Nachwuchs des eigenen Vereins wird vollständig gespeichert. Alle anderen Jugendspieler entstehen bei Bedarf
  * aus festen Startwerten und sind deshalb bei jedem Ansehen dieselben. Echte Spieler stehen mit wenigen Angaben im Spielstand.
  */
-import { besteElf, kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
+import { besteElf, einsatzbereit, kader, mitKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
+import { saisoneintraege } from './saisonwerte.ts';
 import { alter, plusTage } from './datum.ts';
 import { entwickle } from './entwicklung.ts';
 import { stufe } from './finanzen.ts';
@@ -18,7 +19,10 @@ import { attributeFuer, leereStatistik, nachricht, schaetzePotenzial, vereinsNam
 import { streuwert, Zufall } from './zufall.ts';
 import { vermittler } from './u21.ts';
 import { partner } from './zweite.ts';
+import { verstaerkung } from './youthleague.ts';
 import { vergiss } from './taktiken.ts';
+import { istJugendtrainer, unterChef } from './trainerteam.ts';
+import { trainingserholung } from './trainerarbeit.ts';
 
 export type { Jugendalter };
 export const JAHRGANG = 11, GROESSTE_JUGEND = 30;
@@ -80,13 +84,14 @@ export function ergaenzeJugend(w: Welt, d?: Startdaten) {
     w.jugend = { verein: '', seit: w.datum, kader: [], echt, weg: [], namen: namenslisten(w), ligen: [], spiele: {}, titel: [], ...(d?.jugend?.stand && { stand: d.jugend.stand }) };
     const fest = w.saison === 2026 ? d?.jugend : undefined; w.jugend.ligen = bildeLigen(w, d?.jugend?.gruppen ?? {}); neueYouthLeague(w, fest?.meister ?? [], d?.jugend?.rang);
   }
-  uebernimmVerein(w);
+  // Laufende Karrieren übernehmen die Regel vor dem ersten Spieltag, sonst zur nächsten Saison. Schon gespielte Ergebnisse ändern sich so nicht.
+  uebernimmVerein(w); const y = w.jugend.yl; if (y && !y.verstaerkt && w.datum < `${w.saison}-09-01`) neueYouthLeague(w, y.meister.map(t => [t.startsWith('~') ? y.fremd?.find(f => f[1] === t)?.[0] ?? t : landVon(w, t), t]), y.rang);
 }
 /** Beim Vereinswechsel des Nutzers wird der Nachwuchs des neuen Vereins geladen. */
 export function uebernimmVerein(w: Welt) {
   const j = w.jugend, neu = jugendverein(w) || ''; if (!j || j.verein === neu) return;
   for (const s of j.kader) if (!s.schluessel) zuDenProfis(w, s, j.verein);
-  j.verein = neu; j.seit = w.datum; j.kader = neu ? [...hole(w, neu, 'U19'), ...hole(w, neu, 'U17')] : [];
+  delete j.taktik; j.verein = neu; j.seit = w.datum; j.kader = neu ? [...hole(w, neu, 'U19'), ...hole(w, neu, 'U17')] : [];
 }
 function zuDenProfis(w: Welt, s: Jugendspieler, verein: string | null) { const { team: _t, schluessel: _s, ...rest } = s; w.spieler[s.id] = { ...rest, verein: null }; wechsleImSpeicher(w.spieler[s.id], verein); return w.spieler[s.id]; }
 
@@ -155,41 +160,53 @@ function neueYouthLeague(w: Welt, meister: [string, string][], rang = w.jugend?.
   const j = w.jugend!, cl = w.pokale?.find(p => p.id === 'cl'); if (!cl) { delete j.yl; return; }
   const weg = meister.filter(([land, t]) => !cl.teilnehmer.includes(t) && (t.startsWith('~') || w.vereine[t]) && land), platz = (l: string) => { const i = rang.indexOf(l); return i < 0 ? 99 : i; }; weg.sort((a, b) => platz(a[0]) - platz(b[0]));
   const st: Record<string, number> = {}, u19 = new Map(j.ligen.filter(l => l.alter === 'U19').flatMap(l => Object.entries(l.st)));
-  for (const t of [...cl.teilnehmer, ...weg.map(x => x[1])]) st[t] = u19.get(t) ?? (w.vereine[t] ? elfstaerke(mannschaft(w, t, 'U19')) : 36);
+  for (const t of [...cl.teilnehmer, ...weg.map(x => x[1])]) st[t] = w.vereine[t] ? elfstaerke([...(j.verein === t ? j.kader.filter(s => s.team === 'U19').map(s => ({ pos: s.pos, st: staerke(s) })) : mannschaft(w, t, 'U19')), ...verstaerkung(w, t).map(s => ({ pos: s.pos, st: staerke(s) }))]) : u19.get(t) ?? 36;
   // Länder, die nicht mitgespielt werden, schicken jedes Jahr denselben Vertreter.
-  j.yl = { teilnehmer: [...cl.teilnehmer], meister: weg.map(x => x[1]), st, rang, fremd: weg.filter(([land]) => !w.ligen.some(l => l.land === land)) };
+  j.yl = { verstaerkt: true, teilnehmer: [...cl.teilnehmer], meister: weg.map(x => x[1]), st, rang, fremd: weg.filter(([land]) => !w.ligen.some(l => l.land === land)) };
 }
 
 // ---- Zeitablauf ----
 const plan = new WeakMap<object, { datum: string; verein: string }>();
+/** Einmal am Tag: Nach live gespielten Spielen erholen sich die Talente, Verletzte kommen zurück. */
+function pflege(w: Welt) {
+  const j = w.jugend!, plus = 4.4 + stufe(w, j.verein, 'medizin') * 0.2 + (istJugendtrainer(w) ? trainingserholung(w) : 0); for (const s of j.kader) { if (s.fit < 95) s.fit = Math.min(95, Math.round((s.fit + plus + s.attr[10] / 40) * 10) / 10); if (s.verletzt && s.verletzt.bis <= w.datum) { s.verletzt = null; s.fit = 72; } }
+}
 /** Einmal am Tag: wertet die Jugendspiele des eigenen Vereins vom Vortag. Alle anderen Ergebnisse stehen fest und werden erst beim Ansehen berechnet. */
 export function jugendtag(w: Welt) {
-  const j = w.jugend; if (!j) return; uebernimmVerein(w); if (!j.verein) return; const p = plan.get(j); if (p && p.verein === j.verein && w.datum <= p.datum) return;
+  const j = w.jugend; if (!j) return; uebernimmVerein(w); if (!j.verein) return; pflege(w); const p = plan.get(j); if (p && p.verein === j.verein && w.datum <= p.datum) return;
   const alle = eigeneJugendspiele(w); for (const s of alle) if (!j.spiele[s.id] && s.datum < w.datum && s.datum >= j.seit) spiele(w, s);
   // Bis zum nächsten eigenen Spiel ist nichts zu tun. Neue Phasen werden wöchentlich geprüft.
   const n = alle.find(s => s.datum >= w.datum)?.datum; plan.set(j, { datum: n && n < plusTage(w.datum, 6) ? n : plusTage(w.datum, 6), verein: j.verein });
 }
 const TORE: Record<Pos, number> = { TW: 0, IV: 0.4, RV: 0.4, LV: 0.4, DM: 0.6, ZM: 1, OM: 2, RA: 2.2, LA: 2.2, ST: 4 };
+/** Mannschaft einer Altersklasse. Sind zu wenige gesund, helfen Spieler der anderen aus. */
+export function kaderFuer(w: Welt, a: Jugendalter, yl = false): Jugendspieler[] {
+  const l = w.jugend!.kader.filter(s => s.team === a); if (yl && w.jugend!.yl?.verstaerkt) l.push(...verstaerkung(w, w.jugend!.verein).map(s => ({ ...s, sperre: 0, stat: leereStatistik(), team: a }))); let da = l.filter(einsatzbereit).length; if (da < 11) for (const s of w.jugend!.kader) if (s.team !== a && da < 14 && einsatzbereit(s) && (a === 'U19' || teamFuer(w.saison, jahr(s)) === 'U17')) { l.push(s); da++; } return l;
+}
 /** Wer am Spieltag aufläuft: die Besten, mit etwas Wechsel, damit alle Talente Einsätze sammeln */
-function aufstellung(w: Welt, a: Jugendalter, z: Zufall) {
-  const l = w.jugend!.kader.filter(s => s.team === a); if (l.length < 11) for (const s of w.jugend!.kader) if (s.team !== a && l.length < 14 && (a === 'U19' || teamFuer(w.saison, jahr(s)) === 'U17')) l.push(s);
-  const e = besteElf(l.map(s => ({ ...s, fit: 95, form: z.normal() * 9, verletzt: null, sperre: 0 })), w.vereine[w.jugend!.verein].taktik.formation), finde = (id: string | null) => l.find(s => s.id === id)!; return { elf: e.elf.map(finde).filter(Boolean), bank: e.bank.map(finde).filter(s => s && s.pos !== 'TW').slice(0, 4) };
+function aufstellung(w: Welt, a: Jugendalter, z: Zufall, yl: boolean) {
+  const l = kaderFuer(w, a, yl), e = besteElf(l.map(s => ({ ...s, form: z.normal() * 9 })), w.vereine[w.jugend!.verein].taktik.formation), finde = (id: string | null) => l.find(s => s.id === id)!; return { elf: e.elf.map(finde).filter(Boolean), bank: e.bank.map(finde).filter(s => s && s.pos !== 'TW').slice(0, 4) };
 }
 function spiele(w: Welt, s: Jugendspiel) {
-  const j = w.jugend!, z = new Zufall(streuwert(`${w.saat}/${w.saison}/${s.id}/${j.verein}`)), ich = s.h === j.verein ? 0 : 1, { elf, bank } = aufstellung(w, s.alter, z), st: [number, number] = [s.st[0], s.st[1]];
+  const j = w.jugend!, z = new Zufall(streuwert(`${w.saat}/${w.saison}/${s.id}/${j.verein}`)), ich = s.h === j.verein ? 0 : 1, { elf, bank } = aufstellung(w, s.alter, z, s.liga === YL), st: [number, number] = [s.st[0], s.st[1]];
   st[ich] = elf.length < 11 ? 20 : elf.reduce((a, x) => a + staerke(x), 0) / 11; const [a, b] = s.erwartet(st), erg: [number, number] = [toreAus(z, a), toreAus(z, b)], tore: [number, string, string?][] = [];
   for (let i = 0; i < erg[ich]; i++) { const t = z.gewichtet(elf, x => TORE[x.pos] * (x.attr[4] / 50) ** 2 + 0.001), v = z.chance(0.7) ? z.gewichtet(elf.filter(x => x !== t), x => (TORE[x.pos] + 0.5) * (x.attr[2] / 50) ** 2 + 0.001) : undefined; t.stat.tore++; if (v) v.stat.vor++; tore.push(v ? [z.zahl(2, 90), t.name, v.name] : [z.zahl(2, 90), t.name]); }
-  const sieg = Math.sign(erg[ich] - erg[1 - ich]); for (const [l, min] of [[elf, 80], [bank, 25]] as const) for (const x of l) { x.stat.sp++; x.stat.min += min; x.stat.note += Math.max(3, Math.min(10, 6.4 + sieg * 0.35 + tore.filter(t => t[1] === x.name).length * 0.8 + z.normal() * 0.5)); }
+  const sieg = Math.sign(erg[ich] - erg[1 - ich]); for (const [l, min] of [[elf, 80], [bank, 25]] as const) for (const x of l) { x.stat.sp++; x.stat.min += min; x.stat.note += Math.max(3, Math.min(10, 6.4 + sieg * 0.35 + tore.filter(t => t[1] === x.name).length * 0.8 + z.normal() * 0.5)); if (w.spieler[x.id]) w.spieler[x.id].fit = Math.max(40, x.fit - min / 4); }
   // Vor dem Entscheid im Elfmeterschießen zählt bei zwei Spielen die Summe.
   const hin = s.hin, gleich = s.ko && (hin ? erg[0] + hin[1] === erg[1] + hin[0] : erg[0] === erg[1]), elfer = gleich ? (z.chance(0.5) ? [z.zahl(4, 5), 3] : [3, z.zahl(4, 5)]) as [number, number] : undefined;
-  j.spiele[s.id] = { e: erg, ...(elfer && { elfer }), tore: tore.sort((x, y) => x[0] - y[0]) };
+  for (const x of j.kader) if (x.sperre > 0 && x.team === s.alter) x.sperre--;
+  j.spiele[s.id] = { e: erg, ...(elfer && { elfer }), tore: tore.sort((x, y) => x[0] - y[0]) }; meldeErgebnis(w, s, erg, elfer, tore);
+}
+/** Über Spiele der K.-o.-Runden und der Youth League berichtet der Jugendleiter. */
+export function meldeErgebnis(w: Welt, s: Jugendspiel, erg: [number, number], elfer: [number, number] | undefined, tore: [number, string, string?][]) {
+  const ich = s.h === w.jugend!.verein ? 0 : 1, sieg = Math.sign(erg[ich] - erg[1 - ich]);
   if (s.ko || s.liga === YL) { const g = s.namen[1 - ich], n = `${erg[0]}:${erg[1]}${elfer ? `, ${elfer[0]}:${elfer[1]} im Elfmeterschießen` : ''}`, d = elfer ? elfer[ich] - elfer[1 - ich] : sieg; nachricht(w, `${s.alter}: ${d > 0 ? 'Sieg' : d < 0 ? 'Niederlage' : 'Remis'} gegen ${g}`, `${s.wettbewerb}, ${s.runde}: ${s.namen[0]} gegen ${s.namen[1]} endet ${n}.${tore.length ? ` Unsere Tore: ${tore.map(t => `${t[1]} (${t[0]}.)`).join(', ')}.` : ''}`, false, 'Jugendleiter'); }
 }
 /** Am Monatsersten: Talente entwickeln sich, der Jugendleiter berichtet. */
 export function jugendmonat(w: Welt, z: Zufall) {
-  const j = w.jugend; if (!j?.verein || !w.verein) return; const training = 0.82 + akademie(w, j.verein) * 0.06; for (const s of j.kader) entwickle(s, w.datum, z, training);
+  const j = w.jugend; if (!j?.verein || !w.verein) return; const training = 0.82 + akademie(w, j.verein) * 0.06 + einfluss(w, j.verein, 'jugendtrainer') * 0.05; for (const s of j.kader) entwickle(s, w.datum, z, training);
   const m = w.datum.slice(5, 7); if (!['10', '01', '04', '05'].includes(m)) return;
-  if (m === '05') { const raus = j.kader.filter(s => jahr(s) < w.saison - 17).sort((a, b) => b.pot - a.pot); if (raus.length) nachricht(w, 'Wer rückt aus der U19 auf?', `Am 30. Juni endet für ${raus.length} Talente die Zeit in der U19. Du kannst sie bis dahin auf der Seite Jugend hochziehen. Am meisten traue ich ${raus.slice(0, 3).map(s => `${s.name} (${s.pos})`).join(', ')} zu. Fehlen uns Spieler, schlage ich im Sommer selbst welche vor. Die übrigen gehen in unsere zweite Mannschaft, falls wir eine haben und sie gut genug sind, oder zu einem anderen Verein.`, true, 'Jugendleiter'); return; }
+  if (m === '05') { const raus = j.kader.filter(s => jahr(s) < w.saison - 17).sort((a, b) => b.pot - a.pot); if (raus.length) nachricht(w, 'Wer rückt aus der U19 auf?', `Am 30. Juni endet für ${raus.length} Talente die Zeit in der U19. Du kannst sie bis dahin auf der Seite Jugend ${unterChef(w) && !w.interim ? 'dem Cheftrainer empfehlen' : 'hochziehen'}. Am meisten traue ich ${raus.slice(0, 3).map(s => `${s.name} (${s.pos})`).join(', ')} zu. Fehlen uns Spieler, schlage ich im Sommer selbst welche vor. Die übrigen gehen in unsere zweite Mannschaft, falls wir eine haben und sie gut genug sind, oder zu einem anderen Verein.`, true, 'Jugendleiter'); return; }
   const gut = [...j.kader].filter(s => s.stat.sp > 3).sort((a, b) => b.stat.note / b.stat.sp - a.stat.note / a.stat.sp)[0], jaeger = [...j.kader].sort((a, b) => b.stat.tore - a.stat.tore)[0], reif = [...j.kader].filter(s => jahr(s) <= w.saison - 16).sort((a, b) => staerke(b) - staerke(a))[0];
   if (gut && jaeger && reif) nachricht(w, 'Bericht aus der Jugend', `${gut.name} (${gut.team}) spielt bisher am besten. ${jaeger.stat.tore ? `Die meisten Tore hat ${jaeger.name} (${jaeger.team}) mit ${jaeger.stat.tore}. ` : ''}Am weitesten für die Profis ist ${reif.name} (${reif.pos}, ${alter(reif.geb, w.datum)}).`, false, 'Jugendleiter');
 }
@@ -211,7 +228,7 @@ export interface Nachschub { eigen(verein: string, pos: Pos | null): Spieler | n
 export function jugendwechsel(w: Welt): Nachschub {
   const j = w.jugend; if (!j) return { eigen: () => null, fremd: () => null }; const vorrat = new Map<string, Talent[]>();
   for (const s of [...j.kader]) {
-    s.hist.push(...(s.stat.sp ? [{ ...s.stat, saison: w.saison - 1, verein: j.verein }] : [])); s.stat = leereStatistik(); if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison);
+    s.hist.push(...saisoneintraege(s, w.saison - 1)); s.stat = leereStatistik(); delete s.pokal; delete s.teile; if (s.vertragBis < w.datum) s.vertragBis = saisonEnde(w.saison);
     const t = teamFuer(w.saison, jahr(s)); if (t) { if (s.team === 'U17') s.team = t; continue; } if (!s.schluessel) { j.kader = j.kader.filter(x => x !== s); zuDenProfis(w, s, j.verein); }
   }
   const pool = (haupt: string) => { let l = vorrat.get(haupt); if (!l) vorrat.set(haupt, l = talente(w, haupt, w.saison - 19).sort((a, b) => b.pot + b.st - a.pot - a.st)); return l; };
@@ -238,7 +255,7 @@ export function jugendneustart(w: Welt) {
   const j = w.jugend; if (!j) return; const gehen = j.kader.filter(s => !teamFuer(w.saison, jahr(s)));
   j.kader = j.kader.filter(s => !gehen.includes(s)); if (gehen.length && w.verein) mitKaderspeicher(() => {
     // Wer nicht hochgezogen wurde, geht in die zweite Mannschaft, wenn er gut genug ist. Sonst sucht er sich einen neuen Verein.
-    const zwei = w.vereine[j.verein].hauptverein ? null : partner(w, j.verein), vermittle = vermittler(w), land = landVon(w, j.verein), intern: string[] = [], weg: string[] = []; let ohne = 0;
+    const zwei = w.vereine[j.verein].hauptverein ? null : partner(w, j.verein), { vermittle } = vermittler(w), land = landVon(w, j.verein), intern: string[] = [], weg: string[] = []; let ohne = 0;
     for (const s of gehen.sort((a, b) => staerke(b) - staerke(a))) {
       if (zwei && kader(w, zwei).length < 30 && staerke(s) >= w.vereine[zwei].niveau - 16) { const p = zuDenProfis(w, s, zwei); p.gehalt ||= ueblichesGehalt(p); p.vertragBis = saisonEnde(w.saison + 1); p.nr = 0; intern.push(p.name); continue; }
       const p = zuDenProfis(w, s, null), ziel = vermittle(p, land, j.verein); if (ziel) weg.push(`${p.name} (${vereinsName(w, ziel)})`); else { delete w.spieler[p.id]; ohne++; }

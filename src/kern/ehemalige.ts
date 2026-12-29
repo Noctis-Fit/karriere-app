@@ -18,7 +18,7 @@ export const EXROLLEN: Record<Exrolle, string> = {
   jugendleiter: 'Jugendleiter', scout: 'Scout', berater: 'Spielerberater', experte: 'TV-Experte',
 };
 /** Ämter im Stab des Nutzers, die ein Ehemaliger mit diesem Berufswunsch übernehmen kann. Die obersten Ämter erst nach einigen Jahren. */
-const STABROLLEN: Partial<Record<Exrolle, Rolle[]>> = { cheftrainer: ['cotrainer'], cotrainer: ['cotrainer'], jugendtrainer: ['jugendleiter', 'cotrainer'], torwarttrainer: ['torwarttrainer'], sportdirektor: ['sportdirektor', 'sportvorstand', 'jugendleiter'] };
+const STABROLLEN: Partial<Record<Exrolle, Rolle[]>> = { cheftrainer: ['cotrainer'], cotrainer: ['cotrainer'], jugendtrainer: ['jugendtrainer', 'jugendleiter', 'cotrainer'], torwarttrainer: ['torwarttrainer'], sportdirektor: ['sportdirektor', 'sportvorstand', 'jugendleiter'] };
 const OBEN: Rolle[] = ['sportvorstand', 'geschaeftsfuehrer', 'praesident'];
 
 const verein = (w: Welt, id: string) => w.vereine[id]?.hauptverein ?? id;

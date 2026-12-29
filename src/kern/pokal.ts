@@ -7,6 +7,7 @@ import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { paarungen } from './spielplan.ts';
 import { siegerVon } from './relegation.ts';
 import { tabelle } from './tabelle.ts';
+import { sortiereSpiele, spieleDerLiga, spieleVonVerein } from './spielbuch.ts';
 import type { Pokal, Spiel, Startdaten, TabellenZeile, Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -49,14 +50,14 @@ const POKALGELD: Record<string, number> = { GER: 1, ENG: 0.8, ESP: 0.6, ITA: 0.7
 const praemieKo = (land: string, plaetze: number) => ({ 64: 0.2, 32: 0.4, 16: 0.8, 8: 1.7, 4: 3.4, 2: 3 }[plaetze] ?? 0) * 1e6 * (POKALGELD[land] ?? 0.15);
 
 const mische = <T>(l: T[], z: Zufall) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const j = z.zahl(0, i); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-const spieleVon = (w: Welt, p: Pokal) => w.spiele.filter(s => s.liga === pokalLiga(p.id));
+const spieleVon = (w: Welt, p: Pokal) => spieleDerLiga(w.spiele, pokalLiga(p.id));
 const landVon = (w: Welt, v: string) => w.vereine[v].land ?? w.ligen.find(l => l.id === w.vereine[v].liga)?.land ?? '';
 const stufeVon = (w: Welt, v: string) => w.ligen.find(l => l.id === w.vereine[v].liga)?.stufe ?? 9;
 const wuerfel = (w: Welt, p: Pokal, was: string) => new Zufall(streuwert(`${w.saat}/${w.saison}/${p.id}/${was}`));
 
 /** Sucht rund um den Wunschtermin einen Tag, an dem beide Vereine genug Pause haben. */
 export function freierTermin(w: Welt, h: string, a: string, ziel: string, frueh = plusTage(w.datum, 1), weit = 6, pause = 2): string {
-  const belegt: number[] = []; for (const s of w.spiele) if (!s.erg && (s.h === h || s.a === h || s.h === a || s.a === a)) belegt.push(Date.parse(s.datum) / 864e5);
+  const belegt: number[] = []; for (const v of [h, a]) for (const s of spieleVonVerein(w, v)) if (!s.erg) belegt.push(Date.parse(s.datum) / 864e5);
   const start = Date.parse(ziel) / 864e5, ab = Date.parse(frueh) / 864e5;
   for (let abstand = pause; abstand > 0; abstand--) for (let i = 0; i <= weit * 2; i++) { const t = start + (i % 2 ? (i + 1) / 2 : -i / 2); if (t >= ab && belegt.every(b => Math.abs(b - t) >= abstand)) return plusTage(ziel, t - start); }
   let d = ziel < frueh ? frueh : ziel; while (belegt.includes(Date.parse(d) / 864e5)) d = plusTage(d, 1); return d;
@@ -117,21 +118,21 @@ export function kommendeRunden(w: Welt, verein: string): { pokal: string; runde:
 
 /** Prüft täglich, ob eine Runde beendet ist, und lost die nächste aus. */
 export function planePokale(w: Welt) {
-  let neu = false; const je = new Map<string, Spiel[]>(); for (const s of w.spiele) if (s.liga.startsWith('pokal-')) { const l = je.get(s.liga); if (l) l.push(s); else je.set(s.liga, [s]); }
+  let neu = false;
   for (const p of w.pokale ?? []) {
-    if (p.sieger || p.art === 'super') continue; const alle = je.get(pokalLiga(p.id)) ?? []; if (alle.some(s => !s.erg)) continue;
+    if (p.sieger || p.art === 'super') continue; const alle = spieleVon(w, p); if (alle.some(s => !s.erg)) continue;
     if (p.art === 'ko') {
       const runde = [...new Set(alle.filter(s => s.paar?.startsWith(`${p.runde}-`)).map(s => s.paar!))], sieger = runde.map(x => siegerVon(alle.filter(s => s.paar === x), 1)!);
       if (sieger.length === 1 && !p.frei?.length) kroene(w, p, sieger[0]); else { loseNational(w, p, p.runde + 1, [...sieger, ...(p.frei ?? [])], []); neu = true; }
     } else { europarunde(w, p, alle); neu = true; }
   }
-  if (neu) w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
+  if (neu) sortiereSpiele(w);
 }
 function kroene(w: Welt, p: Pokal, v: string) {
   p.sieger = v; zahle(w, v, p.art === 'europa' ? PRAEMIE[p.id as Europa].titel : praemieKo(p.land!, 2) * 0.5);
   nachricht(w, v === w.verein ? `Wir gewinnen: ${p.name}!` : `${p.name}: ${vereinsName(w, v)} holt den Titel`, v === w.verein ? `Glückwunsch zum Titel. Die ganze Stadt feiert.` : `${vereinsName(w, v)} gewinnt das Finale.`, v === w.verein, v === w.verein ? 'Vorstand' : 'Geschäftsstelle');
 }
-function europarunde(w: Welt, p: Pokal, alle: Spiel[]) {
+function europarunde(w: Welt, p: Pokal, alle: readonly Spiel[]) {
   const id = p.id as Europa, geld = PRAEMIE[id], t = ligaphase(w, p).map(x => x.verein), rang = new Map(t.map((v, i) => [v, i])), z = wuerfel(w, p, `ko${p.runde}`), ziel = (i: number) => inSaison(KOTERMIN[id][i], w.saison);
   if (p.runde === 0) {
     for (const x of ligaphase(w, p)) zahle(w, x.verein, x.s * geld.sieg + x.u * geld.remis);
@@ -209,7 +210,7 @@ export function neuePokale(w: Welt, tabellen: Record<string, TabellenZeile[]> | 
       if (feld[id].length === 36) { const p: Pokal = { id, name: EUROPANAMEN[id], art: 'europa', runde: 0, teilnehmer: feld[id] }; loseLigaphase(w, p); melde(w, p); }
     }
   }
-  w.spiele.sort((a, b) => a.datum.localeCompare(b.datum));
+  sortiereSpiele(w);
 }
 function melde(w: Welt, p: Pokal) {
   w.pokale!.push(p); for (const v of p.teilnehmer) zahle(w, v, PRAEMIE[p.id as Europa].start);

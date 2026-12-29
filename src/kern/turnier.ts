@@ -15,7 +15,8 @@ import { berechneKomplett, elferstand, fertigeMaenner, type Partie } from './spi
 import { begleite } from './schier.ts';
 import { staerke } from './staerke.ts';
 import { tabelle } from './tabelle.ts';
-import { VERLETZUNGEN } from './tag.ts';
+import { einsatzminuten, VERLETZUNGEN } from './tag.ts';
+import { analysiereSpiel } from './analyse.ts';
 import { nachLaenderspiel, nachTurnier, trainerNominierung, verpasst } from './nationaltrainer.ts';
 import { ausgaben, gesperrt, WETTKAMPF, WM26, WM_PLAETZE, type Ausgabe } from './turnierdaten.ts';
 import type { Externer, Konf, Laenderspiel, Nation, Nominierter, Pos, Spieler, Startdaten, TabellenZeile, Turnier, Verein, Welt } from './typen.ts';
@@ -262,14 +263,14 @@ export const farbe = (land: string) => ['#b3262b', '#1d5fa8', '#1f7a43', '#8a5a0
 export function landeswelt(w: Welt, t: Turnier, laender: string[], s?: Laenderspiel): Welt {
   const vereine: Welt['vereine'] = {}, spieler: Welt['spieler'] = {}, n = w.nationaltrainer?.land;
   for (const land of laender) { const m = mannschaft(w, t, land, s?.id ?? t.id, s?.ort); vereine[land] = m.verein; for (const x of m.da) spieler[x.id] = x; }
-  const ich = n && laender.includes(n) ? n : ''; return { ...w, modus: ich ? 'trainer' : 'sportdirektor', verein: ich, vereine, spieler, spiele: s ? [s] : [], trainer: {}, stab: undefined, scouting: undefined, zweite: undefined, post: [] } as Welt;
+  const ich = n && laender.includes(n) ? n : ''; return { ...w, modus: ich ? 'trainer' : 'sportdirektor', amt: ich ? 'trainer' : 'sportdirektor', interim: undefined, verein: ich, vereine, spieler, spiele: s ? [s] : [], trainer: {}, stab: undefined, scouting: undefined, zweite: undefined, post: [] } as Welt;
 }
 function spiele(w: Welt, t: Turnier, s: Laenderspiel) { const klein = landeswelt(w, t, [s.h, s.a], s); if (klein.verein) bereiteVor(klein, klein.vereine[klein.verein]); werte(w, t, s, klein, berechneKomplett(klein, s)); }
 /** Übernimmt ein beendetes Länderspiel aus der kleinen in die große Spielwelt. */
 export function werte(w: Welt, t: Turnier, s: Laenderspiel, klein: Welt, p: Partie) {
   if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.'); if (!p.fertig) throw new Error('Das Spiel läuft noch.');
   const wer = new Map([s.h, s.a].flatMap(land => t.kader[land].map(n => [kennung(land, n), { n, land }] as const))); for (const { n } of wer.values()) if (n.sperre > 0) n.sperre--;
-  if (klein.verein) { s.ereignisse = p.ereignisse; s.werte = p.werte; }
+  if (klein.verein) { s.ereignisse = p.ereignisse; s.werte = p.werte; s.analyse = analysiereSpiel(klein, p, einsatzminuten(klein, p)); }
   const z = new Zufall(p.zufall); s.erg = [...p.tore]; s.hz = p.hz; if (p.ende3) s.verlaengert = true; const elfer = elferstand(p); if (elfer) s.elfer = elfer; else if (s.paar) entscheideRueckspiel(klein, s, z);
   if (klein.verein) begleite(klein, s);
   const name = (id: string) => wer.get(id)!.n.name; s.tore = p.ereignisse.filter(e => e.art === 'tor' && e.spieler).map(e => ({ min: e.min, team: e.team as 0 | 1, name: name(e.spieler!) }));

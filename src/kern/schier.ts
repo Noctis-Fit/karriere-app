@@ -15,6 +15,7 @@ import { DIDI, REPORTER, vereinsreporter, type Mitarbeiter } from './schierteam.
 import { ANALYSE, EXPERTEN, HITZIG, HOTFRAGE, HOTTAKES, STIMMEN, TICKER, VEREINSNEWS, VORSCHAU, type Tickerlage } from './schiertexte.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
+import { spieleAm, spieleVonVerein } from './spielbuch.ts';
 import type { Beitrag, Ereignis, Reportage, Spiel, Spieler, Welt } from './typen.ts';
 import { meineLiga, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -51,7 +52,7 @@ const OFT: Partial<Record<Ereignis['art'], number>> = { anstoss: 1, tor: 1, halb
 const EXPERTENSACHE: Ereignis['art'][] = ['halbzeit', 'rot', 'elfmeter'];
 /** Ergänzt die Ereignisse ab Nummer `ab` um Stimmen. Gleiche Spiele ergeben immer gleiche Stimmen, auch nach dem Laden. */
 export function kommentiere(w: Welt, s: Spiel, alle: Ereignis[], ab = 0): Ereignis[] {
-  if (ab >= alle.length) return []; const { kommentar, experte } = besetzung(w, s), namen = [s.h, s.a].map(v => vereinsName(w, v)), tore = [0, 0], zahl: Record<string, number> = {}, aus: Ereignis[] = [], start = (n: string) => Math.abs(streuwert(`${w.saat}/${w.saison}/${s.id}/${n}`));
+  if (s.ohneReporter) return alle.slice(ab); if (ab >= alle.length) return []; const { kommentar, experte } = besetzung(w, s), namen = [s.h, s.a].map(v => vereinsName(w, v)), tore = [0, 0], zahl: Record<string, number> = {}, aus: Ereignis[] = [], start = (n: string) => Math.abs(streuwert(`${w.saat}/${w.saison}/${s.id}/${n}`));
   alle.forEach((e, i) => {
     let lage: Tickerlage = e.art as Tickerlage; const t = e.team ?? 0, davor = [...tore];
     if (e.art === 'tor') { tore[t]++; lage = davor[t] === davor[1 - t] ? 'fuehrung' : tore[t] === tore[1 - t] ? 'ausgleich' : tore[t] < tore[1 - t] ? 'anschluss' : 'ausbau'; }
@@ -93,7 +94,7 @@ function vereinsnews(w: Welt, z: Zufall) {
   const m = waehleReporter(w, z), nah = (m.vereine ?? []).filter(v => dabei(w, v)), v = nah.includes(w.verein) ? w.verein : nah.length ? z.aus(nah) : w.verein && !vereinsreporter(w.verein).length && z.chance(0.5) ? w.verein : z.aus(meineLiga(w).vereine), name = vereinsName(w, v), k = kader(w, v), n = niveau(w, v), wahl: [number, () => void][] = [];
   const bringe = (texte: readonly string[], f: Felder, spieler?: string, verein = v) => melde(w, z, m.name, verein, fuelle(neuer(w, z, texte), { v: name, ...f }), { spieler });
   const lang = k.filter(s => s.verletzt && tageZwischen(w.datum, s.verletzt.bis) > 14 && staerke(s) >= n - 4); if (lang.length) wahl.push([2, () => { const s = z.aus(lang); if (faellig(w, `reporter/ausfall/${s.id}`, 25)) bringe(VEREINSNEWS.ausfall, { s: s.name, x: s.verletzt!.art }, s.id); }]);
-  const spiel = w.spiele.find(s => !s.erg && s.datum >= w.datum && (s.h === v || s.a === v)); if (spiel && tageZwischen(w.datum, spiel.datum) <= 3) wahl.push([3, () => { if (!faellig(w, `reporter/spiel/${v}`, 5)) return; const aus = k.filter(s => s.verletzt && s.verletzt.bis > spiel.datum), g = vereinsName(w, spiel.h === v ? spiel.a : spiel.h); bringe(aus.length ? VEREINSNEWS.spielaus : VEREINSNEWS.spielvoll, { g, x: `${aus.slice(0, 4).map(s => s.name).join(', ')}${aus.length > 4 ? ` und ${aus.length - 4} weitere` : ''}` }); }]);
+  const spiel = spieleVonVerein(w, v).find(s => !s.erg && s.datum >= w.datum); if (spiel && tageZwischen(w.datum, spiel.datum) <= 3) wahl.push([3, () => { if (!faellig(w, `reporter/spiel/${v}`, 5)) return; const aus = k.filter(s => s.verletzt && s.verletzt.bis > spiel.datum), g = vereinsName(w, spiel.h === v ? spiel.a : spiel.h); bringe(aus.length ? VEREINSNEWS.spielaus : VEREINSNEWS.spielvoll, { g, x: `${aus.slice(0, 4).map(s => s.name).join(', ')}${aus.length > 4 ? ` und ${aus.length - 4} weitere` : ''}` }); }]);
   const ende = k.filter(s => !s.leiheVon && staerke(s) >= n - 2 && tageZwischen(w.datum, s.vertragBis) < 330 && !vereinbarung(w, s.id)); if (ende.length && w.datum.slice(5) > '07-31') wahl.push([1.2, () => { const s = z.aus(ende); if (faellig(w, `reporter/vertrag/${s.id}`, 90)) bringe(VEREINSNEWS.vertrag, { s: s.name }, s.id); }]);
   const fix = w.wechsel.filter(x => x.von && w.spieler[x.spieler] && tageZwischen(x.vereinbart, w.datum) <= 4 && (nah.length ? x.nach === v || x.von === v : x.nach === w.verein || x.von === w.verein || x.abloese >= 15e6) && !w.medien!.zuletzt[`reporter/fix/${x.id}`]); if (fix.length) wahl.push([6, () => { const x = z.aus(fix); faellig(w, `reporter/fix/${x.id}`, 90); bringe(VEREINSNEWS.fix, { s: x.name, v: vereinsName(w, x.von!), g: vereinsName(w, x.nach), x: x.leihe ? 'auf Leihbasis' : x.abloese ? `für ${zeigeGeld(x.abloese)}` : 'ablösefrei' }, x.spieler, nah.length ? v : x.nach); }]);
   const liga = w.ligen.find(l => l.id === w.vereine[v].liga); if (liga) { const t = ligatabelle(liga, w.spiele), i = t.findIndex(x => x.verein === v); if (t[i]?.sp >= 4) wahl.push([0.8, () => { if (faellig(w, `reporter/lage/${v}`, 28)) bringe(VEREINSNEWS.lage, { n: t[i].sp, x: i + 1 }); }]); }
@@ -140,9 +141,9 @@ function expertentag(w: Welt, z: Zufall) {
   wahl.push([0.8, () => { if (faellig(w, 'experte/unterhaltung', 9)) bringe('Frank Wurstmann', EXPERTEN.unterhaltung, {}, w.verein); }], [0.8, () => { if (faellig(w, 'experte/alltag', 9)) bringe(z.aus(de ? ['Wolf Fuß', 'Florian Schnitt-Sommerfeld', 'Kai Dickmann', 'Hansi Klüpper', 'Corni Krümel'] : runde), EXPERTEN.alltag, {}, w.verein); }]); z.gewichtet(wahl, x => x[0])[1]();
 }
 export function schiertag(w: Welt) {
-  const z = wuerfel(w, 'schier'), l = meineLiga(w), eigen = (s: Spiel) => !!w.verein && (s.h === w.verein || s.a === w.verein), heute = w.spiele.filter(s => s.datum === w.datum && !s.erg), meins = heute.find(eigen), gestern = plusTage(w.datum, -1);
+  const z = wuerfel(w, 'schier'), l = meineLiga(w), eigen = (s: Spiel) => !!w.verein && (s.h === w.verein || s.a === w.verein), heute = spieleAm(w, w.datum).filter(s => !s.erg), meins = heute.find(eigen), gestern = plusTage(w.datum, -1);
   if (meins) { if (z.chance(0.8)) vorschau(w, z, meins); } else { const top = heute.filter(s => s.liga === l.id && topspiel(w, s)); if (top.length && z.chance(0.5)) vorschau(w, z, z.aus(top)); }
-  const fertig = w.spiele.filter(s => s.datum === gestern && s.erg && s.liga === l.id && !eigen(s)); if (fertig.length && z.chance(0.5)) { const s = z.gewichtet(fertig, s => topspiel(w, s) ? 4 : 1), a = analysiere(w, s); melde(w, z, a.name, s.erg![0] >= s.erg![1] ? s.h : s.a, a.text); }
+  const fertig = spieleAm(w, gestern).filter(s => s.erg && s.liga === l.id && !eigen(s)); if (fertig.length && z.chance(0.5)) { const s = z.gewichtet(fertig, s => topspiel(w, s) ? 4 : 1), a = analysiere(w, s); melde(w, z, a.name, s.erg![0] >= s.erg![1] ? s.h : s.a, a.text); }
   if (z.chance(l.land === 'GER' ? 0.5 : 0.3)) vereinsnews(w, z); if (z.chance(0.22)) expertentag(w, z);
   // Didi Hähnchen hat zu allem eine Meinung, in Deutschland fast jeden dritten Tag.
   rueckblick(w, z); if (z.chance(l.land === 'GER' ? 0.3 : 0.08)) hottake(w, z);

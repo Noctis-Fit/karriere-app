@@ -2,9 +2,9 @@ export type Pos = 'TW' | 'RV' | 'IV' | 'LV' | 'DM' | 'ZM' | 'OM' | 'RA' | 'LA' |
 export type Herkunft = 'bestätigt' | 'vorläufig' | 'geschätzt' | 'unbekannt' | 'erzeugt';
 export type Modus = 'trainer' | 'sportdirektor';
 /** Ämter des Nutzers, von unten nach oben */
-export const AEMTER = ['trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
+export const AEMTER = ['jugendtrainer', 'cotrainer', 'trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
 export type Amt = (typeof AEMTER)[number];
-export type Rolle = Exclude<Amt, 'trainer'> | 'cotrainer' | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
+export type Rolle = Exclude<Amt, 'trainer'> | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
 export interface Person { name: string; koennen: number; gehalt: number; /** Hinweis auf die Zeit als Spieler */ frueher?: string }
 /** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
 export interface Stab { verein: string; norm: number; grundgehalt: number; personen: Partial<Record<Rolle, Person>> }
@@ -12,6 +12,13 @@ export interface Stab { verein: string; norm: number; grundgehalt: number; perso
 export interface Trainertaktik { formation: string; andere?: string[]; stil: string; pressing: Stufe; vorgaben?: Partial<Vorgaben>; belegt: boolean; quelle?: string }
 /** Zur Taktik kommen Können und Arbeit mit Talenten, beide geschätzt. `flexibel`: 0 bleibt bei seinem System, 1 stellt oft um. */
 export interface Trainerprofil { formation: string; pressing: Stufe; koennen: number; jugend: number; andere?: string[]; stil?: string; vorgaben?: Partial<Vorgaben>; belegt?: boolean; quelle?: string; flexibel?: number }
+/** Schwerpunkt des Trainings (trainerteam.ts) */
+export type Schwerpunkt = 'ausgewogen' | 'technik' | 'athletik' | 'kopf' | 'erholung';
+export type Bereich = 'technik' | 'athletik' | 'kopf' | 'tor';
+/** Was der Co-Trainer dem Cheftrainer für das nächste Spiel vorgeschlagen hat. `ja`: angenommen */
+export interface Vorschlag { spiel: string; art: 'spieler' | 'formation' | 'idee'; wert: string; ja: boolean; text: string }
+/** Arbeit als Co-Trainer oder Jugendtrainer. `foerdern`: Spieler mit Einzeltraining und ihre Stärke bei Beginn, `team`: vom Jugendtrainer betreute Mannschaft, `aufgerueckt`: Talente, die auf seine Empfehlung zu den Profis kamen */
+export interface Trainerarbeit { verein: string; amt: Amt; seit: string; schwerpunkt: Schwerpunkt; foerdern: { id: string; bereich: Bereich; ab: number }[]; vorschlaege?: Vorschlag[]; team: 'U19' | 'U17'; aufgerueckt: number; /** Abschluss der letzten Jugendsaison */ saison?: { platz: number; ziel: number; titel: boolean } }
 export type Strategie = 'ausgewogen' | 'jugend' | 'titel' | 'sparen';
 export interface Freigabe { id: number; spieler: string; nach: string; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string }
 export interface Fuehrung { strategie: Strategie; anspruch: -1 | 0 | 1; /** Der Sportdirektor führt die Transfers */ delegiert: boolean; freigaben: Freigabe[]; /** Saison der letzten Änderung am Gehaltsrahmen */ rahmen?: number; sponsor?: { name: string; faktor: number; bonus: number; bis: string }; /** Tag des letzten Einstiegs */ investor?: string }
@@ -27,7 +34,7 @@ export const GRUPPEN: { name: string; von: number; bis: number }[] = [
   { name: 'Technik', von: 0, bis: 8 }, { name: 'Athletik', von: 8, bis: 14 }, { name: 'Mentalität', von: 14, bis: 23 }, { name: 'Torhüter', von: 23, bis: 29 },
 ];
 
-export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number }
+export interface Statistik { sp: number; min: number; tore: number; vor: number; gelb: number; rot: number; note: number; /** Erwartete Tore und Vorlagen, nur aus Aktion für Aktion berechneten Spielen */ xg?: number; xa?: number }
 /** Äußere Merkmale für die 3D-Ansicht. Stehen nur bei Spielern, für die sie in der Kaderdatei hinterlegt sind. */
 export interface Aussehen { haut?: number; frisur?: string | null; haarfarbe?: string; brauenfarbe?: string; stoppeln?: number; bart?: 'keiner' | 'stoppeln' | 'schnurrbart' | 'kinnbart' | 'voll'; augen?: string; brauen?: number; falten?: number; sommersprossen?: number; statur?: number; schuhe?: string; gesicht?: Partial<Record<'breite' | 'laenge' | 'kiefer' | 'wangen' | 'kinn' | 'nase' | 'nasenruecken' | 'mund' | 'lippen' | 'brauen' | 'augen' | 'abstand' | 'nasenlaenge' | 'ohren' | 'fuelle' | 'stirn', number>> }
 export interface Spieler {
@@ -43,8 +50,11 @@ export interface Spieler {
   /** An einen Verein außerhalb des Spiels verliehen. */
   leiheAn: string | null;
   vertragBis: string;
+  /** Einsätze im Europapokal in dieser Saison. Ab drei darf er nicht mehr in der Youth League spielen. */ europa?: number;
   /** Jahresgehalt in Euro */
   gehalt: number;
+  /** Zuletzt veröffentlichter Marktwert in Euro und frühere Werte `[Tag, Wert]` (marktwert.ts) */
+  wert?: number; werte?: [string, number][];
   /** Steht zum Verkauf */
   liste: boolean;
   leiheEnde?: string;
@@ -57,7 +67,7 @@ export interface Spieler {
   /** Absturz: verliert von `seit` bis `bis` jeden Monat `tempo` Punkte. `vorher`: Stärke zu Beginn, `ende`: vorbei, `comeback`: findet zurück */ absturz?: { seit: string; bis: string; vorher: number; tempo: number; grund: 'form' | 'verletzung'; gemeldet?: boolean; ende?: boolean; comeback?: boolean };
   verletzt: { art: string; bis: string } | null;
   sperre: number; gelb: number;
-  stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
+  stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; /** Stand der laufenden Saison bei jedem Vereinswechsel, damit Tore und Spiele beim richtigen Verein stehen (saisonwerte.ts) */ teile?: { verein: string; stat: Statistik; pokal?: Statistik }[]; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
   herkunft: { geb: Herkunft; pos: Herkunft; staerke: Herkunft; vertrag: Herkunft };
 }
 export type Anweisung = 'offensiver' | 'defensiver' | 'härter' | 'schonen';
@@ -90,7 +100,7 @@ export interface Verein {
   konto: number; einnahmen: number; lohnrahmen: number;
   /** Lage des Heimatorts (Breite, Länge), für die Einteilung in regionale Staffeln */
   ort?: [number, number];
-  finanzen?: Finanzen;
+  finanzen?: Finanzen; /** Fehlt bei Zweitvertretungen und Gastvereinen */ weg?: Vereinsweg;
   /** Kennung der ersten Mannschaft, falls dies eine Zweitvertretung ist */
   hauptverein?: string;
   /** Land eines Gastvereins, der nur in Pokalen vorkommt (Liga `gast`) */
@@ -98,6 +108,20 @@ export interface Verein {
   taktik: Taktik;
   quelle: { seite: string; kaderStand: string | null; abruf: string } | null;
 }
+/** Langfristiges Ziel eines Vereins. Es bestimmt, wie er einkauft und wie viel Geduld er mit Trainern hat. */
+export type Vereinsziel = 'titel' | 'europa' | 'aufstieg' | 'etablieren' | 'klasse' | 'talente' | 'sanieren';
+export type Investorart = 'goenner' | 'fonds' | 'konzern';
+/** `kraft`: Haushalt, auf den der Investor den Verein bringen will, `geduld`: Saisons, bis er Erfolge sehen will */
+export interface Investor { name: string; art: Investorart; seit: number; kraft: number; geduld: number }
+/** Langfristige Entwicklung eines Vereins (vereinswelt.ts). `tradition`: über Jahrzehnte gewachsener Rang auf der Skala des Vereinsniveaus, `schwung`: -1 Abwärtstrend bis 1 Aufschwung */
+export interface Vereinsweg {
+  tradition: number; ziel: Vereinsziel; /** Saison, in der das Ziel ausgegeben wurde */ zielSeit: number; schwung: number; investor?: Investor;
+  /** Saison, in der der Umbau nach einer Finanzkrise begann, und die letzte Saison des Umbaus */ umbau?: { seit: number; bis: number };
+  /** Letzte Saisons: Saison, Liga, Platz */ verlauf: [saison: number, liga: string, platz: number][];
+}
+export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation';
+/** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
+export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; verein: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
 export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'betrieb' | 'zinsen' | 'bau';
 export type Buch = Record<Posten, number>;
@@ -116,8 +140,20 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number; /** Gespielte und angekommene Pässe */ paesse?: number; angekommen?: number; graetschen?: number; /** Vom Gegner geblockte Schüsse */ geblockt?: number }
 export interface Spiel {
-  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage;
-  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte];
+  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage; /** Jugendspiele laufen ohne Kommentatoren, damit niemand über Minderjährige urteilt */ ohneReporter?: boolean;
+  erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean; tore?: number }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte]; /** Nur bei Spielen des Nutzers */ analyse?: Spielanalyse;
+}
+/** Ein Spieler in der Spielanalyse. `w`: Werte in der Reihenfolge von WERTE (analyse.ts), `heat`: je Feld des Rasters ein Zeichen, `mit` und `ohne`: mittlerer Ort bei eigenem und gegnerischem Ballbesitz. */
+export interface Analysemann { id: string; name: string; nr: number; pos: Pos; team: 0 | 1; min: number; /** Eingewechselt */ ein?: true; note: number; fit: number; w: number[]; heat: string; mit: [number, number]; ohne: [number, number] }
+/** Abgelegte Analyse eines Spiels. Spieler stehen als Nummer in `leute`, Orte in Prozent des Felds aus Sicht der angreifenden Mannschaft (100 ist das gegnerische Tor). */
+export interface Spielanalyse {
+  leute: Analysemann[]; /** Letzter Schritt der ersten Hälfte und des Spiels */ ende: [number, number];
+  /** Schritt, Minute, Team, Schütze, x, y, xG in Tausendstel, Ausgang, Entstehung, Seite (0 links bis 2 rechts), Vorbereiter oder -1 */
+  schuesse: [number, string, 0 | 1, number, number, number, number, number, number, number, number][];
+  /** Pässe zwischen zwei Spielern, in beide Richtungen zusammen */ netz: [number, number, number][];
+  /** Spieler, Art (0 Lauf in die Tiefe, 1 Dribbling), von x, y nach x, y, gelungen */ laeufe: [number, 0 | 1, number, number, number, number, 0 | 1][];
+  /** Je Team: Ballverluste in der eigenen Hälfte und das xG des Gegners unmittelbar danach in Tausendstel */ verluste: [[number, number], [number, number]];
+  /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
 }
 export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
@@ -174,7 +210,8 @@ export type Netzname = 'gewitter' | 'boom' | 'trak';
 export interface Eigenvideo { id: string; von: number; dauer: number }
 export type Form = 'text' | 'foto' | 'karussell' | 'story' | 'video';
 export type Motiv = 'tafel' | 'jubel' | 'tor' | 'kurve' | 'stadion' | 'training' | 'trick' | 'kabine' | 'tanz' | 'trikot' | 'portrait' | 'taktik' | 'bus' | 'pokal' | 'torte' | 'reha' | 'bau'
-  | /** Urlaub, Alltag und Fehltritte */ 'strand' | 'pool' | 'berge' | 'schnee' | 'flug' | 'stadt' | 'cafe' | 'kueche' | 'grill' | 'zocken' | 'hund' | 'golf' | 'fitness' | 'lager' | 'nacht' | 'auto';
+  | /** Urlaub, Alltag und Fehltritte */ 'strand' | 'pool' | 'berge' | 'schnee' | 'flug' | 'stadt' | 'cafe' | 'kueche' | 'grill' | 'zocken' | 'hund' | 'golf' | 'fitness' | 'lager' | 'nacht' | 'auto'
+  | /** Talkshows und Pressekonferenz */ 'talk' | 'show' | 'presse';
 export type Filter = 'normal' | 'gold' | 'grau' | 'nacht';
 /** `auf`: Name, auf dessen Kommentar geantwortet wird */
 export interface Kommentar { name: string; art: Stimme; text: string; auf?: string; mag?: boolean }
@@ -185,13 +222,14 @@ export interface Beitrag {
   /** Zitierter Beitrag oder Vorlage eines Duetts, als Auszug, damit er das Original überlebt */ zitat?: { id: number; name: string; text: string; motiv?: Motiv; farbe?: string }; duett?: boolean;
   /** Nummer des Gerüchts und, sobald es geklärt ist, sein Ausgang */ geruecht?: number; ausgang?: 'wahr' | 'falsch'; /** Nummer des Streits, zu dem der Beitrag gehört */ fehde?: number;
   /** Ortsangabe unter dem Namen */ ort?: string; werbung?: string; bearbeitet?: boolean; /** Bleibt als Highlight im Profil */ highlight?: boolean; ton?: string; viral?: boolean;
+  /** Ausschnitt aus einer Talkshow oder Pressekonferenz: Nummer der Sendung und Platz des Sprechenden */ sendung?: number; platz?: number;
 }
 /** Medienhäuser (medienhaeuser.ts) */
 export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mord1' | 'bambizimo';
 export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
 /** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
 export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; /** Reporter von Schier Sports, der es gemeldet hat */ von?: string; ausgang?: 'wahr' | 'falsch' }
-export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews' | /** Jemand widerspricht einer steilen These von Didi Hähnchen */ 'hottake';
+export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews' | /** Jemand widerspricht einer steilen These von Didi Hähnchen */ 'hottake' | /** Zoff nach einer Talkshow */ 'talk';
 /** `wechsel`: Der Spieler zieht gerade zu diesem Verein um */
 export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
 /** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
@@ -214,7 +252,21 @@ export type Fragenart = 'geruecht' | 'forderung' | 'krise' | 'trainer' | 'diszip
 export interface Medienfrage { id: number; art: Fragenart; datum: string; frist: string; name: string; text: string; spieler?: string; zweiter?: string; antworten: string[]; gewaehlt?: number; folge?: string }
 /** Zusage in der Öffentlichkeit: Ein Spieler oder der Trainer bleibt. */
 export interface Wort { art: 'spieler' | 'trainer'; wer: string; bis: string }
+export type Showname = 'triplepass' | 'atsiski';
+export type Gastart = 'gastgeber' | 'experte' | 'presse' | 'trainer' | 'spieler' | 'funktionaer' | 'ich';
+export interface Showgast { art: Gastart; name: string; rolle: string; verein?: string; spieler?: string }
+/** `wirkung` je Antwort auf Fans, Vorstand und Mannschaft. Die Antworten stehen in der Reihenfolge sachlich, mit Gefühl, provokant. `richtig` nur bei Quizfragen, `echo`: Erwiderung je Antwort */
+export interface Showfrage { text: string; antworten: string[]; wirkung: [number, number, number][]; richtig?: number; echo?: string[]; gewaehlt?: number }
+/** `wer`: Platz in der Gästeliste. `frage`: An dieser Stelle antwortet der Nutzer, `echo`: hier steht die Erwiderung darauf. `heiss`: dieser Satz macht Schlagzeilen, `quak`: der Phrasenfrosch */
+export interface Wortmeldung { wer: number; text: string; frage?: number; echo?: number; heiss?: true; quak?: true }
+export interface Kapitel { titel: string; ab: number }
+/** Eine Talkshow oder Pressekonferenz zum Ansehen */
+export interface Sendung { id: number; art: Showname | 'presse'; nr: number; datum: string; titel: string; gaeste: Showgast[]; zeilen: Wortmeldung[]; kapitel: Kapitel[]; zuschauer: number; fragen?: Showfrage[]; /** Fragen warten noch auf den Nutzer */ offen?: true; /** Verein, dessen Farbe der Hintergrund trägt */ verein?: string; spiel?: string; wann?: 'vor' | 'nach' }
+/** `status`: Bei `vertreter` geht ein Mitarbeiter */
+export interface Einladung { show: Showname; datum: string; status: 'offen' | 'ich' | 'vertreter' | 'abgesagt'; vertreter?: string }
+export interface Shows { nr: Record<Showname, number>; sendungen: Sendung[]; presse: Sendung[]; einladung?: Einladung; /** Euro im Phrasenfrosch, je Saison */ frosch: { saison: number; summe: number }; /** Kennungen der zuletzt gesagten Sätze */ gesagt: number[]; /** Wirkung auf Vorstand und Mannschaft in dieser Woche, damit viele Auftritte nicht alles verschieben */ woche: { ab: string; vorstand: number; team: number } }
 export interface Medien {
+  /** Talkshows und Pressekonferenzen (shows.ts, presse.ts) */ shows?: Shows;
   /** Verein, auf den sich die Stimmung bezieht */ verein: string; nr: number; beitraege: Beitrag[]; fragen: Medienfrage[];
   /** Stimmung der Fans und Glaubwürdigkeit des Nutzers, 0 bis 100 */ stimmung: number; glaube: number;
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
@@ -233,11 +285,50 @@ export type Jugendangabe = [name: string, nat: string, geb: string, pos: Pos];
 export interface Jugend {
   /** Verein, dessen Nachwuchs vollständig gespeichert ist, und seit wann */ verein: string; seit: string; kader: Jugendspieler[];
   /** Echte Talente je Verein */ echt: Record<string, Jugendangabe[]>; /** Schlüssel der Talente, die schon bei den Profis sind */ weg: string[]; /** `Vorname|Nachname` je Land */ namen: Record<string, string[]>; stand?: string;
-  ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][] }>;
+  ligen: Jugendliga[]; /** Spiele des eigenen Nachwuchses in dieser Saison */ spiele: Record<string, { e: [number, number]; elfer?: [number, number]; tore: [min: number, name: string, vorlage?: string][]; /** Nur wenn das Spiel Aktion für Aktion berechnet wurde */ bericht?: { datum: string; tag: number; runde: string; wettbewerb: string; alter: 'U19' | 'U17'; h: string; a: string; hz: [number, number]; ereignisse: Ereignis[]; werte: [TeamWerte, TeamWerte] } }>;
   titel: { saison: number; meister: Record<string, string> }[]; /** Die Besten je Land am Saisonende, für die Youth League */ folge?: Record<string, string[]>;
-  yl?: { teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
+  /** Taktik des Nutzers als Jugendtrainer */ taktik?: Taktik; yl?: { /** Die Kader enthalten Verstärkung aus U21 und erster Mannschaft */ verstaerkt?: boolean; teilnehmer: string[]; meister: string[]; st: Record<string, number>; /** Länder nach UEFA-Rang */ rang: string[]; /** Vertreter der Länder, die nicht mitgespielt werden */ fremd?: [string, string][] };
+}
+/* ---------- Fußballgeschichte (geschichte.ts). Kurze Listen statt Objekten, weil sie über Jahrzehnte wachsen. ---------- */
+/** Spieler, Wert, Verein und, bei Bestwerten einer Saison, die Saison */
+export type Bestwert = [id: string, wert: number, verein: string, saison?: number];
+export type Ergebnis = [saison: number, heim: string, gast: string, tore: number, gegen: number];
+/** Ewige Tabelle: Saisons, Spiele, Siege, Unentschieden, Niederlagen, Tore, Gegentore, Punkte, Meisterschaften, bester Platz */
+export type Ewig = [saisons: number, sp: number, s: number, u: number, n: number, tore: number, gegen: number, punkte: number, meister: number, bester: number];
+/** Rekorde eines Wettbewerbs. Schlüssel ist die Kennung der Liga oder `pokal/Name`. */
+export interface Wettbewerbsrekorde {
+  sieg?: Ergebnis; torreich?: Ergebnis; punkte?: [saison: number, verein: string, wert: number, spiele: number]; wenigste?: [saison: number, verein: string, wert: number, spiele: number]; angriff?: [saison: number, verein: string, wert: number]; abwehr?: [saison: number, verein: string, wert: number];
+  /** Spiele ohne Niederlage am Stück innerhalb einer Saison */ serie?: [saison: number, verein: string, wert: number];
+  /** Meiste Tore in einer Saison */ jaeger: Bestwert[]; tore: Bestwert[]; spiele: Bestwert[]; vorlagen: Bestwert[];
+}
+export interface Vereinsrekorde { sieg?: Ergebnis; pleite?: Ergebnis; tore: Bestwert[]; spiele: Bestwert[]; /** Spieler, Ablöse, anderer Verein, Saison */ kauf?: Bestwert; verkauf?: Bestwert }
+/** Spieler, Trainer, bestes Talent und Torschützenkönig einer Liga */
+export interface Ligaehrung { s?: string; t?: string; n?: string; j?: [id: string, tore: number] }
+export interface Geschichtssaison {
+  saison: number; /** Liga: Meister und dessen Trainer */ meister: Record<string, [verein: string, trainer?: string]>; pokale: [name: string, sieger: string, trainer?: string][];
+  ehrungen?: Record<string, Ligaehrung>; /** Elf der Saison im 4-3-3, vom Torwart zum Sturm */ elf?: Record<string, string[]>; /** Meistbeschäftigte Elf des Meisters */ mannschaft?: Record<string, string[]>;
+  /** Meister, dessen Kader nur auf Rang `rang` der Liga lag */ ueberraschung?: [liga: string, verein: string, rang: number][];
+  /** Vergeben im Herbst und Winter nach der Saison: die besten zehn mit ihren Punkten */ ballon?: [id: string, punkte: number, verein: string][]; weltfussballer?: [id: string, punkte: number, verein: string][]; welttalent?: string; welttrainer?: string;
+}
+export interface Trainerstation { verein: string; von: string; bis?: string; sp: number; s: number; u: number; n: number }
+export interface Trainerakte { st: Trainerstation[]; titel: [saison: number, wettbewerb: string][]; /** Mehrere Trainer tragen diesen Namen, deshalb zählt er nicht für Rekorde */ mehrere?: true }
+/** Laufbahn eines Spielers, der aufgehört hat */
+export interface Laufbahn { ruf: number; ende: string; st: [von: number, bis: number, verein: string, sp: number, tore: number, vor: number][]; titel: [saison: number, wettbewerb: string][]; ehrungen: [saison: number, was: string][] }
+export interface Ruhm { art: 'spieler' | 'trainer'; /** Kennung des Spielers oder Name des Trainers */ id: string; saison: number; grund: string }
+export interface Derbybilanz { /** Spiele, Siege von a, Unentschieden, Siege von b, Tore von a, Tore von b */ b: [number, number, number, number, number, number]; hoch?: Ergebnis; letzte: Ergebnis[] }
+export interface Geschichte {
+  /** Erste Saison mit vollständigen Angaben. Aus früheren Saisons des Spielstands sind nur Tabellen, Sieger und aktive Spieler bekannt. */ seit: number;
+  saisons: Geschichtssaison[]; ewig: Record<string, Record<string, Ewig>>;
+  /** Je Verein: erste Saison, Ligen ab Saison, je Saison vier Zeichen für Platz und Punkte */ vereine: Record<string, { ab: number; ligen: [saison: number, liga: string][]; reihe: string }>;
+  /** Name, Nation und Position aller Spieler, die in Listen stehen */ leute: Record<string, [name: string, nat: string, pos: Pos]>;
+  wettbewerbe: Record<string, Wettbewerbsrekorde>; vereinsrekorde: Record<string, Vereinsrekorde>; welt: { tore: Bestwert[]; spiele: Bestwert[]; vorlagen: Bestwert[]; titel: Bestwert[] };
+  /** Spieler, Ablöse, neuer Verein, Saison, alter Verein */ transfers: [id: string, abloese: number, nach: string, saison: number, von: string][];
+  /** Vorsprung des Favoriten in Stärkepunkten, Wettbewerb, Ergebnis */ sensationen: [abstand: number, wettbewerb: string, ergebnis: Ergebnis, elfer?: [number, number]][];
+  derbys: Record<string, Derbybilanz>; trainer: Record<string, Trainerakte>; laufbahnen: Record<string, Laufbahn>; ruhm: Ruhm[];
+  /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
 }
 export interface Welt {
+  geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;
   medien?: Medien;
@@ -250,9 +341,11 @@ export interface Welt {
   berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null; /** Gesuchtes Amt */ amt?: Amt }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
   scouting?: Scouting; stab?: Stab; /** Profile nach Namen */ trainer?: Record<string, Trainerprofil>;
   /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Modus; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
+  /** Arbeit als Co-Trainer oder Jugendtrainer */ arbeit?: Trainerarbeit; /** Der Co-Trainer vertritt den entlassenen Cheftrainer */ interim?: { seit: string; gefragt?: boolean };
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];
+  /** Wichtige Ereignisse der Fußballwelt, das jüngste zuerst (vereinswelt.ts) */ chronik?: Weltereignis[];
   /** Spieler, die ihre Karriere beendet haben (ehemalige.ts) */ ehemalige?: Ehemaliger[];
   wechsel: Wechsel[]; angebote: Angebot[]; wuensche: string[]; ziel?: number; gespraeche: Record<string, { n: number; bis: string; leihe?: boolean }>;
 }

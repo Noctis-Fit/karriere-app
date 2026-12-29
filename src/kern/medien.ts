@@ -11,10 +11,12 @@ import { FANS, TALK, TEXTE } from './medientexte.ts';
 import { geschuetzt } from './schutz.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
+import { spieleVonVerein } from './spielbuch.ts';
 import type { Beitrag, Fragenart, Haus, Kommentar, Medien, Spiel, Spieler, Netzname, Stimme, Wechsel, Welt } from './typen.ts';
 import { ergaenzeNetz, kuerze, NETZE, spiegle, tag } from './netzbasis.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
+import { unterChef } from './trainerteam.ts';
 
 const INTERIM = 'Interimstrainer', NORMAL = 60, FRIST = 14;
 export const klemme = (x: number, a = 0, b = 100) => Math.min(b, Math.max(a, x));
@@ -59,11 +61,13 @@ export function poste(w: Welt, z: Zufall, n: Neu): Beitrag {
   if (v && w.vereine[v]) b.tags = [tag(w.vereine[v].name)];
   m.beitraege.unshift(b); spiegle(w, z, b, n.thema); kuerze(w); return b;
 }
+/** Wie `faellig`, merkt sich aber nichts */
+export const faelligAb = (w: Welt, was: string, tage: number) => { const l = w.medien?.zuletzt[was]; return !l || tageZwischen(l, w.datum) >= tage; };
 /** Darf ein Ereignis dieser Art wieder vorkommen? Merkt sich den Tag. */
 export function faellig(w: Welt, was: string, tage: number) { const l = w.medien!.zuletzt[was]; if (l && tageZwischen(l, w.datum) < tage) return false; w.medien!.zuletzt[was] = w.datum; return true; }
 
 /* ---------- Eigene Spiele ---------- */
-export const eigeneSpiele = (w: Welt) => w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein));
+export const eigeneSpiele = (w: Welt) => spieleVonVerein(w, w.verein).filter(s => s.erg);
 /** Ausgang aus Sicht des eigenen Vereins: 1 Sieg, 0 Remis, -1 Niederlage */
 export const ausgang = (w: Welt, s: Spiel) => Math.sign((s.erg![0] - s.erg![1]) || (s.elfer ? s.elfer[0] - s.elfer[1] : 0)) * (s.h === w.verein ? 1 : -1) || 0;
 /** Länge der laufenden Serie ohne Sieg oder mit Siegen und Niederlagen in Folge */
@@ -99,12 +103,12 @@ function wechselbeitraege(w: Welt, z: Zufall) {
   for (const x of w.wechsel.filter(x => x.id > stand).sort((a, b) => a.id - b.id)) {
     m.wechsel = Math.max(m.wechsel, x.id); const s = w.spieler[x.spieler]; if (!s) continue; const f: Felder = { s: x.name, x: summe(x) };
     if (w.verein && x.nach === w.verein) {
-      const wert = marktwert(s, w.datum), n = niveau(w, w.verein), teuer = x.abloese > wert * 1.35 && x.abloese > w.vereine[w.verein].einnahmen * 0.05, schwach = staerke(s) < n - 5 && alter(s.geb, w.datum) > 22;
+      const wert = marktwert(w, s), n = niveau(w, w.verein), teuer = x.abloese > wert * 1.35 && x.abloese > w.vereine[w.verein].einnahmen * 0.05, schwach = staerke(s) < n - 5 && alter(s.geb, w.datum) > 22;
       poste(w, z, { thema: 'zugang', art: 'verein', f, s, mixThema: `${teuer ? 'zugangteuer' : schwach ? 'zugangschwach' : 'zugang'}|zugang`, mix: ['fan', 'fan', 'presse', 'spieler'], wucht: 1.6 }); fans(m, teuer ? -2 : schwach ? -1 : staerke(s) >= n ? 3 : 1);
       poste(w, z, { thema: 'zugang', art: 'spieler', s, verein: w.verein, f, mix: ['fan', 'fan', 'spieler'] });
     } else if (w.verein && x.von === w.verein) {
       const star = !!x.stamm && staerke(s) >= niveau(w, w.verein) - 1; poste(w, z, { thema: 'abgang', art: 'verein', s, f: { ...f, g: vereinsName(w, x.nach) }, mixThema: `${star ? 'abgangstar' : 'abgang'}|abgang`, mix: ['fan', 'fan', 'fan', 'presse'], wucht: 1.4 });
-      const gut = !x.leihe && x.abloese > marktwert(s, w.datum) * 1.25; if (!x.leihe) fans(m, star ? gut ? -3 : -7 : gut ? 1 : 0);
+      const gut = !x.leihe && x.abloese > marktwert(w, s) * 1.25; if (!x.leihe) fans(m, star ? gut ? -3 : -7 : gut ? 1 : 0);
       const wort = m.wort.find(y => y.art === 'spieler' && y.wer === s.id && y.bis >= w.datum); if (wort && selbst(w, w.verein)) brich(w, z, wort, `${x.name} sollte bleiben. Das hattest du öffentlich gesagt.`);
     } else if (welt < 2 && !x.leihe && x.von && (x.abloese >= 60e6 || (x.abloese >= 4e6 && x.abloese > w.vereine[x.nach].einnahmen * 0.09 && w.vereine[x.nach].liga === liga.id))) { welt++; poste(w, z, { thema: 'grosstransfer', art: 'presse', gross: x.abloese >= 60e6, verein: x.nach, s, f: { ...f, g: vereinsName(w, x.von) }, mix: x.abloese >= 60e6 ? ['fan', 'fan', 'talk'] : ['fan', 'fan'] }); }
   }
@@ -167,7 +171,7 @@ const FRAGEN: Record<Fragenart, string[]> = {
 };
 const offeneFragen = (w: Welt) => w.medien!.fragen.filter(f => f.gewaehlt === undefined);
 export function frage(w: Welt, z: Zufall, art: Fragenart, text: string, extra: { spieler?: string; zweiter?: string } = {}) {
-  const m = w.medien!, name = reporter(w, z); if (offeneFragen(w).length >= 2) return;
+  if (unterChef(w) && !w.interim) return; const m = w.medien!, name = reporter(w, z); if (offeneFragen(w).length >= 2) return;
   m.fragen.unshift({ id: m.nr++, art, datum: w.datum, frist: plusTage(w.datum, FRIST), name, text, antworten: FRAGEN[art], ...extra });
   nachricht(w, 'Die Medien wollen eine Antwort', `${name}, fragt: „${text}“ Antworten kannst du unter „Medien“ bis zum ${zeige(plusTage(w.datum, FRIST))}.`, false, 'Medienabteilung');
 }
@@ -175,7 +179,7 @@ export const ruhe = (w: Welt) => ['06', '07'].includes(w.datum.slice(5, 7));
 const landDes = (w: Welt, v: string) => w.ligen.find(l => l.id === w.vereine[v].liga)?.land;
 /** Ein Verein, der sportlich und finanziell zu diesem Spieler passt */
 export function interessent(w: Welt, z: Zufall, s: Spieler) {
-  const st = staerke(s), wert = marktwert(s, w.datum), l = w.ligen.flatMap(x => x.vereine).filter(id => id !== s.verein && !w.vereine[id].hauptverein && w.vereine[id].konto > wert * 0.7 && Math.abs(niveau(w, id) - st) < 4);
+  const st = staerke(s), wert = marktwert(w, s), l = w.ligen.flatMap(x => x.vereine).filter(id => id !== s.verein && !w.vereine[id].hauptverein && w.vereine[id].konto > wert * 0.7 && Math.abs(niveau(w, id) - st) < 4);
   return l.length ? z.gewichtet(l, id => landDes(w, id) === landDes(w, s.verein!) ? 3 : 1) : null;
 }
 function eigeneWoche(w: Welt, z: Zufall) {
@@ -212,7 +216,7 @@ function ligawoche(w: Welt, z: Zufall) {
   const tiefe = t.map((x, i) => ({ v: x.verein, platz: i + 1, zuTief: i - rang.indexOf(x.verein) })).filter(x => x.v !== w.verein && x.zuTief >= 5 && w.vereine[x.v].trainer !== INTERIM && w.vereine[x.v].trainer !== w.nutzer); if (tiefe.length && z.chance(0.35)) { const x = z.aus(tiefe); if (faellig(w, `debatte/${x.v}`, 45)) poste(w, z, { thema: 'debatte', art: z.chance(0.5) ? 'talk' : 'presse', verein: x.v, f: { t: w.vereine[x.v].trainer, n: x.platz }, mix: ['fan', 'fan'] }); }
   if (z.chance(0.2) && faellig(w, 'liga', 28)) poste(w, z, { thema: 'liga', art: 'talk', verein: t[0].verein, f: { x: l.name }, mix: ['fan', 'fan'] });
   if (t[0].sp > 12 && z.chance(0.12) && faellig(w, 'keller', 45)) poste(w, z, { thema: 'keller', art: 'presse', verein: t.at(-1)!.verein, f: { x: l.name }, mixThema: 'niederlage', mix: ['fan'] });
-  if (z.chance(0.4)) { const s = Object.values(w.spieler).filter(s => s.verein && s.verein !== w.verein && s.form > 6 && s.stat.tore >= 5 && w.vereine[s.verein].liga === l.id); if (s.length) { const x = z.aus(s); if (faellig(w, `form/${x.id}`, 60)) poste(w, z, { thema: 'form', art: 'spieler', s: x, verein: x.verein!, f: { n: x.stat.tore }, mix: ['fan', 'fan', 'spieler'], mixThema: 'form|spielerpost' }); } }
+  if (z.chance(0.4)) { const s = l.vereine.filter(v => v !== w.verein).flatMap(v => kader(w, v)).filter(s => s.form > 6 && s.stat.tore >= 5); if (s.length) { const x = z.aus(s); if (faellig(w, `form/${x.id}`, 60)) poste(w, z, { thema: 'form', art: 'spieler', s: x, verein: x.verein!, f: { n: x.stat.tore }, mix: ['fan', 'fan', 'spieler'], mixThema: 'form|spielerpost' }); } }
 }
 export function medienwoche(w: Welt) {
   ergaenzeMedien(w); const z = wuerfel(w, 'woche'), m = w.medien!; if (w.verein) eigeneWoche(w, z); ligawoche(w, z);
