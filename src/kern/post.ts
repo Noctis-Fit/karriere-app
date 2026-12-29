@@ -7,6 +7,7 @@ import { antworteVorstand } from './karriere.ts';
 import { zielwunsch } from './aemter.ts';
 import { zielzuschlag } from './vereinswelt.ts';
 import { ueberrede } from './lebenslauf.ts';
+import { leiteWeiter, nachAntwort } from './messenger.ts';
 import { lerneMannschaft } from './scouting.ts';
 import { stabmonat } from './stab.ts';
 import { istCheftrainer, istJugendtrainer, unterChef } from './trainerteam.ts';
@@ -24,7 +25,7 @@ import { ideenname, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 const grenze = (x: number) => Math.max(0, Math.min(100, x));
 export const stimme = (s: Spieler, d: number) => { s.zufrieden = grenze(s.zufrieden + d); };
 const spielerPost = (w: Welt, s: Spieler, titel: string, text: string, antworten?: Antwort[]) => {
-  nachricht(w, titel, text, false, s.name); Object.assign(w.post[0], { spieler: s.id }, antworten && { antworten }); s.gemeldet = w.datum;
+  nachricht(w, titel, text, false, s.name); Object.assign(w.post[0], { spieler: s.id }, antworten && { antworten }); s.gemeldet = w.datum; leiteWeiter(w, s, w.post[0]);
 };
 const lange = (w: Welt, s: Spieler, tage: number) => !s.gemeldet || tageZwischen(s.gemeldet, w.datum) >= tage;
 /** Einsätze und Minuten in allen Wettbewerben */
@@ -62,7 +63,8 @@ const SPIELZEIT: Antwort[] = [
 const AUSREDE: Antwort[] = [{ text: 'Du hast recht, das war mein Fehler.', art: 'entschuldigen' }, { text: 'Entscheidungen treffe ich.', art: 'hart' }, { text: 'Dann trennen sich unsere Wege.', art: 'gehen' }];
 const VERTRAG: Antwort[] = [{ text: 'Wir wollen mit dir verlängern.', art: 'plan' }, { text: 'Das entscheiden wir später.', art: 'abwarten' }, { text: 'Wir planen ohne dich.', art: 'gehen' }];
 
-export function beantwortePost(w: Welt, id: number, nr: number): string {
+export function beantwortePost(w: Welt, id: number, nr: number): string { const p = w.post.find(x => x.id === id), t = beantworte(w, id, nr); if (p) nachAntwort(w, p, nr, t); return t; }
+function beantworte(w: Welt, id: number, nr: number): string {
   const p = w.post.find(x => x.id === id), a = p?.antworten?.[nr], s = p?.spieler ? w.spieler[p.spieler] : null;
   if (!p || !a) throw new Error('Diese Antwort gibt es nicht.'); if (p.beantwortet !== undefined) throw new Error('Diese Nachricht ist schon beantwortet.');
   if (a.art === 'verlaengern' || a.art === 'auslaufen') { p.beantwortet = nr; p.gelesen = true; return antworteVorstand(w, a.art, p.gehalt!); }

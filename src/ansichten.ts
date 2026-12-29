@@ -41,6 +41,7 @@ import { betreutesSpielHeute, jugendlage, jugendspieleHeute } from './kern/jugen
 import { beratungsspiel, darfTeamWechseln, MAX_RAT, MAX_VORSCHLAEGE, trainierte, vorschlaegeFuer } from './kern/trainerarbeit.ts';
 import { arbeitVon, BEREICHE, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, MAX_FOERDERN, SCHWERPUNKTE, unterChef } from './kern/trainerteam.ts';
 import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts';
+import { handyansichten, ungelesenMail, ungelesenMessenger } from './handyansichten.ts';
 import { sendungZu, showansichten } from './showansichten.ts';
 import { eignung, rolleAusIdee, rollenFuer, spielweise } from './kern/rollen.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
@@ -149,10 +150,10 @@ export const ansichten = {
     return { ...nationalamt(w)!, turnier: t ? { id: t.id, name: t.name, beginn: t.beginn } : null, darf, abreise: t ? plusTage(t.beginn, -ABREISE) : null, nominierungAm: naechstes(w) ? plusTage(naechstes(w)!.beginn, -NOMINIERUNG) : null,
       kader: t ? sortiere(t.kader[n.land]).map(x => z(x)) : [], auswahl: auswahl ? (darf ? kandidaten(w, auswahl, n.land).slice(0, 60).map(x => z(x, abstellGrund(w, auswahl, x))) : t ? [] : kandidaten(w, { ...auswahl, kader: {} }, n.land).slice(0, 40).map(x => z(x))) : [] };
   },
-  ...netzansichten, ...showansichten, ...jugendansichten, ...geschichtsansichten,
+  ...netzansichten, ...handyansichten, ...showansichten, ...jugendansichten, ...geschichtsansichten,
   kopf(w: Welt) {
     const heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w), jung = betreutesSpielHeute(w), l = meineLiga(w), land = w.nationaltrainer?.land ?? '';
-    return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: land ? 'Nationaltrainer' : amt(w), nation: land || null, freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, land || w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : jung ? jugendZeile(w, jung) : null, /** Weitere Spiele der U19 und U17 zum Ansehen */ jugendHeute: w.verein ? jugendspieleHeute(w).filter(s => s.id !== jung?.id).map(s => jugendZeile(w, s)) : [], coacht: coacht(w), /** Mannschaft des Jugendtrainers */ betreut: istJugendtrainer(w) ? arbeitVon(w).team : null, arbeit: istCoTrainer(w) ? 'cotrainer' as const : istJugendtrainer(w) ? 'jugendtrainer' as const : null, interim: !!w.interim, ungelesen: w.post.filter(n => !n.gelesen).length, fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0, netz: ungelesenNetz(w) };
+    return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: land ? 'Nationaltrainer' : amt(w), nation: land || null, freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, land || w.verein), liga: l.id, ligaName: l.name, spielHeute: heute ? spielZeile(w, heute) : jung ? jugendZeile(w, jung) : null, /** Weitere Spiele der U19 und U17 zum Ansehen */ jugendHeute: w.verein ? jugendspieleHeute(w).filter(s => s.id !== jung?.id).map(s => jugendZeile(w, s)) : [], coacht: coacht(w), /** Mannschaft des Jugendtrainers */ betreut: istJugendtrainer(w) ? arbeitVon(w).team : null, arbeit: istCoTrainer(w) ? 'cotrainer' as const : istJugendtrainer(w) ? 'jugendtrainer' as const : null, interim: !!w.interim, /** Ungelesene Mails und Unterhaltungen */ ungelesen: ungelesenMail(w), chats: ungelesenMessenger(w), fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0, netz: ungelesenNetz(w) };
   },
   zentrale(w: Welt) {
     if (!w.verein) return null;
@@ -163,7 +164,7 @@ export const ansichten = {
       gestartet: t[ich].sp > 0, tabelle: t.slice(von, von + 5).map((z, i) => ({ ...z, platz: von + i + 1, v: vk(w, z.verein) })),
       letzte: w.spiele.filter(s => s.erg && (s.h === w.verein || s.a === w.verein)).slice(-4).reverse().map(s => spielZeile(w, s)),
       ausfaelle: k.filter(s => !einsatzbereit(s)).map(s => zeile(w, s)), inForm: k.filter(s => s.phase && !s.leiheAn).sort((a, b) => b.phase!.kraft - a.phase!.kraft).map(s => zeile(w, s)), angebote: w.angebote.length, muede: k.filter(s => einsatzbereit(s) && s.fit < 75).map(s => zeile(w, s)),
-      post: w.post.slice(0, 5).map(p => ({ id: p.id, von: p.von, titel: p.titel, text: p.text, datum: p.datum, gelesen: p.gelesen, offen: !!p.antworten && p.beantwortet === undefined })), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
+      post: w.post.filter(p => !p.chat).slice(0, 5).map(p => ({ id: p.id, von: p.von, titel: p.titel, text: p.text, datum: p.datum, gelesen: p.gelesen, offen: !!p.antworten && p.beantwortet === undefined })), maengel: aufstellungsMaengel(w), kaderGroesse: k.length, schnittAlter: k.reduce((s, x) => s + alter(x.geb, w.datum), 0) / k.length,
     };
   },
   kader(w: Welt, id: string = w.verein) {
@@ -255,7 +256,7 @@ export const ansichten = {
     const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
     return { ...spielZeile(w, s), hz: s.hz ?? null, reportage: s.reportage ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, analyse: s.analyse ? spielanalyse(w, s.analyse, s.h, s.a) : null, zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
   },
-  post(w: Welt) { return w.post.map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
+  post(w: Welt) { return w.post.filter(p => !p.chat).map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
   /** Spielersuche auf dem Transfermarkt. */
   markt(w: Welt, f: { pos?: string; art?: 'alle' | 'frei' | 'liste'; maxAlter?: number; maxWert?: number; name?: string } = {}) {
     const n = (f.name ?? '').trim().toLocaleLowerCase('de');

@@ -155,7 +155,7 @@ export interface Spielanalyse {
   /** Je Team: Ballverluste in der eigenen Hälfte und das xG des Gegners unmittelbar danach in Tausendstel */ verluste: [[number, number], [number, number]];
   /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
 }
-export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number; /** Steht im Messenger statt in der Mail */ chat?: boolean }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
 export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
 export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
@@ -238,6 +238,12 @@ export interface Fehde { id: number; art: Fehdenart; a: Partei; b: Partei; datum
 export interface Skandal { id: number; art: string; spieler: string; verein: string; haus: Haus; datum: string; naechste: string; stufe: number; wahr: boolean; beitrag: number }
 export interface Chatzeile { datum: string; ich: boolean; text: string }
 export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** Unbeantwortete Absicht des Nutzers */ offen?: string; neu?: boolean }
+/** `post`: Nummer der Nachricht in `Welt.post`, auf die sich mit Folgen antworten lässt, `spieler`: um ihn geht es */
+export interface Messengerzeile { datum: string; ich: boolean; text: string; post?: number; spieler?: string }
+/** `anlass`: Nachricht, auf die der Nutzer noch antworten kann, `frage`: seine Frage oder `echo/Text`, die Reaktion folgt am nächsten Tag, `hinweis`: Folge der letzten Antwort */
+export interface Messengerchat { id: string; name: string; was: string; zeilen: Messengerzeile[]; anlass?: string; frage?: string; neu?: boolean; hinweis?: string }
+/** What’s up (messenger.ts). `naehe`: Verhältnis je Person, 0 bis 100, `zuletzt`: letzter Tag je Person oder Ereignis */
+export interface Messenger { verein: string; naehe: Record<string, number>; chats: Messengerchat[]; zuletzt: Record<string, string> }
 export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
 /** Angebot für einen bezahlten Beitrag. Das Geld geht an den Verein. */
 export interface Kooperation { netz: Netzname; firma: string; ware: string; text: string; summe: number; frist: string }
@@ -331,7 +337,7 @@ export interface Welt {
   geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;
-  medien?: Medien;
+  medien?: Medien; messenger?: Messenger;
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;
