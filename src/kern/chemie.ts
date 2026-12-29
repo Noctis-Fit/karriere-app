@@ -44,7 +44,7 @@ export interface Verbindungswert { a: string; b: string; wert: number; spiele: n
 export function paare(w: Welt, t: Pick<Taktik, 'formation' | 'elf' | 'stil' | 'rollen'>): Verbindungswert[] {
   const pl = FORMATIONEN[t.formation], r: Verbindungswert[] = [], leute = t.elf.map((id, i) => { const s = id ? w.spieler[id] : null; if (!s) return null; const pos = pl[i].pos, stil = stilId(s), g = t.rollen?.[s.id], rolle = g ?? rolleAusIdee(s, t.stil, pos, stil); return { s, pos, art: spielweise({ stil, ...(rolle && { rolle }) }) }; });
   for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) {
-    const a = leute[i], b = leute[j]; if (!a || !b || Math.hypot(pl[i].x - pl[j].x, pl[i].y - pl[j].y) > 0.345) continue;
+    const a = leute[i], b = leute[j]; if (!a || !b || Math.hypot(pl[i].x - pl[j].x, pl[i].y - pl[j].y) > 0.4) continue;
     const sp = gemeinsam(w, a.s, b.s), zeit = klemme(sp / BLIND, 0, 1), draht = wellenlaenge(w, a.s, b.s), [passt, warum] = rollenpaar(a.pos, a.art, b.pos, b.art);
     const wert = Math.round(klemme(30 + zeit * 45 + draht * 15 + passt * 12, 0, 100));
     r.push({ a: a.s.id, b: b.s.id, wert, spiele: Math.round(sp), grund: warum ?? (zeit < 0.2 ? 'Sie haben noch kaum zusammen gespielt.' : draht > 0.45 ? 'Sie verstehen sich auf dem Platz fast ohne Worte.' : draht < -0.45 ? 'Ihre Laufwege passen selten zusammen.' : zeit > 0.8 ? 'Sie sind gut eingespielt.' : 'Das Zusammenspiel ist solide.') });

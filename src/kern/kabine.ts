@@ -5,6 +5,7 @@
  * Während des Spiels wird nur die Partie gesichert. Deshalb steht dort alles, und erst `nachDerKabine` überträgt die Folgen in die Spielwelt.
  */
 import { kader, kaderstaerke } from './aufstellung.ts';
+import { TOENE } from './ansprache.ts';
 import { charakter } from './charakter.ts';
 import { kabineVon, paar, wellenlaenge } from './chemie.ts';
 import { tageZwischen } from './datum.ts';
@@ -16,14 +17,6 @@ import { nachricht } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-export const TOENE: Record<Ton, { name: string; text: string; satz: string; einzeln: string }> = {
-  motivieren: { name: 'Motivieren', text: 'Mut machen und an die eigene Stärke erinnern', satz: 'Wir können heute jeden schlagen. Geht raus und zeigt es!', einzeln: 'Ich weiß, was in dir steckt. Heute ist dein Tag.' },
-  beruhigen: { name: 'Beruhigen', text: 'Druck nehmen und Ordnung geben', satz: 'Ruhig bleiben. Haltet euch an den Plan, dann kommt der Rest von selbst.', einzeln: 'Atme durch. Mach die einfachen Dinge, mehr brauche ich nicht.' },
-  fordern: { name: 'Fordern', text: 'Mehr Einsatz und Konzentration verlangen', satz: 'Ich will mehr sehen. Jeder Zweikampf, jeder Meter, bis zum Schluss.', einzeln: 'Von dir erwarte ich mehr. Übernimm Verantwortung.' },
-  kritisieren: { name: 'Kritisieren', text: 'Fehler deutlich und laut ansprechen', satz: 'So geht das nicht. Das ist nicht das, was wir besprochen haben!', einzeln: 'Das reicht nicht. So kann ich dich nicht auf dem Platz lassen.' },
-  loben: { name: 'Loben', text: 'Gutes hervorheben und Vertrauen zeigen', satz: 'Das ist richtig stark. Genau so weitermachen!', einzeln: 'Sehr gut bisher. Bleib genau so.' },
-};
-export const REAKTIONEN: Record<Reaktion, string> = { zuendet: 'brennt', gut: 'nimmt es gut auf', nichts: 'zeigt keine Regung', verunsichert: 'wirkt verunsichert', sauer: 'ist sauer' };
 export type Lage = 'aussenseiter' | 'offen' | 'favorit' | 'schwach' | 'pech' | 'zaeh' | 'ordentlich' | 'vorn' | 'deutlich';
 /** Was der Ton in dieser Lage beim Durchschnittsspieler auslöst */
 const PASST: Record<Lage, Record<Ton, number>> = {
@@ -36,7 +29,7 @@ const HINWEIS: Record<Lage, string> = {
   schwach: 'Wir liegen zurück, und der Gegner ist besser. Da muss mehr kommen.', pech: 'Wir liegen zurück, haben aber die besseren Chancen. Die Köpfe hängen.', zaeh: 'Es steht unentschieden, aber von uns kommt zu wenig.', ordentlich: 'Es steht unentschieden, und wir machen es ordentlich.', vorn: 'Wir führen knapp. Einige werden nervös.', deutlich: 'Wir führen deutlich. Jetzt droht der Schlendrian.',
 };
 /** Faktor von der Bewertung zu Stärkepunkten, Grenze je Ansprache und Höchstzahl der Einzelgespräche je Zeitpunkt */
-const HEBEL = 1.3, GRENZE = 2.5, EINZELN = 2;
+const HEBEL = 1.3, GRENZE = 2.5; export const EINZELN = 2;
 
 /** Wann gerade geredet werden kann: vor dem Anpfiff oder in der Halbzeitpause eines Vereinsspiels, das der Nutzer selbst betreut */
 export const redezeit = (w: Welt, p: Partie): 'vor' | 'pause' | null => w.nebenwelt || !coacht(w) || p.fertig || !p.teams.some(t => t.verein === w.verein) ? null : p.schritt === 0 ? 'vor' : p.pause && p.schritt === p.ende1 ? 'pause' : null;
@@ -76,7 +69,9 @@ export function halteAnsprache(w: Welt, p: Partie, ton: Ton, wer?: string): Ansp
     const s = w.spieler[id], m = t.elf.find(m => m.id === id), jung = geschuetzt(w, s), z = new Zufall(streuwert(`${w.saat}/${p.id}/${wann}/${ton}/${id}${wer ? '/einzeln' : ''}`));
     let x = anklang(w, s, ton, l, wann === 'vor' ? s.form / 8 : ((m?.note ?? 6.5) - 6.5) / 0.9, !!wer) + z.normal() * 0.3 * (0.6 + charakter(w, s).temperament / 125) + hilft - oft; if (jung) x = Math.max(-0.2, x);
     a.reaktion[id] = x >= 1 ? 'zuendet' : x >= 0.3 ? 'gut' : x > -0.3 ? 'nichts' : charakter(w, s).temperament > 55 ? 'sauer' : 'verunsichert';
-    a.wirkung[id] = Math.round(klemme(x * HEBEL, -GRENZE, GRENZE) * 10) / 10; const laune = t.laune ??= {}; laune[id] = klemme((laune[id] ?? 0) + a.wirkung[id], -3, 3);
+    a.wirkung[id] = Math.round(klemme(x * HEBEL, -GRENZE, GRENZE) * 10) / 10; const mut = t.zuspruch ??= {}; mut[id] = klemme((mut[id] ?? 0) + a.wirkung[id], -3, 3);
+    // Ruhige Worte kühlen erhitzte Gemüter, eine misslungene Standpauke heizt sie auf (emotion.ts).
+    if (m && ton === 'beruhigen' && m.wut) m.wut *= 0.4; else if (m && a.reaktion[id] === 'sauer') m.wut = Math.min(1, (m.wut ?? 0) + 0.2);
   }
   p.ansprachen.push(a); erneuereKraefte(w, t); return a;
 }

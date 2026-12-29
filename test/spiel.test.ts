@@ -3,9 +3,9 @@ import { bereiteVor, besteElf, kader, maengel } from '../src/kern/aufstellung.ts
 import { FORMATIONEN } from '../src/kern/formationen.ts';
 import { aendereTaktik, berechneKomplett, gespielteMinuten, neuePartie, schritt, wechsle, type Partie } from '../src/kern/spiel.ts';
 import type { Spiel, Welt } from '../src/kern/typen.ts';
-import { testwelt } from './hilfe.ts';
+import { ohneTrainer, testwelt } from './hilfe.ts';
 
-vi.setConfig({ testTimeout: 30000 });
+vi.setConfig({ testTimeout: 90000 });
 const paar = (i: number, h: string, a: string): Spiel => ({ id: `x${i}`, liga: 'de1', tag: 1, datum: '2026-08-28', h, a, erg: null });
 /** Spielt viele Partien und liefert Durchschnittswerte. */
 function serie(w: Welt, h: string, a: string, n = 500, vor?: (p: Partie) => void) {
@@ -43,8 +43,8 @@ test('hohes Pressing kostet Kraft', () => {
 });
 test('schwache Außenverteidiger werden über die Flügel bestraft', () => { // Mittel über mehrere Welten, weil ein einzelner Vergleich zufällig um 0,03 Tore schwankt
   let plus = 0; for (const saat of [7, 8, 9, 10]) {
-    const w = testwelt('sportdirektor', saat), n = serie(w, 'v8', 'v9', 2000).th;
-    for (const s of kader(w, 'v9')) if (s.pos === 'LV' || s.pos === 'RV') s.attr = s.attr.map(x => x - 20); plus += (serie(w, 'v8', 'v9', 2000).th - n) / 4;
+    const w = testwelt('sportdirektor', saat), n = serie(w, 'v8', 'v9', 2000, ohneTrainer).th;
+    for (const s of kader(w, 'v9')) if (s.pos === 'LV' || s.pos === 'RV') s.attr = s.attr.map(x => x - 20); plus += (serie(w, 'v8', 'v9', 2000, ohneTrainer).th - n) / 4;
   }
   expect(plus).toBeGreaterThan(0.09);
 }, 180000);

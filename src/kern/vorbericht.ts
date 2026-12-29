@@ -7,9 +7,10 @@ import { bereiteVor, einsatzbereit, kader, mitKaderspeicher } from './aufstellun
 import { tageZwischen } from './datum.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { fertigeMaenner, neuePartie, schritt, type Partie } from './spiel.ts';
-import { eignung } from './taktikwirkung.ts';
+import { eignung, gegenmittel, type Taktikwerte } from './taktikwirkung.ts';
 import { ideenname, vorgabenVon } from './taktiken.ts';
 import { vorDemSpiel } from './tag.ts';
+import { matchplan } from './trainertaktik.ts';
 import type { Pos, Spiel, Stufe, Verein, Welt } from './typen.ts';
 
 export const PROBEN = 60;
@@ -57,11 +58,11 @@ export function vorbericht(w: Welt, s: Spiel, partie?: Partie | null) {
   const ausfaelle = (id: string) => kader(k, id).filter(x => !einsatzbereit(x)).sort((a, b) => b.gehalt - a.gehalt).slice(0, 5).map(x => ({ id: x.id, name: x.name, grund: x.verletzt ? 'verletzt' : x.sperre ? 'gesperrt' : 'bei der Nationalmannschaft' }));
   return {
     id: s.id, mein, proben: PROBEN, xg: [xg[mein], xg[er]] as [number, number], chancen: aussichten(xg[mein], xg[er]),
-    gegner: { id: g.id, name: g.name, formation: g.taktik.formation, idee: ideenname(g.taktik.stil), trainer: g.trainer, ausfaelle: ausfaelle(g.id) },
+    gegner: { id: g.id, name: g.name, formation: g.taktik.formation, idee: ideenname(g.taktik.stil), trainer: g.trainer, /** Wie sich der Gegner auf uns einstellt */ plan: matchplan(w, w.vereine[g.id], s)?.text ?? null, ausfaelle: ausfaelle(g.id) },
     /** Woher die Chancen kommen, jeweils aus Sicht der angreifenden Mannschaft */ angriff: seiten[mein], angriffGegner: seiten[er], gefahr,
     gefaehrlich: [...leute].filter(([id]) => k.spieler[id]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, x]) => ({ ...spieler(id), beteiligung: x })),
     muede: elf.filter(x => x.fit < 75).sort((a, b) => a.fit - b.fit).slice(0, 4).map(x => ({ id: x.s.id, name: x.s.name, fit: Math.round(x.fit) })),
-    vorschlaege: vorschlaege(v, elf, xg[mein] - xg[er], seiten[er], arten[er]),
+    vorschlaege: vorschlaege(v, elf, xg[mein] - xg[er], seiten[er], arten[er], { ...vorgabenVon(g.taktik), pressing: g.taktik.pressing }),
   };
 }
 export type Vorbericht = ReturnType<typeof vorbericht>;
@@ -70,7 +71,7 @@ export type Vorbericht = ReturnType<typeof vorbericht>;
  * Höchstens zwei Vorschläge. Welche Vorgabe in welcher Lage hilft, ist mit je 700 Spielen gemessen (test/vorbericht.test.ts prüft es nach):
  * Außenseiter fahren tief stehend besser, Favoriten mit schnellem Umschalten oder mehr Risiko, bei gleich starken Teams lohnt Pressing mit ausdauernden Spielern.
  */
-function vorschlaege(v: Verein, elf: { s: Welt['spieler'][string]; pos: Pos; fit: number }[], abstand: number, seite: Seitenwert, spiel: number): Taktikvorschlag[] {
+function vorschlaege(v: Verein, elf: { s: Welt['spieler'][string]; pos: Pos; fit: number }[], abstand: number, seite: Seitenwert, spiel: number, er: Taktikwerte): Taktikvorschlag[] {
   const t = v.taktik, vg = vorgabenVon(t), l: Taktikvorschlag[] = [], hoch = (x: Stufe) => Math.min(1, x + 1) as Stufe, runter = (x: Stufe) => Math.max(-1, x - 1) as Stufe, frisch = elf.reduce((n, x) => n + x.fit, 0) / elf.length;
   const tief: Taktikvorschlag | null = vg.linie > -1 ? { titel: 'Tiefer stehen', text: 'Weniger Raum hinter der Abwehr nimmt dem Gegner seine besten Chancen. Nach vorn geht dann etwas weniger.', hebel: { feld: 'linie', wert: runter(vg.linie) } } : t.ausrichtung > -1 ? { titel: 'Vorsichtiger ausrichten', text: 'Mehr Spieler bleiben hinter dem Ball.', hebel: { feld: 'ausrichtung', wert: runter(t.ausrichtung) } } : null;
   if (abstand <= -KLAR) { if (tief) l.push({ ...tief, titel: `Gegen einen stärkeren Gegner: ${tief.titel.toLowerCase()}` }); }
@@ -80,8 +81,10 @@ function vorschlaege(v: Verein, elf: { s: Welt['spieler'][string]; pos: Pos; fit
   } else if (t.pressing > 0) { /* Hoch pressen und tief stehen passt nicht zusammen. */ }
   else if (t.pressing < 1 && frisch >= 85 && eignung(elf, 'pressing+') > 0) l.push({ titel: 'Im engen Spiel mehr pressen', text: 'Deine Spieler haben die Ausdauer dafür. Es kostet Kraft, gerade in der Schlussphase.', hebel: { feld: 'pressing', wert: hoch(t.pressing) } });
   else if (tief) l.push({ ...tief, titel: `Im engen Spiel: ${tief.titel.toLowerCase()}` });
+  const antwort = gegenmittel({ ...vg, pressing: t.pressing }, er), felder = Object.entries(antwort?.neu ?? {}) as [Hebel['feld'], Stufe][];
+  if (antwort && felder.length === 1 && l[0]?.hebel?.feld !== felder[0][0]) l.push({ titel: `Zum Gegner passen: ${antwort.text}`, text: 'Die beiden Spielweisen treffen dann günstiger aufeinander.', hebel: { feld: felder[0][0], wert: felder[0][1] } });
   // Die rechte Angriffsseite des Gegners trifft auf unseren linken Außenverteidiger.
   const [wo, wert, pos] = seite.rechts > seite.links ? ['links', seite.rechts, 'LV'] as const : ['rechts', seite.links, 'RV'] as const, av = elf.find(x => x.pos === pos);
-  if (av && wert / (spiel || 1) >= 0.32 && !t.anweisungen[av.s.id]) l.push({ titel: `${av.s.name} absichern lassen`, text: `Der Gegner kommt am ehesten über unsere ${wo === 'links' ? 'linke' : 'rechte'} Seite. Bleibt der Außenverteidiger hinten, wird es dort enger.`, anweisung: av.s.id });
+  if (l.length < 2 && av && wert / (spiel || 1) >= 0.32 && !t.anweisungen[av.s.id]) l.push({ titel: `${av.s.name} absichern lassen`, text: `Der Gegner kommt am ehesten über unsere ${wo === 'links' ? 'linke' : 'rechte'} Seite. Bleibt der Außenverteidiger hinten, wird es dort enger.`, anweisung: av.s.id });
   return l;
 }

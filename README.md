@@ -12,8 +12,13 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/saisonwerte.ts`: Spiele und Tore einer Saison je Verein. Wer den Verein eines Spielers ändert, muss `wechsleImSpeicher` benutzen, sonst zählt die ganze Saison beim neuen Verein
 - `src/kern/stile.ts`: Spielstile, Kürzel für persönliche Stärken und Schwächen
 - `src/kern/taktiken.ts`: Spielideen mit Quelle und ihre Vorgaben für die Mannschaft. `src/kern/rollen.ts`: Rolle je Spieler, `spielweise` verrechnet sie mit dem Spielstil
+- `src/kern/gegnerki.ts`: Trainer im laufenden Spiel. Gangart nach Spielstand, Antwort auf die Spielweise des Gegners, Wechsel, Umbau nach Platzverweis
+- `src/kern/emotion.ts`: Mut und Wut je Spieler im Spiel, wirken auf Leistung, Fouls und Karten
+- `src/kern/charakter.ts`: Charakter je Spieler, aus Kennung und mentalen Attributen abgeleitet, nicht gespeichert. Echte junge Spieler bleiben neutral
+- `src/kern/chemie.ts`: Eingewöhnung neuer Spieler bei allen Vereinen, beim eigenen Verein Zusammenspiel benachbarter Spieler (gemeinsame Spiele, Rollen, Wellenlänge)
+- `src/kern/kabine.ts`, `src/kern/ansprache.ts`, `src/ui/Kabine.tsx`: Ansprachen vor dem Anpfiff und zur Halbzeit, Vertrauen, Kapitän und Konflikte. Während des Spiels steht alles in der Partie, `nachDerKabine` überträgt die Folgen nach dem Abpfiff
+- `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Matchplan gegen den nächsten Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
 - `src/kern/trainerwelt.ts`: Ruf, Verträge, Rücktritte, Nachfolger, Nationaltrainer und Rivalitäten aller Trainer, alles liegt in `w.trainerwelt` und in den Profilen. Der Wochenlauf dazu steht in `karriere.ts`. Alter, Herkunft und echte Nationaltrainer kommen aus dem Feld `trainerdaten` der Kaderdatei. Sichten in `src/traineransichten.ts`, Seite in `src/ui/Trainerwelt.tsx`
-- `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Anpassung an Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
 - `src/ui/buehne.ts`: Bewegungsablauf der 2D-Ansicht, ohne Einfluss auf das Ergebnis
 - `src/kern/kalender.ts`, `src/ui/Kalender.tsx`: Termine des Nutzers und Simulation bis zu einem gewählten Tag. Neue Arten von Fristen oder Terminen in `termine` ergänzen
 - `src/speicher`: Spielstände in IndexedDB (gzip, Prüfsumme, drei Fassungen je Platz)
