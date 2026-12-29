@@ -9,6 +9,7 @@ import { sponsorfaktor } from './aemter.ts';
 import { einfluss } from './stab.ts';
 import type { Anlage, Buch, Posten, Projekt, Spiel, Verein, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
+import { andrang, stimmung } from './fans.ts';
 import type { Zufall } from './zufall.ts';
 import { unterChef } from './trainerteam.ts';
 
@@ -72,7 +73,7 @@ function formVon(w: Welt, id: string) {
 export function interesse(w: Welt, s: Spiel): number {
   const v = w.vereine[s.h], g = w.vereine[s.a], form = formVon(w, v.id);
   const art = s.liga === v.liga ? 1 : s.liga.startsWith('rel-') ? 1.25 : /pokal-(cl|el|ecl)/.test(s.liga) ? 1.05 : /Viertel|Halb/.test(s.runde ?? '') ? 1.1 : 0.7;
-  return Math.round(f(v).nachfrage * art * (1 + form * 0.018) * klemme(1 + (staerkeVon(w, g.id) - staerkeVon(w, v.id)) * 0.012, 0.88, 1.15) * (v.id === w.verein && w.medien ? 1 + (w.medien.stimmung - 60) / 800 : 1) / f(v).preis);
+  return Math.round(f(v).nachfrage * art * (1 + form * 0.018) * klemme(1 + (staerkeVon(w, g.id) - staerkeVon(w, v.id)) * 0.012, 0.88, 1.15) * andrang(w, s) / f(v).preis);
 }
 /** Nach dem Spiel: Zuschauer zählen und die Einnahmen buchen. Finals auf neutralem Platz werden geteilt. */
 export function spieltag(w: Welt, s: Spiel) {
@@ -139,7 +140,7 @@ export function baufortschritt(w: Welt) {
 /** Am 1. Juli: Jahresabschluss, Entwicklung der Anhängerschaft und Bauprojekte der KI-Vereine. */
 export function finanzjahr(w: Welt, plaetzeNach: Map<string, number>, z: Zufall) {
   for (const v of Object.values(w.vereine)) {
-    const x = f(v); x.vorjahr = x.buch; x.buch = leeresBuch(); const q = plaetzeNach.get(v.id); if (q !== undefined) x.nachfrage = Math.round(x.nachfrage * (0.975 + 0.055 * q));
+    const x = f(v); x.vorjahr = x.buch; x.buch = leeresBuch(); const q = plaetzeNach.get(v.id); if (q !== undefined) x.nachfrage = Math.round(x.nachfrage * (0.975 + 0.055 * q + klemme((stimmung(w, v.id) - 60) * 0.0004, -0.012, 0.012)));
     if ((v.id === w.verein && w.modus === 'sportdirektor') || v.liga === GAST || x.bau.length || !z.chance(0.45)) continue;
     // Volles Stadion zuerst, sonst die schwächste Anlage. Ein Teil der Rücklage bleibt immer stehen.
     const neu = Math.round(klemme(x.nachfrage - v.kapazitaet, 0, 12_000) / 500) * 500, plan: Plan = x.nachfrage > v.kapazitaet * 1.12 && neu >= 500 && !v.hauptverein ? { art: 'stadion', plaetze: neu } : { art: ARTEN.map(a => [a, x.stufen[a] + z.next()] as const).sort((a, b) => a[1] - b[1])[0][0] };

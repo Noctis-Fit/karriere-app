@@ -13,6 +13,7 @@ import { ligatabelle } from './tabelle.ts';
 import { AEMTER, type Amt, type Job, type Spiel, type Stelle, type TabellenZeile, type Trainerwechselart, type Welt } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { vorstandsziel } from './post.ts';
+import { fandruck } from './fans.ts';
 import { haltung } from './vereinswelt.ts';
 import { bekannterTrainer } from './ehemalige.ts';
 import { landVon } from './lebenslauf.ts';
@@ -170,7 +171,7 @@ function oeffne(w: Welt, z: Zufall, tabellen: Tabellen) {
     if (t[0].sp < SCHONFRIST) continue; const r = [...l.vereine].map(id => [id, niveau(w, id)] as const).sort((a, b) => b[1] - a[1]).map(x => x[0]);
     t.forEach((x, i) => {
       const eigener = x.verein === w.verein; if (eigener && (istCheftrainer(w) || w.interim)) return; const zuTief = i - r.indexOf(x.verein), druck = haltung(w, x.verein).druck, name = w.vereine[x.verein].trainer, selbst = eigener && !unterChef(w);
-      const weg = w.stellen!.some(s => s.verein === x.verein && s.amt === 'trainer') ? null : abgang(w, z, { verein: x.verein, zuTief: zuTief * 18 / Math.max(10, t.length), druck, sommer, selbst });
+      const weg = w.stellen!.some(s => s.verein === x.verein && s.amt === 'trainer') ? null : abgang(w, z, { verein: x.verein, zuTief: zuTief * 18 / Math.max(10, t.length), druck: druck * fandruck(w, x.verein), sommer, selbst });
       if (weg) {
         const v = vereinsName(w, x.verein), bis = selbst ? 'Suche unter „Personal und Ämter“ einen Nachfolger, sonst entscheidet der Vorstand.' : istJugendtrainer(w) ? 'Bis ein Nachfolger gefunden ist, übernimmt ein Interimstrainer. Für die Jugend ändert sich nichts.' : '', grund = weg.grund ? ` ${weg.grund}` : '';
         if (eigener) nachricht(w, weg.art === 'entlassen' ? `Trennung von ${name}` : weg.art === 'zurueck' ? `${name} tritt zurück` : weg.art === 'ruhestand' ? `${name} beendet die Laufbahn` : `Der Vertrag von ${name} endet`, `${weg.art === 'entlassen' ? `Wir stehen auf Platz ${i + 1} und wollen einen Neuanfang.` : weg.art === 'zurueck' ? `${name} hat uns um die Auflösung des Vertrags gebeten.${grund}` : weg.art === 'ruhestand' ? `${name} hört nach dieser Saison als Trainer auf.` : `${name} verlässt uns nach dieser Saison.`} ${bis}`.trim(), true, 'Vorstand');
