@@ -4,11 +4,14 @@
  * Am Ball läuft die Zeit fast nicht weiter, bis Richtung, Stärke und Trefferpunkt feststehen. Danach rechnet die Szene mit normaler Geschwindigkeit.
  */
 import type { Aussehen } from '../kern/typen.ts';
+import type { Chancenergebnis, Szenenart } from '../kern/selbst.ts';
 import { Zufall } from '../kern/zufall.ts';
 
 /** Werte von 0 bis 1, `tempo` und `antritt` von 1 bis 100 */
 export interface Kicker { id: string; name: string; nr?: number | null; pos: string; cm?: number | null; aussehen?: Aussehen; tempo: number; antritt: number; trick: number; pass: number; schuss: number; kopf: number; halten: number }
-export type Chancenart = 'steil' | 'allein' | 'flanke' | 'distanz' | 'freistoss' | 'elfmeter' | 'konter' | 'rueckraum';
+export type Chancenart = Szenenart;
+/** Vorgaben aus einem laufenden Spiel */
+export interface Vorgabe { am?: string; ziel?: string | null; seite?: 1 | -1; /** Wie oft die Szene zum Tor führen soll */ quote?: number }
 export type Ausgang = 'tor' | 'gehalten' | 'geklaert' | 'verloren' | 'vorbei' | 'aus' | 'abseits' | 'vertan';
 export type Phase = 'wahl' | 'treffen' | 'spiel' | 'aus';
 export type Tat = { art: 'schuss' | 'pass' | 'kopfball' | 'graetsche' | 'faellt' | 'finte' | 'jubel'; /** Zeit des Ballkontakts oder Beginn */ t: number; bis: number; wucht: number } | { art: 'parade'; t: number; bis: number; wucht: number; seite: number; hoch: number; haelt: boolean };
@@ -46,20 +49,25 @@ export const rufname = (n: string) => { const l = n.split(' '); return l.length 
 export const GRUND: Record<Ausgang, string> = { tor: '', gehalten: 'Der Torwart war am Ball', geklaert: 'Die Abwehr war mit dem Kopf zuerst da', verloren: 'Ein Gegner war am Ball', vorbei: 'Der Schuss ging am Tor vorbei', aus: 'Der Ball hat das Feld verlassen', abseits: 'Dein Mitspieler stand beim Abspiel zu weit vorn', vertan: 'Die Abwehr steht wieder' };
 export const TEXT: Record<Ausgang, string> = { tor: 'Tor!', gehalten: 'Gehalten!', geklaert: 'Geklärt', verloren: 'Ball verloren', vorbei: 'Vorbei', aus: 'Im Aus', abseits: 'Abseits', vertan: 'Chance vertan' };
 
+/** Trefferquoten eines geübten Fingers bei Schwere -1, -0,5, 0, 0,5 und 1, gemessen mit dem Testspieler aus test/chance.test.ts (je 150 Szenen) */
+const QUOTEN: Record<Chancenart, number[]> = { steil: [0.61, 0.59, 0.48, 0.34, 0.16], allein: [0.87, 0.82, 0.72, 0.58, 0.45], flanke: [0.52, 0.47, 0.33, 0.15, 0.1], distanz: [0.59, 0.5, 0.41, 0.34, 0.26], freistoss: [0.15, 0.13, 0.09, 0.06, 0.05], elfmeter: [0.95, 0.91, 0.79, 0.59, 0.52], konter: [0.39, 0.3, 0.21, 0.14, 0.12], rueckraum: [0.74, 0.63, 0.55, 0.41, 0.36] };
+/** Schwere, bei der die Szene etwa so oft zum Tor führt wie gewünscht */
+export const schwereFuer = (art: Chancenart, quote: number) => { const l = QUOTEN[art]; let i = l.findIndex(q => q <= quote); if (i < 0) return 1.15; if (!i) return -1; return (i - 1 + (l[i - 1] - quote) / (l[i - 1] - l[i])) / 2 - 1; };
+
 export class Chance {
   leute: Mann[] = []; ball: Ball = { x: 0, y: RADIUS, z: 0, vx: 0, vy: 0, vz: 0, effet: 0 }; phase: Phase = 'wahl'; /** Eigener Spieler am Ball oder vor dem Kopfball */ am: Mann; ausgang: Ausgang | null = null; pfosten = false; linie: number | null = null;
-  /** Der Ball kommt hoch: Es folgt ein Kopfball */ kopf = false; /** Spielzeit in Sekunden */ zeit = 0; kontakte = 0; schuetze: Mann | null = null; vorlage: Mann | null = null; endet = 0; readonly z: Zufall; readonly v: Vorlage; readonly seite: 1 | -1;
+  /** Der Ball kommt hoch: Es folgt ein Kopfball */ kopf = false; /** Spielzeit in Sekunden */ zeit = 0; kontakte = 0; schuetze: Mann | null = null; vorlage: Mann | null = null; endet = 0; readonly z: Zufall; readonly v: Vorlage; readonly seite: 1 | -1; /** 0 ist normal, darüber sind Torwart und Abwehr wacher, darunter schläfriger */ readonly schwere: number; /** Letzter Abschluss, solange die eigene Mannschaft den Ball nicht wieder hat */ versuch: { f: Mann; kopf: boolean } | null = null;
   private haelt = true; private rest = 0; private bahn: number[] = []; private bahnzeit = 0; private abschuss = 0; private geprueft = new Set<Mann>(); private abseits = new Set<Mann>(); private letzter: Mann | null = null; private plan: { f: Mann; t: number } | null = null; private lauf: { x: number; z: number; bis: number } | null = null;
   private stoss: { t: number; winkel: number; kraft: number; tx: number; ty: number } | null = null; private wahl = { winkel: 0, kraft: 0 }; private torwart: { t: number; haelt: boolean; faengt: boolean; quer: number } | null = null; private imNetz = false; private freiSeit = 0; private ruht: boolean; private jaeger: Mann[] = [];
-  constructor(readonly art: Chancenart, readonly teams: [Kicker[], Kicker[]], saat: number) {
-    const z = this.z = new Zufall(saat), v = this.v = VORLAGEN[art], s = this.seite = z.chance(0.5) ? 1 : -1, frei = [teams[0].filter(k => k.pos !== 'TW'), teams[1].filter(k => k.pos !== 'TW')], um = () => v.ruht ? 0 : (z.next() - 0.5) * 2.4; this.ruht = !!v.ruht;
-    const nimm = (team: 0 | 1, pos: string) => { const l = frei[team], i = pos === '*' ? l.indexOf([...l].sort((a, b) => b.schuss - a.schuss)[0]) : pos.split(' ').map(p => l.findIndex(k => k.pos === p)).find(k => k >= 0) ?? l.reduce((n, k, j) => VORN.indexOf(k.pos) < VORN.indexOf(l[n].pos) ? j : n, 0); return l.splice(i, 1)[0]; };
+  constructor(readonly art: Chancenart, readonly teams: [Kicker[], Kicker[]], saat: number, vor: Vorgabe = {}) {
+    const z = this.z = new Zufall(saat), v = this.v = VORLAGEN[art], s = this.seite = vor.seite ?? (z.chance(0.5) ? 1 : -1), frei = [teams[0].filter(k => k.pos !== 'TW'), teams[1].filter(k => k.pos !== 'TW')], um = () => v.ruht ? 0 : (z.next() - 0.5) * 2.4; this.ruht = !!v.ruht; this.schwere = vor.quote === undefined ? 0 : schwereFuer(art, vor.quote); if (vor.am && frei[0].length && !frei[0].some(k => k.id === vor.am)) vor = { ...vor, am: undefined };
+    const nimm = (team: 0 | 1, pos: string, id?: string | null): Kicker | undefined => { const l = frei[team]; if (!l.length) return; const fest = id ? l.findIndex(k => k.id === id) : -1, i = fest >= 0 ? fest : pos === '*' ? l.indexOf([...l].sort((a, b) => b.schuss - a.schuss)[0]) : pos.split(' ').map(p => l.findIndex(k => k.pos === p)).find(k => k >= 0) ?? l.reduce((n, k, j) => VORN.indexOf(k.pos) < VORN.indexOf(l[n].pos) ? j : n, 0); return l.splice(i, 1)[0]; };
     const stelle = (m: Kicker, team: 0 | 1, x: number, q: number, lx = x, lz = q): Mann => { const f: Mann = { m, team, tw: m.pos === 'TW', x, z: q, vx: 0, vz: 0, blick: team ? -Math.PI / 2 : Math.PI / 2, weg: z.next() * 3, zx: x, zz: q, eile: 0.8, steht: 0, tat: null, mauer: false, lx, lz }; this.leute.push(f); return f; };
     // Vom Flügel kommen die Rollen links und rechts je nach Seite.
     const pos = (p: string) => s > 0 ? p : p.replace(/\b([LR])(?=[AMV]\b)/g, x => x === 'L' ? 'R' : 'L');
-    const [bp, bx, bz] = v.ball; this.am = stelle(nimm(0, pos(bp)), 0, bx + um(), bz * s + (art === 'elfmeter' ? 0 : um())); const b = this.ball; b.x = this.am.x + (v.ruht ? 0.6 : 0.5); b.z = this.am.z;
-    for (const [p, x, q, lx, lz] of v.an) stelle(nimm(0, pos(p)), 0, x + um(), q * s + um(), lx, lz * s);
-    const ab = frei[1].sort((a, c) => 'IV RV LV DM ZM'.indexOf(c.pos) >= 0 && 'IV RV LV DM ZM'.indexOf(a.pos) < 0 ? 1 : 'IV RV LV DM ZM'.indexOf(a.pos) - 'IV RV LV DM ZM'.indexOf(c.pos)); for (const [x, q] of v.ab) stelle(ab.shift()!, 1, x + um(), q * s + um());
+    const [bp, bx, bz] = v.ball; const ziel = frei[0].findIndex(k => k.id === vor.ziel && k.id !== vor.am), fuer = ziel >= 0 ? frei[0].splice(ziel, 1)[0] : null; this.am = stelle(nimm(0, pos(bp), vor.am) ?? fuer ?? teams[0][0], 0, bx + um(), bz * s + (art === 'elfmeter' ? 0 : um())); const b = this.ball; b.x = this.am.x + (v.ruht ? 0.6 : 0.5); b.z = this.am.z;
+    v.an.forEach(([p, x, q, lx, lz], i) => { const m = !i && fuer && fuer !== this.am.m ? fuer : nimm(0, pos(p)); if (m) stelle(m, 0, x + um(), q * s + um(), lx, lz * s); });
+    const ab = frei[1].sort((a, c) => 'IV RV LV DM ZM'.indexOf(c.pos) >= 0 && 'IV RV LV DM ZM'.indexOf(a.pos) < 0 ? 1 : 'IV RV LV DM ZM'.indexOf(a.pos) - 'IV RV LV DM ZM'.indexOf(c.pos)); for (const [x, q] of v.ab) if (ab.length) stelle(ab.shift()!, 1, x + um(), q * s + um());
     if (art === 'freistoss') { const w = Math.atan2(PFOSTEN * 0.45 * Math.sign(b.z || 1) - b.z, TORLINIE - b.x); for (let i = 0; i < 4 && ab.length; i++) { const f = stelle(ab.shift()!, 1, b.x + Math.cos(w) * 9.15 - Math.sin(w) * (i - 1.5) * 0.62, b.z + Math.sin(w) * 9.15 + Math.cos(w) * (i - 1.5) * 0.62); f.mauer = true; } }
     const tw = teams[1].find(k => k.pos === 'TW') ?? teams[1][0]; stelle(tw, 1, 51, 0).tw = true; const t = this.leute.at(-1)!; [t.x, t.z] = this.torwartort(); for (const f of this.leute) f.blick = Math.atan2(b.x - f.x, b.z - f.z); this.am.blick = this.nachTor(); this.am.vx = v.ruht ? 0 : 3; if (v.ruht) this.am.x -= 0.4; this.ordne();
   }
@@ -88,6 +96,13 @@ export class Chance {
     f.tat = { art: this.kopf ? 'kopfball' : this.istSchuss(winkel, kraft) || kraft > 0.6 ? 'schuss' : 'pass', t: this.zeit + this.stoss.t, bis: this.zeit + this.stoss.t + 0.5, wucht: 0.6 + 0.4 * kraft }; this.phase = 'spiel'; this.lauf = null;
   }
   /** Gegner in der Nähe, 0 bis 1 */
+  /** Ergebnis für das laufende Spiel */
+  get ergebnis(): Chancenergebnis {
+    const a = this.ausgang, v = this.versuch, id = (f: Mann | null | undefined) => f && !f.team ? f.m.id : null, kopf = !!v?.kopf; if (a === 'tor') { const s = id(this.schuetze), w = id(this.vorlage); return { ausgang: 'tor', schuetze: s, vorlage: w === s ? null : w, kopf }; }
+    if (a === 'abseits') return { ausgang: 'abseits', schuetze: id(this.leute.find(f => this.abseits.has(f))), vorlage: null, kopf: false }; if (!v) return { ausgang: 'verloren', schuetze: id(this.letzter ?? this.am), vorlage: null, kopf: false };
+    return { ausgang: this.pfosten ? 'pfosten' : a === 'gehalten' ? 'gehalten' : a === 'vorbei' || a === 'aus' && !this.abgefaelscht ? 'vorbei' : 'geblockt', schuetze: v.f.m.id, vorlage: id(this.vorlage) === v.f.m.id ? null : id(this.vorlage), kopf };
+  }
+  private abgefaelscht = false;
   private druck() { return klemme(0, 1, 1.6 - Math.min(...this.leute.filter(f => f.team && !f.tw).map(f => Math.hypot(f.x - this.am.x, f.z - this.am.z)), 9) * 0.6); }
   /** Mit dem Ball am Fuß zu einem Punkt laufen, höchstens neun Meter weit */
   fuehre(x: number, z: number) { if (this.phase !== 'wahl' || this.kopf || this.ruht || this.ausgang) return false; const f = this.am, dx = x - f.x, dz = z - f.z, w = Math.hypot(dx, dz), n = Math.min(9, w) / (w || 1); if (w < 0.8) return false; this.lauf = { x: klemme(-50, 51.8, f.x + dx * n), z: klemme(-33.4, 33.4, f.z + dz * n), bis: this.zeit + 2.2 }; this.geprueft.clear(); this.phase = 'spiel'; return true; }
@@ -109,7 +124,7 @@ export class Chance {
     if (this.ausgang) return;
     if (b.x > TORLINIE + RADIUS) return this.ende(this.istNah() ? 'vorbei' : 'aus'); if (Math.abs(b.z) > 34 + RADIUS || b.x < -TORLINIE) return this.ende('aus');
     if (this.torwart && t >= this.torwart.t) this.halte(); if (this.ausgang || this.haelt) return;
-    const p = this.plan; if (p && t >= p.t - SPRUNG && !this.stoss) { this.plan = null; const q = this.anBahn(p.t); if (q && Math.hypot(q[0] - p.f.x, q[2] - p.f.z) < 2.6) { if (this.abseits.has(p.f)) return this.pfeife(p.f); this.am = p.f; this.kopf = true; this.phase = 'wahl'; this.kontakte++; p.f.zx = q[0]; p.f.zz = q[2]; return; } }
+    const p = this.plan; if (p && t >= p.t - SPRUNG && !this.stoss) { this.plan = null; const q = this.anBahn(p.t); if (q && Math.hypot(q[0] - p.f.x, q[2] - p.f.z) < 2.3) { if (this.abseits.has(p.f)) return this.pfeife(p.f); this.am = p.f; this.kopf = true; this.phase = 'wahl'; this.kontakte++; p.f.zx = q[0]; p.f.zz = q[2]; return; } }
     if (!this.stoss) this.beruehre(); if (!this.haelt && !this.stoss && t - this.freiSeit > 8) this.ende('vertan');
   }
   private istNah() { return this.schuetze !== null && Math.abs(this.ball.z) < 14; }
@@ -123,7 +138,7 @@ export class Chance {
     b.vx = Math.cos(w) * Math.cos(steigung) * v; b.vz = Math.sin(w) * Math.cos(steigung) * v; b.vy = Math.sin(steigung) * v; b.effet = this.kopf ? 0 : -s.tx * 0.3; const war = this.kopf; this.kopf = false; this.ruht = false;
     // Abseits zählt im Augenblick des Abspiels.
     this.linie = this.abseitslinie(); this.abseits.clear(); for (const q of this.leute) if (!q.team && q !== f && q.x > this.linie + 0.1) this.abseits.add(q);
-    this.schuetze = war || this.istSchuss(s.winkel, s.kraft) ? f : null; if (!war) this.kontakte++; this.vorlage = this.letzter !== f ? this.letzter : this.vorlage; this.letzter = f; this.frei(f); if (war) for (const g of this.leute) if (g.team && !g.tw && Math.hypot(g.x - b.x, g.z - b.z) < 1.4) this.geprueft.add(g);
+    this.schuetze = war || this.istSchuss(s.winkel, s.kraft) ? f : null; this.versuch = this.schuetze ? { f, kopf: war } : null; this.abgefaelscht = false; if (!war) this.kontakte++; this.vorlage = this.letzter !== f ? this.letzter : this.vorlage; this.letzter = f; this.frei(f); if (war) for (const g of this.leute) if (g.team && !g.tw && Math.hypot(g.x - b.x, g.z - b.z) < 1.4) this.geprueft.add(g);
   }
   /** Der Ball ist frei: Bahn vorausberechnen, und jeder entscheidet, wohin er läuft. */
   private frei(von: Mann | null) {
@@ -137,7 +152,7 @@ export class Chance {
   private treffpunkt(f: Mann, reaktion: number, hoch: number): { t: number; x: number; y: number; z: number } | null { const l = this.bahn; for (let i = 0; i * 3 < l.length; i++) { const x = l[i * 3], y = l[i * 3 + 1], z = l[i * 3 + 2]; if (x > TORLINIE - 0.3 || Math.abs(z) > 33.8) return null; if (y > hoch) continue; const dx = x - f.x, dz = z - f.z, t = i * REIHE; if (Math.hypot(dx, dz) - 0.45 <= this.weite(f, t - reaktion, dx, dz)) return { t, x, y, z }; } return null; }
   private plane() {
     const b = this.ball, feld = this.leute.filter(f => !f.tw && f.steht < this.zeit + 0.3); this.plan = null; this.jaeger = []; this.torwart = null; this.planeTorwart(); const ziel = new Map<Mann, { t: number; x: number; y: number; z: number }>();
-    for (const f of feld) if (!this.geprueft.has(f) || Math.hypot(b.vx, b.vz) < 9) { const vorn = !f.team && b.x > 30, p = this.treffpunkt(f, f.team ? 0.3 : 0.16, f.team || vorn ? 2.3 : 1.15); if (p) ziel.set(f, p); }
+    for (const f of feld) if (!this.geprueft.has(f) || Math.hypot(b.vx, b.vz) < 9) { const vorn = !f.team && b.x > 30, p = this.treffpunkt(f, f.team ? 0.3 - 0.14 * this.schwere : 0.16, f.team || vorn ? 2.3 : 1.15); if (p) ziel.set(f, p); }
     const reihe = (team: 0 | 1) => [...ziel].filter(([f]) => f.team === team).sort((p, q) => p[1].t - q[1].t); const an = this.schuetze && this.torwart ? [] : reihe(0).slice(0, 1), ab = reihe(1).slice(0, 2);
     for (const [f, p] of [...an, ...ab]) { this.jaeger.push(f); f.zx = p.x; f.zz = p.z; f.eile = 1; } if (an[0] && an[0][1].y > 1.2 && an[0][1].t > SPRUNG) this.plan = { f: an[0][0], t: this.zeit + an[0][1].t };
   }
@@ -147,14 +162,14 @@ export class Chance {
     if (T < 0 || !tor || T > 3) return; const v = Math.hypot(b.vx, b.vz), g = k.m.halten, // Beim Elfmeter muss er sich vorher für eine Seite entscheiden.
       geraten = this.art === 'elfmeter' && this.kontakte <= 1 && Math.abs(quer) > 0.8, reaktion = geraten ? (this.z.chance(0.5) ? 0.02 : 0.45) : 0.27 - 0.1 * g + Math.min(0.06, Math.abs(b.effet) * 0.2), rest = T - reaktion;
     // Je mehr Zeit bleibt, desto weiter kommt er: erst der Sprung, bei langen Bällen noch Schritte davor.
-    const reicht = 0.65 + klemme(0, 2.25, rest * (4.9 + g)) + Math.max(0, rest - 0.6) * 2.4, eff = Math.hypot(quer, Math.max(0, hoch - 1.5) * 0.9), luft = reicht - eff, chance = hoch > 2.75 ? 0 : weich(-0.2, 0.75, luft) * (0.74 + 0.2 * g) * (1 - klemme(0, 0.3, (v - 22) * 0.03)), haelt = this.z.chance(chance);
+    const reicht = 0.65 + klemme(0, 2.25, rest * (4.9 + g)) + Math.max(0, rest - 0.6) * 2.4 + 0.8 * this.schwere, eff = Math.hypot(quer, Math.max(0, hoch - 1.5) * 0.9), luft = reicht - eff, chance = hoch > 2.75 ? 0 : weich(-0.2, 0.75, luft) * Math.min(0.96, 0.74 + 0.2 * g + 0.15 * this.schwere) * (1 - klemme(0, 0.3, (v - 22) * 0.03)), haelt = this.z.chance(chance);
     this.torwart = { t: this.zeit + T, haelt, faengt: haelt && v < 20 && luft > 0.45, quer }; const ab = Math.max(0.02, Math.min(reaktion, T - 0.08), T - 0.62), weit = Math.abs(quer) > 0.8;
-    k.tat = { art: 'parade', t: this.zeit + ab, bis: this.zeit + T, wucht: 1, seite: weit ? Math.sign(quer) : 0, hoch, haelt: haelt && v < 20 && luft > 0.45 }; k.zx = k.x; k.zz = k.z + (weit ? Math.sign(quer) * Math.max(0, Math.min(haelt ? 9 : reicht * 0.9, Math.abs(quer)) - 1.7) : quer * (haelt ? 1 : 0.6));
+    k.tat = { art: 'parade', t: this.zeit + ab, bis: this.zeit + T, wucht: 1, seite: weit ? Math.sign(quer) : 0, hoch, haelt: haelt && v < 20 && luft > 0.45 }; k.zx = k.x; const w = Math.max(0, T - ab) * 8; k.zz = k.z + klemme(-w, w, weit ? Math.sign(quer) * Math.max(0, Math.min(haelt ? 9 : reicht * 0.9, Math.abs(quer)) - 1.7) : quer * (haelt ? 1 : 0.6));
   }
   private halte() {
     const k = this.torhueter, w = this.torwart!, b = this.ball; this.torwart = null; k.steht = this.zeit + (Math.abs(w.quer) > 0.8 ? 1.9 : 0.5); if (!w.haelt) return;
     if (w.faengt) { b.vx = b.vy = b.vz = 0; this.ende('gehalten'); return; }
-    const s = Math.sign(w.quer) || (this.z.chance(0.5) ? 1 : -1), v = Math.hypot(b.vx, b.vz); b.vx = -(0.12 + this.z.next() * 0.25) * v; b.vz = s * (0.2 + this.z.next() * 0.35) * v; b.vy = 1 + this.z.next() * 3; b.effet = 0; this.schuetze = null; this.abseits.clear(); this.frei(k); this.plan = null; this.paraden++;
+    const s = Math.sign(w.quer) || (this.z.chance(0.5) ? 1 : -1), v = Math.hypot(b.vx, b.vz); b.vx = -(0.12 + this.z.next() * 0.25) * v; b.vz = s * (0.2 + this.z.next() * 0.35) * v; b.vy = 1 + this.z.next() * 3; b.effet = 0; this.schuetze = null; this.abseits.clear(); this.frei(k); this.plan = null; this.paraden++; if (this.art === 'elfmeter') this.ende('gehalten'); // Ein Elfmeter ist ein einzelner Schuss.
   }
   /** Abgewehrte Schüsse in dieser Szene */ paraden = 0;
   /** Pfosten und Latte werfen den Ball zurück. */
@@ -167,6 +182,7 @@ export class Chance {
   private netz() { const b = this.ball; fliege(b, H); const tief = TORLINIE + 0.95 + 0.95 * (1 - b.y / LATTE); if (b.x > tief) { b.x = tief; b.vx *= -0.12; b.vz *= 0.5; b.vy *= 0.6; } if (Math.abs(b.z) > PFOSTEN - 0.16) { b.z = Math.sign(b.z) * (PFOSTEN - 0.16); b.vz *= -0.15; } if (b.y > LATTE - 0.2) { b.y = LATTE - 0.2; b.vy = Math.min(0, b.vy); } if (b.x < TORLINIE + 0.3) { b.x = TORLINIE + 0.3; b.vx = Math.abs(b.vx) * 0.2; } }
   /** Wer kommt an den freien Ball? */
   private beruehre() {
+    if (this.art === 'elfmeter' && this.leute.some(f => Math.hypot(f.x - this.ball.x, f.z - this.ball.z) < 0.9 && !this.geprueft.has(f) && !(f.tw && this.torwart))) return this.ende('vorbei');
     const b = this.ball, v = Math.hypot(b.vx, b.vz), nah = this.leute.map(f => ({ f, d: Math.hypot(f.x - b.x, f.z - b.z) })).filter(q => q.d < 1.4).sort((p, q) => p.d - q.d);
     for (const { f, d } of nah) {
       if (f.steht > this.zeit || this.geprueft.has(f) && this.zeit - this.abschuss < 0.45) continue;
@@ -175,7 +191,7 @@ export class Chance {
         const schnell = v > 15, hoch = f.mauer ? 2.35 : b.y > 1.3 ? 2.25 : 2.05; if (b.y > hoch || d > (schnell ? 0.42 : 0.85) || this.geprueft.has(f)) continue; this.geprueft.add(f);
         if (b.y > 1.4 && !f.mauer && !this.z.chance(0.6)) continue;
         if (b.y > 1.4) { f.tat = { art: 'kopfball', t: this.zeit, bis: this.zeit + 0.5, wucht: 1 }; b.vx = -(4 + this.z.next() * 8); b.vz += (this.z.next() - 0.5) * 9; b.vy = 3; b.effet = 0; this.frei(f); return this.ende('geklaert'); }
-        if (schnell) { if (this.z.chance(0.2)) continue; b.vx *= -0.12 - this.z.next() * 0.3; b.vz = b.vz * 0.3 + (this.z.next() - 0.5) * 9; b.vy = this.z.next() * 3.5; b.effet = 0; this.schuetze = null; this.abseits.clear(); this.frei(f); this.plan = null; return; }
+        if (schnell) { if (this.z.chance(0.2 - 0.18 * this.schwere)) continue; b.vx *= -0.12 - this.z.next() * 0.3; b.vz = b.vz * 0.3 + (this.z.next() - 0.5) * 9; b.vy = this.z.next() * 3.5; b.effet = 0; this.abgefaelscht = true; this.schuetze = null; this.abseits.clear(); this.frei(f); this.plan = null; return; }
         this.am = f; b.vx = b.vz = 0; return this.ende('verloren');
       }
       if (this.plan || b.y > 1.25 || d > 0.9 || this.schuetze && this.torwart) continue; if (this.abseits.has(f)) return this.pfeife(f);
@@ -184,7 +200,7 @@ export class Chance {
     }
   }
   /** Ein eigener Spieler hat den Ball: Die nächste Entscheidung steht an. */
-  private nehme(f: Mann, eigener: boolean) { if (!eigener) { this.vorlage = this.letzter !== f ? this.letzter : this.vorlage; } this.am = f; this.haelt = true; this.kopf = false; this.plan = null; this.torwart = null; this.schuetze = null; this.linie = null; this.jaeger = []; if (++this.kontakte > 12) return this.ende('vertan'); this.phase = 'wahl'; this.ordne(); }
+  private nehme(f: Mann, eigener: boolean) { if (!eigener) { this.vorlage = this.letzter !== f ? this.letzter : this.vorlage; } this.am = f; this.haelt = true; this.kopf = false; this.plan = null; this.torwart = null; this.schuetze = null; this.versuch = null; this.linie = null; this.jaeger = []; if (++this.kontakte > 12) return this.ende('vertan'); this.phase = 'wahl'; this.ordne(); }
   private zweikampf() {
     const f = this.am; for (const g of this.leute) { if (!g.team || g.steht > this.zeit || this.geprueft.has(g)) continue; const d = Math.hypot(g.x - this.ball.x, g.z - this.ball.z); if (g.tw ? d > 1.5 : d > 0.95) continue; this.geprueft.add(g); const p = g.tw ? 0.3 + 0.35 * f.m.trick : 0.28 + 0.52 * f.m.trick;
       if (this.z.chance(p)) { g.steht = this.zeit + 0.9; g.tat = { art: 'graetsche', t: this.zeit - 0.1, bis: this.zeit + 0.9, wucht: 1 }; f.tat = { art: 'finte', t: this.zeit - 0.05, bis: this.zeit + 0.5, wucht: 1 }; }
@@ -205,14 +221,14 @@ export class Chance {
     // Die Abwehr: Der Nächste stellt den Ballführenden, die anderen decken torseitig, wer übrig bleibt, sichert die Mitte.
     const ab = this.leute.filter(f => f.team && !f.tw && !(frei && this.jaeger.includes(f)) && !f.mauer), an = this.leute.filter(f => !f.team && f !== (this.haelt ? this.am : null)).sort((p, q) => q.x - p.x), offen = new Set(ab), decke = (f: Mann, x: number, z: number, e: number) => { f.zx = x; f.zz = z; f.eile = e; offen.delete(f); }, naechster = (x: number, z: number) => [...offen].sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
     if (this.haelt) { const g = naechster(b.x + 1.5, b.z * 0.95), w = Math.atan2(-b.z, TORLINIE - b.x); if (g) { const a = this.lauf ? 0.2 : 1.7; decke(g, b.x + Math.cos(w) * a + this.am.vx * 0.25, b.z + Math.sin(w) * a + this.am.vz * 0.25, this.lauf ? 1 : 0.7); } }
-    for (const f of an) { const g = naechster(f.x + 1, f.z * 0.95); if (!g || Math.hypot(g.x - f.x, g.z - f.z) > 16) continue; const w = Math.atan2(-f.z, TORLINIE - f.x), zumBall = Math.atan2(b.z - f.z, b.x - f.x), eng = f.x > 36 ? 1.1 : 1.9; decke(g, Math.min(50, f.x + Math.cos(w) * eng + Math.cos(zumBall) * 0.5), f.z + Math.sin(w) * eng + Math.sin(zumBall) * 0.7, 0.82); }
+    for (const f of an) { const g = naechster(f.x + 1, f.z * 0.95); if (!g || Math.hypot(g.x - f.x, g.z - f.z) > 16) continue; const w = Math.atan2(-f.z, TORLINIE - f.x), zumBall = Math.atan2(b.z - f.z, b.x - f.x), eng = (f.x > 36 ? 1.1 : 1.9) - 0.4 * this.schwere; decke(g, Math.min(50, f.x + Math.cos(w) * eng + Math.cos(zumBall) * 0.5), f.z + Math.sin(w) * eng + Math.sin(zumBall) * 0.7, 0.82); }
     for (const g of [...offen]) decke(g, Math.min(47, Math.max(g.x, b.x + 7)), g.z * 0.6 + b.z * 0.15, 0.7);
   }
   private bewege(f: Mann) {
     const steht = f.steht > this.zeit, parade = f.tat?.art === 'parade' && !steht && this.zeit < f.tat.bis; if (parade) { const t = f.tat!, u = Math.max(H, t.bis - this.zeit); if (this.zeit >= t.t) { f.z += (f.zz - f.z) * Math.min(1, H / u); f.x += (f.zx - f.x) * Math.min(1, H / u); } f.vx = f.vz = 0; return; }
     const dx = f.zx - f.x, dz = f.zz - f.z, w = Math.hypot(dx, dz), vm = Chance.spitze(f) * f.eile * (f.tw ? 0.75 : 1), a = 4 + f.m.antritt * 0.045, soll = steht ? 0 : Math.min(vm, Math.sqrt(2 * a * Math.max(0, w - 0.08))), sx = w > 0.01 ? dx / w * soll : 0, sz = w > 0.01 ? dz / w * soll : 0, ex = sx - f.vx, ez = sz - f.vz, e = Math.hypot(ex, ez), n = Math.min(1, a * (steht ? 0.8 : 1.5) * H / (e || 1)); f.vx += ex * n; f.vz += ez * n; f.x += f.vx * H; f.z += f.vz * H; const v = Math.hypot(f.vx, f.vz); f.weg += v * H;
     // Beim Kopfball und beim Schuss steht der Spieler genau richtig, sonst schaut er in Laufrichtung oder zum Ball.
-    if (this.kopf && f === this.am && this.stoss) { const e2 = Math.min(1, H / Math.max(H, this.stoss.t)), q = this.anBahn(this.zeit + this.stoss.t); if (q) { f.x += (q[0] - 0.12 - f.x) * e2; f.z += (q[2] - f.z) * e2; } }
+    if (this.kopf && f === this.am && this.stoss) { const e2 = Math.min(1, H / Math.max(H, this.stoss.t)), q = this.anBahn(this.zeit + this.stoss.t); if (q) { f.x -= f.vx * H; f.z -= f.vz * H; f.x += (q[0] - 0.12 - f.x) * e2; f.z += (q[2] - f.z) * e2; } }
     const zielblick = this.stoss && f === this.am ? Math.PI / 2 - this.stoss.winkel : v > 1.6 && !f.tw ? Math.atan2(f.vx, f.vz) : f === this.am && this.haelt && !f.team ? this.nachTor() : Math.atan2(this.ball.x - f.x, this.ball.z - f.z); f.blick += drehung(zielblick - f.blick) * (1 - Math.exp(-H * (this.stoss && f === this.am ? 14 : 8)));
   }
 }

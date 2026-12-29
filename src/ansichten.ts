@@ -11,6 +11,8 @@ import { FORMATIONEN } from './kern/formationen.ts';
 import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonEnde, saisonName, saisonStart, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
 import { mitarbeiter } from './kern/schierteam.ts';
+import type { Auftrag } from './kern/selbst.ts';
+import { trikots } from './ui/farben.ts';
 import { besetzung, kommentiere } from './kern/schier.ts';
 import { rohwert, staerke, staerkeAuf } from './kern/staerke.ts';
 import { kennwerte, stilId, stilVon } from './kern/stile.ts';
@@ -351,6 +353,15 @@ export const ansichten = {
 };
 export type Ansichten = typeof ansichten;
 
+/** Alles, was die 3D-Szene braucht, um eine Chance selbst zu spielen. Die eigene Mannschaft steht zuerst, Werte von 0 bis 1 nach heutiger Verfassung. */
+export function chancenbild(w: Welt, p: Partie, a: Auftrag, mein: 0 | 1) {
+  const farben = trikots(w.vereine[p.teams[0].verein].farbe, w.vereine[p.teams[1].verein].farbe), wert = (x: number) => Math.round(Math.max(0.05, Math.min(1, (x - 40) / 52)) * 100) / 100;
+  const team = (i: 0 | 1) => { const t = p.teams[i]; return { ...vk(w, t.verein), farbe: farben[i], elf: [...t.elf].sort((x, y) => x.platz - y.platz).map(m => { const x = w.spieler[m.id], k = t.k.m[m.id], g = x.attr, f = 0.8 + 0.2 * Math.min(1, m.fit / 85); return {
+    id: m.id, name: x.name, nr: x.nr, pos: FORMATIONEN[t.formation][m.platz].pos, cm: x.cm, ...(x.aussehen && { aussehen: x.aussehen }), tempo: g[8] * f, antritt: g[9] * f, trick: wert(k.dribbling), pass: wert(k.pass * 0.8 + k.flanke * 0.2), schuss: wert(k.schuss * 0.8 + k.ruhe * 0.2), kopf: wert(k.kopf), halten: wert(g[23] * 0.6 + g[24] * 0.2 + g[27] * 0.2) }; }) }; };
+  return { ...a, mein, min: minute(p), stand: [p.tore[mein], p.tore[1 - mein]] as [number, number], elfer: !!p.elfer, teams: [team(mein), team((1 - mein) as 0 | 1)] as [ReturnType<typeof team>, ReturnType<typeof team>] };
+}
+export type Chancenbild = ReturnType<typeof chancenbild>;
+
 /** Momentaufnahme des laufenden Spiels für Live-Ticker und 2D-Ansicht. */
 export function spielbild(w: Welt, p: Partie, ab = 0) {
   const s = w.spiele.find(x => x.id === p.id)!;
@@ -359,7 +370,7 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
     /** Angezeigte Nachspielzeit in Minuten */ nach: p.nach ?? null, var: !!p.regel?.var, ruhe: p.ruhe ?? null, gewicht: gewicht(p),
     /** Was nach der Pause kommt */ naechstes: p.elfer ? 'Elfmeterschießen' : p.ende3 ? (p.halb3 && p.schritt >= p.halb3 ? 'Zweite Hälfte der Verlängerung' : 'Verlängerung') : 'Zweite Halbzeit',
     elfer: p.elfer ? { serie: p.elfer.serie.map(x => [...x]), stand: elferstand(p)! } : null,
-    /** Hier wurden ruhige Phasen übersprungen: Die Ansicht gleitet zu diesem Stand. */ raffer: false,
+    /** Hier wurden ruhige Phasen übersprungen: Die Ansicht gleitet zu diesem Stand. */ raffer: false, /** Hier wartet eine eigene Chance darauf, dass man sie selbst spielt */ chance: null as Chancenbild | null,
     ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: kommentiere(w, s, p.ereignisse, ab), reportage: s.ohneReporter ? null : besetzung(w, s), anzahl: p.ereignisse.length,
     mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: coacht(w), /** Als Co-Trainer: so viele Ratschläge nimmt der Cheftrainer noch an */ rat: istCoTrainer(w) && !w.interim ? MAX_RAT - (p.rat ?? 0) : null, formationen: Object.keys(FORMATIONEN),
     teams: p.teams.map(t => ({

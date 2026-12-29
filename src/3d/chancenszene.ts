@@ -11,7 +11,7 @@ export interface Marke { name: string; /** Bildpunkt */ x: number; y: number; am
 
 export class Chancenszene extends Szene3D {
   chance: Chance | null = null; private dreh = 0; private strahl = new Raycaster(); private roll = new Vector3(); private weite = new Map<Mann, { weg: number; phase: number }>(); private held = false; private b = 1; private h = 1; private nullbild = new Vector3();
-  constructor(leinwand: HTMLCanvasElement, teams: [Chancenteam, Chancenteam], sparsam = false) { super(leinwand, { teams }, sparsam); for (const team of [0, 1] as const) for (const m of teams[team].elf) this.wartet.push({ m: m as unknown as Platz, team, jacke: false }); }
+  constructor(leinwand: HTMLCanvasElement, teams: [Chancenteam, Chancenteam], sparsam = false, /** Nur diese Spieler werden gebaut */ nur?: Set<string>) { super(leinwand, { teams }, sparsam); for (const team of [0, 1] as const) for (const m of teams[team].elf) if (!nur || nur.has(m.id)) this.wartet.push({ m: m as unknown as Platz, team, jacke: false }); }
   override groesse(b: number, h: number, dichte: number) { this.b = b; this.h = h; super.groesse(b, h, dichte); }
   starte(c: Chance) { this.chance = c; this.neu = true; this.weite.clear(); this.held = false; for (const p of this.leute.values()) p.f.gruppe.visible = false; }
   protected override spiel(dt: number, hoch: boolean) {
@@ -46,7 +46,7 @@ export class Chancenszene extends Szene3D {
   marken(): Marke[] {
     const c = this.chance; if (!c || c.ausgang) return []; const r = 26, l: Marke[] = [];
     for (const f of c.leute) if (!f.team) { const name = rufname(f.m.name), [x, y, vorn] = this.punkt(f.x, (f.m.cm ?? 181) / 100 + 0.28, f.z), drin = vorn && x > 8 && x < this.b - 8 && y > 70 && y < this.h; const kx = Math.min(this.b - r, Math.max(r, x)), ky = Math.min(this.h - 160, Math.max(130, vorn ? y : this.h - 160)); l.push({ name, x: drin ? x : kx, y: drin ? y : ky, am: f === c.am, abseits: c.imAbseits(f), rand: drin ? null : Math.atan2((vorn ? y : this.h * 2) - ky, x - kx) }); }
-    // Namen am selben Rand rücken untereinander, damit jeder lesbar bleibt.
-    l.sort((p, q) => p.y - q.y).forEach((m, i) => { if (m.rand !== null) for (const n of l.slice(0, i)) if (n.rand !== null && Math.abs(n.x - m.x) < 60 && m.y - n.y < 23) m.y = n.y + 23; }); return l;
+    // Namen, die sich überdecken, rücken untereinander, damit jeder lesbar bleibt.
+    l.sort((p, q) => p.y - q.y).forEach((m, i) => { if (!m.am) for (const n of l.slice(0, i)) if (!n.am && Math.abs(n.x - m.x) < 76 && m.y - n.y < 23) m.y = n.y + 23; }); return l;
   }
 }
