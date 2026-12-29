@@ -6,6 +6,7 @@
  */
 import { kader } from './aufstellung.ts';
 import { buche } from './finanzen.ts';
+import { stimme } from './fans.ts';
 import { landVon } from './lebenslauf.ts';
 import { niveau, selbst, zeigeGeld } from './markt.ts';
 import { poste, wuerfel } from './medien.ts';
@@ -95,6 +96,7 @@ const FEHLER = ['Eine hohe Steuernachzahlung trifft {v} unvorbereitet.', 'Der Ha
 
 /** Nachricht im eigenen Verein, Hinweis in der eigenen Liga und ein Beitrag der Medien bei bekannten Vereinen */
 function melde(w: Welt, z: Zufall, e: Weltereignis, titel: string, folge: string) {
+  stimme(w, e.verein, { investor: landVon(w, e.verein) === 'GER' ? -9 : 4, ausstieg: -5, krise: -9, saniert: 6, sensation: 6 }[e.art as string] ?? 0);
   const eigen = e.verein === w.verein, liga = w.vereine[e.verein].liga === meineLiga(w).id;
   if (eigen) nachricht(w, titel, `${e.text} ${folge}`, true, 'Vorstand'); else if (liga) nachricht(w, `${vereinsName(w, e.verein)}: ${titel}`, e.text, false, 'Liga');
   if (w.medien && (eigen || liga || (e.gewicht === 3 && z.chance(0.5)))) poste(w, wuerfel(w, `welt/${e.id}`), { thema: 'investor', art: 'presse', verein: e.verein, text: e.text, mixThema: { investor: 'investor', ausstieg: 'schlecht', krise: 'schlecht', absturz: 'schlecht' }[e.art as string] ?? 'gut', mix: ['fan', 'fan', 'talk'], wucht: 1.5 });

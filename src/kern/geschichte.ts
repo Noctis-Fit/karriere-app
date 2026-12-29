@@ -5,6 +5,7 @@
  */
 import { INTERIM } from './karriere.ts';
 import { ehre, ruhmeshalle, stelleWahlAuf, waehle } from './ehrungen.ts';
+import { rivalitaet } from './fans.ts';
 import { istDerby } from './derbys.ts';
 import { niveau } from './markt.ts';
 import { GAST, pokalLiga } from './pokal.ts';
@@ -13,6 +14,7 @@ import { SUPERPOKALE } from './superpokal.ts';
 import { saisoneintraege } from './saisonwerte.ts';
 import type { Bestwert, Ergebnis, Ewig, Geschichte, Geschichtssaison, Spiel, Spieler, TabellenZeile, Trainerakte, Vereinsrekorde, Welt, Wettbewerbsrekorde } from './typen.ts';
 import { staerke } from './staerke.ts';
+import { duell } from './trainerwelt.ts';
 
 const LISTE = 10, WELTLISTE = 25, VEREINSLISTE = 5, SENSATIONEN = 40, TRANSFERS = 40, LAUFBAHNEN = 1500;
 export const pokalschluessel = (name: string) => `pokal/${name}`;
@@ -109,7 +111,7 @@ function werteSpiele(w: Welt, g: Geschichte, stark: Map<string, number>) {
     if (ligen.has(s.liga)) for (const [v, x] of [[s.h, d], [s.a, -d]] as const) {
       const n = x < 0 ? 0 : (serie.get(v) ?? 0) + 1; serie.set(v, n); const r = wettbewerb(g, s.liga); if (n > (r.serie?.[2] ?? 4)) r.serie = [w.saison, v, n];
     }
-    if (istDerby(s.h, s.a)) {
+    if (istDerby(s.h, s.a) || rivalitaet(w, s.h, s.a) === 2) {
       const [a, b] = [s.h, s.a].sort(), x = g.derbys[`${a}/${b}`] ??= { b: [0, 0, 0, 0, 0, 0], letzte: [] }, um = s.h !== a, da = um ? -d : d;
       x.b[0]++; x.b[da > 0 ? 1 : da ? 3 : 2]++; x.b[4] += s.erg[um ? 1 : 0]; x.b[5] += s.erg[um ? 0 : 1]; if (d && abstand(e) > abstand(x.hoch)) x.hoch = e; x.letzte.unshift(e); if (x.letzte.length > 6) x.letzte.length = 6;
     }
@@ -131,6 +133,7 @@ export function trainerbilanz(w: Welt, s: Spiel) {
     const a: Trainerakte = g.trainer[v.trainer] ??= { st: [], titel: [] }; let t = a.st.find(y => !y.bis && y.verein === id); if (!t) a.st.push(t = { verein: id, von: w.datum, sp: 0, s: 0, u: 0, n: 0 });
     t.sp++; t[x > 0 ? 's' : x ? 'n' : 'u']++;
   }
+  duell(w, s, d);
 }
 /** Schließt Stationen, die nicht mehr laufen, und erkennt Namensgleichheit */
 function schliesseStationen(w: Welt, g: Geschichte) {
