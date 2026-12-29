@@ -74,7 +74,7 @@ function findeVerein(w: Welt, e: Ehemaliger, z: Zufall): string | null {
 function werdeTrainer(w: Welt, e: Ehemaliger) {
   // Trainer werden über ihren Namen geführt. Gibt es ihn schon, bleibt der Ehemalige in seinem Amt.
   if (w.trainer?.[e.name] || e.name === w.nutzer || Object.values(w.vereine).some(v => v.trainer === e.name)) { e.ziel = 'cotrainer'; return; }
-  const p = profil(w, e.name); p.koennen = e.koennen; if (e.stationen.some(x => x.was === 'jugendtrainer')) p.jugend = Math.min(97, p.jugend + 10); e.trainer = true; (w.trainerfrei ??= []).push(e.name);
+  const p = profil(w, e.name); p.koennen = e.koennen; p.geb = e.geb; p.nat = e.nat; p.ruf = Math.min(e.koennen + 6, e.ruf - 6); p.frei = w.datum; if (e.stationen.some(x => x.was === 'jugendtrainer')) p.jugend = Math.min(97, p.jugend + 10); e.trainer = true; (w.trainerfrei ??= []).push(e.name);
 }
 /** Vereine setzen gern auf bekannte Gesichter: ein freier Trainer, der hier gespielt hat und dessen Können zum Verein passt. */
 export function bekannterTrainer(w: Welt, v: Verein, z: Zufall): string | null {
@@ -82,8 +82,6 @@ export function bekannterTrainer(w: Welt, v: Verein, z: Zufall): string | null {
   const hier = l.filter(e => e.vereine.includes(v.id)); if (hier.length && z.chance(0.6)) return z.aus(hier).name;
   const passt = l.filter(e => Math.abs(e.koennen - (v.niveau - 6)) < 5); return passt.length && z.chance(0.12) ? z.aus(passt).name : null;
 }
-/** Frühere Profis warten lieber auf eine passende Stelle, als einen viel kleineren Verein zu trainieren. */
-export const zuGross = (w: Welt, name: string, n: number) => (w.ehemalige ?? []).some(e => e.trainer && e.name === name && e.koennen > n + 8);
 function melde(w: Welt, e: Ehemaliger, wo: string, erstes: boolean) {
   const mein = wo === w.verein, was = EXROLLEN[amtVon(e)!.was]; if (!mein && !e.mein && !(erstes && e.ruf >= 82)) return; const alt = e.vereine.includes(wo);
   if (e.mein && !mein) nachricht(w, `${e.name} hat eine neue Aufgabe`, `Unser früherer Spieler ist jetzt ${was} bei ${vereinsName(w, wo)}.`, false, 'Geschäftsstelle');

@@ -57,7 +57,7 @@ export function jugendwelt(w: Welt, a: Jugendalter, s?: Jugendspiel): Welt {
     const belegt = new Set<number>(); l.sort((x, y) => +(y.pos === 'TW') - +(x.pos === 'TW')); for (const x of l) if (x.nr && !belegt.has(x.nr)) belegt.add(x.nr); else x.nr = 0; let n = 1; for (const x of l) if (!x.nr) { while (belegt.has(n)) n++; x.nr = n; belegt.add(n); }
     const formation = echt?.taktik.formation ?? new Zufall(streuwert(id)).aus(Object.keys(FORMATIONEN));
     const taktik: Taktik = eigen && ich ? jugendtaktik(w) : { formation, ausrichtung: 0, pressing: 0, ...rotation(l, formation, z), anweisungen: {}, auto: false };
-    vereine[id] = { ...(echt ?? { id, kurz: name.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).map(x => x[0]).join('').slice(0, 3).toUpperCase(), farbe: '#5b6470', kapazitaet: 0, niveau: 50, konto: 0, einnahmen: 0, lohnrahmen: 0, quelle: null }), name: `${name} ${a}`, liga: w.vereine[j.verein].liga, stadion: s?.neutral ? 'Stadion auf neutralem Platz' : `Nachwuchsstadion von ${name}`, trainer: eigen && ich ? w.nutzer : `${a}-Trainer`, taktik } as Verein;
+    vereine[id] = { ...(echt ?? { id, kurz: name.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).map(x => x[0]).join('').slice(0, 3).toUpperCase(), farbe: '#5b6470', kapazitaet: 0, niveau: 50, konto: 0, einnahmen: 0, lohnrahmen: 0, quelle: null }), name: `${name} ${a}`, liga: w.vereine[j.verein].liga, stadion: s?.neutral ? 'Stadion auf neutralem Platz' : `Nachwuchsstadion von ${name}`, trainer: eigen && ich ? w.nutzer : `${a}-Trainer`, taktik, /* Bei Jugendspielen gibt es weder Kurve noch Protest. */ fans: undefined } as Verein;
     for (const x of l) spieler[x.id] = x;
   }
   const liste: Spiel[] = []; if (s) {

@@ -6,19 +6,19 @@ import { FLAGGE, geld, Karte, LAND, LigaWahl, useAnsicht, useApp, Wahl, Wappen, 
 type P = { id: string; name: string; nat: string; seite: 'spieler' | 'legende' | null };
 type V = { id: string; name: string; kurz: string; farbe: string };
 type E = { saison: string; h: V; a: V; erg: [number, number] };
-const komma = (l: string[]) => l.filter(Boolean).join(', ');
+export const komma = (l: string[]) => l.filter(Boolean).join(', ');
 const Mensch = ({ p, flagge }: { p: P; flagge?: boolean }) => { const { gehe } = useApp(), f = flagge && FLAGGE[p.nat] ? `${FLAGGE[p.nat]} ` : ''; return p.seite ? <>{f}<button className="link" onClick={() => gehe({ art: p.seite!, id: p.id })}>{p.name}</button></> : <>{f}{p.name}</>; };
-const Klub = ({ v, wappen = true }: { v: V; wappen?: boolean }) => { const { gehe } = useApp(); return <>{wappen && <Wappen v={v} />}{v.id ? <button className="link" onClick={() => gehe({ art: 'chronik', id: v.id })}>{v.name}</button> : v.name}</>; };
-const Coach = ({ n }: { n: string }) => { const { gehe } = useApp(); return <button className="link" onClick={() => gehe({ art: 'trainerakte', id: n })}>{n}</button>; };
-const Leer = ({ children }: { children: ReactNode }) => <p className="leer">{children}</p>;
+export const Klub = ({ v, wappen = true }: { v: V; wappen?: boolean }) => { const { gehe } = useApp(); return <>{wappen && <Wappen v={v} />}{v.id ? <button className="link" onClick={() => gehe({ art: 'chronik', id: v.id })}>{v.name}</button> : v.name}</>; };
+export const Coach = ({ n }: { n: string }) => { const { gehe } = useApp(); return <button className="link" onClick={() => gehe({ art: 'trainerakte', id: n })}>{n}</button>; };
+export const Leer = ({ children }: { children: ReactNode }) => <p className="leer">{children}</p>;
 const Spiel = ({ n, e, dazu }: { n?: string; e: E; dazu?: string }) => <li>{n && <b>{n}</b>}<span className="rekordspiel"><Klub v={e.h} wappen={false} /><strong>{e.erg[0]}:{e.erg[1]}</strong><Klub v={e.a} wappen={false} /></span><small>{komma([dazu ?? '', e.saison])}</small></li>;
 type Zeile = NonNullable<ReturnType<Ansichten['rekorde']>['hier']>['tore'][number];
 /** Rangliste von Spielern */
 const Liste = ({ titel, l, was, ohneVerein }: { titel: string; l: Zeile[]; was: string; ohneVerein?: boolean }) => <Karte titel={titel} eng>{l.length ? <table className="tab"><thead><tr><th>Pl.</th><th className="name">Spieler</th><th>{was}</th></tr></thead><tbody>{l.map(z => <tr key={z.key}><td>{z.rang}</td><td className="name"><Mensch p={z.p} flagge /><small>{komma([ohneVerein ? '' : z.v.name, z.saison ?? ''])}</small></td><td><b>{z.wert.toLocaleString('de')}</b></td></tr>)}</tbody></table> : <Leer>Noch keine Einträge.</Leer>}</Karte>;
 type Bund = { name: string; anzahl: number; saisons: string };
-const Buendel = ({ l }: { l: Bund[] }) => <ul className="jobs">{l.map(t => <li key={t.name}><b>{t.anzahl > 1 && `${t.anzahl}× `}{t.name}</b><small>{t.saisons}</small></li>)}</ul>;
-const Ruhm = ({ r }: { r: { saison: string; grund: string } }) => <section className="karte ruhm"><b>Hall of Fame</b><p>Aufgenommen nach der Saison {r.saison}. {r.grund}</p></section>;
-const Zahlen = ({ l }: { l: [string, string | number][] }) => <div className="kennzahlen">{l.map(([n, x]) => <div key={n}><b>{typeof x === 'number' ? x.toLocaleString('de') : x}</b><small>{n}</small></div>)}</div>;
+export const Buendel = ({ l }: { l: Bund[] }) => <ul className="jobs">{l.map(t => <li key={t.name}><b>{t.anzahl > 1 && `${t.anzahl}× `}{t.name}</b><small>{t.saisons}</small></li>)}</ul>;
+export const Ruhm = ({ r }: { r: { saison: string; grund: string } }) => <section className="karte ruhm"><b>Hall of Fame</b><p>Aufgenommen nach der Saison {r.saison}. {r.grund}</p></section>;
+export const Zahlen = ({ l }: { l: [string, string | number][] }) => <div className="kennzahlen">{l.map(([n, x]) => <div key={n}><b>{typeof x === 'number' ? x.toLocaleString('de') : x}</b><small>{n}</small></div>)}</div>;
 
 const TEILE: [Geschichtsteil, string][] = [['saisons', 'Saisons'], ['ewig', 'Ewige Tabelle'], ['rekorde', 'Rekorde'], ['wahlen', 'Auszeichnungen'], ['ruhm', 'Hall of Fame'], ['derbys', 'Derbys']];
 export function Geschichte({ start, liga }: { start?: Geschichtsteil; liga?: string }) {
@@ -104,11 +104,4 @@ export function Legende({ id }: { id: string }) {
     <div className="raster"><Karte titel="Stationen" eng><table className="tab"><thead><tr><th className="name">Verein</th><th>Sp.</th><th>Tore</th><th>Vorl.</th></tr></thead><tbody>{d.stationen.map((s, i) => <tr key={i}><td className="name"><Klub v={s.v} /><small>{komma([s.zeit, s.liga])}</small></td><td>{s.sp}</td><td>{s.tore}</td><td>{s.vor}</td></tr>)}</tbody></table></Karte>
       {d.orden.length > 0 && <Karte titel="Auszeichnungen" eng><Buendel l={d.orden} /></Karte>}<Karte titel="Titel" eng>{d.titel.length ? <Buendel l={d.titel} /> : <Leer>Kein Titel seit Beginn deiner Karriere.</Leer>}</Karte></div>
     <p className="hinweis">Gezählt werden Spiele, Tore und Titel seit Beginn deiner Karriere, nicht die echten Werte davor.</p></>;
-}
-export function Trainerakte({ name }: { name: string }) {
-  const d = useAnsicht('trainerakte', name); if (!d) return <><h1>{name}</h1><Karte><Leer>Zu diesem Trainer gibt es noch keine Bilanz.</Leer></Karte></>;
-  return <><h1>{d.name}</h1><p className="unter">Trainer. Bilanz seit Beginn deiner Karriere.</p>{d.ruhm && <Ruhm r={d.ruhm} />}{d.mehrere && <p className="hinweis">Mehrere Trainer tragen diesen Namen. Die Bilanz zählt deshalb nicht für Rekorde.</p>}
-    <Zahlen l={[['Spiele', d.sp], ['Siege', d.s], ['Unentschieden', d.u], ['Niederlagen', d.n], ['Siegquote', d.sp ? `${Math.round(d.s / d.sp * 100)} %` : '–']]} />
-    <div className="raster"><Karte titel="Stationen" eng><ul className="jobs">{d.stationen.map(s => <li key={s.v.name + s.von}><b><Klub v={s.v} /></b><small>{zeige(s.von)} bis {s.bis ? zeige(s.bis) : 'heute'}. {s.sp} Spiele: {s.s} Siege, {s.u} Unentschieden, {s.n} Niederlagen.</small></li>)}</ul></Karte>
-      {d.orden.length > 0 && <Karte titel="Auszeichnungen" eng><Buendel l={d.orden} /></Karte>}<Karte titel="Titel" eng>{d.titel.length ? <Buendel l={d.titel} /> : <Leer>Noch kein Titel.</Leer>}</Karte></div></>;
 }

@@ -9,6 +9,7 @@ import { FORMATIONEN } from './formationen.ts';
 import { analysiereSpiel } from './analyse.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
 import { vereinsjahr } from './vereinswelt.ts';
+import { fanjahr, fanspiel, fanwoche } from './fans.ts';
 import { baufortschritt, finanzjahr, spieltag, stufe } from './finanzen.ts';
 import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karriere.ts';
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
@@ -39,6 +40,7 @@ import { altereNationen, rufeZurueck, spieleTurniere, turnierkalender } from './
 import type { Pos, Spiel, Spieler, Welt } from './typen.ts';
 import { berechneKurz } from './kurzspiel.ts';
 import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSpielplan, schaetzePotenzial, vereinsName } from './welt.ts';
+import { trainersaison } from './trainerwelt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
 import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
 import { haltJugendsaisonFest, setzeWunschspieler, setzeWunschsystem, trainingserholung, trainingsmonat } from './trainerarbeit.ts';
@@ -119,6 +121,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
       nachVerletzung(w, x, tageZwischen(w.datum, x.verletzt.bis));
     }
   }
+  mitKaderspeicher(() => fanspiel(w, s, p.ereignisse.filter(e => e.art === 'rot').length));
   if (eigenes) { mitKaderspeicher(() => { medienspiel(w, s); analysebeitrag(w, s); }); nachSpiel(w, s); } else nachBesuch(w, s, p.teams.flatMap(t => [...t.elf, ...fertigeMaenner(t)].map(m => m.id)));
 }
 /** Alle eingesetzten Spieler eines Teams mit dem Schritt, in dem ihr Einsatz endete */
@@ -156,7 +159,7 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); messengertag(w); geschichtstag(w);
   });
   w.zufall = z.s;
@@ -168,13 +171,13 @@ function saisonwechsel(w: Welt, z: Zufall) {
   const jaeger = Object.values(w.spieler).filter(s => s.stat.tore && s.verein && !s.leiheAn && w.vereine[s.verein].liga === meineLiga(w).id).sort((a, b) => b.stat.tore - a.stat.tore).slice(0, 20).map(s => ({ name: s.name, verein: s.verein!, tore: s.stat.tore }));
   const l = meineLiga(w), t = tabellen[l.id], platz = t.findIndex(x => x.verein === w.verein) + 1, titel = +((u21Meister(w, l) ?? t[0].verein) === w.verein) + (w.pokale ?? []).filter(p => w.verein && p.art !== 'super' && p.sieger === w.verein).length, superfeld = superteilnehmer(w, tabellen);
   w.archiv.push({ saison: alt, verein: w.verein, tabellen, ...(w.ligen.some(x => x.art) && { meister: Object.fromEntries(w.ligen.flatMap(x => { const m = u21Meister(w, x); return m ? [[x.id, m]] : []; })) }), torjaeger: jaeger, pokale: (w.pokale ?? []).flatMap(p => p.sieger ? [{ name: p.name, sieger: p.sieger }] : []) });
-  mitKaderspeicher(() => schreibeSaison(w, tabellen)); const u21 = u21Meister(w, l);
+  mitKaderspeicher(() => { schreibeSaison(w, tabellen); trainersaison(w, tabellen); }); const u21 = u21Meister(w, l);
   const ligaVorher = new Map(Object.values(w.vereine).map(v => [v.id, v.liga])), tausch = aufUndAbstieg(w.ligen, tabellen, w.vereine, sieger, alt);
   for (const lg of w.ligen) for (const v of lg.vereine) w.vereine[v].liga = lg.id;
   saisonpraemie(w, tabellen); mitKaderspeicher(() => finanzjahr(w, new Map(Object.values(tabellen).flatMap(t => t.map((x, i) => [x.verein, 1 - i / (t.length - 1)] as [string, number]))), z));
   mitKaderspeicher(() => { for (const x of tausch) { for (const v of x.auf) ligawechsel(w, v, true); for (const v of x.ab) ligawechsel(w, v, false); } });
   for (const s of spaetstarter(w, z)) if (s.verein === w.verein) nachricht(w, `${s.name} überrascht alle`, `${s.name} hat eine starke Saison gespielt und kann noch deutlich besser werden, als wir dachten. Andere Vereine werden das bald bemerken.`, false, 'Scout');
-  w.saison++; w.datum = saisonStart(w.saison); mitKaderspeicher(() => vereinsjahr(w, tabellen, alt, ligaVorher));
+  w.saison++; w.datum = saisonStart(w.saison); mitKaderspeicher(() => { vereinsjahr(w, tabellen, alt, ligaVorher); fanjahr(w, tabellen, alt, ligaVorher); });
   for (const s of Object.values(w.spieler)) {
     s.hist.push(...saisoneintraege(s, alt)); s.stat = leereStatistik(); delete s.pokal; delete s.teile; delete s.europa; s.gelb = 0; s.form = 0;
     if (s.leiheAn) s.leiheAn = null;

@@ -1,3 +1,4 @@
+import { Fankarte } from './Fans.tsx';
 import { Marktwert } from './Marktwert.tsx';
 import { Vereinsprofil } from './Fussballwelt.tsx';
 import { Trainertaktik } from './Spielidee.tsx';
@@ -58,14 +59,14 @@ export function Kader({ id }: { id?: string }) {
   const Reihe = (s: KaderZeile) => <tr key={s.id} onClick={() => gehe({ art: 'spieler', id: s.id })} className={s.bereit ? '' : 'aus'}>
     <td className="pos">{s.pos}</td><td className="name"><button className="link">{s.name}</button> <Phase p={s.phase} />{(s.status || s.leiheVon) && <small>{s.status || `Leihe von ${s.leiheVon}`}</small>}{s.liste && <small>Auf der Transferliste</small>}</td><td>{s.geschaetztesAlter ? '~' : ''}{s.alter}</td><td><Staerke n={s.staerke} u={s.unsicher} /></td>
     {sicht === 'jetzt' ? <><td><Fit n={s.fit} /></td><td className={s.stimmung === 'unzufrieden' ? 'rot' : ''}>{s.stimmung}</td></> : sicht === 'vertrag' ? <><td className={s.vertragBis < `${+j.slice(0, 4) + 1}-01-01` && !s.leiheVon ? 'rot' : ''}>{s.vertragBis.slice(0, 4)}</td><td className="eineZeile">{geld(s.wert).replace(' €', '')}</td></> : <><td>{s.sp}</td><td>{s.tore}</td><td>{s.vor}</td><td>{s.note ? s.note.toFixed(1).replace('.', ',') : '–'}</td></>}</tr>;
-  return <><h1>{d.verein.name}</h1><p className="unter">{d.ligaName}. {d.verein.stadion}, {d.verein.kapazitaet.toLocaleString('de')} Plätze. Trainer: {d.verein.trainer}. {d.spieler.length} Spieler.{d.partner && <> <button className="link" onClick={() => gehe({ art: 'verein', id: d.partner!.id })}>{d.partner.name} ansehen</button></>} <button className="link" onClick={() => gehe({ art: 'chronik', id: d.verein.id })}>Vereinschronik ansehen</button>{id && <> <button className="link" onClick={() => gehe({ art: 'jugendverein', id })}>U19 und U17 ansehen</button></>}</p>
+  return <><h1>{d.verein.name}</h1><p className="unter">{d.ligaName}. {d.verein.stadion}, {d.verein.kapazitaet.toLocaleString('de')} Plätze. Trainer: {d.verein.trainer === 'Interimstrainer' ? d.verein.trainer : <button className="link" onClick={() => gehe({ art: 'trainerakte', id: d.verein.trainer })}>{d.verein.trainer}</button>}. {d.spieler.length} Spieler.{d.partner && <> <button className="link" onClick={() => gehe({ art: 'verein', id: d.partner!.id })}>{d.partner.name} ansehen</button></>} <button className="link" onClick={() => gehe({ art: 'chronik', id: d.verein.id })}>Vereinschronik ansehen</button>{id && <> <button className="link" onClick={() => gehe({ art: 'jugendverein', id })}>U19 und U17 ansehen</button></>}</p>
     {!d.eigener && k.verein.id && d.partner?.id !== k.verein.id && <div className="leiste"><button disabled={d.beobachtet} onClick={() => setSchicke(true)}>{d.beobachtet ? 'Wird gerade beobachtet' : 'Mannschaft beobachten lassen'}</button>
       {d.besuch && <button onClick={async () => { const an = !d.besuch!.geplant; if (await tu(kern.spielbesuch(an ? id! : null).then(() => true))) melde(an ? `Du fährst am ${zeige(d.besuch!.datum)} zum Spiel ${d.besuch!.h.name} gegen ${d.besuch!.a.name}.` : 'Besuch abgesagt.'); neu(); }}>{d.besuch.geplant ? 'Spielbesuch absagen' : `Spiel am ${zeige(d.besuch.datum)} selbst ansehen`}</button>}</div>}
     {schicke && <Losschicken art="verein" ziel={id!} name={d.verein.name} zu={() => setSchicke(false)} />}
     <Wahl name="Spalten" wert={sicht} optionen={[['jetzt', 'Zustand'], ['vertrag', 'Vertrag'], ['saison', 'Saisonwerte']]} onWahl={setSicht} />
     <Karte eng><table className="tab klick"><thead><tr><th>Pos.</th><th className="name">Name</th><th>Alter</th><th>Stärke</th>{sicht === 'jetzt' ? <><th>Fitness</th><th>Stimmung</th></> : sicht === 'vertrag' ? <><th>Bis 30.6.</th><th>Wert (€)</th></> : <><th>Sp.</th><th>Tore</th><th>Vorl.</th><th>Note</th></>}</tr></thead><tbody>{d.spieler.map(Reihe)}</tbody></table></Karte>
     <p className="hinweis">Stärke, Marktwert und Vertragsende sind Schätzwerte. Bei fremden Spielern steht eine Spanne, bis ein Scout sie beobachtet hat. Ein ~ markiert ein geschätztes Alter.</p>
-    {d.profil && <Vereinsprofil p={d.profil} />}
+    {d.profil && <Vereinsprofil p={d.profil} />}{d.fans && !d.eigener && <Fankarte f={d.fans} />}
     {d.verein.taktik && <Karte titel={`Taktik von ${d.verein.trainer}`}><Trainertaktik t={d.verein.taktik} /></Karte>}
     {d.verliehen.length > 0 && <Karte titel="Verliehen" eng><table className="tab klick"><tbody>{d.verliehen.map(Reihe)}</tbody></table></Karte>}
     {d.ehemalige.length > 0 && <Karte titel="Ehemalige Spieler im Amt"><dl>{d.ehemalige.map(e => <FeldZeile key={e.name} n={e.name} w={`${e.was}${e.hier ? ', spielte früher hier' : ''}`} />)}</dl></Karte>}</>;
@@ -143,9 +144,9 @@ export function Bericht({ id }: { id: string }) {
 /** Alles, was nicht in der Leiste unten steht, nach Bereichen. Netzwerke, Mail und Messenger liegen auf dem Handy. */
 export function Mehr({ zu, frei }: { zu: () => void; frei: boolean }) {
   const { gehe } = useApp(), gruppen: [string, [Seite, string][]][] = [
-    ...(frei ? [] : [['Verein', [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion']]] as [string, [Seite, string][]]]),
+    ...(frei ? [] : [['Verein', [[{ art: 'personal' }, 'Personal und Ämter'], [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'fans' }, 'Fans']]] as [string, [Seite, string][]]]),
     ['Meine Karriere', [...(frei ? [] : [[{ art: 'karriere' }, 'Meine Karriere'], [{ art: 'spielplan' }, 'Spielplan']] as [Seite, string][]), [{ art: 'kalender' }, 'Kalender'], [{ art: 'archiv' }, 'Frühere Saisons']]],
-    ['Fußballwelt', [[{ art: 'medien' }, 'Medien'], [{ art: 'fussballwelt' }, 'Fußballwelt'], [{ art: 'geschichte' }, 'Fußballgeschichte'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'jugendliga', id: '' }, 'Jugendligen und Youth League'], [{ art: 'ehemalige' }, 'Ehemalige Spieler']]],
+    ['Fußballwelt', [[{ art: 'medien' }, 'Medien'], [{ art: 'fussballwelt' }, 'Fußballwelt'], [{ art: 'trainerwelt' }, 'Trainerwelt'], [{ art: 'geschichte' }, 'Fußballgeschichte'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'jugendliga', id: '' }, 'Jugendligen und Youth League'], [{ art: 'ehemalige' }, 'Ehemalige Spieler']]],
     ['App', [[{ art: 'daten' }, 'Datenstand und Quellen']]],
   ];
   return <><h1>Mehr</h1><div className="raster mehr">{gruppen.map(([n, l]) => <Karte key={n} titel={n} eng><ul className="liste">{l.map(([s, t]) => <li key={t}><button onClick={() => gehe(s)}><span>{t}</span><small>›</small></button></li>)}</ul></Karte>)}</div><button onClick={zu}>Speichern und zur Karriereauswahl</button><p className="hinweis">Das Spiel speichert nach jedem Schritt von selbst.</p></>;

@@ -9,6 +9,7 @@ import { ausgaben, gesperrt, WETTKAMPF } from './turnierdaten.ts';
 import type { Partie } from './spiel.ts';
 import type { Laenderspiel, Turnier, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
+import { gibLandFrei, landIstFrei, uebergibLand } from './trainerwelt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 const BERATER = 'Dein Berater', VERBAND = 'Verband', STELLEN = 8, SPERRE = 700;
@@ -16,7 +17,7 @@ const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export const landesstaerke = (w: Welt, land: string) => niveauVon(w.nationen![land].punkte);
 const lohn = (n: number) => Math.max(40_000, Math.round(180_000 * Math.exp((n - 62) * 0.12) / 10_000) * 10_000);
 /** Nominierung oder Turnier laufen gerade. In dieser Zeit wechselt kein Verband den Trainer. */
-const beschaeftigt = (w: Welt, land: string) => (w.turniere ?? []).some(t => t.phase !== 'fertig' && Object.keys(t.kader).length && t.gruppen.flat().includes(land) && !t.raus.includes(land));
+export const beschaeftigt = (w: Welt, land: string) => (w.turniere ?? []).some(t => t.phase !== 'fertig' && Object.keys(t.kader).length && t.gruppen.flat().includes(land) && !t.raus.includes(land));
 export const turnierVon = (w: Welt, land = w.nationaltrainer?.land) => (w.turniere ?? []).filter(t => land && t.phase !== 'fertig' && t.gruppen.flat().includes(land) && !t.raus.includes(land)).sort((a, b) => a.beginn.localeCompare(b.beginn))[0] ?? null;
 /** Das Turnier, für das der eigene Kader schon benannt ist */
 export const eigenesTurnier = (w: Welt) => { const t = turnierVon(w); return t && t.kader[w.nationaltrainer!.land] ? t : null; };
@@ -32,7 +33,7 @@ export function oeffneVerbaende(w: Welt, z: Zufall) {
   if (!w.nationen || w.verein || w.nationaltrainer) return; const v = w.verband ??= { stellen: [], angebote: [] };
   v.stellen = v.stellen.filter(s => s.bis > w.datum && !beschaeftigt(w, s.land)); const drin = new Set(v.stellen.map(s => s.land));
   const l = Object.keys(w.nationen).filter(x => !drin.has(x) && !frueher(w, x) && !beschaeftigt(w, x) && !gesperrt(x, +w.datum.slice(0, 4))).map(x => ({ x, a: landesstaerke(w, x) - w.ruf! })).filter(x => x.a > -26 && x.a < 7);
-  while (v.stellen.length < STELLEN && l.length) { const y = z.gewichtet(l, x => Math.exp(-(((x.a + 5) / 8) ** 2))); l.splice(l.indexOf(y), 1); v.stellen.push({ land: y.x, bis: plusTage(w.datum, z.zahl(35, 90)) }); }
+  while (v.stellen.length < STELLEN && l.length) { const y = z.gewichtet(l, x => Math.exp(-(((x.a + 5) / 8) ** 2)) * (landIstFrei(w, x.x) ? 25 : 1)); l.splice(l.indexOf(y), 1); const bis = plusTage(w.datum, z.zahl(35, 90)); gibLandFrei(w, y.x, bis); v.stellen.push({ land: y.x, bis }); }
 }
 function biete(w: Welt, land: string, z: Zufall, warum: string) {
   const a = { id: w.zaehler++, land, jahre: z.zahl(2, 3), gehalt: lohn(landesstaerke(w, land)), frist: plusTage(w.datum, 14) }; w.verband!.angebote.push(a);
@@ -57,7 +58,7 @@ export function lehneVerbandAb(w: Welt, id: number) { const v = w.verband, a = v
 export function uebernimmLand(w: Welt, id: number) {
   const a = w.verband?.angebote.find(x => x.id === id); if (w.verein) throw new Error('Nationaltrainer kannst du nur ohne Verein werden.'); if (!a || a.frist < w.datum || w.nationaltrainer || beschaeftigt(w, a.land)) throw new Error('Dieses Angebot gilt nicht mehr.');
   const jahr = +w.datum.slice(0, 4) + a.jahre; w.nationaltrainer = { land: a.land, seit: w.datum, bis: `${jahr}-07-31`, gehalt: a.gehalt, vertrauen: 60, s: 0, u: 0, n: 0, taktik: { formation: '4-2-3-1', ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: false } };
-  delete w.verband; w.jobs = []; w.laufbahn!.push({ verein: '', land: a.land, von: w.datum }); if (w.berater) w.berater.auftrag = 'ruhig';
+  uebergibLand(w, a.land); delete w.verband; w.jobs = []; w.laufbahn!.push({ verein: '', land: a.land, von: w.datum }); if (w.berater) w.berater.auftrag = 'ruhig';
   const t = naechstes(w); nachricht(w, `Willkommen als Nationaltrainer von ${landname(w, a.land)}`, `Dein Vertrag läuft bis ${zeige(w.nationaltrainer.bis)}. ${t ? `Unser Ziel ist: ${t.name}, ab ${zeige(t.beginn)}. ` : ''}Zwei Wochen vor einem Turnier benennst du den Kader. Bis dahin kannst du die Zeit weiterlaufen lassen.`, false, VERBAND);
 }
 /** Nächstes Turnier, an dem das Land teilnehmen kann. `sicher`: Es ist ausgelost und das Land dabei. */
@@ -67,7 +68,7 @@ export function naechstes(w: Welt): { name: string; beginn: string; ort: string;
   return a ? { name: `${WETTKAMPF[a.art].name} ${a.jahr}`, beginn: a.beginn, ort: a.ort, sicher: a.gastgeber.includes(n.land) && a.art !== 'em' } : null;
 }
 /** Beendet das Amt. Aufgerufen bei Rücktritt, Entlassung und beim Wechsel zu einem Verein. */
-export function legeNieder(w: Welt, grund: string) { if (!w.nationaltrainer) return; const l = w.laufbahn!.at(-1)!; l.bis = w.datum; l.grund = grund; delete w.nationaltrainer; }
+export function legeNieder(w: Welt, grund: string) { if (!w.nationaltrainer) return; const l = w.laufbahn!.at(-1)!; l.bis = w.datum; l.grund = grund; const land = w.nationaltrainer.land; delete w.nationaltrainer; gibLandFrei(w, land, plusTage(w.datum, 35)); }
 export function tritAlsNationaltrainerZurueck(w: Welt) { const n = w.nationaltrainer; if (!n) throw new Error('Du bist kein Nationaltrainer.'); legeNieder(w, 'Zurückgetreten'); w.ruf = w.ruf! - 0.5; nachricht(w, 'Dein Rücktritt', `Du bist nicht mehr Nationaltrainer von ${landname(w, n.land)}. Ich suche jetzt eine neue Aufgabe für dich.`, false, BERATER); }
 function entlasse(w: Welt, grund: string) { const n = w.nationaltrainer!; legeNieder(w, 'Entlassen'); w.ruf = w.ruf! - 1.5; nachricht(w, `${landname(w, n.land)} trennt sich von dir`, `${grund} Wir danken dir für deine Arbeit.`, true, VERBAND); }
 function vertragspruefung(w: Welt) {
