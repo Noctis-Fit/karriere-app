@@ -119,7 +119,7 @@ export interface Vereinsweg {
   /** Saison, in der der Umbau nach einer Finanzkrise begann, und die letzte Saison des Umbaus */ umbau?: { seit: number; bis: number };
   /** Letzte Saisons: Saison, Liga, Platz */ verlauf: [saison: number, liga: string, platz: number][];
 }
-export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation' | 'protest' | 'rivalitaet' | 'fanfreundschaft';
+export type Weltereignisart = 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation' | 'rekord' | 'auszeichnung' | 'ruhm' | 'protest' | 'rivalitaet' | 'fanfreundschaft';
 export type Protestgrund = 'trainer' | 'spieler' | 'vorstand' | 'preise' | 'investor';
 /** `stufe`: 1 Spruchbänder, 2 Stimmungsboykott, 3 leere Blöcke. `wer`: Name des Trainers oder Kennung des Spielers */
 export interface Fanprotest { grund: Protestgrund; seit: string; stufe: 1 | 2 | 3; wer?: string }
