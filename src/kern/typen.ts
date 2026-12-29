@@ -131,7 +131,7 @@ export interface Trainerwechsel { datum: string; art: Trainerwechselart; trainer
 export interface Trainerrivalen { a: string; b: string; hitze: number; grund: string; seit: string; sp: number; s: number; u: number; n: number }
 /** Eigenständige Trainerwelt (trainerwelt.ts). `national`: Nationaltrainer der KI, bei freien Stellen `bis` zur Neubesetzung */
 export interface Trainerwelt { wechsel: Trainerwechsel[]; rivalen: Trainerrivalen[]; national: Record<string, { trainer?: string; seit: string; bis?: string }>; /** Schon ausgewertete Turniere */ turniere: string[]; /** Direkte Duelle des Nutzers: Spiele, Siege, Unentschieden, Niederlagen */ duelle: Record<string, [number, number, number, number]>; /** Echte Nationaltrainer der Kaderdatei sind übernommen */ echt?: true }
-export type Weltereignisart = 'trainer' | 'nationaltrainer' | 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation';
+export type Weltereignisart = 'trainer' | 'nationaltrainer' | 'investor' | 'ausstieg' | 'krise' | 'saniert' | 'ziel' | 'durchmarsch' | 'absturz' | 'rueckkehr' | 'sensation' | 'rekord' | 'auszeichnung' | 'ruhm';
 /** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
 export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; /** Leer bei Nationalteams, dann steht `land` */ verein: string; land?: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';

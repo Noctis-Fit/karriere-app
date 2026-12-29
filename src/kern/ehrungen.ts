@@ -1,6 +1,7 @@
 /**
  * Auszeichnungen und Ruhmeshalle: Spieler, Trainer und Talent der Saison je Liga, Elf der Saison, Ballon d’Or, Weltfußballer und Hall of Fame.
  * Bewertet werden nur Leistungen aus dem Spiel: Noten, Tabellenplatz, Titel, Stärke der Liga. Alle Gewichte sind gewählt, nicht gemessen.
+ * Gebrochene Rekorde, Wahlen und Aufnahmen stehen auch in der gemeinsamen Chronik. Überraschungsmeister trägt dort schon vereinswelt.ts ein.
  * Ehrungen wirken: Geehrte Spieler sind zufriedener, der Ruf des Nutzers und das Vertrauen des Vorstands steigen, die Medien berichten.
  */
 import { alter } from './datum.ts';
@@ -10,6 +11,7 @@ import { fans, laune, poste, vertrauen, wuerfel } from './medien.ts';
 import { saisonName } from './regeln.ts';
 import { staerke } from './staerke.ts';
 import type { Geschichte, Geschichtssaison, Pos, Spieler, TabellenZeile, Welt } from './typen.ts';
+import { trageEin } from './vereinswelt.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 
 const ELFLIGEN = 12, JUNG = 21, klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), mittel = (l: number[]) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
@@ -47,6 +49,7 @@ const name = (w: Welt, g: Geschichte, id: string) => w.spieler[id]?.name ?? g.le
 /** Postfach, Netzwerke und Folgen. Gemeldet wird, was die eigene Liga, den eigenen Verein oder die ganze Fußballwelt betrifft. */
 function melde(w: Welt, g: Geschichte, s: Geschichtssaison, brueche: Rekordbruch[]) {
   const l = meineLiga(w), e = s.ehrungen?.[l.id], mein = (id?: string) => !!id && !!w.verein && w.spieler[id]?.verein === w.verein, trainer = w.verein ? w.vereine[w.verein].trainer : '';
+  if (e?.s && w.spieler[e.s]?.verein) trageEin(w, 'auszeichnung', w.spieler[e.s].verein!, `${name(w, g, e.s)} ist Spieler der Saison in der ${l.name}.${e.t ? ` Trainer der Saison ist ${e.t}.` : ''}`, 2);
   if (e && w.verein) {
     const zeilen = [e.s && `Spieler der Saison: ${name(w, g, e.s)}.`, e.t && `Trainer der Saison: ${e.t}.`, e.n && `Bestes Talent: ${name(w, g, e.n)}.`, e.j && `Torschützenkönig: ${name(w, g, e.j[0])} mit ${e.j[1]} Toren.`].filter(Boolean), elf = (s.elf?.[l.id] ?? []).filter(mein);
     if (zeilen.length) nachricht(w, `Die Auszeichnungen der ${l.name}`, `${zeilen.join(' ')}${elf.length ? ` In der Elf der Saison ${elf.length > 1 ? 'stehen' : 'steht'} von uns: ${elf.map(id => name(w, g, id)).join(', ')}.` : ''}`, mein(e.s) || mein(e.n) || mein(e.j?.[0]) || e.t === trainer);
@@ -55,9 +58,10 @@ function melde(w: Welt, g: Geschichte, s: Geschichtssaison, brueche: Rekordbruch
     if (w.medien && e.s) { const x = w.spieler[e.s]; if (x?.verein) poste(w, wuerfel(w, 'ehrung/liga'), { thema: 'interview', art: 'presse', verein: x.verein, s: x, text: `${x.name} (${vereinsName(w, x.verein)}) ist Spieler der Saison in der ${l.name}.${e.t ? ` Zum Trainer der Saison wurde ${e.t} gewählt.` : ''}`, mixThema: 'gut', mix: ['fan', 'fan', 'spieler'] }); }
   }
   for (const b of brueche) {
-    const liga = b.liga && w.ligen.find(x => x.id === b.liga), nah = b.verein === w.verein || b.liga === l.id; if (!w.medien || (liga && !nah)) continue;
+    const liga = b.liga && w.ligen.find(x => x.id === b.liga), nah = b.verein === w.verein || b.liga === l.id;
     const wer = b.spieler ? name(w, g, b.spieler) : '', v = vereinsName(w, b.verein), text = b.art === 'punkte' ? `Rekord in der ${(liga as { name: string }).name}: ${v} holt ${b.wert} Punkte. Die alte Bestmarke lag bei ${b.alt}.` : b.art === 'jaeger' ? `${b.wert} Tore in einer Saison: ${wer} (${v}) stellt in der ${(liga as { name: string }).name} einen neuen Rekord auf. Bisher waren es ${b.alt}.`
       : b.art === 'transfer' ? `Nie war ein Spieler teurer: ${v} zahlt ${zeigeGeld(b.wert)} für ${wer}. Der alte Rekord lag bei ${zeigeGeld(b.alt)}.` : `${wer} ist jetzt mit ${b.wert} Toren der erfolgreichste Torschütze seit ${g.saisons[0].saison}.`;
+    if (w.vereine[b.verein] && (!liga || nah || liga.stufe === 1)) trageEin(w, 'rekord', b.verein, text, liga ? 2 : 3); if (!w.medien || (liga && !nah)) continue;
     poste(w, wuerfel(w, `rekord/${b.art}/${b.liga ?? ''}`), { thema: 'interview', art: 'presse', verein: b.verein, ...(b.spieler && w.spieler[b.spieler] && { s: w.spieler[b.spieler] }), gross: !liga, text, mixThema: 'gut', mix: ['fan', 'fan', 'presse'] });
     if (b.verein === w.verein) nachricht(w, 'Ein Rekord für die Geschichte', text, false, 'Geschäftsstelle');
   }
@@ -108,6 +112,7 @@ export function waehle(w: Welt, g: Geschichte) {
 function verkuende(w: Welt, g: Geschichte, s: Geschichtssaison, was: string, l: [string, number, string][], dazu: string) {
   const x = w.spieler[l[0][0]], v = x.verein ?? l[0][2], podest = l.slice(1, 3).map(y => name(w, g, y[0])), meine = l.map((y, i) => ({ s: w.spieler[y[0]], i })).filter(y => w.verein && y.s?.verein === w.verein), oft = g.saisons.filter(y => (was === 'Weltfußballer' ? y.weltfussballer : y.ballon)?.[0][0] === x.id).length;
   const text = was === 'Weltfußballer' ? `${x.name} (${vereinsName(w, v)}) ist Weltfußballer des Jahres` : `${x.name} (${vereinsName(w, v)}) gewinnt den Ballon d’Or`;
+  if (w.vereine[v]) trageEin(w, 'auszeichnung', v, `${text}.${dazu}`, 3);
   if (w.medien) poste(w, wuerfel(w, `wahl/${was}`), { thema: 'interview', art: 'presse', verein: v, s: x, gross: true, wucht: 3, text: `${text}${oft > 1 ? `, schon zum ${oft}. Mal` : ''}.${podest.length === 2 ? ` Dahinter folgen ${podest.join(' und ')}.` : ''}${dazu}`, mixThema: 'gut', mix: ['fan', 'fan', 'gegner', 'spieler'] });
   for (const m of meine) laune(m.s, m.i === 0 ? 12 : 4);
   if (meine.length) { nachricht(w, meine[0].i === 0 ? `${meine[0].s.name}: ${was}` : `Unsere Spieler bei der Wahl: ${was}`, `${text}. Von uns ${meine.length > 1 ? 'landen' : 'landet'} ${meine.map(m => `${m.s.name} auf Platz ${m.i + 1}`).join(', ')}.${dazu}`, meine[0].i === 0, 'Geschäftsstelle'); w.post[0].spieler = meine[0].s.id; }
@@ -138,6 +143,7 @@ export function ruhmeshalle(w: Welt, g: Geschichte, s: Spieler | null) {
   }
 }
 function feiere(w: Welt, g: Geschichte, wer: string, verein: string | null, grund: string, mein: boolean) {
+  if (verein && w.vereine[verein]) trageEin(w, 'ruhm', verein, `${wer} kommt in die Hall of Fame. ${grund}.`, 3);
   if (w.medien && verein && w.vereine[verein]) poste(w, wuerfel(w, `ruhm/${g.ruhm.length}`), { thema: 'interview', art: 'presse', verein, gross: true, text: `Aufnahme in die Hall of Fame: ${wer}. ${grund}.`, mixThema: 'gut', mix: ['fan', 'fan', 'presse'] });
   if (mein && wer !== w.nutzer) { nachricht(w, `${wer} kommt in die Hall of Fame`, `${grund}. Unser Verein ist ein Teil dieser Geschichte.`, false, 'Geschäftsstelle'); if (w.medien) fans(w.medien, 2); }
 }
