@@ -80,7 +80,7 @@ export function vermittler(w: Welt) {
   const vermittle = (s: Spieler, land: string, nicht: string): string | null => {
     const ziel = suche(s, land, nicht); if (!ziel) return null; const z = new Zufall(streuwert(`${w.saat}/${w.saison}/vertrag/${s.id}`));
     raeume(w, s); wechsleImSpeicher(s, ziel); s.nr = 30; const nr = new Set(kader(w, ziel).filter(x => x !== s).map(x => x.nr)); while (nr.has(s.nr)) s.nr++;
-    s.gehalt = ueblichesGehalt(s); s.vertragBis = saisonEnde(w.saison + 1 + z.zahl(0, 1)); s.liste = false; delete s.versprochen; s.ausbildung ??= nicht; return ziel;
+    s.gehalt = ueblichesGehalt(s); s.vertragBis = saisonEnde(w.saison + 1 + z.zahl(0, 1)); s.liste = false; delete s.versprochen; delete s.klausel; delete s.weiter; delete s.wunsch; s.ausbildung ??= nicht; return ziel;
   };
   return { suche, vermittle };
 }
