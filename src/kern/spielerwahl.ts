@@ -8,5 +8,5 @@ export const ALTER: [number, number] = [17, 30], GROESSE: [number, number] = [16
 export const TALENTE: Record<Talent, { name: string; text: string }> = {
   solide: { name: 'Solide', text: 'Du kannst Stammspieler auf dem Niveau deines Vereins werden.' }, gross: { name: 'Großes Talent', text: 'Mit guter Arbeit reicht es für einen deutlich stärkeren Verein.' }, ausnahme: { name: 'Ausnahmetalent', text: 'Du kannst einer der Besten der Welt werden. Der Weg dorthin dauert Jahre.' },
 };
-/** Namen der vier Modi, mit denen eine Karriere beginnen kann */
-export const MODUSNAME: Record<Spielart, string> = { trainer: 'Cheftrainer', sportdirektor: 'Sportdirektor', spieler: 'Fußballer', alles: 'Alles in einem' };
+/** Namen der Modi, mit denen eine Karriere beginnen kann */
+export const MODUSNAME: Record<Spielart, string> = { trainer: 'Cheftrainer', sportdirektor: 'Sportdirektor', spieler: 'Fußballer', alles: 'Alles in einem', besitzer: 'Klubbesitzer' };

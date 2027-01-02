@@ -21,6 +21,12 @@ export const zuneigung = (w: Welt) => w.ich && istSpieler(w) ? Math.min(3.5, Mat
 export const unterChef = (w: Welt) => istCoTrainer(w) || istJugendtrainer(w) || (!!w.verein && istSpieler(w));
 /** Hat das Sportgericht den Nutzer gesperrt? Dann ruht sein Amt (wettskandal.ts). */
 export const gesperrt = (w: Welt) => !!w.privat?.sperre && w.privat.sperre.bis > w.datum;
+/** Wo 50+1 gilt, behalten die Mitglieder die Mehrheit der Stimmen. Verliert der Besitzer ihren Rückhalt, sperren sie sich gegen große Entscheidungen. */
+export const BLOCKADE = 30;
+export const blockiert = (w: Welt) => !!w.verein && !!w.besitz?.mitglieder && (w.vorstand?.vertrauen ?? 50) < BLOCKADE;
+export const pruefeMitglieder = (w: Welt) => { if (blockiert(w)) throw new Error(`Die Mitglieder blockieren diese Entscheidung, bis dein Rückhalt wieder bei ${BLOCKADE} von 100 liegt.`); };
+/** Der Besitzer ist absetzbar, wenn er weniger als die Hälfte hält. Unter 50+1 erst, wenn ein anderer Investor mehr hält als er, denn die Mehrheit haben dort immer die Mitglieder. */
+export const absetzbar = (w: Welt) => { const b = w.besitz; return !b || (b.mitglieder ? b.andere.some(x => x.art !== 'verein' && x.anteil > b.anteil) : b.anteil < 50); };
 /** Stellt der Nutzer die Mannschaft auf? Das gilt für Cheftrainer und für Co-Trainer, die gerade als Interimstrainer einspringen. */
 export const coacht = (w: Welt) => !gesperrt(w) && (istCheftrainer(w) || (istCoTrainer(w) && !!w.interim));
 

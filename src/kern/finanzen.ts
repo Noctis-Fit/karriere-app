@@ -16,7 +16,7 @@ import { unterChef } from './trainerteam.ts';
 
 const MIO = 1e6, GAST = 'gast';
 export const MAX_STUFE = 6, MAX_PLAETZE = 100_000, ZINS = 0.05, TILGUNG = 0.1;
-export const EINNAHMEN: Posten[] = ['tv', 'sponsoren', 'trikots', 'spieltag', 'praemien', 'verkaeufe'];
+export const EINNAHMEN: Posten[] = ['tv', 'sponsoren', 'trikots', 'spieltag', 'praemien', 'verkaeufe', 'einlagen'];
 /** Kosten je Ausbaustufe in Mio. Euro (Stufe 2 bis 6) und Dauer in Tagen je Stufe. */
 export const ANLAGEN: Record<Anlage, { name: string; wirkung: string; kosten: number[]; tage: number }> = {
   training: { name: 'Trainingszentrum', wirkung: 'Spieler entwickeln sich schneller.', kosten: [1.5, 4, 10, 25, 55], tage: 75 },
@@ -26,7 +26,7 @@ export const ANLAGEN: Record<Anlage, { name: string; wirkung: string; kosten: nu
   fanshop: { name: 'Fanshops', wirkung: 'Mehr Einnahmen aus Sponsoring und Fanartikeln.', kosten: [0.4, 1.2, 3.5, 9, 20], tage: 40 },
 };
 export const ARTEN = Object.keys(ANLAGEN) as Anlage[];
-export const leeresBuch = (): Buch => ({ tv: 0, sponsoren: 0, spieltag: 0, praemien: 0, verkaeufe: 0, gehaelter: 0, kaeufe: 0, handgeld: 0, provision: 0, betrieb: 0, zinsen: 0, bau: 0, trikots: 0, strafen: 0 });
+export const leeresBuch = (): Buch => ({ tv: 0, sponsoren: 0, spieltag: 0, praemien: 0, verkaeufe: 0, gehaelter: 0, kaeufe: 0, handgeld: 0, provision: 0, betrieb: 0, zinsen: 0, bau: 0, trikots: 0, strafen: 0, einlagen: 0, entnahmen: 0 });
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const staerkeVon = (w: Welt, id: string) => kaderstaerke(w, id, 55);
 /** Übliche Größe der Anhängerschaft nach sportlicher Stärke. */
