@@ -8,6 +8,7 @@ import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { buche } from './finanzen.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { uebernimmVerein } from './jugend.ts';
+import { klauselPflicht, klauselwahl } from './klauseln.ts';
 import { INTERIM, nachSpielerlaufbahn } from './karriere.ts';
 import { abloesefrei, forderung, geplanterLohn, marktwert, niveau, preis, ueblichesGehalt, vereinbare, vereinbarung, wechselhindernis, zeigeGeld } from './markt.ts';
 import { vorstandsziel } from './post.ts';
@@ -204,16 +205,18 @@ function verlaengerung(w: Welt, s: Spieler, i: Spielerich): string | null {
   const a: Spielerangebot = { id: w.zaehler++, verein: v.id, art: 'verlaengerung', abloese: 0, gehalt, handgeld: Math.min(Math.max(0, v.konto), f.handgeld), jahre: jahre > 32 ? 1 : jahre > 28 ? 2 : 3, frist: plusTage(w.datum, 21), aussicht }; i.angebote.push(a);
   nachricht(w, 'Dein Verein will verlängern', `${v.name} bietet dir ${a.jahre} ${a.jahre === 1 ? 'weiteres Jahr' : 'weitere Jahre'} und ${zeigeGeld(gehalt)} im Jahr. Antworte bis ${zeige(a.frist)} unter „Mein Spieler“.`, true, 'Sportdirektor'); return null;
 }
+/** In Spanien gehört eine Ausstiegssumme in jeden Vertrag. Auch sie ersetzt nicht die Zustimmung des Nutzers. */
+const pflichtklausel = (w: Welt, s: Spieler, verein: string) => klauselPflicht(w, verein) ? klauselwahl(w, s, verein).stufen[3].summe : null;
 const hole = (w: Welt, id: number) => { const s = meinSpieler(w), a = w.ich?.angebote.find(x => x.id === id); if (!s || !a || a.frist <= w.datum) throw new Error('Dieses Angebot gilt nicht mehr.'); return { s, a, i: w.ich! }; };
 export function nimmAngebotAn(w: Welt, id: number): string {
   const { s, a, i } = hole(w, id), v = w.vereine[a.verein];
   if (w.spiele.some(x => x.datum === w.datum && !x.erg && w.verein && (x.h === w.verein || x.a === w.verein))) throw new Error('Heute ist noch ein Spiel. Danach kannst du unterschreiben.');
   if (a.art === 'verlaengerung') {
     if (s.verein !== a.verein) throw new Error('Dieses Angebot gilt nicht mehr.'); s.gehalt = a.gehalt; s.vertragBis = `${+s.vertragBis.slice(0, 4) + a.jahre}-06-30`; s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -a.handgeld); i.verdient += a.handgeld;
-    i.angebote = i.angebote.filter(x => x !== a); delete i.wunsch; s.liste = false; s.zufrieden = Math.max(s.zufrieden, 75); bewege(w, 4); gleicheVertragAb(w, s); return `Du hast bis ${zeige(s.vertragBis)} verlängert.`;
+    i.angebote = i.angebote.filter(x => x !== a); delete i.wunsch; s.liste = false; s.zufrieden = Math.max(s.zufrieden, 75); bewege(w, 4); gleicheVertragAb(w, s); delete s.wunsch; const k = pflichtklausel(w, s, v.id); if (k) s.klausel = k; else delete s.klausel; return `Du hast bis ${zeige(s.vertragBis)} verlängert.`;
   }
   const h = wechselhindernis(w, s, a.verein); if (h) { i.angebote = i.angebote.filter(x => x !== a); throw new Error(h); } if (v.konto < a.abloese) { i.angebote = i.angebote.filter(x => x !== a); throw new Error(`${v.name} kann die Ablöse nicht mehr bezahlen und zieht sich zurück.`); }
-  const x = vereinbare(w, s, a.verein, { abloese: a.abloese, gehalt: a.gehalt, handgeld: a.handgeld, jahre: a.jahre, leihe: a.art === 'leihe' }); i.angebote = []; delete i.wunsch; i.verdient += a.handgeld; s.liste = false;
+  const x = vereinbare(w, s, a.verein, { abloese: a.abloese, gehalt: a.gehalt, handgeld: a.handgeld, jahre: a.jahre, leihe: a.art === 'leihe', klausel: a.art === 'leihe' ? null : pflichtklausel(w, s, a.verein) }); i.angebote = []; delete i.wunsch; i.verdient += a.handgeld; s.liste = false;
   if (x.vollzogen) { folgeVerein(w); return `Willkommen bei ${v.name}! Du bist sofort spielberechtigt.`; }
   nachricht(w, `Du wechselst zu ${v.name}`, `Der Wechsel gilt ab dem ${zeige(x.termin)}${s.verein ? `. Bis dahin spielst du weiter für ${vereinsName(w, s.verein)}` : ''}.`, false, BERATER); return `Einig! Am ${zeige(x.termin)} wechselst du zu ${v.name}.`;
 }
@@ -273,7 +276,7 @@ export function folgeVerein(w: Welt) {
 /** Gemeinsamer Modus: Übernimmt der Nutzer einen anderen Verein, holt er seinen Spieler zum nächsten Wechseltermin nach. Der neue Verein zahlt, was er kann. */
 export function holeMitspieler(w: Welt) {
   const s = meinSpieler(w); if (!w.vereint || !s || !w.verein || s.verein === w.verein || s.karriereende || vereinbarung(w, s.id)) return; const alt = s.verein, v = w.vereine[w.verein], frei = abloesefrei(w, s);
-  const x = vereinbare(w, s, v.id, { abloese: frei ? 0 : Math.round(Math.min(preis(w, s) ?? marktwert(w, s), Math.max(0, v.konto) * 0.6) / 1000) * 1000, gehalt: s.gehalt || ueblichesGehalt(s), handgeld: 0, jahre: 3 });
+  const x = vereinbare(w, s, v.id, { abloese: frei ? 0 : Math.round(Math.min(preis(w, s) ?? marktwert(w, s), Math.max(0, v.konto) * 0.6) / 1000) * 1000, gehalt: s.gehalt || ueblichesGehalt(s), handgeld: 0, jahre: 3, klausel: pflichtklausel(w, s, v.id) });
   nachricht(w, x.vollzogen ? 'Du spielst jetzt auch hier' : 'Du kommst auch als Spieler', `${x.vollzogen ? `Ab sofort stehst du im Kader von ${v.name}` : `Als Spieler gehörst du ab dem ${zeige(x.termin)} zu ${v.name}`}. ${x.abloese ? `Die Ablöse an ${vereinsName(w, alt!)} beträgt ${zeigeGeld(x.abloese)}.` : 'Eine Ablöse fällt nicht an.'}`, true, 'Geschäftsstelle');
 }
 
