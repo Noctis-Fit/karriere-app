@@ -3,6 +3,7 @@
  * Manche Nachrichten lassen sich beantworten. Die Antwort verändert die Zufriedenheit des Spielers.
  */
 import { einsatzbereit, kader } from './aufstellung.ts';
+import { formationsname } from './formationen.ts';
 import { antworteVorstand } from './karriere.ts';
 import { zielwunsch } from './aemter.ts';
 import { zielzuschlag } from './vereinswelt.ts';
@@ -92,7 +93,7 @@ export function vorbericht(w: Welt) {
   const torjaeger = kader(w, g.id).sort((a, b) => b.stat.tore - a.stat.tore)[0];
   // Die rechte Abwehrseite des Gegners liegt auf unserer linken Angriffsseite.
   w.post = w.post.filter(p => !p.titel.startsWith('Analyse: ')); // nur die aktuelle Analyse behalten
-  nachricht(w, `Analyse: ${g.name}`, `${g.name} spielt wohl im ${t.formation}. ${t.stil ? `Die Spielidee: ${ideenname(t.stil)}. ${TAKTIKEN[t.stil].text} ` : ''}Am anfälligsten ist die Abwehr ${['auf ihrer linken Seite, also über unsere rechte', 'in der Mitte', 'auf ihrer rechten Seite, also über unsere linke'][min]}. Am gefährlichsten sind sie ${['über links', 'durch die Mitte', 'über rechts'][max]}.${torjaeger?.stat.tore ? ` Bester Torschütze ist ${torjaeger.name} mit ${torjaeger.stat.tore} ${torjaeger.stat.tore === 1 ? 'Tor' : 'Toren'}.` : ''}`, false, w.modus === 'trainer' ? 'Co-Trainer' : 'Spielanalyst');
+  nachricht(w, `Analyse: ${g.name}`, `${g.name} spielt wohl im ${formationsname(t.formation)}. ${t.stil ? `Die Spielidee: ${ideenname(t.stil)}. ${TAKTIKEN[t.stil].text} ` : ''}Am anfälligsten ist die Abwehr ${['auf ihrer linken Seite, also über unsere rechte', 'in der Mitte', 'auf ihrer rechten Seite, also über unsere linke'][min]}. Am gefährlichsten sind sie ${['über links', 'durch die Mitte', 'über rechts'][max]}.${torjaeger?.stat.tore ? ` Bester Torschütze ist ${torjaeger.name} mit ${torjaeger.stat.tore} ${torjaeger.stat.tore === 1 ? 'Tor' : 'Toren'}.` : ''}`, false, w.modus === 'trainer' ? 'Co-Trainer' : 'Spielanalyst');
   const duell = duellhinweis(w, g.id); if (duell) nachricht(w, `Trainerduell mit ${g.trainer}`, duell, false, 'Medienabteilung');
   const muede = kader(w, w.verein).filter(x => einsatzbereit(x) && x.fit < 78 && w.vereine[w.verein].taktik.elf.includes(x.id));
   if (muede.length) nachricht(w, 'Belastung vor dem Spiel', `${muede.map(x => `${x.name} (${Math.round(x.fit)} %)`).join(', ')} ${muede.length === 1 ? 'ist' : 'sind'} noch nicht erholt. Eine Pause würde das Verletzungsrisiko senken.`, false, 'Physiotherapeut');
