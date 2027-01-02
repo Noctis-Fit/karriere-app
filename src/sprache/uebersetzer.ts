@@ -3,7 +3,7 @@
  * So bleiben Spielkern und Spielstände deutsch, und ein Wechsel der Sprache gilt auch für alte Nachrichten.
  * Ohne passenden Eintrag bleibt der Text deutsch.
  */
-export type Sprache = 'de' | 'en' | 'es' | 'fr' | 'it';
+export type Sprache = 'de' | 'en' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'tr';
 type Muster = { suche: RegExp; ziel: string; zahl: boolean; zaehlt: boolean; nummern: number[]; gewicht: number };
 
 /** Ein klein geschriebenes Wort ab vier Buchstaben, das kein Name ist. */
@@ -11,12 +11,18 @@ const PROSA = /(?<![\p{L}\d'’.-])\p{Ll}{4,}/u;
 const WORT = /\p{L}{2,}/gu;
 /** Satzgrenze, aber nicht nach Abkürzungen und Ordnungszahlen wie "1. FC", "St. Pauli" oder "Mio. Euro". */
 export const SATZ = /(?<=(?:\p{L}{3}| (?:du|um|ab|an|zu|so)|\d{4}|\d-\d|U\d\d|xG|(?:von|Platz|zu) \d+|[)%€“"′])[.!?]|[!?]“|\.“)(?<!\b(?:Mio|Tsd|bzw|usw|Nov|Dez|Okt)\.)\s+(?=[\p{Lu}„«(\d])/u;
-const KUERZEL: Record<Sprache, string> = { de: 'de-DE', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', it: 'it-IT' };
+const KUERZEL: Record<Sprache, string> = { de: 'de-DE', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pt: 'pt-PT', nl: 'nl-NL', pl: 'pl-PL', tr: 'tr-TR' };
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const TAGE: Record<string, number> = { Mo: 1, Di: 2, Mi: 3, Do: 4, Fr: 5, Sa: 6, So: 7, Montag: 1, Dienstag: 2, Mittwoch: 3, Donnerstag: 4, Freitag: 5, Samstag: 6, Sonntag: 7 };
 /** Pokale heißen im Spiel nach ihrem Land, zum Beispiel "Belgischer Pokal". */
 const POKALLAND: Record<string, string> = { Albanischer: 'AL', Armenischer: 'AM', Aserbaidschanischer: 'AZ', Belarussischer: 'BY', Belgischer: 'BE', Bosnischer: 'BA', Bulgarischer: 'BG', Dänischer: 'DK', Estnischer: 'EE', Färöischer: 'FO', Finnischer: 'FI', Georgischer: 'GE', Griechischer: 'GR', Isländischer: 'IS', Israelischer: 'IL', Kasachischer: 'KZ', Kosovarischer: 'XK', Kroatischer: 'HR', Lettischer: 'LV', Litauischer: 'LT', Maltesischer: 'MT', Moldauischer: 'MD', Montenegrinischer: 'ME', Nordmazedonischer: 'MK', Norwegischer: 'NO', Polnischer: 'PL', Russischer: 'RU', Saudischer: 'SA', Schwedischer: 'SE', Schweizer: 'CH', Serbischer: 'RS', Slowakischer: 'SK', Slowenischer: 'SI', Tschechischer: 'CZ', Türkischer: 'TR', Ukrainischer: 'UA', Zyprischer: 'CY' };
-const SUPERPOKAL: Record<Sprache, [string, string]> = { de: ['Pokal', 'Superpokal'], en: ['Cup', 'Super Cup'], es: ['Copa', 'Supercopa'], fr: ['Coupe', 'Supercoupe'], it: ['Coppa', 'Supercoppa'] };
+const SUPERPOKAL: Record<Sprache, [string, string]> = { de: ['Pokal', 'Superpokal'], en: ['Cup', 'Super Cup'], es: ['Copa', 'Supercopa'], fr: ['Coupe', 'Supercoupe'], it: ['Coppa', 'Supercoppa'], pt: ['Taça', 'Supertaça'], nl: ['Beker', 'Supercup'], pl: ['Puchar', 'Superpuchar'], tr: ['Kupa', 'Süper Kupa'] };
+
+/** `[0:rok/lata/lat]` wählt die Form nach der Zahl in {0}: genau 1, dann 2 bis 4 am Ende (ohne 12 bis 14), sonst die dritte. Polnisch braucht das. */
+const form = (wert: string, formen: string) => {
+  const [eins, wenige, viele] = formen.split('/'), t = /\d[\d.]*(,\d+)?$/.exec(wert)?.[0] ?? ''; if (!t) return viele; if (t.includes(',')) return wenige;
+  const n = Number(t.replace(/\./g, '')); return n === 1 ? eins : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? wenige : viele;
+};
 
 function laender(nach: string): Map<string, string> {
   const aus = new Map<string, string>();
@@ -81,7 +87,8 @@ export function macheUebersetzer(sprache: Sprache, woerter: Record<string, strin
     if (!bestes || !fund) return null;
     const werte: string[] = []; let halb = false; bestes.nummern.forEach((n, i) => { const x = fund![i + 1]; const y = suche(x, tiefe + 1); if (y === null && bestes!.gewicht < 20 && (PROSA.test(x) || /^\p{Ll}{3}/u.test(x))) halb = true; werte[n] = y ?? x; });
     if (halb) return null;
-    return bestes.ziel.replace(/\{(\d+)\}/g, (_, n) => werte[+n]);
+    const roh = (n: string) => fund![bestes!.nummern.indexOf(+n) + 1] ?? '';
+    return bestes.ziel.replace(/\{(\d+)\}|\[(\d+):([^\]]+)\]/g, (_, n, k, formen) => n !== undefined ? werte[+n] : form(roh(k), formen));
   }
   /** Übersetzt einen sichtbaren Text. Leerraum am Rand bleibt stehen. */
   return (roh: string): string => {
@@ -91,4 +98,4 @@ export function macheUebersetzer(sprache: Sprache, woerter: Record<string, strin
     if (gemerkt.size > 6000) gemerkt.clear(); gemerkt.set(roh, r); return r;
   };
 }
-const UND: Record<Sprache, string> = { de: 'und', en: 'and', es: 'y', fr: 'et', it: 'e' };
+const UND: Record<Sprache, string> = { de: 'und', en: 'and', es: 'y', fr: 'et', it: 'e', pt: 'e', nl: 'en', pl: 'i', tr: 've' };

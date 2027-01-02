@@ -16,3 +16,11 @@ export function spiele(nr: number) {
   stoppe(); const s = STUECKE[nr]; if (!s || typeof AudioContext === 'undefined') return; ctx ??= new AudioContext(); void ctx.resume(); const a = ctx, z = a.createGain(); z.gain.value = 0.35; z.connect(a.destination); ziel = z;
   let i = 0, t = a.currentTime + 0.06; const l = 15 / s.tempo, plane = () => { while (t < a.currentTime + 0.25) { s.schritt(a, z, i++ % 16, t); t += l; } }; plane(); uhr = window.setInterval(plane, 80);
 }
+/** Kurze eigene Klänge für das Casino */
+export type Klangart = 'walze' | 'stopp' | 'karte' | 'chip' | 'gewinn' | 'gross' | 'bonus';
+export function klick(was: Klangart) {
+  if (typeof AudioContext === 'undefined') return; ctx ??= new AudioContext(); void ctx.resume(); const a = ctx, z = a.createGain(), t = a.currentTime + 0.01; z.gain.value = 0.25; z.connect(a.destination); setTimeout(() => z.disconnect(), 2500);
+  const folge = (l: number[], d: number, art: OscillatorType, laut: number) => l.forEach((n, i) => ton(a, z, N(n), t + i * d, d * 1.8, art, laut));
+  if (was === 'walze') for (let i = 0; i < 5; i++) rauschen(a, z, t + i * 0.06, 0.04, 0.25, 900 + i * 120); else if (was === 'stopp') ton(a, z, 140, t, 0.09, 'triangle', 0.5, 80); else if (was === 'karte') rauschen(a, z, t, 0.07, 0.5, 3200); else if (was === 'chip') { ton(a, z, 2100, t, 0.05, 'sine', 0.25); ton(a, z, 2700, t + 0.04, 0.06, 'sine', 0.2); }
+  else if (was === 'gewinn') folge([74, 78, 81], 0.09, 'triangle', 0.35); else if (was === 'bonus') folge([62, 69, 66, 74, 69, 78], 0.11, 'square', 0.09); else folge([62, 66, 69, 74, 78, 81, 86, 90], 0.1, 'triangle', 0.35);
+}

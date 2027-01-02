@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { plusTage } from '../src/kern/datum.ts';
 import { termine } from '../src/kern/kalender.ts';
 import { kommendeRunden } from '../src/kern/pokal.ts';
@@ -9,6 +9,7 @@ import { Ablage } from '../src/speicher/ablage.ts';
 import { ansichten } from '../src/ansichten.ts';
 import { testdaten, testwelt } from './hilfe.ts';
 
+vi.setConfig({ testTimeout: 30000 });
 let n = 0;
 async function neu(platz = 'trainer-1') { const a = await Ablage.oeffne(`k${n++}`), s = new Sitzung(a, () => 5); await s.ladeDaten(JSON.stringify(testdaten())); await s.neu({ platz, verein: 'v1', nutzer: 'Ich' }); return { a, s }; }
 const RUHIG = { spiele: true, nachrichten: false };

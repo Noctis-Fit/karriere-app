@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { Konf, Modus, Startdaten } from '../src/kern/typen.ts';
+import type { Partie } from '../src/kern/spiel.ts';
 import { neueWelt } from '../src/kern/welt.ts';
 /** Künstliche Liga, damit die Tests ohne echte Kaderdaten laufen. */
 export function testdaten(n = 18): Startdaten {
@@ -9,6 +10,8 @@ export function testdaten(n = 18): Startdaten {
     spieler: vereine.flatMap(v => pos.map((p, i) => ({ name: `Vor${v.id}${i} Nach${v.id}${i}`, nr: i + 1, nat: 'GER', geb: `${1992 + (i * 7) % 15}-03-0${1 + i % 9}`, cm: 180, pos: p, posStatus: 'vorläufig' as const, verein: v.id, leiheVon: null, leiheAn: null, staerke: null }))) };
 }
 export const testwelt = (modus: Modus = 'sportdirektor', saat = 7, d = testdaten()) => neueWelt(d, { id: 't', name: 'Test', nutzer: 'Ich', modus, verein: d.vereine[0].id, saat });
+/** Beide Trainer lassen ihre Mannschaft unverändert spielen, damit eine einzelne Vorgabe messbar bleibt. Gewechselt wird dann auch nicht. */
+export const ohneTrainer = (p: Partie) => { for (const t of p.teams) delete t.coach; return p; };
 export const echteDaten = (): Startdaten | null => fs.existsSync('lokal/startdaten.json') ? JSON.parse(fs.readFileSync('lokal/startdaten.json', 'utf8')) : null;
 export const LAENDER: Record<Konf, string> = {
   UEFA: 'ESP FRA ENG POR BEL NED GER SUI ITA CRO NOR DEN AUT TUR SWE UKR HUN POL GRE WAL SCO SRB SVK SVN CZE IRL BIH ROU RUS', CONMEBOL: 'ARG BRA COL URU ECU PAR VEN CHI PER BOL',

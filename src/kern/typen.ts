@@ -52,7 +52,7 @@ export interface Spieler {
   /** Hinterlegter Spielstil (Kennung aus stile.ts). Fehlt er, wird der Stil aus den Attributen abgeleitet. */
   stil?: string;
   aussehen?: Aussehen;
-  verein: string | null;
+  verein: string | null; /** Tag des letzten Vereinswechsels im Spiel, für die Eingewöhnung (chemie.ts) */ seit?: string;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
   leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string; /** Jugendklubs und frühere Vereine aus der Kaderdatei, dazu jeder Verein, den er im Spiel verlassen hat */ jugendvereine?: string[]; frueher?: string[];
   /** An einen Verein außerhalb des Spiels verliehen. */
@@ -158,7 +158,7 @@ export interface Finanzen {
 }
 export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
-  | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Schuss im Elfmeterschießen */ 'elfer';
+  | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Ein Spieler ist beflügelt, verunsichert oder gereizt */ 'emotion' | /** Schuss im Elfmeterschießen */ 'elfer';
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Grashalm Sport dazu */ stimme?: { name: string; text: string } }
 /** Wer ein Spiel für Grashalm Sport begleitet (grashalm.ts) */
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
@@ -177,14 +177,21 @@ export interface Spielanalyse {
   /** Pässe zwischen zwei Spielern, in beide Richtungen zusammen */ netz: [number, number, number][];
   /** Spieler, Art (0 Lauf in die Tiefe, 1 Dribbling), von x, y nach x, y, gelungen */ laeufe: [number, 0 | 1, number, number, number, number, 0 | 1][];
   /** Je Team: Ballverluste in der eigenen Hälfte und das xG des Gegners unmittelbar danach in Tausendstel */ verluste: [[number, number], [number, number]];
-  /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
+  /** Taktik beim Anpfiff, fehlt in älteren Spielen */ anfang?: { pressing: Stufe; vorgaben: Vorgaben }[]; /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
 }
-export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number }
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; /** Zweiter Beteiligter bei einem Konflikt */ spieler2?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number; /** Steht im Messenger statt in der Mail */ chat?: boolean }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
 export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
 export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
+/** Ton einer Ansprache in der Kabine (kabine.ts) */
+export type Ton = 'motivieren' | 'beruhigen' | 'fordern' | 'kritisieren' | 'loben';
+export type Reaktion = 'zuendet' | 'gut' | 'nichts' | 'verunsichert' | 'sauer';
+/** Gehaltene Ansprache in einem laufenden Spiel. `wer` fehlt, wenn sie der ganzen Mannschaft galt. `wirkung`: Stärkepunkte je Spieler */
+export interface Ansprache { wann: 'vor' | 'pause'; ton: Ton; wer?: string; stand: [number, number]; wirkung: Record<string, number>; reaktion: Record<string, Reaktion> }
+/** Kabine beim Verein des Nutzers. `vertrauen`: in den Nutzer als Trainer, 0 bis 100, ohne Eintrag 50. `paare`: gemeinsame Spiele zweier Spieler. `reden`: die letzten Ansprachen */
+export interface Kabine { verein: string; seit: string; vertrauen: Record<string, number>; paare: Record<string, number>; kapitaen?: string; reden: { datum: string; gegner: string; wann: 'vor' | 'pause'; ton: Ton; wer?: string; gut: number; schlecht: number; erg: [number, number] }[]; /** Letzter Konflikt */ streit?: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
-export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' }
+export interface Antwort { text: string; art: 'gestehen' | 'leugnen' | 'schweigen' | 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' | 'schlichten' | 'ermahnen' | 'laufenlassen' }
 export type Wechselwunsch = 'spielzeit' | 'aufstieg' | 'geld';
 export interface Wechsel { /** Honorar der Berater, vom neuen Verein bezahlt */ provision?: number; /** Anteil des abgebenden Vereins am nächsten Verkauf */ weiter?: number; /** Zahlung an einen früheren Verein */ beteiligt?: { an: string; summe: number }; /** Ausstiegsklausel im neuen Vertrag */ neueKlausel?: number; /** Der Wechsel kam durch eine Ausstiegsklausel zustande */ gezogen?: boolean; /** Weitere Vereine, die sich bemüht haben */ rivalen?: number; id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
 export type Verbindung = 'jugend' | 'frueher' | 'heimat';
@@ -263,6 +270,12 @@ export interface Fehde { id: number; art: Fehdenart; a: Partei; b: Partei; datum
 export interface Skandal { id: number; art: string; spieler: string; verein: string; haus: Haus; datum: string; naechste: string; stufe: number; wahr: boolean; beitrag: number }
 export interface Chatzeile { datum: string; ich: boolean; text: string }
 export interface Chat { netz: Netzname; konto: string; zeilen: Chatzeile[]; /** Unbeantwortete Absicht des Nutzers */ offen?: string; neu?: boolean }
+/** `post`: Nummer der Nachricht in `Welt.post`, auf die sich mit Folgen antworten lässt, `spieler`: um ihn geht es */
+export interface Messengerzeile { datum: string; ich: boolean; text: string; post?: number; spieler?: string }
+/** `anlass`: Nachricht, auf die der Nutzer noch antworten kann, `frage`: seine Frage oder `echo/Text`, die Reaktion folgt am nächsten Tag, `hinweis`: Folge der letzten Antwort */
+export interface Messengerchat { id: string; name: string; was: string; zeilen: Messengerzeile[]; anlass?: string; frage?: string; neu?: boolean; hinweis?: string }
+/** Flüsterpost (messenger.ts). `naehe`: Verhältnis je Person, 0 bis 100, `zuletzt`: letzter Tag je Person oder Ereignis */
+export interface Messenger { verein: string; naehe: Record<string, number>; chats: Messengerchat[]; zuletzt: Record<string, string> }
 export interface Hinweis { datum: string; netz: Netzname; text: string; beitrag?: number; neu?: boolean }
 /** Angebot für einen bezahlten Beitrag. Das Geld geht an den Verein. */
 export interface Kooperation { netz: Netzname; firma: string; ware: string; text: string; summe: number; frist: string }
@@ -352,6 +365,28 @@ export interface Geschichte {
   derbys: Record<string, Derbybilanz>; trainer: Record<string, Trainerakte>; laufbahnen: Record<string, Laufbahn>; ruhm: Ruhm[];
   /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
 }
+/* ---------- Privates Geld des Nutzers: Konto, Wetten und Casino. Alles Spielgeld in Euro. ---------- */
+export type Wettmarkt = 'sieger' | 'doppelt' | 'tore' | 'beide' | 'vorsprung' | 'halbzeit' | 'ergebnis';
+/** Woher das Spiel stammt: Vereinsspiele, Jugendwettbewerbe oder Turniere der Nationalteams */
+export type Wettart = 'verein' | 'jugend' | 'land';
+/** Ein Tipp auf einem Wettschein. Namen und Quote gelten wie bei der Abgabe. `aus`: gewonnen, verloren oder ohne Wertung */
+export interface Tipp { art: Wettart; liga: string; spiel: string; datum: string; h: string; a: string; markt: Wettmarkt; wahl: string; quote: number; aus?: 'ja' | 'nein' | 'storno'; ende?: [number, number] }
+/** `richtige`: Bei Systemwetten zählen alle Kombinationen aus so vielen Tipps. `einsatz` gilt für den ganzen Schein. */
+export interface Wettschein { id: number; datum: string; einsatz: number; richtige: number; tipps: Tipp[]; stand: 'offen' | 'gewonnen' | 'verloren' | 'storno' | 'ausgezahlt'; auszahlung?: number }
+/** Schwere eines Verstoßes: 0 fremde Wettbewerbe, 1 eigener Wettbewerb, 2 eigene Mannschaft, 3 gegen die eigene Mannschaft */
+export type Wettschwere = 0 | 1 | 2 | 3;
+export interface Ermittlung { seit: string; urteil: string; schwere: Wettschwere; antwort?: 'gestehen' | 'leugnen' | 'schweigen' }
+export interface Lottoschein { datum: string; zahlen: number[][]; superzahl: number; einsatz: number }
+export interface Lottoziehung { datum: string; zahlen: number[]; superzahl: number; jackpot: number; /** Einsatz und Gewinn des Nutzers und seine beste Reihe */ einsatz: number; gewinn: number; klasse?: string }
+export interface Privat {
+  /** Vermögen in Euro */ konto: number; /** Tag, Betrag, Zweck, das Neueste zuerst */ buch: [string, number, string][];
+  /** Eigene Zufallsfolge, damit Wetten und Casino den Lauf der Spielwelt nicht ändern */ zufall: number; nr: number;
+  scheine: Wettschein[]; /** Auffälligkeit der Wetten und bisherige Verstöße nach Schwere */ verdacht: number; verstoesse: [number, number, number, number];
+  ermittlung?: Ermittlung; /** Sperre durch das Sportgericht */ sperre?: { seit: string; bis: string }; akte: { datum: string; text: string }[];
+  /** Selbst gesetzte Grenze für Verluste im Monat, `verlust` sind Einsätze minus Gewinne in diesem Monat */ limit?: number; monat: { ab: string; start: number; wetten: number; casino: number };
+  /** Angefangene Runde an einem Tisch im Casino. Nur `kern/casino` kennt den Inhalt. */ tisch?: { spiel: string; [feld: string]: any };
+  lotto: Lottoschein[]; ziehungen: Lottoziehung[]; jackpot: number; /** Je Spiel: Runden, Einsätze, Gewinne, höchster Gewinn */ bilanz: Record<string, [number, number, number, number]>;
+}
 /* ---------- Karriere als Fußballer ---------- */
 export type Trainingsziel = 'tempo' | 'schuss' | 'passen' | 'dribbling' | 'flanken' | 'kopfball' | 'defensive' | 'physis' | 'ausdauer' | 'ruhe' | 'reflexe' | 'strafraum' | 'eins' | 'fuss';
 export type Belastung = 'locker' | 'normal' | 'hart';
@@ -371,10 +406,12 @@ export interface Spielerich {
   /** Turnier, zu dem die Nominierung schon gemeldet ist */ turnier?: string;
 }
 export interface Welt {
+  kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
+  /** Fehlt in älteren Spielständen, bis Zeit vergeht (privat.ts) */ privat?: Privat;
   geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;
-  medien?: Medien;
+  medien?: Medien; messenger?: Messenger;
   version: number; id: string; name: string; saat: number; zufall: number;
   datum: string; saison: number; modus: Modus; /** Leer, solange der Nutzer keinen Verein hat */ verein: string; nutzer: string;
   datenstand: string; ligen: Liga[]; vereine: Record<string, Verein>; spieler: Record<string, Spieler>;

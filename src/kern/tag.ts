@@ -15,6 +15,7 @@ import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karrie
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
 import { medienspiel, medientag, medienwoche } from './medien.ts';
 import { netztag, netzwoche } from './netz.ts';
+import { messengertag, messengerwoche } from './messenger.ts';
 import { geruechtetag } from './geruechte.ts';
 import { fehdentag } from './fehden.ts';
 import { lebenstag, skandaltag } from './leben.ts';
@@ -22,8 +23,14 @@ import { analysebeitrag, begleite, grashalmtag } from './grashalm.ts';
 import { meldungstag } from './meldungen.ts';
 import { pressetag } from './presse.ts';
 import { showtag } from './shows.ts';
+import { privattag } from './privat.ts';
+import { werteWetten } from './wetten.ts';
+import { wettaufsicht } from './wettskandal.ts';
+import { lottotag } from './casino/lotto.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss, stabsommer } from './stab.ts';
+import { kabinenwoche, nachDerKabine } from './kabine.ts';
+import { zaehleGemeinsam } from './chemie.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
 import { spieleAm, spieleVonVerein } from './spielbuch.ts';
 import { staerke } from './staerke.ts';
@@ -112,6 +119,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     }
   }
   if (eigenes) s.analyse = analysiereSpiel(w, p, einsatzminuten(w, p), noten);
+  if (eigenes) { nachDerKabine(w, p); zaehleGemeinsam(w, einsatzminuten(w, p)); }
   haltMeinSpielFest(w, s, p, noten);
   for (const e of p.ereignisse) {
     const x = e.spieler ? w.spieler[e.spieler] : null; if (!x) continue;
@@ -150,7 +158,7 @@ function schrittAus(p: Partie, min?: string) {
 
 function naechsterTag(w: Welt) {
   spieleTurniere(w);
-  w.datum = plusTage(w.datum, 1);
+  w.datum = plusTage(w.datum, 1); werteWetten(w); // vor dem Saisonwechsel, solange es die Spiele noch gibt
   const z = new Zufall(w.zufall), monat = w.datum.endsWith('-01');
   if (w.datum > saisonEnde(w.saison)) saisonwechsel(w, z); else if (w.datum.endsWith('-01-01')) { wechseltag(w); mitKaderspeicher(() => folgeVerein(w)); }
   planeGruppen(w); planeRelegation(w); planeU21(w); planePokale(w); planeSuperpokale(w); turnierkalender(w); baufortschritt(w);
@@ -166,8 +174,8 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); kaderplanung(w); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); spielermonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); folgeVerein(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
-    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w);
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); karrierewoche(w, z); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
+    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); messengertag(w); geschichtstag(w); privattag(w); lottotag(w); wettaufsicht(w);
   });
   w.zufall = z.s;
 }

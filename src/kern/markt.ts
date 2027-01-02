@@ -7,6 +7,7 @@ import { medienthema } from './medien.ts';
 import { merkeLaufbahn } from './geschichte.ts';
 import { kader, kaderstaerke, mitKaderspeicher, rangImKader, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
+import { charakter } from './charakter.ts';
 import { buche, monatsbuchung } from './finanzen.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { naechsterWechseltermin, saisonEnde, vorvertragErlaubt } from './regeln.ts';
@@ -166,7 +167,7 @@ export function forderung(w: Welt, s: Spieler, nach: string, leihe = false): { g
   if (!bleibt && !vertraut && s.verein && !frei && !s.liste && s.wunsch !== 'spielzeit' && jetzt - ziel > 8 && st > jetzt - 6) return { gehalt: 0, handgeld: 0, absage: `${s.name} möchte auf dem bisherigen Niveau weiterspielen.` };
   if (bleibt && s.zufrieden < 25) return { gehalt: 0, handgeld: 0, absage: `${s.name} ist unzufrieden und will nicht verlängern.` };
   if (bleibt && st > ziel + 10 && s.id.charCodeAt(s.id.length - 1) % 3 === 0) return { gehalt: 0, handgeld: 0, absage: `${s.name} möchte nicht verlängern und sucht eine neue Herausforderung.` };
-  const markt = ueblichesGehalt(s), lust = bleibt ? 1.03 + Math.max(0, 60 - s.zufrieden) * 0.008 : 1.08 + Math.max(0, jetzt - ziel) * 0.045 - Math.max(0, ziel - jetzt) * 0.012 - (s.wunsch === 'spielzeit' ? 0.05 : 0);
+  const markt = ueblichesGehalt(s), lust = bleibt ? 1.03 + Math.max(0, 60 - s.zufrieden) * 0.008 - (charakter(w, s).treue - 50) * 0.0008 : 1.08 + Math.max(0, jetzt - ziel) * 0.045 - Math.max(0, ziel - jetzt) * 0.012 - (s.wunsch === 'spielzeit' ? 0.05 : 0);
   const gehalt = runde(Math.max(markt * lust, s.verein ? s.gehalt * (jahre > 32 ? 0.75 : jahre > 30 ? 0.92 : bleibt ? 1 : 1.04) : 0) * (frei ? 1.18 : 1));
   if (vertraut) { const wenig = runde(markt * treue); return { gehalt: wenig, handgeld: runde(wenig * 0.2) }; }
   return { gehalt, handgeld: runde(gehalt * (frei ? 0.7 : bleibt ? 0.1 : 0.2)) };
@@ -219,7 +220,7 @@ function vollziehe(w: Welt, x: Wechsel) {
   if (x.leihe) { s.leiheVon = x.von; s.leiheEnde = x.vertragBis; } else { s.leiheVon = null; s.gehalt = x.gehalt; s.vertragBis = x.vertragBis; s.herkunft.vertrag = 'erzeugt'; setzeKlausel(s, x.neueKlausel); if (x.weiter && x.von) s.weiter = { an: x.von, anteil: x.weiter, basis: x.abloese }; else delete s.weiter; }
   delete s.wunsch;
   const nummern = new Set(kader(w, x.nach).map(k => k.nr)); if (!s.nr || nummern.has(s.nr)) { s.nr = 2; while (nummern.has(s.nr)) s.nr++; }
-  wechsleImSpeicher(s, x.nach); s.liste = false; s.zufrieden = 75; delete s.versprochen; delete s.gemeldet;
+  wechsleImSpeicher(s, x.nach); s.seit = w.datum; s.liste = false; s.zufrieden = 75; delete s.versprochen; delete s.gemeldet;
 }
 /** Am 1. Januar und 1. Juli: alle fälligen Wechsel durchführen. */
 export function wechseltag(w: Welt) {

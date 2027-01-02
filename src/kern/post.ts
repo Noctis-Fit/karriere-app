@@ -8,11 +8,14 @@ import { antworteVorstand } from './karriere.ts';
 import { zielwunsch } from './aemter.ts';
 import { zielzuschlag } from './vereinswelt.ts';
 import { ueberrede } from './lebenslauf.ts';
+import { leiteWeiter, nachAntwort } from './messenger.ts';
 import { lerneMannschaft } from './scouting.ts';
 import { stabmonat } from './stab.ts';
 import { binIch, istCheftrainer, istJugendtrainer, unterChef } from './trainerteam.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { niveau, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './markt.ts';
+import { charakter } from './charakter.ts';
+import { loese, vertrauen } from './kabine.ts';
 import { kraefte, type Team } from './spiel.ts';
 import { staerke } from './staerke.ts';
 import { ligatabelle } from './tabelle.ts';
@@ -21,12 +24,13 @@ import type { Antwort, Spieler, Welt } from './typen.ts';
 import { meineLiga, nachricht } from './welt.ts';
 import { antworteTrainervertrag, duellhinweis } from './trainerwelt.ts';
 import type { Zufall } from './zufall.ts';
+import { antworteErmittlung } from './wettskandal.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 
 const grenze = (x: number) => Math.max(0, Math.min(100, x));
 export const stimme = (s: Spieler, d: number) => { s.zufrieden = grenze(s.zufrieden + d); };
 const spielerPost = (w: Welt, s: Spieler, titel: string, text: string, antworten?: Antwort[]) => {
-  nachricht(w, titel, text, false, s.name); Object.assign(w.post[0], { spieler: s.id }, antworten && { antworten }); s.gemeldet = w.datum;
+  nachricht(w, titel, text, false, s.name); Object.assign(w.post[0], { spieler: s.id }, antworten && { antworten }); s.gemeldet = w.datum; leiteWeiter(w, s, w.post[0]);
 };
 const lange = (w: Welt, s: Spieler, tage: number) => !s.gemeldet || tageZwischen(s.gemeldet, w.datum) >= tage;
 /** Einsätze und Minuten in allen Wettbewerben */
@@ -43,7 +47,7 @@ export function spielerwoche(w: Welt, z: Zufall) {
     if (binIch(w, s.id)) continue; // Der Nutzer schreibt sich nicht selbst.
     const { n, anteil } = einsatz(w, s), rang = s.pos === 'TW' ? (k.some(x => x.pos === 'TW' && staerke(x) > staerke(s)) ? 99 : 0) : reihe.indexOf(s) + (alter(s.geb, w.datum) < 19 ? 6 : 0), soll = rang < 11 ? 0.65 : rang < 16 ? 0.35 : rang < 22 ? 0.12 : 0;
     s.zufrieden += (70 - s.zufrieden) * 0.02;
-    if (n >= 4 && !s.verletzt) stimme(s, anteil < soll * 0.6 ? -2.2 : anteil >= soll ? 0.8 : -0.5);
+    if (n >= 4 && !s.verletzt) stimme(s, anteil < soll * 0.6 ? -2.2 * (1 + (charakter(w, s).ehrgeiz - 50) / 125) * (1 - (vertrauen(w, s.id) - 50) / 200) : anteil >= soll ? 0.8 : -0.5);
     if (s.versprochen && s.versprochen.bis <= w.datum) {
       const gehalten = gesamt(s).sp - s.versprochen.sp >= 3; delete s.versprochen; stimme(s, gehalten ? 14 : -22);
       if (!gehalten) spielerPost(w, s, 'Du hast dein Wort nicht gehalten', 'Du hattest mir mehr Einsätze versprochen. Darauf habe ich mich verlassen. So kann es nicht weitergehen.', AUSREDE);
@@ -65,13 +69,16 @@ const SPIELZEIT: Antwort[] = [
 const AUSREDE: Antwort[] = [{ text: 'Du hast recht, das war mein Fehler.', art: 'entschuldigen' }, { text: 'Entscheidungen treffe ich.', art: 'hart' }, { text: 'Dann trennen sich unsere Wege.', art: 'gehen' }];
 const VERTRAG: Antwort[] = [{ text: 'Wir wollen mit dir verlängern.', art: 'plan' }, { text: 'Das entscheiden wir später.', art: 'abwarten' }, { text: 'Wir planen ohne dich.', art: 'gehen' }];
 
-export function beantwortePost(w: Welt, id: number, nr: number): string {
+export function beantwortePost(w: Welt, id: number, nr: number): string { const p = w.post.find(x => x.id === id), t = beantworte(w, id, nr); if (p) nachAntwort(w, p, nr, t); return t; }
+function beantworte(w: Welt, id: number, nr: number): string {
   const p = w.post.find(x => x.id === id), a = p?.antworten?.[nr], s = p?.spieler ? w.spieler[p.spieler] : null;
   if (!p || !a) throw new Error('Diese Antwort gibt es nicht.'); if (p.beantwortet !== undefined) throw new Error('Diese Nachricht ist schon beantwortet.');
   if (a.art === 'verlaengern' || a.art === 'auslaufen') { p.beantwortet = nr; p.gelesen = true; return antworteVorstand(w, a.art, p.gehalt!); }
+  if (a.art === 'gestehen' || a.art === 'leugnen' || a.art === 'schweigen') { p.beantwortet = nr; p.gelesen = true; return antworteErmittlung(w, a.art); }
   if (a.art === 'trainerbleibt' || a.art === 'trainergeht') { p.beantwortet = nr; p.gelesen = true; return antworteTrainervertrag(w, a.art, p.titel); }
   if (!s || s.verein !== w.verein) { p.beantwortet = nr; p.gelesen = true; return 'Der Spieler ist nicht mehr im Verein.'; }
   p.beantwortet = nr; p.gelesen = true;
+  if (a.art === 'schlichten' || a.art === 'ermahnen' || a.art === 'laufenlassen') { const b = p.spieler2 ? w.spieler[p.spieler2] : null; return !b || b.verein !== w.verein ? 'Die Sache hat sich erledigt.' : loese(w, s, b, a.art); }
   switch (a.art) {
     case 'versprechen': stimme(s, 16); s.versprochen = { bis: plusTage(w.datum, 56), sp: gesamt(s).sp }; return `${s.name} vertraut dir und erwartet in den nächsten acht Wochen mindestens drei Einsätze.`;
     case 'abschied': stimme(s, 10); return `${s.name} freut sich auf die letzten Spiele.`;
