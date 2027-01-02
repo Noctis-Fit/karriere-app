@@ -1,7 +1,7 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
 import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
-import { alsEingriff, benenneUm, entferne, findeVariante, gespielt, leereBibliothek, merke, merkeFormation, vergissFormation, wendeAn, wendeLiveAn, type Bibliothek, type Ziel as Merkziel } from './kern/bibliothek.ts';
+import { alsEingriff, benenneUm, entferne, ergaenzeAus, findeVariante, gespielt, leereBibliothek, merke, merkeFormation, vergissFormation, wendeAn, wendeLiveAn, type Bibliothek, type Ziel as Merkziel, type Zuwachs } from './kern/bibliothek.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern/selbst.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -64,7 +64,7 @@ type Datenkurz = ReturnType<typeof fasseKurz>;
 /** Kennung der Karriere. Sie folgt aus der Spielwelt selbst, deshalb gilt sie auch für ältere Stände und auf jedem Gerät. */
 const karriereVon = (w: Welt) => `${(w.saat >>> 0).toString(36)}-${(streuwert(`${w.nutzer}/${w.start ?? w.modus}`) >>> 0).toString(36)}`;
 /** Was eine Datei enthält und was sie für dieses Gerät bedeutet. `neu`: Die Karriere gibt es hier nicht. */
-export interface Dateilage { kopf: Omit<Dateikopf, 'spiel'>; stand: Verhaeltnis | 'neu'; /** Die Datei stammt aus einer App ohne Abgleich, die Reihenfolge ist unbekannt */ unklar: boolean; /** Dieselbe Karriere auf diesem Gerät */ hier: Meta | null; /** Erster freier Platz in diesem Modus */ frei: string | null }
+export interface Dateilage { kopf: Omit<Dateikopf, 'spiel' | 'taktiken'>; /** Taktiken und Formationen, die es hier noch nicht gibt */ taktiken: Zuwachs; stand: Verhaeltnis | 'neu'; /** Die Datei stammt aus einer App ohne Abgleich, die Reihenfolge ist unbekannt */ unklar: boolean; /** Dieselbe Karriere auf diesem Gerät */ hier: Meta | null; /** Erster freier Platz in diesem Modus */ frei: string | null }
 export type Uebernahme = 'laden' | 'ersetzen' | 'behalten' | 'beide';
 /** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
 export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
@@ -174,9 +174,9 @@ export class Sitzung {
     if (!m!.abgleich) { const { welt } = await liesZeilen(entpackeZeilen(g.inhalt)); await this.ablage.setzeAbgleich(platz, () => ({ id: karriereVon(welt), marken: [], offen: true })); }
     // Ist die neueste Fassung beschädigt, enthält die Datei eine ältere und darf nicht als der jetzige Stand gelten.
     if (!g.beschaedigt) m = await this.ablage.markiere(platz);
-    const ort = PLAETZE.find(p => p.platz === platz)!, jetzt = new Date(), zwei = (n: number) => String(n).padStart(2, '0');
+    const taktiken = await this.liesBibliothek(), ort = PLAETZE.find(p => p.platz === platz)!, jetzt = new Date(), zwei = (n: number) => String(n).padStart(2, '0');
     const zeit = `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())} ${zwei(jetzt.getHours())}.${zwei(jetzt.getMinutes())}`, marke = g.beschaedigt ? null : m!.abgleich!.marken.at(-1)!;
-    const kopf = (): Dateikopf => ({ abgleich: { id: m!.abgleich!.id, marken: m!.abgleich!.marken, offen: false }, name: m!.name, vereinName: m!.vereinName, farbe: m!.farbe, amt: m!.amt, modus: ort.modus, datum: m!.datum, saison: m!.saison, lage: m!.lage, zeit: jetzt.toISOString(), geraet, ...(spiel && { spiel }) });
+    const kopf = (): Dateikopf => ({ abgleich: { id: m!.abgleich!.id, marken: m!.abgleich!.marken, offen: false }, name: m!.name, vereinName: m!.vereinName, farbe: m!.farbe, amt: m!.amt, modus: ort.modus, datum: m!.datum, saison: m!.saison, lage: m!.lage, zeit: jetzt.toISOString(), geraet, ...(spiel && { spiel }), ...((taktiken.eintraege.length || taktiken.formationen.length) && { taktiken }) });
     return { platz, marke, name: `${m!.vereinName.replace(/[\\/:*?"<>|]/g, ' ')}, ${ort.modus === 'trainer' ? 'Trainer' : MODUSNAME[ort.modus]} ${ort.nr}, ${m!.datum}, gesichert ${zeit}.karriere`, inhalt: g.beschaedigt ? g.inhalt : baueDatei(kopf(), g.inhalt) };
   }
   /** Der Nutzer hat diese Dateien abgelegt. */
@@ -194,7 +194,7 @@ export class Sitzung {
       if (!m.abgleich && m.name === kopf.name && PLAETZE.find(p => p.platz === m.platz)?.modus === kopf.modus) try { const id = karriereVon((await liesZeilen(entpackeZeilen((await this.ablage.gepackt(m.platz)).inhalt))).welt); m = (await this.ablage.setzeAbgleich(m.platz, () => ({ id, marken: [], offen: true })))!; } catch { /* Ein beschädigter Stand bleibt, wie er ist. */ }
       if (m.abgleich?.id === kopf.abgleich.id) { hier = m; break; }
     }
-    const { spiel: _, ...rest } = kopf; return { kopf: rest, unklar, hier, stand: hier ? vergleiche(hier.abgleich!, kopf.abgleich) : 'neu', frei: PLAETZE.find(p => p.modus === kopf.modus && !belegt.has(p.platz))?.platz ?? null };
+    const { spiel: _, taktiken, ...rest } = kopf; return { kopf: rest, taktiken: ergaenzeAus(await this.liesBibliothek(), taktiken ?? leereBibliothek(), kopf.geraet), unklar, hier, stand: hier ? vergleiche(hier.abgleich!, kopf.abgleich) : 'neu', frei: PLAETZE.find(p => p.modus === kopf.modus && !belegt.has(p.platz))?.platz ?? null };
   }
   /** Beurteilt eine Datei, ohne etwas zu ändern. */
   async pruefeDatei(datei: Blob | Uint8Array): Promise<Dateilage> { await this.sichereJetzt(); const d = await this.oeffneDatei(datei); return this.lageVon(d.kopf, d.unklar); }
@@ -217,6 +217,8 @@ export class Sitzung {
     if (wie === 'ersetzen') await this.ablage.behalte(ziel);
     await this.ablage.lege(this.meta(ziel, welt), d.stand, { abgleich }); if (kopf.spiel) await this.ablage.speichereSpiel(ziel, kopf.spiel, false); return ziel;
   }
+  /** Nimmt die gespeicherten Taktiken aus einer Datei auf. Eigene bleiben, wie sie sind. */
+  async uebernimmTaktiken(datei: Blob | Uint8Array): Promise<Zuwachs> { const { kopf } = liesDatei(datei instanceof Uint8Array ? datei : new Uint8Array(await datei.arrayBuffer())); return this.aendereBibliothek(b => ergaenzeAus(b, kopf?.taktiken ?? leereBibliothek(), kopf?.geraet ?? 'Datei')); }
   /** Lädt eine Datei auf einen bestimmten freien Platz. Gibt es die Karriere schon, entsteht eine zweite. */
   async importiere(platz: string, b: Uint8Array) { await this.uebernimm(b, (await this.pruefeDatei(b)).hier ? 'beide' : 'laden', platz); }
 
