@@ -28,7 +28,7 @@ import { ligatabelle } from './kern/tabelle.ts';
 import { spieleVonVerein } from './kern/spielbuch.ts';
 import { privatVon } from './kern/privat.ts';
 import { boersenerloes, boersenhindernis, entnahmehindernis, entnehmbar, handelbar, kaufkarte, kaufliste, kursText, LANGZIELE, preisVon, rundenangebote, sanierungslage, verkaeuflich, vereinswert, zielwahl } from './kern/besitz.ts';
-import { AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
+import { type Anweisung, AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
 import { siegerVon } from './kern/relegation.ts';
@@ -448,6 +448,12 @@ function rede(w: Welt, p: Partie) {
   const wann = redezeit(w, p); if (!wann) return null; const t = p.teams.find(t => t.verein === w.verein)!, da = (p.ansprachen ?? []).filter(a => a.wann === wann), alle = da.find(a => !a.wer) ?? null, einzeln = da.filter(a => a.wer), k = kapitaen(w, t.elf.map(m => m.id));
   return { wann, hinweis: kabinenlage(w, p).text, ton: alle?.ton ?? null, frei: EINZELN - einzeln.length, elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const s = w.spieler[m.id], ich = einzeln.find(a => a.wer === m.id); return { id: m.id, name: s.name, pos: FORMATIONEN[t.formation][m.platz].pos, typ: TYPEN[charaktertyp(w, s)].name, jung: geschuetzt(w, s), kapitaen: k === m.id, note: wann === 'pause' ? Math.max(3, Math.min(10, m.note)) : null, form: s.form, vertrauen: Math.round(vertrauen(w, m.id)), reaktion: alle?.reaktion[m.id] ?? null, einzeln: ich ? { ton: ich.ton, reaktion: ich.reaktion[m.id] } : null }; }) };
 }
+/** Was ein Spieler auf dem Platz kann, je 0 bis 1 nach heutiger Kraft. Steuert sein Verhalten im 3D-Spiel (src/feld) und wird nirgends angezeigt. */
+function feldkoennen(a: number[], fit: number, anw?: Anweisung) {
+  const f = 0.85 + 0.15 * Math.min(1, fit / 85), w = (...l: [number, number][]) => Math.round(Math.max(0, Math.min(1, (l.reduce((s, [i, g]) => s + a[i] * g, 0) * f - 35) / 58)) * 100) / 100;
+  return { pass: w([2, 1]), sicht: w([18, 0.7], [14, 0.3]), technik: w([0, 1]), ruhe: w([6, 0.7], [17, 0.3]), dribbling: w([1, 0.8], [0, 0.2]), entscheidung: w([16, 0.7], [14, 0.3]), antizipation: w([14, 0.6], [15, 0.4]), stellung: w([15, 1]), zweikampf: w([7, 0.8], [20, 0.2]),
+    einsatz: Math.min(1, w([20, 0.5], [19, 0.5]) * (anw === 'härter' ? 1.2 : anw === 'schonen' ? 0.7 : 1)), ausdauer: w([10, 1]), kraft: w([11, 1]), wendig: w([12, 1]), kopf: w([5, 0.7], [13, 0.3]), schuss: w([4, 1]), flanke: w([3, 1]), halten: w([23, 0.6], [24, 0.4]) };
+}
 export function spielbild(w: Welt, p: Partie, ab = 0) {
   const s = w.spiele.find(x => x.id === p.id)!;
   return {
@@ -464,7 +470,8 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
       elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id], st = stilVon(x), anw = t.anweisungen[m.id], rolle = t.k?.m?.[m.id]?.rolle, art = spielweise({ stil: stilId(x), rolle }); return { id: m.id, rolle: rolle ?? null, rollen: rollenFuer(q.pos).map(r => ({ id: r, passt: Math.round(eignung(x, r, q.pos, stilId(x)) * 100) / 100 })).sort((a, b) => b.passt - a.passt), name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, laune: p.stumm ? null : laune(w, m), note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name, cm: x.cm, ...(x.aussehen && { aussehen: x.aussehen }),
         // Für die 2D-Ansicht: Tempo, Antritt und Laufwege des Spielers
         /* Finten und Zusammenspiel, je 0 bis 1 */ trick: Math.max(0, Math.min(1, (x.attr[1] * 0.6 + x.attr[12] * 0.4 - 48) / 42 * (0.55 + 0.45 * art.neigung.dribbling))), kombi: Math.max(0, Math.min(1, (x.attr[2] * 0.6 + x.attr[18] * 0.4 - 50) / 45 * (0.5 + 0.3 * art.neigung.pass + 0.2 * Math.min(1.5, art.neigung.steil)))),
-        tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: art.x + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: art.innen, tiefe: art.tiefe } }; }),
+        tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: art.x + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: art.innen, tiefe: art.tiefe, box: art.box, hinten: art.hinten },
+        /* Für das Spielfeld in 3D */ koennen: feldkoennen(x.attr, m.fit, anw) }; }),
       bank: t.bank.map(id => { const x = w.spieler[id]; return { id, name: x.name, nr: x.nr, pos: x.pos, stil: stilVon(x).name, staerke: staerke(x), fit: Math.round(x.fit) }; }),
     })),
   };
