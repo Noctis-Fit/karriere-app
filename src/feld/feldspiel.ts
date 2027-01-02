@@ -6,7 +6,7 @@
  * Weg jedes Passes, Pressing, Deckung, Zweikampf, Schussbahn und Parade. In Ballstafetten wählt der Ballführende seine Anspielstationen auch selbst.
  * Ohne Darstellung und ohne Speicher, gleiche Eingabe ergibt gleiche Szene.
  */
-import type { Spielbild } from '../ansichten.ts';
+import type { Feldbild } from '../ansichten.ts';
 import { streuwert, Zufall } from '../kern/zufall.ts';
 import { bahn, ballschritt, BREITE, flachtempo, flugball, grenze, LAENGE, rollzeit, TORBREITE, TORHOEHE, weit, type Ball, type Ort, laenge } from './ball.ts';
 import { bewege, druckabstand, hoechsttempo, kontakte, laufzeit, neuerLaeufer, winkel, type Laeufer } from './laeufer.ts';
@@ -16,7 +16,7 @@ import { haltAbstand, stelleAuf, type Ruhe, type Standard } from './standards.ts
 
 export const HZ = 30;
 const DT = 1 / HZ;
-type Zug = Spielbild['zug'][0];
+type Zug = Feldbild['zug'][0];
 /** Finten am Ball, von einfach bis schwer. Wer was zeigt, hängt von Dribbling, Beweglichkeit und Spielstil ab. */
 export type Trick = 'taeuschung' | 'uebersteiger' | 'zieher' | 'roulette';
 export type Tat = { t: number; art: 'schuss' | 'pass' | 'kopfball' | 'einwurf'; id: string; wucht: number; /** Pass mit der Innenseite, dem Außenrist oder als langer Schlag */ fuss?: 'innen' | 'aussen' | 'spann' } | { t: number; art: 'parade'; id: string; bis: number; seite: number; hoch: number; haelt: boolean } | { t: number; art: 'trick'; id: string; typ: Trick; bis: number } | { t: number; art: 'graetsche' | 'faellt'; id: string; bis: number } | { t: number; art: 'jubel'; id: string; team: 0 | 1 } | { t: number; art: 'liegt' | 'gelb' | 'rot'; id: string; bis: number }
@@ -38,13 +38,13 @@ export class Feldspiel implements Lage {
   private nr = -1; private anstoss = false; private s!: Szene; private stumm = false; private gehalten = false; private naechsteBeruehrung = 0; private naechsteFinte = 0; private weg: Float32Array | null = null; private wegSeit = 0; private bewacht: { keeper: Laeufer; von: number; bis: number; start: Ort; ziel: Ort; blick: number; ende: number; los?: boolean } | null = null; private takt = 0; private schiessen = false; private rand = 0;
 
   /** Spielt den Spielzug durch, der zu diesem Stand geführt hat. Wechsel oder Taktik ohne neuen Spielzug ergeben null. */
-  spiele(b: Spielbild): { szene: Szene; schnitt: boolean } | null {
+  spiele(b: Feldbild): { szene: Szene; schnitt: boolean } | null {
     const erste = this.nr < 0, gleich = !erste && b.schritt === this.nr, schnitt = erste || b.raffer || (!gleich && b.schritt !== this.nr + 1); this.uebernimm(b, erste); if (gleich) return null;
     this.nr = b.schritt; this.z = new Zufall(streuwert(`${b.id}/feld/${b.schritt}`)); this.s = { bilder: 0, sichtbar: 0, schnitte: [], spuren: new Map(), ball: [], taten: [], texte: [], linie: null };
     if (schnitt) { this.springe(b); this.laufe(0.4); } else { if (this.anstoss && !this.schiessen) this.stelleAnstoss(b); this.zuege(b); for (const f of this.leute) f.geht = !b.teams[f.team].elf.some(m => m.id === f.id); this.halte(b); }
     return { szene: this.s, schnitt };
   }
-  private uebernimm(b: Spielbild, erste: boolean) {
+  private uebernimm(b: Feldbild, erste: boolean) {
     const da = new Set<string>(); this.vorgaben = [b.teams[0].vorgaben, b.teams[1].vorgaben]; this.pressing = [b.teams[0].pressing, b.teams[1].pressing]; this.ausrichtung = [b.teams[0].ausrichtung, b.teams[1].ausrichtung]; this.stand = [b.tore[0] - b.tore[1], b.tore[1] - b.tore[0]]; this.schiessen = !!b.elfer?.serie.flat().length;
     for (const t of [0, 1] as const) for (const m of b.teams[t].elf) { da.add(m.id); const f = this.leute.find(q => q.id === m.id); if (f) { f.m = m; f.geht = false; } else { const q = neuerLaeufer(m, t, { x: LAENGE / 2 + (t ? 3 : -3) - this.leute.length % 3, y: -1 }); q.blick = Math.PI / 2; q.puste = 1; this.leute.push(q); } }
     // Wer in diesem Spielzug noch vorkommt und danach fehlt, etwa nach einer Roten Karte, geht erst am Ende der Szene.
@@ -55,7 +55,7 @@ export class Feldspiel implements Lage {
   private tw(t: 0 | 1) { return this.leute.find(f => f.team === t && f.m.pos === 'TW' && !f.geht) ?? null; }
 
   /** Nach übersprungenen Phasen: alle dorthin stellen, wo sie bei diesem Ball stehen würden, und kurz einlaufen lassen. */
-  private springe(b: Spielbild) {
+  private springe(b: Feldbild) {
     const o = feld(b.ball.x, b.ball.y); this.ruecksetzen(); this.anstoss = b.halter === null && !this.schiessen && !b.elfer || b.pause; this.besitz = b.besitz; this.seitWechsel = 20; this.hand = null;
     if (this.anstoss || !b.schritt) return this.stelleAnstoss(b);
     const von = this.wer(b.halter); this.am = von; Object.assign(this.ball, { x: grenze(o.x, 1, LAENGE - 1), y: grenze(o.y, 1, BREITE - 1), h: 0, vx: 0, vy: 0, vh: 0, drall: 0 }); this.linie = [0, 0];
@@ -64,7 +64,7 @@ export class Feldspiel implements Lage {
     this.still(1);
   }
   private ruecksetzen() { this.standard = null; this.tot = false; this.jubel = null; this.an = null; this.bewacht = null; for (const f of this.leute) { f.lauf = null; f.tausch = null; f.gebunden = 0; f.deckt = null; f.ax = f.ay = 0; } }
-  private stelleAnstoss(b: Spielbild) {
+  private stelleAnstoss(b: Feldbild) {
     this.ruecksetzen(); this.hand = null; this.anstoss = false; this.seitWechsel = 20; const q = b.zug[0], von = this.wer(q?.von) ?? this.leute.find(f => f.team === b.besitz && f.m.pos === 'ST' && !f.geht) ?? this.leute.find(f => f.team === b.besitz)!; this.besitz = von.team; this.am = von;
     Object.assign(this.ball, { x: LAENGE / 2, y: BREITE / 2, h: 0, vx: 0, vy: 0, vh: 0, drall: 0 }); this.standard = stelleAuf('anstoss', this.ball, von, this.leute, false); const v = von.team ? -1 : 1, orte = this.standard.plaetze; orte.set(von, { x: LAENGE / 2 - v * 0.55, y: BREITE / 2 });
     for (const [f, o] of orte) { f.x = o.x; f.y = o.y; f.vx = f.vy = 0; f.blick = f.team ? Math.PI : 0; f.ziel = { ...o }; } this.schneide(); this.ordneNeu();
@@ -171,7 +171,7 @@ export class Feldspiel implements Lage {
   /** Wartet, bis `fertig` wahr ist. Der Rückgabewert sagt, ob es rechtzeitig geklappt hat. */
   private bis(fertig: () => boolean, hoechstens: number, dabei?: () => void) { for (let i = Math.round(hoechstens * HZ); i > 0; i--) { if (fertig()) return true; dabei?.(); this.tick(); } return fertig(); }
 
-  private zuege(b: Spielbild) {
+  private zuege(b: Feldbild) {
     const zug = b.zug.map(q => ({ ...q })); this.vorlaufen(zug, 0);
     for (let i = 0; i < zug.length; i++) {
       const q = zug[i], von = this.wer(q.von), ort = feld(q.x, q.y); if (!von && q.art !== 'var') continue; this.vorlaufen(zug, i);
@@ -309,7 +309,7 @@ export class Feldspiel implements Lage {
   private pfiff() { this.tot = true; this.an = null; for (const f of this.leute) f.lauf = null; }
 
   // ------------------------------------------------------------------ Abschluss
-  private schiesse(von: Laeufer, q: Zug, folgt: Zug | undefined, b: Spielbild) {
+  private schiesse(von: Laeufer, q: Zug, folgt: Zug | undefined, b: Feldbild) {
     const links = (q.x < 0.5), tor = { x: links ? 0 : LAENGE, y: BREITE / 2 }, v = links ? -1 : 1, kopf = q.art === 'kopfball', ball = this.ball, ab = q.ab ? feld(q.ab[0], q.ab[1]) : null, k = von.m.koennen; let direkt = this.direkt; this.direkt = false;
     if (this.am !== von && !direkt) this.hole(von); if (kopf && !direkt) { direkt = true; this.lege(ball.x, ball.y, 2); }
     if (this.standard) { this.bis(() => false, 0.9, () => { von.lauf = { art: 'auftrag', ort: { x: von.x, y: von.y }, bis: this.uhr + 1 }; von.ziel = { x: von.x, y: von.y }; }); this.bis(() => weit(von, ball) < 0.75, 1.5, () => { von.lauf = { art: 'auftrag', ort: ball, bis: this.uhr + 1 }; von.ziel = { x: ball.x, y: ball.y }; von.eile = 0.75; von.durch = 4; }); }
@@ -339,8 +339,8 @@ export class Feldspiel implements Lage {
     this.laufe(1.1); this.rand = 0; this.tot = true;
   }
   /** Der Torwart wehrt nur ab, wenn danach ein anderer am Ball ist. */
-  private prallt(b: Spielbild, tw: Laeufer) { return !b.ruhe && !!b.halter && b.halter !== tw.id; }
-  private freierBall(b: Spielbild) { const f = this.wer(b.halter); if (!f) return this.laufe(0.8); this.am = null; this.an = f; this.besitz = f.team; this.weg = bahn(this.ball, 5); this.wegSeit = this.uhr; this.entgegen(f); this.bis(() => this.anBall(f), 5); this.nimmAn(f); }
+  private prallt(b: Feldbild, tw: Laeufer) { return !b.ruhe && !!b.halter && b.halter !== tw.id; }
+  private freierBall(b: Feldbild) { const f = this.wer(b.halter); if (!f) return this.laufe(0.8); this.am = null; this.an = f; this.besitz = f.team; this.weg = bahn(this.ball, 5); this.wegSeit = this.uhr; this.entgegen(f); this.bis(() => this.anBall(f), 5); this.nimmAn(f); }
   private feiere(held: Laeufer, v: number, y: number) { this.tat({ t: this.t, art: 'jubel', id: held.id, team: held.team }); this.am = null; if (this.schiessen) { this.tot = true; this.laufe(2); return; } this.jubel = { held, ecke: { x: v > 0 ? LAENGE - 5 : 5, y: y < BREITE / 2 ? 5 : BREITE - 5 } }; this.ordneNeu(); this.laufe(5); this.jubel = null; this.tot = true; }
 
   // ------------------------------------------------------------------ Ruhende Bälle
@@ -359,7 +359,7 @@ export class Feldspiel implements Lage {
     this.spiele1(von, an, planePass(this, von, an, { ziel: q.kurz ? undefined : ort, lang: q.art === 'lang' })); this.bis(() => this.anBall(an), 10); this.nimmAn(an);
   }
   /** Ende des Spielzugs: Der Ball muss bei dem sein, der im nächsten Zug dran ist. */
-  private halte(b: Spielbild) {
+  private halte(b: Feldbild) {
     const f = this.wer(b.halter); if (b.pause) this.anstoss = true; if (!f || b.ruhe || this.anstoss || this.standard || this.tot) return void (this.s.bilder || this.laufe(0.6)); if (this.am !== f) { if (this.am && this.am.team !== f.team) { this.am = null; this.ball.vx = this.ball.vy = 0; } this.hole(f); }
     this.bis(() => false, 0.2, () => this.fuehre(f, this.hand === f ? null : this.freierWeg(f).ort, 0.5));
   }

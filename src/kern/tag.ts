@@ -19,6 +19,7 @@ import { messengertag, messengerwoche } from './messenger.ts';
 import { geruechtetag } from './geruechte.ts';
 import { fehdentag } from './fehden.ts';
 import { lebenstag, skandaltag } from './leben.ts';
+import { legeSzenenAb } from './szenen.ts';
 import { analysebeitrag, begleite, grashalmtag } from './grashalm.ts';
 import { meldungstag } from './meldungen.ts';
 import { pressetag } from './presse.ts';
@@ -119,6 +120,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
   }
+  if (eigenes) legeSzenenAb(w, s, p.szenen);
   if (eigenes) s.analyse = analysiereSpiel(w, p, einsatzminuten(w, p), noten);
   if (eigenes) { nachDerKabine(w, p); zaehleGemeinsam(w, einsatzminuten(w, p)); }
   haltMeinSpielFest(w, s, p, noten);

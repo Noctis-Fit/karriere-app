@@ -2,7 +2,7 @@
  * Nimmt das laufende Spiel Spielzug für Spielzug auf: Das Feldspiel (src/feld) rechnet die Szene, hier wird daraus eine Folge von Bildern für die 3D-Ansicht,
  * mit Koordinaten um den Mittelpunkt, Laufrhythmus der Beine und Vorlauf für Schüsse. Am Spielgeschehen ändert sich nichts.
  */
-import type { Spielbild } from '../ansichten.ts';
+import type { Feldbild } from '../ansichten.ts';
 import { BREITE, LAENGE } from '../feld/ball.ts';
 import { Feldspiel, HZ, WERTE, type Szene, type Tat } from '../feld/feldspiel.ts';
 import { streuwert } from '../kern/zufall.ts';
@@ -18,7 +18,7 @@ export class Verfilmung {
   spiel = new Feldspiel(); private weg = new Map<string, number>(); /** Bewegungen, die in den nächsten Spielzug hineinreichen */ private rest: Tat[] = [];
 
   /** Nimmt den Spielzug auf, der zu diesem Bild geführt hat. Wechsel und Taktik ohne neuen Spielzug ergeben null. */
-  naechster(s: Spielbild): Aufnahme | null {
+  naechster(s: Feldbild): Aufnahme | null {
     const r = this.spiel.spiele(s); if (!r) return null; const { szene: q, schnitt } = r, n = q.bilder, dauer = n / HZ, spuren = new Map<string, Spur>(), ball = new Float32Array(n * 3); if (schnitt) this.rest = [];
     for (let i = 0; i < n; i++) { ball[i * 3] = q.ball[i * 3] - LAENGE / 2; ball[i * 3 + 1] = q.ball[i * 3 + 1] - BREITE / 2; ball[i * 3 + 2] = q.ball[i * 3 + 2]; }
     for (const [id, p] of q.spuren) {
@@ -36,6 +36,14 @@ export class Verfilmung {
     const neu = q.taten.filter(x => 'bis' in x ? x.bis > dauer - (x.art === 'parade' ? 3.6 : 0) : x.art !== 'jubel' && x.t > dauer - 0.6), taten = [...this.rest, ...q.taten]; this.rest = neu.map(x => ({ ...x, t: x.t - dauer, ...('bis' in x && { bis: x.bis - dauer }) }) as Tat);
     return { dauer, sichtbar: Math.min(dauer, q.sichtbar), bilder: n, schnitt, schnitte: q.schnitte, spuren, ball, taten, texte: q.texte, linie: q.linie && { ...q.linie, x: q.linie.x - LAENGE / 2 } };
   }
+}
+/** Zuletzt live gezeigte Spielzüge, damit eine Wiederholung genau das zeigt, was zu sehen war. Nur im Arbeitsspeicher. */
+const GEMERKT = 60, gesehen = new Map<string, Aufnahme>();
+export function merkeAufnahme(spiel: string, schritt: number, a: Aufnahme) { if (a.schnitt) return; const k = `${spiel}/${schritt}`; gesehen.delete(k); gesehen.set(k, a); if (gesehen.size > GEMERKT) gesehen.delete(gesehen.keys().next().value!); }
+/** Die Aufnahmen einer Szene: die live gezeigten, sonst wird die Szene aus den Spielzügen neu gerechnet. */
+export function verfilme(bilder: Feldbild[]): Aufnahme[] {
+  const live: Aufnahme[] = []; for (let i = bilder.length - 1; i > 0; i--) { const a = gesehen.get(`${bilder[i].id}/${bilder[i].schritt}`); if (!a) break; live.unshift(a); } if (live.length) return live;
+  const v = new Verfilmung(), l = bilder.map(b => v.naechster(b)).filter(a => a !== null); return l.length > 1 ? l.slice(1) : l;
 }
 /** Zustand eines Spielers zur Zeit `t`, zwischen zwei Bildern gemittelt, außer über einen Schnitt hinweg */
 export interface Zustand { x: number; z: number; blick: number; v: number; weg: number; quer: number; vor: number; seite: number; tief: number }
