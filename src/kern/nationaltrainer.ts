@@ -11,6 +11,7 @@ import type { Laenderspiel, Turnier, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
 import { gibLandFrei, landIstFrei, uebergibLand } from './trainerwelt.ts';
 import { streuwert, Zufall } from './zufall.ts';
+import { gesperrt as amtRuht } from './trainerteam.ts';
 
 const BERATER = 'Dein Berater', VERBAND = 'Verband', STELLEN = 8, SPERRE = 700;
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -51,11 +52,13 @@ export function verbandswoche(w: Welt, z: Zufall) {
   if (offen.length && v.angebote.length < 2 && z.chance(0.12)) biete(w, z.aus(offen).land, z, 'Ein Verband hat sich bei mir gemeldet.');
 }
 export function bewirbVerband(w: Welt, land: string) {
+  if (amtRuht(w)) throw new Error('Während deiner Sperre stellt dich kein Verband ein.');
   const s = w.verband?.stellen.find(x => x.land === land); if (w.verein) throw new Error('Nationaltrainer kannst du nur ohne Verein werden.'); if (!s) throw new Error('Diese Stelle ist nicht mehr frei.');
   if (s.antwortAm) throw new Error('Du hast dich dort schon beworben.'); if (s.abgelehnt) throw new Error('Dieser Verband hat sich schon entschieden.'); s.antwortAm = plusTage(w.datum, 3); if (s.bis < plusTage(w.datum, 12)) s.bis = plusTage(w.datum, 12);
 }
 export function lehneVerbandAb(w: Welt, id: number) { const v = w.verband, a = v?.angebote.find(x => x.id === id); if (!v || !a) return; v.angebote = v.angebote.filter(x => x !== a); const s = v.stellen.find(x => x.land === a.land); if (s) s.abgelehnt = true; }
 export function uebernimmLand(w: Welt, id: number) {
+  if (amtRuht(w)) throw new Error('Während deiner Sperre stellt dich kein Verband ein.');
   const a = w.verband?.angebote.find(x => x.id === id); if (w.verein) throw new Error('Nationaltrainer kannst du nur ohne Verein werden.'); if (!a || a.frist < w.datum || w.nationaltrainer || beschaeftigt(w, a.land)) throw new Error('Dieses Angebot gilt nicht mehr.');
   const jahr = +w.datum.slice(0, 4) + a.jahre; w.nationaltrainer = { land: a.land, seit: w.datum, bis: `${jahr}-07-31`, gehalt: a.gehalt, vertrauen: 60, s: 0, u: 0, n: 0, taktik: { formation: '4-2-3-1', ausrichtung: 0, pressing: 0, elf: Array(11).fill(null), bank: [], anweisungen: {}, auto: false } };
   uebergibLand(w, a.land); delete w.verband; w.jobs = []; w.laufbahn!.push({ verein: '', land: a.land, von: w.datum }); if (w.berater) w.berater.auftrag = 'ruhig';

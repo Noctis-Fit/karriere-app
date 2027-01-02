@@ -21,6 +21,7 @@ import type { Antwort, Spieler, Welt } from './typen.ts';
 import { meineLiga, nachricht } from './welt.ts';
 import { antworteTrainervertrag, duellhinweis } from './trainerwelt.ts';
 import type { Zufall } from './zufall.ts';
+import { antworteErmittlung } from './wettskandal.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 
 const grenze = (x: number) => Math.max(0, Math.min(100, x));
@@ -69,6 +70,7 @@ export function beantwortePost(w: Welt, id: number, nr: number): string {
   const p = w.post.find(x => x.id === id), a = p?.antworten?.[nr], s = p?.spieler ? w.spieler[p.spieler] : null;
   if (!p || !a) throw new Error('Diese Antwort gibt es nicht.'); if (p.beantwortet !== undefined) throw new Error('Diese Nachricht ist schon beantwortet.');
   if (a.art === 'verlaengern' || a.art === 'auslaufen') { p.beantwortet = nr; p.gelesen = true; return antworteVorstand(w, a.art, p.gehalt!); }
+  if (a.art === 'gestehen' || a.art === 'leugnen' || a.art === 'schweigen') { p.beantwortet = nr; p.gelesen = true; return antworteErmittlung(w, a.art); }
   if (a.art === 'trainerbleibt' || a.art === 'trainergeht') { p.beantwortet = nr; p.gelesen = true; return antworteTrainervertrag(w, a.art, p.titel); }
   if (!s || s.verein !== w.verein) { p.beantwortet = nr; p.gelesen = true; return 'Der Spieler ist nicht mehr im Verein.'; }
   p.beantwortet = nr; p.gelesen = true;
