@@ -35,7 +35,7 @@ export const ROLLEN: Record<Rolle, { name: string; aufgabe: string; lohn: number
 /** Der U19-Trainer kam später dazu und steht hinten, damit die übrigen Personen in bestehenden Karrieren dieselben bleiben. */
 export const ROLLENLISTE = [...(Object.keys(ROLLEN) as Rolle[]).filter(r => r !== 'jugendtrainer'), 'jugendtrainer'] as Rolle[];
 /** Der Cheftrainer steht auf 0, Co-Trainer und Jugendtrainer darunter. */
-export const amtRang = (a: Amt) => AEMTER.indexOf(a) - AEMTER.indexOf('trainer');
+export const amtRang = (a: Amt) => a === 'spieler' ? -9 : AEMTER.indexOf(a) - AEMTER.indexOf('trainer');
 /** Nicht jeder Verein hat einen Präsidenten. Bei Werksvereinen und Kapitalgesellschaften führt ein Aufsichtsrat. */
 export const hatPraesident = (w: Welt, id: string) => { const v = w.vereine[id]; return !v.hauptverein && !/Leverkusen|Wolfsburg/.test(v.name) && !['ENG', 'KSA'].includes(w.ligen.find(l => l.id === v.liga)?.land ?? ''); };
 const besetzbar = (w: Welt, id: string, r: Rolle) => r !== 'praesident' || hatPraesident(w, id);
@@ -76,7 +76,7 @@ export function besetzeRolle(w: Welt, r: Rolle, nr: number) {
   if (kosten > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.'); if (kosten) buche(v, 'gehaelter', -kosten); w.stab!.personen[r] = neu;
 }
 /** Nach einem Amtswechsel im Verein: Das neue Amt übernimmt der Nutzer, das alte bekommt eine neue Person. */
-export function rueckeNach(w: Welt, alt: Amt, neu: Amt) {
+export function rueckeNach(w: Welt, alt: Rolle | 'trainer', neu: Rolle | 'trainer') {
   const z = new Zufall(streuwert(`${w.saat}/${w.datum}/nachfolge`)), p = w.stab!.personen; if (neu !== 'trainer') delete p[neu]; if (alt !== 'trainer') p[alt] = person(z, namen(w), alt, w.stab!.norm + 3, 8);
 }
 /** Am Monatsersten: Mehrkosten des Stabs und Berichte der Mitarbeiter. */
@@ -109,7 +109,7 @@ export function trainerkandidaten(w: Welt): Kandidat[] {
   const feste = Object.values(w.vereine).filter(v => v.liga !== 'gast' && v.id !== w.verein && v.trainer !== INTERIM && v.trainer !== w.nutzer).map(v => ({ v, n: niveau(w, v.id) })).filter(x => x.n < n - 1 && x.n > n - 14).map(({ v, n }): Kandidat => ({ name: v.trainer, verein: v.id, abloese: trainerlohn(Math.max(n, rufVon(w, v.trainer))) * 2, profil: profil(w, v.trainer) })).filter(k => rufVon(w, k.name) <= n + 5);
   const besser = (a: Kandidat, b: Kandidat) => b.profil.koennen - a.profil.koennen; return [...frei.sort(besser).slice(0, 5), ...feste.sort(besser).slice(0, 5)].sort(besser);
 }
-function chef(w: Welt) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'sportdirektor') throw new Error('Über den Trainer entscheidet die Vereinsführung.'); return w.vereine[w.verein]; }
+function chef(w: Welt) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'sportdirektor') throw new Error('Über den Trainer entscheidet die Vereinsführung.'); if (w.vereint) throw new Error('Der Cheftrainer bist du selbst.'); return w.vereine[w.verein]; }
 export const trainerabfindung = (w: Welt) => trainerlohn(niveau(w, w.verein));
 export function entlasseTrainer(w: Welt) {
   const v = chef(w), k = trainerabfindung(w), name = v.trainer; if (name === INTERIM) throw new Error('Zurzeit betreut ein Interimstrainer die Mannschaft.'); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');

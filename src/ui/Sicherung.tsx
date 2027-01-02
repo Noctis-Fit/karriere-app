@@ -1,4 +1,6 @@
 /** Sichern in iCloud Drive (oder einen anderen Ort der Dateien-App) und Holen vom anderen Gerät. Alles auf Tipp, nichts läuft im Hintergrund. */
+import { MODUSNAME } from '../kern/spielerwahl.ts';
+import type { Spielart } from '../kern/typen.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Dateilage, Sitzung, Uebernahme } from '../sitzung.ts';
 import { istGesichert } from '../speicher/abgleich.ts';
@@ -78,9 +80,9 @@ function Holen({ frisch }: { frisch: () => void }) {
 }
 function Fund({ e, fertig, tue }: { e: Eintrag; fertig: boolean; tue: (wie: Uebernahme) => void }) {
   const { lage: d } = e; if (!d) return <div className="fund" role="alert"><b>{e.datei.name}</b><p>{e.fehler}</p></div>;
-  const { kopf: k, hier, frei } = d, von = k.geraet === 'iPhone' ? 'vom iPhone' : k.geraet === 'iPad' ? 'vom iPad' : 'aus der Datei', voll = `In diesem Modus sind alle drei Plätze belegt. Lösche zuerst eine Karriere als ${k.modus === 'trainer' ? 'Cheftrainer' : 'Sportdirektor'}.`;
+  const { kopf: k, hier, frei } = d, von = k.geraet === 'iPhone' ? 'vom iPhone' : k.geraet === 'iPad' ? 'vom iPad' : 'aus der Datei', voll = `In diesem Modus sind alle drei Plätze belegt. Lösche zuerst eine Karriere als ${MODUSNAME[k.modus as Spielart] ?? 'Sportdirektor'}.`;
   const zweite = <button disabled={!frei} onClick={() => tue('beide')}>Beide behalten</button>;
-  return <div className="fund" style={{ '--verein': k.farbe } as React.CSSProperties}><b>{k.vereinName}</b><small>{k.name}, {k.amt ?? (k.modus === 'trainer' ? 'Cheftrainer' : 'Sportdirektor')}</small>
+  return <div className="fund" style={{ '--verein': k.farbe } as React.CSSProperties}><b>{k.vereinName}</b><small>{k.name}, {k.amt ?? (MODUSNAME[k.modus as Spielart] ?? 'Sportdirektor')}</small>
     <dl><div><dt>Stand {von}</dt><dd>{zeige(k.datum)}<small>{k.zeit ? `Gesichert am ${uhrzeit(k.zeit)}` : 'Zeitpunkt unbekannt'}</small></dd></div>
       {hier && <div><dt>Auf diesem Gerät</dt><dd>{zeige(hier.datum)}<small>Gespeichert am {uhrzeit(hier.gespeichert)}</small></dd></div>}</dl>
     {fertig ? <p>Erledigt.</p> : d.stand === 'neu' ? <><p>{frei ? 'Diese Karriere gibt es hier noch nicht.' : voll}</p><div className="fuss"><button className="haupt" disabled={!frei} onClick={() => tue('laden')}>Auf dieses Gerät laden</button></div></>

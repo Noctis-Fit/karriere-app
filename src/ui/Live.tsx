@@ -10,11 +10,12 @@ import { Vorberichtfenster } from './Vorbericht.tsx';
 import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
 import { kern } from './kern.ts';
+import { SPIELWEISE } from './MeinSpieler.tsx';
 import { schliesse as schliesseFotostudio } from './fotostudio.ts';
 import { Mikrofon, Spielwerte, Ticker } from './Seiten.tsx';
 import { ideeText, IdeeWahl, RollenWahl, rollenname, VorgabenWahl } from './Spielidee.tsx';
 import { ANWEISUNGEN, AUSRICHTUNG, nachname, PRESSING } from './Taktik.tsx';
-import { Fenster, Fit, Karte, Staerke, useApp, Wahl } from './teile.tsx';
+import { Fenster, Fit, Karte, Staerke, useAnsicht, useApp, Wahl } from './teile.tsx';
 
 
 type Selbst3D = typeof import('../3d/Chance3D.tsx').default;
@@ -40,7 +41,7 @@ const STUFE: Record<number, { ab: number; lauf: number; text: string }> = {
 /** `spiel`: ein bestimmtes Jugendspiel ansehen statt des eigenen Spiels */
 export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; spiel?: string }) {
   const ende = useRef(fertig); ende.current = fertig; // Lässt sich das Spiel nicht starten, geht es zurück statt in einer leeren Seite zu enden.
-  const { tu, melde } = useApp(), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false), [vorher, setVorher] = useState(false), [analyse, setAnalyse] = useState<Analyseansicht | null>(null);
+  const { tu, melde } = useApp(), kopf = useAnsicht('kopf'), [b, setB] = useState<Spielbild | null>(null), [ev, setEv] = useState<Ereignis[]>([]), [laeuft, setLaeuft] = useState(false), [tempo, setTempo] = useState(1), [sicht, setSicht] = useState<Sicht>(gemerkt), [szene3d, setSzene3d] = useState(true), [bank, setBank] = useState(false), [halt, setHalt] = useState(0), [stand, setStand] = useState<Spielbild | null>(null), [will, setWill] = useState(false), [vorher, setVorher] = useState(false), [analyse, setAnalyse] = useState<Analyseansicht | null>(null);
   const anzahl = useRef(0), beschaeftigt = useRef(false), folge = useRef<Spielbild[]>([]), stufe = STUFE[tempo], lauf = stufe.lauf;
   const drei = sicht === '3d' || (sicht === 'mix' && szene3d), dreiJetzt = useRef(drei); dreiJetzt.current = drei;
   const waehle = useCallback((s: Sicht) => { setGrund(''); setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);
@@ -74,6 +75,9 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
   }, [laeuft, b, lauf, stufe.ab, tu, nimm, melde, halt, sicht, will, selbst, Chance3D, spielt, nachChance]);
   // Eingreifen geht, sobald die angefangene Szene zu Ende ist.
   useEffect(() => { if (will && !folge.current.length && b && !b.raffer) { setWill(false); setLaeuft(false); setBank(true); } }, [will, b]);
+  // Als Fußballer: melden, wenn der eigene Spieler kommt oder geht.
+  const wo = useRef<string | null>(null), jetzt = b?.eigen?.wo ?? null;
+  useEffect(() => { const war = wo.current; wo.current = jetzt; if (war === 'bank' && jetzt === 'feld') melde('Du wirst eingewechselt.'); else if (war === 'feld' && jetzt === 'raus') melde('Dein Spiel ist vorbei, du bist vom Platz.'); }, [jetzt, melde]);
   // Spielstand, Ticker und Werte folgen dem Ball: Ein Tor steht erst da, wenn der Ball im Netz ist.
   const letzter = useRef(-1);
   useEffect(() => {
@@ -90,9 +94,9 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
     <div className="steuer">
       {j.fertig ? <button className="haupt" onClick={async () => { const id = await tu(kern.liveAbschluss()); if (id) fertig(id); }}>Spiel abschließen</button>
         : <><button className="haupt" onClick={() => setLaeuft(!laeuft)}>{laeuft ? 'Pause' : b.schritt === 0 ? 'Anpfiff' : b.pause ? b.naechstes : 'Weiter'}</button><Wahl name="Tempo" wert={tempo} optionen={TEMPO} onWahl={setTempo} />
-          {(b.darf || b.rat !== null) && !b.elfer && <button disabled={will || b.rat === 0 || (b.rat !== null && !b.schritt)} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : b.rat !== null ? `Rat geben (${b.rat})` : 'Eingreifen'}</button>}{b.schritt === 0 && b.reportage && <button onClick={() => setVorher(true)}>Analyse</button>}{/* Nur in Pausen: Während des Spiels ist der Kern schon ein paar Szenen weiter als das Bild. */}{b.pause && j === b && b.reportage && <button onClick={async () => { const x = await tu(kern.liveAnalyse()); if (x) setAnalyse(x); else melde('Für dieses Spiel wurde noch nichts mitgeschrieben.'); }}>Analyse</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
+          {(b.darf || b.rat !== null || b.eigen?.wo === 'feld' || b.eigen?.wo === 'bank') && !b.elfer && <button disabled={will || b.rat === 0 || (b.rat !== null && !b.schritt)} onClick={() => folge.current.length ? (setWill(true), setLaeuft(true)) : (setLaeuft(false), setBank(true))}>{will ? 'Nach der Szene' : b.rat !== null ? `Rat geben (${b.rat})` : b.eigen ? 'Spielweise' : 'Eingreifen'}</button>}{b.schritt === 0 && b.reportage && <button onClick={() => setVorher(true)}>Analyse</button>}{/* Nur in Pausen: Während des Spiels ist der Kern schon ein paar Szenen weiter als das Bild. */}{b.pause && j === b && b.reportage && <button onClick={async () => { const x = await tu(kern.liveAnalyse()); if (x) setAnalyse(x); else melde('Für dieses Spiel wurde noch nichts mitgeschrieben.'); }}>Analyse</button>}<button className="leise" onClick={spring}>{b.elfer ? 'Bis zur Entscheidung' : Number(b.min.split('+')[0]) > 45 || b.pause ? 'Bis zum Abpfiff' : 'Bis zur Halbzeit'}</button></>}
       <Wahl name="Ansicht" wert={sicht} optionen={SICHT} onWahl={waehle} />{grund && <p className="stufe" role="alert">{grund}</p>}
-      {!b.fertig && <label className="selbst"><input type="checkbox" checked={selbst} onChange={e => { const an = e.target.checked; setGrund(''); setSelbst(an); try { localStorage.setItem(MERK_SELBST, an ? 'an' : 'aus'); } catch { /* gilt dann nur für dieses Spiel */ } }} />Eigene Chancen selbst spielen</label>}
+      {!b.fertig && (!kopf?.spieler || b.eigen) && <label className="selbst"><input type="checkbox" checked={selbst} onChange={e => { const an = e.target.checked; setGrund(''); setSelbst(an); try { localStorage.setItem(MERK_SELBST, an ? 'an' : 'aus'); } catch { /* gilt dann nur für dieses Spiel */ } }} />{kopf?.spieler ? 'Meine Szenen selbst spielen' : 'Eigene Chancen selbst spielen'}</label>}{b.eigen && <p className="stufe">{b.eigen.wo === 'feld' ? `Du bist auf dem Platz${b.schritt && b.eigen.note !== null ? `, Note ${b.eigen.note.toFixed(1).replace('.', ',')}` : ''}` : b.eigen.wo === 'bank' ? 'Du sitzt auf der Bank' : b.eigen.wo === 'raus' ? 'Dein Einsatz ist beendet' : 'Du stehst heute nicht im Kader'}</p>}
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
     <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
@@ -100,7 +104,8 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
     {spielt && b.chance && Chance3D && <div className="chancenbuehne" role="dialog" aria-modal="true" aria-label="Deine Chance"><Chance3D teams={b.chance.teams} live={{ b: b.chance, fertig: nachChance, fehler: e => { ohneSelbst(e); nachChance(null); } }} /></div>}
     {vorher && <Vorberichtfenster zu={() => setVorher(false)} live={b.darf ? { anweisungen: ich.anweisungen, setze: x => eingriff(kern.liveTaktik(x, b.anzahl)) } : undefined} />}
     {analyse && <Fenster titel="Analyse bis hierher" zu={() => setAnalyse(null)}><Analyse d={analyse} h={h} a={a} live /></Fenster>}
-    {bank && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
+    {bank && b.eigen && <Fenster titel="Deine Spielweise" zu={() => setBank(false)}><p>{b.eigen.wo === 'feld' ? 'Du bist auf dem Platz' : 'Du sitzt auf der Bank'}, Fitness {b.eigen.fit} %.</p><Wahl name="Spielweise" wert={b.eigen.verhalten ?? 'keine'} optionen={SPIELWEISE} onWahl={a => eingriff(kern.liveVerhalten(a === 'keine' ? null : a, b.anzahl))} /><p className="unter">Offensiver bringt dich öfter vors Tor, defensiver hilft nach hinten. Wer Kräfte schont, bleibt länger frisch.</p></Fenster>}
+    {bank && !b.eigen && <Eingriff b={b} ich={ich} zu={() => setBank(false)} mach={eingriff} />}
   </div>;
 }
 /** Zählt nach übersprungenen Phasen sichtbar bis zur neuen Minute hoch. */
