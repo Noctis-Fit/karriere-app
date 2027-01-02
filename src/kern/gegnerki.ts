@@ -7,6 +7,7 @@ import { besteElf } from './aufstellung.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { kraefte, maxWechsel, meldeTaktik, wechsle, wirksam, type Partie, type Team } from './spiel.ts';
 import { staerkeAuf } from './staerke.ts';
+import { binIch, zuneigung } from './trainerteam.ts';
 import { gegenmittel, type Taktikwerte } from './taktikwirkung.ts';
 import { vorgabenVon } from './taktiken.ts';
 import type { Pos, Spieler, Stufe, Vorgaben, Welt } from './typen.ts';
@@ -113,13 +114,15 @@ function antworte(w: Welt, p: Partie, i: 0 | 1): boolean {
 function wechselAus(w: Welt, p: Partie, i: 0 | 1, z: Zufall, min: number, stand: number, pause: boolean) {
   const t = p.teams[i], c = t.coach!; if (t.wechsel >= maxWechsel(p) || !t.bank.length || (!pause && c.fenster >= (min > 90 ? 4 : 3))) return;
   const grenze = pause ? 2.5 : min < 55 ? 3 : min < 66 ? -3.5 : min < 80 ? -6.5 : -9, hoechstens = pause ? 1 : min < 55 ? 1 : 2, entschieden = Math.abs(stand) >= 3; let n = 0;
+  // Spielt der Nutzer selbst Fußball, zählt, wie sehr der Trainer ihm vertraut.
+  const lust = (id: string) => binIch(w, id) ? zuneigung(w) : 0;
   for (; n < hoechstens && t.wechsel < maxWechsel(p); n++) {
     const pl = FORMATIONEN[t.formation], feld = t.bank.map(id => w.spieler[id]).filter(s => s.pos !== 'TW'); let best: { raus: string; rein: string; plus: number } | null = null;
     for (const m of t.elf) {
       const pos = pl[m.platz].pos; if (pos === 'TW' || m.seit) continue; const jetzt = wirksam(w.spieler[m.id], pos, m.fit, undefined, m.mut);
       // Verwarnte und Gereizte sind ein Risiko. Ist das Spiel entschieden, werden die Müden geschont.
       const extra = (m.gelb ? 1.5 + (m.wut ?? 0) * 6 : 0) + Math.max(0, 70 - m.fit) * (entschieden ? 0.3 : 0.08);
-      for (const s of feld) { const plus = wirksam(s, pos, s.fit) - jetzt + extra; if (!best || plus > best.plus) best = { raus: m.id, rein: s.id, plus }; }
+      for (const s of feld) { const plus = wirksam(s, pos, s.fit) - jetzt + extra + lust(s.id) - lust(m.id); if (!best || plus > best.plus) best = { raus: m.id, rein: s.id, plus }; }
     }
     // Der letzte Wechsel bleibt für die Schlussphase, wenn er nicht wirklich hilft.
     if (!best || best.plus < (maxWechsel(p) - t.wechsel === 1 && min < 78 ? 2 : grenze) || !z.chance(0.88)) break; wechsle(w, p, i, best.raus, best.rein);

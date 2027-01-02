@@ -11,7 +11,7 @@ import { kabineVon, paar, wellenlaenge } from './chemie.ts';
 import { tageZwischen } from './datum.ts';
 import { geschuetzt } from './schutz.ts';
 import { erneuereKraefte, type Partie } from './spiel.ts';
-import { coacht } from './trainerteam.ts';
+import { binIch, coacht } from './trainerteam.ts';
 import type { Ansprache, Antwort, Reaktion, Spieler, Ton, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -96,7 +96,9 @@ const stimme = (s: Spieler, d: number) => { s.zufrieden = klemme(s.zufrieden + d
 const traue = (w: Welt, id: string, d: number) => { kabineVon(w).vertrauen[id] = Math.round(klemme(vertrauen(w, id) + d, 0, 100) * 10) / 10; };
 const entfremde = (w: Welt, a: string, b: string, n: number) => { const k = kabineVon(w), q = paar(a, b); k.paare[q] = Math.round(Math.max(0, (k.paare[q] ?? 0) - n) * 10) / 10; };
 /** Einmal pro Woche: Vertrauen pendelt langsam zur Mitte, und selten geraten zwei Spieler im Training sportlich aneinander. */
-export function kabinenwoche(w: Welt, z: Zufall) {
+/** Würfelt für sich allein, damit ein Gespräch mit einem Spieler nicht die Ergebnisse der übrigen Welt verschiebt. */
+export function kabinenwoche(w: Welt) {
+  const z = new Zufall(streuwert(`${w.saat}/${w.datum}/kabinenwoche`));
   if (!w.verein) return; const k = kabineVon(w), da = kader(w, w.verein);
   for (const id of Object.keys(k.vertrauen)) { if (w.spieler[id]?.verein !== w.verein) { delete k.vertrauen[id]; continue; } k.vertrauen[id] = Math.round((k.vertrauen[id] + (50 - k.vertrauen[id]) * 0.02) * 10) / 10; }
   for (const q of Object.keys(k.paare)) if (q.split('/').some(id => w.spieler[id]?.verein !== w.verein)) delete k.paare[q];
@@ -104,7 +106,7 @@ export function kabinenwoche(w: Welt, z: Zufall) {
   // Bleibt ein Konflikt eine Woche ohne Antwort, klären ihn die Spieler unter sich.
   for (const p of w.post) if (p.antworten === undefined ? false : p.antworten[0]?.art === 'schlichten' && p.beantwortet === undefined && tageZwischen(p.datum, w.datum) >= 7) { p.beantwortet = 2; const [a, b] = [p.spieler, p.spieler2].map(id => id ? w.spieler[id] : undefined); if (a && b) loese(w, a, b, 'laufenlassen'); }
   if (!coacht(w)) return; const monat = w.datum.slice(5, 7); if (monat === '06' || monat === '07' || (k.streit && tageZwischen(k.streit, w.datum) < 49)) return;
-  const heiss = da.filter(s => !geschuetzt(w, s) && !s.verletzt && !s.abgestellt && charakter(w, s).temperament > 56), l: [Spieler, Spieler][] = []; for (let i = 0; i < heiss.length; i++) for (let j = i + 1; j < heiss.length; j++) if (wellenlaenge(w, heiss[i], heiss[j]) < -0.3) l.push([heiss[i], heiss[j]]);
+  const heiss = da.filter(s => !geschuetzt(w, s) && !binIch(w, s.id) && !s.verletzt && !s.abgestellt && charakter(w, s).temperament > 56), l: [Spieler, Spieler][] = []; for (let i = 0; i < heiss.length; i++) for (let j = i + 1; j < heiss.length; j++) if (wellenlaenge(w, heiss[i], heiss[j]) < -0.3) l.push([heiss[i], heiss[j]]);
   const mies = da.length ? Math.max(0, 65 - da.reduce((s, x) => s + x.zufrieden, 0) / da.length) : 0; if (!l.length || !z.chance(Math.min(0.12, 0.02 + l.length * 0.006 + mies * 0.004))) return;
   const [a, b] = z.aus(l); k.streit = w.datum; nachricht(w, `Unruhe im Training: ${a.name} und ${b.name}`, `${a.name} und ${b.name} sind nach einem harten Zweikampf im Abschlussspiel aneinandergeraten. Seitdem gehen sie sich aus dem Weg. Wie willst du damit umgehen?`, true, 'Co-Trainer'); Object.assign(w.post[0], { spieler: a.id, spieler2: b.id, antworten: STREIT });
 }

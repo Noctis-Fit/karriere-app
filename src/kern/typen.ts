@@ -3,8 +3,11 @@ export type Herkunft = 'bestätigt' | 'vorläufig' | 'geschätzt' | 'unbekannt' 
 export type Modus = 'trainer' | 'sportdirektor';
 /** Ämter des Nutzers, von unten nach oben */
 export const AEMTER = ['jugendtrainer', 'cotrainer', 'trainer', 'sportdirektor', 'sportvorstand', 'geschaeftsfuehrer', 'praesident'] as const;
-export type Amt = (typeof AEMTER)[number];
-export type Rolle = Exclude<Amt, 'trainer'> | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
+/** `spieler` steht außerhalb der Leiter: Der Nutzer spielt selbst und führt niemanden (spielerkarriere.ts). */
+export type Amt = (typeof AEMTER)[number] | 'spieler';
+/** Womit eine Karriere beginnt: die drei Aufgaben einzeln oder alle zusammen */
+export type Spielart = Modus | 'spieler' | 'alles';
+export type Rolle = Exclude<Amt, 'trainer' | 'spieler'> | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
 export interface Person { name: string; koennen: number; gehalt: number; /** Hinweis auf die Zeit als Spieler */ frueher?: string }
 /** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
 export interface Stab { verein: string; norm: number; grundgehalt: number; personen: Partial<Record<Rolle, Person>> }
@@ -356,6 +359,24 @@ export interface Geschichte {
   derbys: Record<string, Derbybilanz>; trainer: Record<string, Trainerakte>; laufbahnen: Record<string, Laufbahn>; ruhm: Ruhm[];
   /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
 }
+/* ---------- Karriere als Fußballer ---------- */
+export type Trainingsziel = 'tempo' | 'schuss' | 'passen' | 'dribbling' | 'flanken' | 'kopfball' | 'defensive' | 'physis' | 'ausdauer' | 'ruhe' | 'reflexe' | 'strafraum' | 'eins' | 'fuss';
+export type Belastung = 'locker' | 'normal' | 'hart';
+export type Gespraechsthema = 'einsatz' | 'rat' | 'vertrag' | 'wechsel' | 'leihe' | 'bleiben';
+/** Angebot an den eigenen Spieler. `verlaengerung` kommt vom eigenen Verein. */
+export interface Spielerangebot { id: number; verein: string; art: 'wechsel' | 'leihe' | 'verlaengerung'; abloese: number; gehalt: number; handgeld: number; jahre: number; frist: string; aussicht: Aussicht; nachverhandelt?: boolean }
+export type Aussicht = 'stamm' | 'rotation' | 'ergaenzung' | 'perspektive';
+/** Persönliches Saisonziel. `beteiligungen` sind Tore und Vorlagen, `note` ist der Schnitt. */
+export interface Spielerziel { art: 'einsaetze' | 'beteiligungen' | 'note'; soll: number; /** Stand, als das Ziel gesetzt wurde */ ab: number }
+export interface Eigenspiel { id: string; datum: string; gegner: string; heim: boolean; erg: [number, number]; rolle: 'startelf' | 'eingewechselt' | 'bank' | 'tribuene' | 'ausfall'; min: number; note?: number; tore: number; vor: number }
+export interface Spielerich {
+  id: string; /** Verein, für den die Angaben gelten */ verein: string; /** Vertrauen des Trainers, 0 bis 100 */ trainer: number; /** Trainer, der dieses Vertrauen hat */ chef: string;
+  training: { ziel: Trainingsziel; last: Belastung }; /** Eigene Spielweise auf dem Platz */ verhalten?: Anweisung;
+  /** Ab wann ein Thema wieder besprochen werden kann */ gespraeche: Partial<Record<Gespraechsthema, string>>; /** So lange gilt die Zusage für mehr Einsätze */ versprochen?: string; wunsch?: 'wechsel' | 'leihe';
+  angebote: Spielerangebot[]; ziele: Spielerziel[]; spiele: Eigenspiel[]; /** Alles, was der Spieler bisher verdient hat */ verdient: number; /** Beste Stärke der Laufbahn */ beste: number;
+  /** Wann der Nutzer einem Verein abgesagt hat */ abgesagt?: Record<string, string>;
+  /** Turnier, zu dem die Nominierung schon gemeldet ist */ turnier?: string;
+}
 export interface Welt {
   kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
   geschichte?: Geschichte;
@@ -370,8 +391,10 @@ export interface Welt {
   laufbahn?: { verein: string; /** Amt als Nationaltrainer, `verein` ist dann leer */ land?: string; amt?: Amt; von: string; bis?: string; grund?: string }[]; ruf?: number; vorstand?: Vorstand; vertrag?: { bis: string; gehalt: number }; letzteLiga?: string;
   berater?: { auftrag: 'ruhig' | 'offen' | 'aktiv'; land: string | null; /** Gesuchtes Amt */ amt?: Amt }; jobs?: Job[]; stellen?: Stelle[]; /** Trainer ohne Verein */ trainerfrei?: string[];
   scouting?: Scouting; stab?: Stab; /** Profile nach Namen */ trainer?: Record<string, Trainerprofil>; trainerwelt?: Trainerwelt;
-  /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Modus; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
+  /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Spielart; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
   /** Arbeit als Co-Trainer oder Jugendtrainer */ arbeit?: Trainerarbeit; /** Der Co-Trainer vertritt den entlassenen Cheftrainer */ interim?: { seit: string; gefragt?: boolean };
+  /** Der Spieler, den der Nutzer verkörpert (spielerkarriere.ts). Fehlt in allen anderen Karrieren. */ ich?: Spielerich;
+  /** Gemeinsamer Modus: Der Nutzer ist Sportdirektor, Cheftrainer und Spieler zugleich. `amt` ist dann `sportdirektor`. */ vereint?: boolean;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
   /** Fehlt, bis eine Kaderdatei mit Nationalteams geladen wurde */ nationen?: Record<string, Nation>; turniere?: Turnier[]; turnierarchiv?: Turnierarchiv[];

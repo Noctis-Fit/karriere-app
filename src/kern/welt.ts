@@ -28,6 +28,7 @@ import { u21Plan } from './u21.ts';
 import { ergaenzeNationen } from './turnier.ts';
 import { praege, STILE, stileFuer } from './stile.ts';
 import { uebernimmTrainer } from './trainertaktik.ts';
+import { beginneLaufbahn, stelleSpielerAuf, type Spielerwahl } from './spielerkarriere.ts';
 
 export const ERSTE_SAISON = 2026;
 export const leereStatistik = (): Statistik => ({ sp: 0, min: 0, tore: 0, vor: 0, gelb: 0, rot: 0, note: 0 });
@@ -79,14 +80,14 @@ export function beschraenke(d: Startdaten, laender: string[], verein: string, un
   const jugend = d.jugend && { ...d.jugend, spieler: d.jugend.spieler.filter(s => drin.has(s[0])), gruppen: Object.fromEntries(Object.entries(d.jugend.gruppen).map(([id, g]) => [id, g.map(l => l.map(team))])), meister: d.jugend.meister.map(([l, v]): [string, string] => [l, laenderDa.has(l) ? team(v) : `~${name.get(v) ?? v.replace(/^~/, '')}`]) };
   return { ...d, wettbewerbe: d.wettbewerbe.filter(l => da.has(l.id)), vereine, spieler, ...(jugend && { jugend }) };
 }
-export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; /** Beginn als Co-Trainer oder Jugendtrainer, nur im Trainermodus */ amt?: Extract<Amt, 'trainer' | 'cotrainer' | 'jugendtrainer'>; verein: string; saat: number; laender?: string[]; unten?: boolean }): Welt {
+export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutzer: string; modus: Modus; /** Beginn als Co-Trainer oder Jugendtrainer, nur im Trainermodus */ amt?: Extract<Amt, 'trainer' | 'cotrainer' | 'jugendtrainer' | 'spieler'>; /** Der eigene Spieler, als Fußballer und im gemeinsamen Modus */ ich?: Spielerwahl; /** Sportdirektor, Cheftrainer und Spieler zugleich */ vereint?: boolean; verein: string; saat: number; laender?: string[]; unten?: boolean }): Welt {
   const d = o.laender ? beschraenke(alles, o.laender, o.verein, o.unten) : alles;
   const datum = saisonStart(ERSTE_SAISON), kennungen = new Set(d.vereine.map(v => v.id));
   if (!kennungen.has(o.verein)) throw new Error('Unbekannter Verein');
-  const chef = o.modus === 'trainer' && (o.amt ?? 'trainer') === 'trainer', w: Welt = {
+  const chef = !!o.vereint || (o.modus === 'trainer' && (o.amt ?? 'trainer') === 'trainer'), w: Welt = {
     ...(o.modus === 'trainer' && { amt: o.amt ?? 'trainer' }), version: VERSION, id: o.id, name: o.name, nutzer: o.nutzer, saat: o.saat, zufall: o.saat, datum, saison: ERSTE_SAISON, modus: o.modus, verein: o.verein,
     datenstand: `${d.stand} (${d.status})`, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, ...(l.art && { art: l.art }), ...(l.ueber && { ueber: l.ueber }), vereine: d.vereine.filter(v => v.liga === l.id).map(v => v.id) })),
-    vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1, wechsel: [], angebote: [], wuensche: [], gespraeche: {},
+    ...(o.vereint && { vereint: true, start: 'alles' as const }), ...(o.amt === 'spieler' && { start: 'spieler' as const }), vereine: {}, spieler: {}, spiele: [], post: [], archiv: [], zaehler: 1, wechsel: [], angebote: [], wuensche: [], gespraeche: {},
   };
   for (const v of d.vereine) {
     // Bekannte Trainer beginnen mit ihrer üblichen Formation. Der Nutzer übernimmt die zuletzt gespielte des Vereins.
@@ -112,6 +113,7 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   }
   const da = new Map<string, number>(), tw = new Map<string, number>(); for (const s of d.spieler) if (!s.leiheAn) { da.set(s.verein, (da.get(s.verein) ?? 0) + 1); if (s.pos === 'TW') tw.set(s.verein, (tw.get(s.verein) ?? 0) + 1); }
   const namen = namenslisten(d); mitKaderspeicher(() => { for (const v of d.vereine) if (v.liga === GAST || (da.get(v.id) ?? 0) < 20 || (tw.get(v.id) ?? 0) < 2) fuelleKader(w, v.id, v.land ?? w.ligen.find(l => l.id === v.liga)!.land, namen, u21.has(v.id)); });
+  if (o.ich) { stelleSpielerAuf(w, o.ich); if (chef) w.vereine[o.verein].trainer = w.nutzer; } else if (o.amt === 'spieler' || o.vereint) throw new Error('Zuerst brauchst du einen Spieler.');
   for (const l of d.wettbewerbe) {
     if (l.spielplan) w.spiele.push(...l.spielplan.map((p, i): Spiel => ({ id: `${l.id}-${i}`, liga: l.id, tag: p.tag, datum: p.datum, h: p.h, a: p.a, erg: null })));
     else w.spiele.push(...neuerSpielplan(w, w.ligen.find(x => x.id === l.id)!));
@@ -120,12 +122,13 @@ export function neueWelt(alles: Startdaten, o: { id: string; name: string; nutze
   mitKaderspeicher(() => { for (const v of Object.values(w.vereine)) Object.assign(v.taktik, besteElf(kader(w, v.id), v.taktik.formation)); ergaenzeMarkt(w); });
   const mein = w.vereine[o.verein];
   mein.taktik.auto = !chef;
-  nachricht(w, `Willkommen bei ${mein.name}`, chef
+  nachricht(w, `Willkommen bei ${mein.name}`, o.vereint ? 'Du bist Sportdirektor, Cheftrainer und Spieler in einer Person. Du planst den Kader, stellst auf und spielst selbst. Deinen Spieler findest du unter „Mein Spieler“.'
+    : o.amt === 'spieler' ? `Du gehörst ab heute zum Kader von ${mein.trainer}. Er stellt nach Leistung auf. Training, Gespräche und Angebote findest du unter „Mein Spieler“.` : chef
     ? `Du bist neuer Cheftrainer. Lege Formation, Startelf und Anweisungen fest.`
     : o.amt === 'cotrainer' ? `Du bist neuer Co-Trainer von ${mein.trainer}. Du leitest das Training und berätst ihn vor und während der Spiele. Beides findest du unter „Team“ und dann „Training“.`
     : o.amt === 'jugendtrainer' ? `Du bist neuer Trainer unserer U19. Unter „Team“ stellst du auf, planst das Training und siehst deinen Kader. Statt der U19 kannst du in den ersten zwei Wochen auch die U17 übernehmen.`
     : `Du bist neuer Sportdirektor. Trainer ${mein.trainer} stellt die Mannschaft auf. Du kümmerst dich um Transfers und Verträge. Heute vereinbarte Wechsel gelten sofort, spätere erst ab dem 1. Januar.`, true, 'Vorstand');
-  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); uebernimmTrainerdaten(w, d); ergaenzeMedien(w); ergaenzeVereinswelt(w); ergaenzeFans(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d); ergaenzeGeschichte(w); uebernimmNationaltrainer(w, alles); mitKaderspeicher(() => ergaenzeTrainerwelt(w));
+  mitKaderspeicher(() => { ergaenzeFinanzen(w); ergaenzeKarriere(w); ergaenzeScouting(w); ergaenzeStab(w); uebernimmTrainer(w, d); uebernimmTrainerdaten(w, d); ergaenzeMedien(w); ergaenzeVereinswelt(w); ergaenzeFans(w); vorstandsziel(w); }); neuePokale(w, null, d); ersteSuperpokale(w, d); ergaenzeNationen(w, alles); ergaenzeJugend(w, d); ergaenzeGeschichte(w); uebernimmNationaltrainer(w, alles); mitKaderspeicher(() => { ergaenzeTrainerwelt(w); beginneLaufbahn(w); });
   return w;
 }
 const GRUNDKADER: [Pos, number][] = [['TW', 2], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 1], ['LA', 2], ['RA', 2], ['ST', 3]];
