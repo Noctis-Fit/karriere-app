@@ -57,14 +57,14 @@ const verein = (w: Welt) => w.verein ? vereinsName(w, w.verein) : w.nationen?.[w
 export function enthuelleWetten(w: Welt) {
   const p = ergaenzePrivat(w), n = ([3, 2, 1, 0] as const).find(i => p.verstoesse[i]) ?? 0, z = wuerfel(w, 'wetten'), text = z.aus(SCHLAGZEILE[n]).replace('{n}', w.nutzer).replace('{v}', verein(w));
   p.ermittlung = { seit: w.datum, urteil: plusTage(w.datum, z.zahl(12, 20)), schwere: n }; p.akte.unshift({ datum: w.datum, text: `Ermittlung eröffnet: ${VERGEHEN[n]}` });
-  if (w.medien) { poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'mord1', gross: true, text, mixThema: 'schlecht', mix: ['fan', 'fan', 'fan', 'gegner', 'talk'], wucht: 4 }); poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'schier', text: `Der Verband bestätigt Ermittlungen gegen ${w.nutzer}. Es geht um ${VERGEHEN[n]}. Ein Urteil wird bis zum ${zeige(p.ermittlung.urteil)} erwartet.`, mixThema: 'schlecht', mix: ['fan', 'fan'], wucht: 2 }); fans(w.medien, [-3, -7, -14, -30][n]); w.medien.glaube = Math.max(0, w.medien.glaube - [4, 10, 18, 35][n]); }
+  if (w.medien) { poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'krawall', gross: true, text, mixThema: 'schlecht', mix: ['fan', 'fan', 'fan', 'gegner', 'talk'], wucht: 4 }); poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'grashalm', text: `Der Verband bestätigt Ermittlungen gegen ${w.nutzer}. Es geht um ${VERGEHEN[n]}. Ein Urteil wird bis zum ${zeige(p.ermittlung.urteil)} erwartet.`, mixThema: 'schlecht', mix: ['fan', 'fan'], wucht: 2 }); fans(w.medien, [-3, -7, -14, -30][n]); w.medien.glaube = Math.max(0, w.medien.glaube - [4, 10, 18, 35][n]); }
   vertrauen(w, [-3, -8, -16, -35][n]);
   nachricht(w, 'Ermittlung wegen Wetten', `Uns liegen Hinweise auf ${VERGEHEN[n]} vor. Das ist allen Trainern und Funktionären verboten. Wir entscheiden bis zum ${zeige(p.ermittlung.urteil)}. Dein Wettkonto ist so lange eingefroren. Möchtest du dich äußern?`, true, GERICHT); w.post[0].antworten = [...ANTWORTEN];
 }
 export function antworteErmittlung(w: Welt, art: 'gestehen' | 'leugnen' | 'schweigen'): string {
   const e = w.privat?.ermittlung; if (!e) return 'Das Verfahren ist schon abgeschlossen.'; e.antwort = art; const z = wuerfel(w, 'aussage');
   if (art === 'schweigen') return 'Deine Anwälte teilen mit, dass du dich vorerst nicht äußerst.';
-  if (w.medien) { poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'schier', text: art === 'gestehen' ? `${w.nutzer} räumt die Wetten ein: „Das war ein schwerer Fehler. Ich bitte alle um Entschuldigung.“` : `${w.nutzer} weist die Wettvorwürfe zurück: „Daran ist nichts wahr.“`, mixThema: art === 'gestehen' ? 'gut' : 'schlecht', mix: ['fan', 'fan', 'talk'], wucht: 2 }); if (art === 'gestehen') { fans(w.medien, 2); w.medien.glaube = Math.min(100, w.medien.glaube + 5); } }
+  if (w.medien) { poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'grashalm', text: art === 'gestehen' ? `${w.nutzer} räumt die Wetten ein: „Das war ein schwerer Fehler. Ich bitte alle um Entschuldigung.“` : `${w.nutzer} weist die Wettvorwürfe zurück: „Daran ist nichts wahr.“`, mixThema: art === 'gestehen' ? 'gut' : 'schlecht', mix: ['fan', 'fan', 'talk'], wucht: 2 }); if (art === 'gestehen') { fans(w.medien, 2); w.medien.glaube = Math.min(100, w.medien.glaube + 5); } }
   return art === 'gestehen' ? 'Dein Geständnis wird sich mildernd auswirken.' : 'Kann der Verband die Wetten beweisen, fällt die Strafe härter aus.';
 }
 /** Spanne der Sperre in Tagen, Geldstrafe als Anteil am Jahresgehalt, Aussicht auf Einstellung und auf die Trennung vom Verein */
@@ -73,7 +73,7 @@ export const STRAFEN: Record<Wettschwere, { sperre: [number, number]; geld: numb
 };
 function urteile(w: Welt) {
   const p = ergaenzePrivat(w), e = p.ermittlung!, s = STRAFEN[e.schwere], z = wuerfel(w, 'urteil'), was = VERGEHEN[e.schwere], g = e.antwort === 'gestehen', l = e.antwort === 'leugnen'; delete p.ermittlung; p.verdacht = 0; p.verstoesse = [0, 0, 0, 0];
-  const melde = (text: string, gut = false) => { p.akte.unshift({ datum: w.datum, text }); p.akte.length = Math.min(p.akte.length, 20); if (w.medien) poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'schier', gross: true, text: `Urteil gegen ${w.nutzer}: ${text}`, mixThema: gut ? 'gut' : 'schlecht', mix: ['fan', 'fan', 'talk'], wucht: 3 }); };
+  const melde = (text: string, gut = false) => { p.akte.unshift({ datum: w.datum, text }); p.akte.length = Math.min(p.akte.length, 20); if (w.medien) poste(w, z, { thema: 'fuehrung', art: 'presse', haus: 'grashalm', gross: true, text: `Urteil gegen ${w.nutzer}: ${text}`, mixThema: gut ? 'gut' : 'schlecht', mix: ['fan', 'fan', 'talk'], wucht: 3 }); };
   if (z.chance(g ? s.frei * 0.5 : l ? s.frei * 1.6 : s.frei)) { melde('Das Verfahren ist eingestellt.', true); vertrauen(w, 4); nachricht(w, 'Verfahren eingestellt', 'Die Beweise reichen nicht aus. Dein Wettkonto ist wieder frei. Wir weisen noch einmal darauf hin, dass Wetten auf Fußball für dich verboten sind.', true, GERICHT); return; }
   const faktor = g ? 0.7 : l ? 1.3 : 1, tage = Math.round(z.zahl(...s.sperre) * faktor), jahr = monatsgeld(w).brutto * 12, geld = Math.round(Math.min(p.konto, Math.max(1500, jahr * s.geld * faktor)) / 100) * 100;
   if (geld) bucheprivat(w, -geld, 'Geldstrafe des Sportgerichts'); const teile = [geld ? `eine Geldstrafe von ${euro(geld)}` : '', tage ? `eine Sperre bis zum ${zeige(plusTage(w.datum, tage))}` : ''].filter(Boolean).join(' und ') || 'ein Verweis';
@@ -89,6 +89,6 @@ function urteile(w: Welt) {
 /** Das Casino ist erlaubt. Wer dort sehr viel verliert, liest das selten auch in der Zeitung. */
 function casinogerede(w: Welt) {
   const p = w.privat!, n = p.monat.casino; if (!w.medien || !w.verein || n < 25_000 || n < p.monat.start * 0.35 || !mitZufall(w, z => z.chance(0.05))) return; const l = w.medien.zuletzt['casino']; if (l && tageZwischen(l, w.datum) < 120) return; w.medien.zuletzt['casino'] = w.datum;
-  poste(w, wuerfel(w, 'casino'), { thema: 'fuehrung', art: 'presse', haus: 'mord1', text: `Lange Nächte im Online-Casino? ${w.nutzer} soll dort in wenigen Wochen ein kleines Vermögen verspielt haben.`, mixThema: 'schlecht', mix: ['fan', 'fan', 'fan', 'talk'], wucht: 2 }); fans(w.medien, -3); vertrauen(w, -4);
+  poste(w, wuerfel(w, 'casino'), { thema: 'fuehrung', art: 'presse', haus: 'krawall', text: `Lange Nächte im Online-Casino? ${w.nutzer} soll dort in wenigen Wochen ein kleines Vermögen verspielt haben.`, mixThema: 'schlecht', mix: ['fan', 'fan', 'fan', 'talk'], wucht: 2 }); fans(w.medien, -3); vertrauen(w, -4);
   nachricht(w, 'Bericht über deine Casino-Nächte', 'Verboten ist das nicht, aber es wirft kein gutes Licht auf den Verein. Wir bitten dich, damit aufzuhören.', false, 'Vorstand');
 }
