@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Analyseansicht, Spielbild } from '../ansichten.ts';
 import '../3d/chance.css';
+import { formationsname } from '../kern/formationen.ts';
 import type { Chancenergebnis } from '../kern/selbst.ts';
 import type { Ereignis } from '../kern/typen.ts';
 import { merkeFehler } from './absturz.ts';
