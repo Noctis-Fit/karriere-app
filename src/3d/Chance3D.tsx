@@ -1,3 +1,4 @@
+import { ue } from '../sprache/index.ts';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Chancenbild } from '../ansichten.ts';
 import type { Chancenergebnis } from '../kern/selbst.ts';
@@ -48,7 +49,7 @@ export default function Chance3D({ teams, anzahl = 8, saat, arten, live }: { tea
       const g = o.getContext('2d')!, d = o.width / c.clientWidth; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, c.clientWidth, c.clientHeight); if (q.phase !== 'wahl' && q.phase !== 'treffen') return;
       g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const m of s.marken()) {
-        if (m.am) continue; const text = m.abseits ? `${m.name} · Abseits` : m.name, b = g.measureText(text).width + 14; let x = m.x; if (m.rand !== null) x = Math.min(c.clientWidth - b / 2 - 22, Math.max(b / 2 + 22, x)); else x = Math.min(c.clientWidth - b / 2 - 4, Math.max(b / 2 + 4, x));
+        if (m.am) continue; const text = m.abseits ? ue(`${m.name} · Abseits`) : m.name, b = g.measureText(text).width + 14; let x = m.x; if (m.rand !== null) x = Math.min(c.clientWidth - b / 2 - 22, Math.max(b / 2 + 22, x)); else x = Math.min(c.clientWidth - b / 2 - 4, Math.max(b / 2 + 4, x));
         g.fillStyle = m.abseits ? 'rgba(120,28,24,.82)' : KAPITAEL; g.beginPath(); g.roundRect(x - b / 2, m.y - 10, b, 20, 10); g.fill(); g.fillStyle = m.abseits ? '#ffd9d4' : '#f3f1ec'; g.fillText(text, x, m.y + 0.5);
         if (m.rand !== null) { const links = Math.cos(m.rand) < 0; g.save(); g.translate(links ? x - b / 2 - 10 : x + b / 2 + 10, m.y); g.rotate(m.rand); g.fillStyle = '#e8c26a'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-4, -6); g.lineTo(-4, 6); g.fill(); g.restore(); }
       }
