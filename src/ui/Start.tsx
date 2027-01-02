@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
 import { abstuerze, APPSTAND, leereProtokoll, protokollText } from './absturz.ts';
+import { sprache } from '../sprache/index.ts';
 import { Sprachwahl } from './Einstellungen.tsx';
 import { kern } from './kern.ts';
 import { loescheVideos } from '../speicher/videos.ts';
@@ -47,7 +48,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
   const daten = async (f: File) => { setLaedt('Kaderdatei wird geladen …'); await tu(kern.ladeDaten(f).then(() => melde('Kaderdatei geladen.'))); setLaedt(''); frisch(); };
   const z = l.plaetze.find(p => p.platz === l.zuletzt)?.stand, lage = z?.lage ?? null;
   return <div className="start">
-    <Held gruss={z ? 'Willkommen zurück,' : 'Willkommen im'} name={z ? z.name : 'Karrieremodus'}><div className="kopfzeile"><Logo /><span>Karriere<br />Modus</span><button aria-label="Einstellungen" onClick={() => setEinst(true)}><Zeichen n="zahnrad" /></button></div></Held>
+    <Held gruss={z ? 'Willkommen zurück,' : 'Willkommen im'} name={z ? z.name : 'Karrieremodus'}><div className="kopfzeile"><Logo />{sprache() === 'de' ? <span>Karriere<br />Modus</span> : <span style={{ width: 'min-content' }}>Karrieremodus</span>}<button aria-label="Einstellungen" onClick={() => setEinst(true)}><Zeichen n="zahnrad" /></button></div></Held>
     <div className="inhalt">
       {!l.daten && <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section>}
       {z && <Vereinskarte name={z.vereinName} v={{ kurz: lage?.kurz ?? '–', farbe: z.farbe }} l={lage} unter={zeige(z.datum)} onClick={() => lade(z.platz)} />}

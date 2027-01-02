@@ -6,8 +6,8 @@
 export type Sprache = 'de' | 'en' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'pl' | 'tr';
 type Muster = { suche: RegExp; ziel: string; zahl: boolean; zaehlt: boolean; nummern: number[]; gewicht: number };
 
-/** Ein klein geschriebenes Wort ab vier Buchstaben, das kein Name ist. */
-const PROSA = /(?<![\p{L}\d'’.-])\p{Ll}{4,}/u;
+/** Ein klein geschriebenes Wort ab vier Buchstaben, das kein Name ist, oder ein kurzes, das in Namen nicht vorkommt. */
+const PROSA = /(?<![\p{L}\d'’.-])(?:\p{Ll}{4,}|(?:aus|mit|bei|für|ist|ein|nur)(?!\p{L}))/u;
 const WORT = /\p{L}{2,}/gu;
 /** Satzgrenze, aber nicht nach Abkürzungen und Ordnungszahlen wie "1. FC", "St. Pauli" oder "Mio. Euro". */
 export const SATZ = /(?<=(?:\p{L}{3}| (?:du|um|ab|an|zu|so)|\d{4}|\d-\d|U\d\d|xG|(?:von|Platz|zu) \d+|[)%€“"′])[.!?]|[!?]“|\.“)(?<!\b(?:Mio|Tsd|bzw|usw|Nov|Dez|Okt)\.)\s+(?=[\p{Lu}„«(\d])/u;
