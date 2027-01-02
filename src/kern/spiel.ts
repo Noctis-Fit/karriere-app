@@ -690,7 +690,8 @@ export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Eingriff) {
   if (neu.rollen) t.rollen = { ...neu.rollen }; if (neu.schuetzen) t.schuetzen = { ...neu.schuetzen };
   if (neu.ausrichtung !== undefined) t.ausrichtung = neu.ausrichtung;
   if (neu.pressing !== undefined) t.pressing = neu.pressing;
-  if (neu.anweisungen) t.anweisungen = neu.anweisungen; neueGrundlage(p, t);
+  if (neu.anweisungen) t.anweisungen = neu.anweisungen;
+  if (neu.formation || neu.stil || neu.vorgaben || neu.ausrichtung !== undefined || neu.pressing !== undefined) neueGrundlage(p, t);
   t.k = kraefte(w, t);
 }
 export function berechneKomplett(w: Welt, s: Spiel): Partie { const p = neuePartie(w, s); while (schritt(w, p)); return p; }

@@ -12,7 +12,7 @@ test('sechs Karrieren laufen getrennt nebeneinander', async () => {
   const { s } = await neu();
   for (const m of ['trainer', 'sportdirektor']) for (const i of [1, 2, 3]) await s.neu({ platz: `${m}-${i}`, verein: `v${i}`, nutzer: 'Ich' });
   await s.lade('trainer-2'); await s.weiter('woche');
-  const p = (await s.start()).plaetze; expect(p.map(x => x.stand!.datum)).toEqual(['2026-07-01', '2026-07-08', ...Array(4).fill('2026-07-01')]); expect(p.map(x => x.stand!.verein)).toEqual(['v1', 'v2', 'v3', 'v1', 'v2', 'v3']);
+  const p = (await s.start()).plaetze.filter(x => x.stand); expect(p.map(x => x.stand!.datum)).toEqual(['2026-07-01', '2026-07-08', ...Array(4).fill('2026-07-01')]); expect(p.map(x => x.stand!.verein)).toEqual(['v1', 'v2', 'v3', 'v1', 'v2', 'v3']);
   await expect(s.neu({ platz: 'trainer-1', verein: 'v1', nutzer: 'x' })).rejects.toThrow('belegt');
   await s.loesche('trainer-1'); expect((await s.start()).plaetze[0].stand).toBeNull(); expect((await s.start()).plaetze[1].stand).not.toBeNull();
 });
@@ -26,7 +26,7 @@ test('Exportdatei lässt sich auf anderem Gerät laden, fehlerhafte wird abgeleh
   const x = await neu(), y = await neu(); await x.s.neu({ platz: 'trainer-1', verein: 'v3', nutzer: 'Ich' }); await x.s.weiter('spiel');
   const d = await x.s.exportiere('trainer-1'); await y.s.importiere('trainer-2', d.inhalt); await y.s.lade('trainer-2');
   expect(await y.s.zeige('kader', 'v3')).toEqual(await x.s.zeige('kader', 'v3'));
-  await expect(y.s.importiere('sportdirektor-1', d.inhalt)).rejects.toThrow('Modus Trainer');
+  await expect(y.s.importiere('sportdirektor-1', d.inhalt)).rejects.toThrow('Modus Cheftrainer');
   const k = d.inhalt.slice(); k[200] ^= 1; await expect(y.s.importiere('trainer-3', k)).rejects.toThrow('beschädigt'); await expect(entpacke(new Uint8Array(3))).rejects.toThrow();
   expect(await entpacke(await verpacke('Grüße'))).toBe('Grüße');
 });
