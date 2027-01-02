@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -5,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 const nachladbares = (): Plugin => ({ name: 'nachladbares', transformIndexHtml: { order: 'post', handler: (html, ctx) => html.replace('</head>', Object.values(ctx.bundle ?? {}).filter(c => c.type === 'chunk' && !c.isEntry).map(c => `<link rel="prefetch" href="./${c.fileName}">`).join('') + '</head>') } });
 // Bilder stecken im Skript, damit die App ohne Internet und als einzelne Vorschaudatei vollständig ist.
 // Relative Pfade, damit die App unter jeder Adresse läuft (GitHub Pages liegt in einem Unterordner).
+// `@sprache` übersetzt Texte beim Anzeigen, siehe src/sprache/jsx.ts.
 // Mit `--mode vorschau` landet alles in einem einzigen Skript, siehe werkzeug/vorschau.mjs.
 // Der Zeitpunkt des Bauens steht im Fehlerprotokoll, damit klar ist, mit welcher Fassung ein Fehler auftrat.
-export default defineConfig(({ mode }) => ({ base: './', define: { 'import.meta.env.VITE_STAND': JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) }, plugins: [react(), nachladbares()], build: { target: 'es2022', assetsInlineLimit: 200_000, chunkSizeWarningLimit: 6000, ...(mode === 'vorschau' && { outDir: 'dist-vorschau', rollupOptions: { output: { inlineDynamicImports: true } } }) }, publicDir: 'public', test: { include: ['test/**/*.test.ts'] } }));
+export default defineConfig(({ mode }) => ({ base: './', define: { 'import.meta.env.VITE_STAND': JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) }, plugins: [react({ jsxImportSource: '@sprache' }), nachladbares()], resolve: { alias: { '@sprache': fileURLToPath(new URL('./src/sprache', import.meta.url)) } }, build: { target: 'es2022', assetsInlineLimit: 200_000, chunkSizeWarningLimit: 6000, ...(mode === 'vorschau' && { outDir: 'dist-vorschau', rollupOptions: { output: { inlineDynamicImports: true } } }) }, publicDir: 'public', test: { include: ['test/**/*.test.ts'] } }));

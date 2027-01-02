@@ -1,3 +1,4 @@
+import { ue } from '../sprache/index.ts';
 import { useEffect, useRef } from 'react';
 import type { Spielbild } from '../ansichten.ts';
 import { BREITE, Buehne, LAENGE, type Ort } from './buehne.ts';
@@ -69,11 +70,11 @@ function zeichne(c: HTMLCanvasElement, g: CanvasRenderingContext2D, s: Buehne, b
   if (kf) { const [x, y] = p(kf), kh = gr * 2, kw = kh * 0.7; g.fillStyle = s.karte!.farbe === 'gelb' ? '#f2cc3d' : '#d8352a'; g.strokeStyle = 'rgba(8,9,11,.7)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x - kw / 2, y - gr - kh - 4, kw, kh, 2.5); g.fill(); g.stroke(); }
   const h = kf ?? (s.liegt[0] ? s.figuren.get(s.liegt[0]) : undefined) ?? (s.besitzer ? s.figuren.get(s.besitzer) : undefined);
   if (h && !h.geht) { const [x, y] = p(h), n = kurz(h.m.name); g.font = '600 12px -apple-system, system-ui, sans-serif'; const w = g.measureText(n).width / 2 + 6, tx = Math.min(B - w - 2, Math.max(w + 2, x)), ty = y + gr + 13 > H - 6 ? y - gr - 13 : y + gr + 13; g.fillStyle = 'rgba(8,9,11,.78)'; g.beginPath(); g.roundRect(tx - w, ty - 9, w * 2, 18, 5); g.fill(); g.fillStyle = '#fff'; g.fillText(n, tx, ty + 0.5); }
-  if (s.jubel !== null) { g.font = '700 44px -apple-system, system-ui, sans-serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(8,9,11,.8)'; g.lineJoin = 'round'; g.strokeText('Tor!', B / 2, H / 2); g.fillStyle = '#e3bd72'; g.fillText('Tor!', B / 2, H / 2); }
+  if (s.jubel !== null) { g.font = '700 44px -apple-system, system-ui, sans-serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(8,9,11,.8)'; g.lineJoin = 'round'; g.strokeText(ue('Tor!'), B / 2, H / 2); g.fillStyle = '#e3bd72'; g.fillText(ue('Tor!'), B / 2, H / 2); }
   if (s.meldung) {
     // Einblendung oben im Bild, beim VAR mit goldenem Rand.
-    const vr = s.meldung.ton === 'var'; g.font = `650 ${hoch ? 14 : 16}px -apple-system, system-ui, sans-serif`; const w = Math.min(B - 16, g.measureText(s.meldung.text).width + 32), y = hoch ? 34 : 40;
+    const vr = s.meldung.ton === 'var'; g.font = `650 ${hoch ? 14 : 16}px -apple-system, system-ui, sans-serif`; const w = Math.min(B - 16, g.measureText(ue(s.meldung.text)).width + 32), y = hoch ? 34 : 40;
     g.fillStyle = 'rgba(8,9,11,.88)'; g.beginPath(); g.roundRect(B / 2 - w / 2, y - 17, w, 34, 10); g.fill(); if (vr) { g.strokeStyle = '#e3bd72'; g.lineWidth = 1.5; g.stroke(); }
-    g.fillStyle = vr ? '#e3bd72' : '#fff'; g.fillText(s.meldung.text, B / 2, y + 0.5, w - 20);
+    g.fillStyle = vr ? '#e3bd72' : '#fff'; g.fillText(ue(s.meldung.text), B / 2, y + 0.5, w - 20);
   }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
 import { abstuerze, APPSTAND, leereProtokoll, protokollText } from './absturz.ts';
+import { Sprachwahl } from './Einstellungen.tsx';
 import { kern } from './kern.ts';
 import { loescheVideos } from '../speicher/videos.ts';
 import direktor from './bilder/direktor.webp';
@@ -24,8 +25,10 @@ const REIHE = ['sportdirektor', 'trainer', 'spieler', 'alles'] as const, BILD = 
 
 export const DateiKnopf = ({ text, onDatei, haupt }: { text: string; onDatei: (f: File) => void; haupt?: boolean }) => <label className={haupt ? 'knopf haupt' : 'knopf'}>{text}<input type="file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onDatei(f); }} /></label>;
 
+/** Beim Wechsel der Sprache entsteht die Seite neu, die Einstellungen sollen dabei offen bleiben. */
+let einstOffen = false;
 export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, ziel?: Seite) => void }) {
-  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, setEinst] = useState(false), [abgleich, setAbgleich] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
+  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, zeigeEinst] = useState(einstOffen), setEinst = (x: boolean) => { einstOffen = x; zeigeEinst(x); }, [abgleich, setAbgleich] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
   const hole = useCallback(async () => {
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
@@ -57,7 +60,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
       {l.plaetze.filter(p => p.modus === modus).map(p => p.stand
         ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[modus][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => { setModus(null); setWeg(p.platz); }}>Verwalten</button></div>
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
-    {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
+    {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Sprache</h3><Sprachwahl /><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
       <h3>Karrieren sichern</h3><p className="unter">Lege deine Karrieren in iCloud Drive ab und hole sie auf dem anderen Gerät. Löschen kannst du eine Karriere im jeweiligen Modus mit Verwalten.</p><button onClick={() => { setEinst(false); setAbgleich(true); }}>Sichern und übertragen</button>
       {fehler.length > 0 && <><h3>Fehlerprotokoll</h3><p className="unter">Beendet sich die App unerwartet oder scheitert eine Berechnung, steht es hier. Die Liste bleibt auf diesem Gerät. Kopiere sie, wenn du einen Fehler meldest.</p>
         <ul className="abstuerze">{fehler.slice(0, 8).map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt.split(' | ')[0].slice(0, 200)}{a.mal ? ` (${a.mal} Mal)` : ''}</li>)}</ul>{fehler.length > 8 && <p className="unter">Dazu {fehler.length - 8} ältere Einträge.</p>}
