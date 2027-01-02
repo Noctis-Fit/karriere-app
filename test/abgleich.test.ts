@@ -84,3 +84,9 @@ test('Taktiken: Obergrenze und Unlesbares', () => {
   const b = bib(MAX_EINTRAEGE - 1); expect(ergaenzeAus(b, bib(3, 100), 'iPad')).toEqual({ taktiken: 1, formationen: 0, voll: 2 }); expect(b.eintraege).toHaveLength(MAX_EINTRAEGE);
   const l = leereBibliothek(); expect(ergaenzeAus(l, { fassung: 1, formationen: ['kaputt', '4-3-3'], eintraege: [{ id: 1, name: 'x', varianten: [{ ...v, formation: 'weg' }] }] }, 'iPad')).toEqual({ taktiken: 0, formationen: 0, voll: 0 }); expect(l).toEqual(leereBibliothek());
 });
+test('Auch Karrieren als Fußballer und im gemeinsamen Modus wandern hin und her', async () => {
+  for (const modus of ['spieler', 'alles']) {
+    const x = await geraet(), y = await geraet(), p = `${modus}-1`; await x.s.neu({ platz: p, verein: 'v5', nutzer: '', ich: { art: 'neu', name: 'Max Muster', pos: 'ST', nat: 'GER', alter: 19, cm: 184, talent: 'gross' } }); await x.s.schliesse();
+    const b = await datei(x, p); expect(await y.s.pruefeDatei(b)).toMatchObject({ stand: 'neu', frei: p }); expect(await y.s.uebernimm(b, 'laden')).toBe(p); await spiele(y, p); expect(await stand(x, await datei(y, p))).toBe('neuer');
+  }
+});
