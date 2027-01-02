@@ -104,8 +104,8 @@ describe('Alles in einem', () => {
 
 describe('Sitzung', () => {
   const offen = async (name: string) => { const ablage = await Ablage.oeffne(name), s = new Sitzung(ablage, () => 5); await s.ladeDaten(JSON.stringify(testdaten())); return { ablage, s }; }, welt = (s: Sitzung) => (s as unknown as { w: Welt }).w;
-  test('Zwölf Plätze, Speichern, Laden, Sichern und Übertragen', async () => {
-    const { ablage, s } = await offen('ich-1'); expect((await s.start()).plaetze).toHaveLength(12); expect((await s.uebernehmbar('v5')).length).toBeGreaterThan(5);
+  test('Fünfzehn Plätze, Speichern, Laden, Sichern und Übertragen', async () => {
+    const { ablage, s } = await offen('ich-1'); expect((await s.start()).plaetze).toHaveLength(15); expect((await s.uebernehmbar('v5')).length).toBeGreaterThan(5);
     await s.neu({ platz: 'spieler-1', verein: 'v5', nutzer: '', ich: wahl() }); await s.ichTraining('schuss', 'hart'); await s.ichVerhalten('offensiver'); await s.sichereJetzt(); const zwei = new Sitzung(ablage); await zwei.lade('spieler-1'); expect(welt(zwei).ich).toEqual(welt(s).ich); expect(welt(zwei).ich!.training).toEqual({ ziel: 'schuss', last: 'hart' });
     const datei = await s.exportiere('spieler-1'); await expect(s.importiere('trainer-1', datei.inhalt)).rejects.toThrow(/Fußballer/); await s.importiere('spieler-2', datei.inhalt); const l = await s.start(); expect(l.plaetze.find(p => p.platz === 'spieler-2')!.stand).toMatchObject({ name: 'Max Muster', amt: 'Spieler' }); const lage = await s.pruefeDatei(datei.inhalt); expect(lage.hier?.platz).toBe('spieler-1'); expect(lage.kopf.modus).toBe('spieler');
     await expect(s.neu({ platz: 'spieler-3', verein: 'v5', nutzer: '' })).rejects.toThrow(); await expect(s.beobachte('s1', true)).rejects.toThrow(); await expect(s.ruecktritt()).rejects.toThrow();

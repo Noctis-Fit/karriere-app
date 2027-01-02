@@ -47,6 +47,8 @@ import { holeMitspieler, kuendigeEndeAn, lehneAngebotAb, nimmAngebotAn, setzeTra
 import { saisonStart } from './kern/regeln.ts';
 import { alter, plusTage, tageZwischen, zeige as zeigeTag } from './kern/datum.ts';
 import { casinozug, type Zug } from './kern/casino/index.ts';
+import { beendeSanierung, entnimm, geheAnDieBoerse, gruende, handle as handleAktien, kaufe, legeEin, lehneAngebotAb as lehneAnteilsangebotAb, nimmAngebotAn as nimmAnteilsangebot, nimmGeldgeber, setzeLangziel, starteBesitz, stockeAuf, sucheKaeufer } from './kern/besitz.ts';
+import type { Besitzwahl, Neugruendung } from './kern/besitzwahl.ts';
 import { ergaenzePrivat, setzeLimit } from './kern/privat.ts';
 import { gibAb, zahleAus, type Abgabe } from './kern/wetten.ts';
 import { WEITESTER } from './kern/kalender.ts';
@@ -57,14 +59,14 @@ import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage
 import { baueDatei, liesDatei, neueMarke, vereine, vergleiche, type Abgleich, type Dateikopf, type Verhaeltnis } from './speicher/abgleich.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
-export const PLAETZE: { platz: string; modus: Spielart; nr: number }[] = (['trainer', 'sportdirektor', 'spieler', 'alles'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
+export const PLAETZE: { platz: string; modus: Spielart; nr: number }[] = (['trainer', 'sportdirektor', 'spieler', 'alles', 'besitzer'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
 /** Das Wenige aus der Kaderdatei, das der Startbildschirm braucht. Die Fassung steigt, wenn sich der Aufbau ändert. */
-const KURZFASSUNG = 2;
+const KURZFASSUNG = 3;
 /** Kommen nur neue Aussehensmerkmale dazu, soll ein laufender Spielstand sie trotzdem übernehmen. */
 const aussehenKennung = (d: Startdaten) => { const l = d.spieler.filter(s => s.aussehen); return l.length ? `/${streuwert(JSON.stringify(l.map(s => [s.name, s.aussehen]))) >>> 0}` : ''; };
 /** Ebenso Jugendklubs und frühere Vereine */
 const laufbahnKennung = (d: Startdaten) => { const n = d.spieler.filter(s => s.jugend || s.frueher).length; return n ? `/v${n}` : ''; };
-const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}${laufbahnKennung(d)}${d.trainer ? `/t${streuwert(JSON.stringify(d.trainer)) >>> 0}` : ''}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
+const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}${laufbahnKennung(d)}${d.trainer ? `/t${streuwert(JSON.stringify(d.trainer)) >>> 0}` : ''}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe, ...(l.art && { art: l.art }) })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke, /** Zweite Mannschaft oder U21 */ ...(v.hauptverein && { zweite: true as const }) })) });
 type Datenkurz = ReturnType<typeof fasseKurz>;
 /** Kennung der Karriere. Sie folgt aus der Spielwelt selbst, deshalb gilt sie auch für ältere Stände und auf jedem Gerät. */
 const karriereVon = (w: Welt) => `${(w.saat >>> 0).toString(36)}-${(streuwert(`${w.nutzer}/${w.start ?? w.modus}`) >>> 0).toString(36)}`;
@@ -134,12 +136,12 @@ export class Sitzung {
   /** Nimmt die Datei selbst entgegen, damit ihr Text nicht zusätzlich in der Oberfläche liegt. */
   async ladeDaten(datei: string | Blob) { let d; try { d = JSON.parse(typeof datei === 'string' ? datei : await datei.text()); } catch { throw new Error('Die Datei lässt sich nicht lesen.'); } pruefeStartdaten(d); await this.ablage.setzeDaten(d, fasseKurz(d)); }
   /** `laender`: Diese Länder spielt die App vollständig mit. Ohne Angabe sind es alle. */
-  async neu(o: { platz: string; verein: string; nutzer: string; /** Nur im Trainermodus: Beginn als Co-Trainer oder Jugendtrainer */ amt?: 'trainer' | 'cotrainer' | 'jugendtrainer'; /** Der eigene Spieler, als Fußballer und im gemeinsamen Modus */ ich?: Spielerwahl; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
+  async neu(o: { platz: string; verein: string; nutzer: string; /** Nur im Trainermodus: Beginn als Co-Trainer oder Jugendtrainer */ amt?: 'trainer' | 'cotrainer' | 'jugendtrainer'; /** Der eigene Spieler, als Fußballer und im gemeinsamen Modus */ ich?: Spielerwahl; /** Vermögen und erster Verein eines Klubbesitzers */ besitz?: Besitzwahl; laender?: string[]; /** Untere Ligen auch in den anderen Ländern */ unten?: boolean }) {
     const d = await this.ablage.daten<Startdaten>(), ort = PLAETZE.find(p => p.platz === o.platz);
     if (!d) throw new Error('Zuerst die Kaderdatei laden.'); if (!ort) throw new Error('Unbekannter Speicherplatz.');
     if ((await this.ablage.uebersicht()).some(m => m.platz === o.platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    const spielt = ort.modus === 'spieler' || ort.modus === 'alles', modus: Modus = ort.modus === 'spieler' ? 'trainer' : ort.modus === 'alles' ? 'sportdirektor' : ort.modus;
-    await this.sichereJetzt(); this.w = this.p = null; this.w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus, ...(spielt && { ich: o.ich }), ...(ort.modus === 'spieler' && { amt: 'spieler' as const }), ...(ort.modus === 'alles' && { vereint: true }), verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); this.w.daten = fasseKurz(d).kennung; ergaenzePrivat(this.w); this.platz = o.platz; await this.sichere();
+    const spielt = ort.modus === 'spieler' || ort.modus === 'alles', modus: Modus = ort.modus === 'spieler' ? 'trainer' : ort.modus === 'alles' || ort.modus === 'besitzer' ? 'sportdirektor' : ort.modus;
+    await this.sichereJetzt(); this.w = this.p = null; const w = neueWelt(d, { id: o.platz, name: o.nutzer, nutzer: o.nutzer, modus, ...(spielt && { ich: o.ich }), ...(ort.modus === 'spieler' && { amt: 'spieler' as const }), ...(ort.modus === 'alles' && { vereint: true }), verein: o.verein, saat: this.saat(), ...(o.amt && ort.modus === 'trainer' && { amt: o.amt }), ...(o.laender && { laender: o.laender, unten: o.unten }) }); if (ort.modus === 'besitzer') { if (!o.besitz) throw new Error('Zuerst brauchst du ein Vermögen.'); starteBesitz(w, o.besitz); } this.w = w; this.w.daten = fasseKurz(d).kennung; ergaenzePrivat(this.w); this.platz = o.platz; await this.sichere();
   }
   /** Spieler eines Vereins, die der Nutzer verkörpern kann: alle ab 18 Jahren, die dem Verein gehören */
   async uebernehmbar(verein: string) { const d = await this.ablage.daten<Startdaten>(); return (d?.spieler ?? []).filter(s => s.verein === verein && !s.leiheVon && !s.leiheAn && s.geb && alter(s.geb, saisonStart(ERSTE_SAISON)) >= (s.gebStatus === 'geschätzt' ? 22 : 18)).map(s => ({ name: s.name, pos: s.pos, nr: s.nr, alter: alter(s.geb!, saisonStart(ERSTE_SAISON)) })); }
@@ -285,6 +287,18 @@ export class Sitzung {
   }
   private ohneSpiel() { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); return this.welt; }
   async jobAnnehmen(id: number) { nimmAn(this.ohneSpiel(), id); holeMitspieler(this.welt); uebernimmVerein(this.welt); ergaenzeScouting(this.welt); await this.sichere(); }
+  async besitzKauf(id: string, anteil: number, kredit: boolean) { kaufe(this.ohneSpiel(), id, anteil, kredit); await this.sichere(); }
+  async besitzGruendung(id: string, n: Neugruendung) { gruende(this.ohneSpiel(), id, n); await this.sichere(); }
+  async besitzEinlage(betrag: number, topf: 'konto' | 'ruecklage' | 'schulden') { legeEin(this.chef(), betrag, topf); await this.sichere(); }
+  async besitzEntnahme(betrag: number, kredit: boolean) { entnimm(this.chef(), betrag, kredit); await this.sichere(); }
+  async besitzGeldgeber(nr: number, an: 'verein' | 'ich') { nimmGeldgeber(this.chef(), nr, an); await this.sichere(); }
+  async besitzAufstocken(name: string, punkte: number) { stockeAuf(this.chef(), name, punkte); await this.sichere(); }
+  async besitzBoerse(streu: number, an: 'verein' | 'ich') { geheAnDieBoerse(this.chef(), streu, an); await this.sichere(); }
+  async besitzHandel(punkte: number) { handleAktien(this.chef(), punkte); await this.sichere(); }
+  async besitzZiel(art: import('./kern/typen.ts').Langziel) { setzeLangziel(this.chef(), art); await this.sichere(); }
+  async besitzSaniert() { beendeSanierung(this.chef()); await this.sichere(); }
+  async besitzSuche(an: boolean) { sucheKaeufer(this.chef(), an); await this.sichere(); }
+  async besitzAngebot(id: number, ja: boolean) { const w = this.chef(); if (ja) nimmAnteilsangebot(w, id); else lehneAnteilsangebotAb(w, id); await this.sichere(); }
   async jobAblehnen(id: number) { lehneAb(this.welt, id); await this.sichere(); }
   async bewerbe(verein: string) { bewirb(this.welt, verein); await this.sichere(); }
   async verbandBewerben(land: string) { bewirbVerband(this.ohneSpiel(), land); await this.sichere(); }

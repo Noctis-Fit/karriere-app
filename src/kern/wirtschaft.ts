@@ -5,7 +5,7 @@
  * Alles andere ist gewählt: die Höhe der Geldbußen in Europa, die Abzüge der übrigen Länder, die Lizenzprüfung im März und die Trikotzahlen.
  */
 import { kader } from './aufstellung.ts';
-import { zeige } from './datum.ts';
+import { plusTage, zeige } from './datum.ts';
 import { buche, jahresgehalt, kreditrahmen } from './finanzen.ts';
 import { zeigeGeld } from './markt.ts';
 import { geschuetzt } from './schutz.ts';
@@ -158,4 +158,6 @@ export function zahlungsunfaehig(w: Welt, v: Verein) {
 export function insolvenz(w: Welt, v: Verein) {
   const x = v.finanzen!, l = w.ligen.find(y => y.id === v.liga)!, p = insolvenzpunkte(l); delete x.offen; if (v.konto < 0) v.konto = 0; x.schulden = Math.round(x.schulden * 0.4); if (x.schulden) x.kredit = x.schulden; else delete x.kredit;
   krise(w, v, new Zufall(streuwert(`${w.saat}/${w.datum}/${v.id}/insolvenz`)), `${v.name} ist zahlungsunfähig und hat Insolvenz angemeldet. Dafür werden ${p} Punkte abgezogen.`); strafe(w, v, p, 'Insolvenz');
+  // Bei einer Insolvenz verlieren die Eigentümer ihre Anteile, wenn sie kein neues Geld bringen.
+  if (w.besitz && v.id === w.verein) w.besitz.rettung = { betrag: mio(Math.max(2e5, v.einnahmen * 0.1)), bis: plusTage(w.datum, 45) };
 }
