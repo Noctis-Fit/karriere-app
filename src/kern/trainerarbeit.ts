@@ -25,22 +25,24 @@ import { streuwert, Zufall } from './zufall.ts';
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const vertrauen = (w: Welt) => w.vorstand?.vertrauen ?? 60;
 const bewege = (w: Welt, d: number) => { if (w.vorstand) w.vorstand.vertrauen = klemme(w.vorstand.vertrauen + d, 0, 100); };
+/** Co-Trainer und Jugendtrainer leiten ein Training. Spieler stehen auch unter dem Cheftrainer, leiten aber keines. */
+const leitet = (w: Welt) => istCoTrainer(w) || istJugendtrainer(w);
 const chefname = (w: Welt) => w.vereine[w.verein].trainer;
 
 /* ---------- Training ---------- */
 /** Spieler, die der Nutzer trainiert: als Co-Trainer die Profis, als Jugendtrainer seine Mannschaft */
 export const trainierte = (w: Welt): Spieler[] => istCoTrainer(w) ? kader(w, w.verein) : istJugendtrainer(w) ? (w.jugend?.kader ?? []).filter(s => s.team === arbeitVon(w).team) : [];
-export function setzeSchwerpunkt(w: Welt, s: Schwerpunkt) { if (!unterChef(w)) throw new Error('Das Training leiten der Co-Trainer und der Jugendtrainer.'); if (!SCHWERPUNKTE[s]) throw new Error('Diesen Schwerpunkt gibt es nicht.'); arbeitVon(w).schwerpunkt = s; }
+export function setzeSchwerpunkt(w: Welt, s: Schwerpunkt) { if (!leitet(w)) throw new Error('Das Training leiten der Co-Trainer und der Jugendtrainer.'); if (!SCHWERPUNKTE[s]) throw new Error('Diesen Schwerpunkt gibt es nicht.'); arbeitVon(w).schwerpunkt = s; }
 /** Einzeltraining für einen Spieler. `null` beendet es. */
 export function foerdere(w: Welt, id: string, bereich: Bereich | null) {
-  if (!unterChef(w)) throw new Error('Das Training leiten der Co-Trainer und der Jugendtrainer.'); const a = arbeitVon(w), l = trainierte(w), s = l.find(x => x.id === id), andere = a.foerdern.filter(f => f.id !== id && l.some(x => x.id === f.id));
+  if (!leitet(w)) throw new Error('Das Training leiten der Co-Trainer und der Jugendtrainer.'); const a = arbeitVon(w), l = trainierte(w), s = l.find(x => x.id === id), andere = a.foerdern.filter(f => f.id !== id && l.some(x => x.id === f.id));
   if (!bereich) { a.foerdern = andere; return; } if (!s) throw new Error('Diesen Spieler trainierst du nicht.'); if (!BEREICHE[bereich] || (bereich === 'tor' && s.pos !== 'TW')) throw new Error('Das passt nicht zu diesem Spieler.');
   if (andere.length >= MAX_FOERDERN) throw new Error(`Einzeltraining ist für höchstens ${MAX_FOERDERN} Spieler möglich.`); a.foerdern = [...andere, { id, bereich, ab: Math.round(rohwert(s.attr, s.pos) * 10) / 10 }];
 }
 const runde = (x: number) => Math.round(klemme(x, 5, 99) * 100) / 100;
 /** Am Monatsersten, nach der normalen Entwicklung. Ein Schwerpunkt verschiebt das Wachstum, Einzeltraining kommt dazu. Über sein Potenzial wächst niemand hinaus. */
 export function trainingsmonat(w: Welt) {
-  if (!unterChef(w)) return; const a = arbeitVon(w), l = trainierte(w), b = a.schwerpunkt; a.foerdern = a.foerdern.filter(f => l.some(s => s.id === f.id));
+  if (!leitet(w)) return; const a = arbeitVon(w), l = trainierte(w), b = a.schwerpunkt; a.foerdern = a.foerdern.filter(f => l.some(s => s.id === f.id));
   if (b !== 'ausgewogen') for (const s of l) for (let i = 0; i < s.attr.length; i++) if (s.attr[i] > 25) {
     const drin = b !== 'erholung' && i >= BEREICHE[b].von && i < BEREICHE[b].bis; if (drin && rohwert(s.attr, s.pos) >= s.pot + 1) continue; s.attr[i] = runde(s.attr[i] + (b === 'erholung' ? -0.02 : drin ? 0.1 : i < 23 ? -0.04 : 0));
   }
@@ -51,7 +53,7 @@ export function trainingsmonat(w: Welt) {
   nachricht(w, 'So wirkt dein Einzeltraining', `${text.join('. ')}. Der Schwerpunkt im Training ist zurzeit: ${SCHWERPUNKTE[b].name}.`, false, 'Spielanalyst');
 }
 /** Zusätzliche Erholung am Tag durch den Trainingsschwerpunkt */
-export const trainingserholung = (w: Welt) => !unterChef(w) ? 0 : { ausgewogen: 0, technik: 0, kopf: 0, athletik: -0.4, erholung: 0.9 }[arbeitVon(w).schwerpunkt];
+export const trainingserholung = (w: Welt) => !leitet(w) ? 0 : { ausgewogen: 0, technik: 0, kopf: 0, athletik: -0.4, erholung: 0.9 }[arbeitVon(w).schwerpunkt];
 
 /* ---------- Der Co-Trainer berät den Cheftrainer ---------- */
 export const MAX_VORSCHLAEGE = 2, MAX_RAT = 3;
@@ -59,7 +61,7 @@ export const MAX_VORSCHLAEGE = 2, MAX_RAT = 3;
 export const beratungsspiel = (w: Welt): Spiel | null => { const s = istCoTrainer(w) && !w.interim ? w.spiele.find(x => !x.erg && (x.h === w.verein || x.a === w.verein)) : null; return s && tageZwischen(w.datum, s.datum) <= 7 ? s : null; };
 export const vorschlaegeFuer = (w: Welt, spiel: string): Vorschlag[] => istCoTrainer(w) ? (arbeitVon(w).vorschlaege ?? []).filter(x => x.spiel === spiel) : [];
 /** Platz, auf dem ein Spieler der Elf am meisten hilft, und der Unterschied zum bisherigen Spieler */
-function besterPlatz(w: Welt, elf: (string | null)[], formation: string, s: Spieler) { let nr = -1, plus = -Infinity; FORMATIONEN[formation].forEach((p, i) => { const x = elf[i] ? w.spieler[elf[i]!] : null; if (!x || (p.pos === 'TW') !== (s.pos === 'TW')) return; const d = guete(s, p.pos) - guete(x, p.pos); if (d > plus) { plus = d; nr = i; } }); return { nr, plus }; }
+export function besterPlatz(w: Welt, elf: (string | null)[], formation: string, s: Spieler) { let nr = -1, plus = -Infinity; FORMATIONEN[formation].forEach((p, i) => { const x = elf[i] ? w.spieler[elf[i]!] : null; if (!x || (p.pos === 'TW') !== (s.pos === 'TW')) return; const d = guete(s, p.pos) - guete(x, p.pos); if (d > plus) { plus = d; nr = i; } }); return { nr, plus }; }
 export function schlageVor(w: Welt, art: Vorschlag['art'], wert: string): Vorschlag {
   if (!istCoTrainer(w)) throw new Error('Vorschläge macht der Co-Trainer.'); if (w.interim) throw new Error('Zurzeit entscheidest du selbst.'); const spiel = beratungsspiel(w); if (!spiel) throw new Error('Über die Aufstellung sprecht ihr in der Woche vor dem nächsten Spiel.');
   const da = vorschlaegeFuer(w, spiel.id); if (da.length >= MAX_VORSCHLAEGE) throw new Error('Für dieses Spiel hat der Cheftrainer genug gehört.'); if (da.some(x => x.art === art && x.wert === wert)) throw new Error('Das hast du schon vorgeschlagen.');
@@ -100,7 +102,7 @@ export function rate(w: Welt, p: Partie, i: 0 | 1, was: { raus: string; rein: st
 /* ---------- Talente empfehlen ---------- */
 /** Co-Trainer und Jugendtrainer ziehen niemanden selbst hoch. Der Cheftrainer entscheidet sofort, nach einer Absage erst wieder in sechs Wochen. */
 export function empfehle(w: Welt, id: string, verein = w.verein): { ja: boolean; text: string } {
-  if (!unterChef(w)) throw new Error('Als Verantwortlicher entscheidest du selbst.'); const g = hochGrund(w, id, verein); if (g) throw new Error(g); const s = w.jugend!.kader.find(x => x.id === id)!, k = `empfehlung/${id}`, alt = w.gespraeche[k]; if (alt && alt.bis > w.datum) throw new Error(`Über ${s.name} sprecht ihr erst ab ${zeige(alt.bis)} wieder.`);
+  if (!leitet(w)) throw new Error(unterChef(w) ? 'Über Talente entscheidet der Cheftrainer.' : 'Als Verantwortlicher entscheidest du selbst.'); const g = hochGrund(w, id, verein); if (g) throw new Error(g); const s = w.jugend!.kader.find(x => x.id === id)!, k = `empfehlung/${id}`, alt = w.gespraeche[k]; if (alt && alt.bis > w.datum) throw new Error(`Über ${s.name} sprecht ihr erst ab ${zeige(alt.bis)} wieder.`);
   const n = niveau(w, verein), st = staerke(s), bonus = (vertrauen(w) - 50) / 12;
   if (st + bonus >= n - 12 || (s.pot >= n + 1 && st + bonus >= n - 17)) { ziehHoch(w, id, verein); arbeitVon(w).aufgerueckt++; bewege(w, 4); return { ja: true, text: `${s.name} gehört ab sofort zu ${vereinsName(w, verein)}.` }; }
   w.gespraeche[k] = { n: 1, bis: plusTage(w.datum, 42) }; return { ja: false, text: `${chefname(w)}: „${s.pot >= n ? `${s.name} hat Talent, braucht aber noch Zeit.` : `Bei ${s.name} sehe ich das zurzeit nicht.`}“` };

@@ -266,7 +266,7 @@ export const farbe = (land: string) => ['#b3262b', '#1d5fa8', '#1f7a43', '#8a5a0
 export function landeswelt(w: Welt, t: Turnier, laender: string[], s?: Laenderspiel): Welt {
   const vereine: Welt['vereine'] = {}, spieler: Welt['spieler'] = {}, n = w.nationaltrainer?.land;
   for (const land of laender) { const m = mannschaft(w, t, land, s?.id ?? t.id, s?.ort); vereine[land] = m.verein; for (const x of m.da) spieler[x.id] = x; }
-  const ich = n && laender.includes(n) ? n : ''; return { ...w, modus: ich ? 'trainer' : 'sportdirektor', amt: ich ? 'trainer' : 'sportdirektor', interim: undefined, verein: ich, vereine, spieler, spiele: s ? [s] : [], trainer: Object.fromEntries(laender.flatMap(l => { const c = laendertrainer(w, l); return c && l !== n ? [[c.name, c.profil]] : []; })), stab: undefined, scouting: undefined, zweite: undefined, post: [] } as Welt;
+  const ich = n && laender.includes(n) ? n : ''; return { ...w, modus: ich ? 'trainer' : 'sportdirektor', amt: ich ? 'trainer' : 'sportdirektor', interim: undefined, ich: undefined, vereint: undefined, verein: ich, vereine, spieler, spiele: s ? [s] : [], trainer: Object.fromEntries(laender.flatMap(l => { const c = laendertrainer(w, l); return c && l !== n ? [[c.name, c.profil]] : []; })), stab: undefined, scouting: undefined, zweite: undefined, post: [] } as Welt;
 }
 function spiele(w: Welt, t: Turnier, s: Laenderspiel) { const klein = landeswelt(w, t, [s.h, s.a], s); if (klein.verein) bereiteVor(klein, klein.vereine[klein.verein]); werte(w, t, s, klein, berechneKomplett(klein, s)); }
 /** Übernimmt ein beendetes Länderspiel aus der kleinen in die große Spielwelt. */

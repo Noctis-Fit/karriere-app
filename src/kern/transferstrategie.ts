@@ -14,6 +14,7 @@ import { GAST } from './pokal.ts';
 import { spieleVonVerein } from './spielbuch.ts';
 import { staerke } from './staerke.ts';
 import type { Spieler, Verein, Wechselwunsch, Welt } from './typen.ts';
+import { binIch } from './trainerteam.ts';
 import { istU21 } from './u21.ts';
 import { vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -113,7 +114,7 @@ const PLANUNG = new Set(['11', '12', '05', '06']);
 export function kaderplanung(w: Welt) {
   if (!PLANUNG.has(w.datum.slice(5, 7))) return; const z = new Zufall(streuwert(`${w.saat}/${w.datum}/kaderplanung`)), laut: Spieler[] = [];
   for (const v of Object.values(w.vereine)) {
-    if (v.id === w.verein || v.liga === GAST || v.hauptverein || istU21(w, v.id)) continue; const k = kader(w, v.id), da = k.filter(s => !s.leiheVon && !s.karriereende && !vereinbarung(w, s.id));
+    if (v.id === w.verein || v.liga === GAST || v.hauptverein || istU21(w, v.id)) continue; const k = kader(w, v.id), da = k.filter(s => !binIch(w, s.id) && !s.leiheVon && !s.karriereende && !vereinbarung(w, s.id));
     const muss = linieVon(w, v.id) === 'ausverkauf'; for (const s of da) {
       if (!muss) s.liste = false; // Die Liste entsteht vor jedem Wechseltermin neu.
       const g = wechselgrund(w, s); if (!g) { delete s.wunsch; continue; } if (s.wunsch) s.wunsch = g;
