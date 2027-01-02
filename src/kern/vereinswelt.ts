@@ -76,6 +76,8 @@ function steigeEin(w: Welt, v: Verein, z: Zufall) {
   if (x.schulden) { x.schulden = 0; delete x.kredit; } delete x.notlage; if (v.weg!.umbau) delete v.weg!.umbau;
   melde(w, z, trageEin(w, 'investor', v.id, `${i.name} (${INVESTOREN[art]}) steigt bei ${v.name} ein und will den Verein in ${i.geduld} Jahren deutlich nach vorn bringen.`, gewicht(v, 5)), 'Ein Investor steigt ein', `Es fließen sofort ${zeigeGeld(geld)} in das Transferbudget und ${zeigeGeld(geld * 0.6)} in die Rücklage. Dafür steigen die Erwartungen an dich.`);
 }
+/** Erfundener Name eines Geldgebers */
+export const geldgeber = (w: Welt, v: Verein, z: Zufall, art: Investorart) => art === 'goenner' ? namen(w, v, z) : `${z.aus(VORN)} ${z.aus(HINTEN[art])}`;
 /** Neu kombinierter Name, den kein Spieler trägt */
 const namen = (w: Welt, v: Verein, z: Zufall) => { const land = landVon(w, v.id), l = Object.values(w.spieler).filter(s => s.nat === land && s.name.includes(' ') && s.herkunft.staerke === 'erzeugt'), p = l.length > 40 ? l : Object.values(w.spieler).filter(s => s.name.includes(' ')); const belegt = new Set(Object.values(w.spieler).map(s => s.name)); let n = ''; for (let i = 0; i < 30 && (!n || belegt.has(n)); i++) n = `${z.aus(p).name.split(' ')[0]} ${z.aus(p).name.split(' ').at(-1)}`; return n; };
 function steigeAus(w: Welt, v: Verein, z: Zufall, enttaeuscht: boolean) {

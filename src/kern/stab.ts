@@ -14,6 +14,7 @@ import { AEMTER, type Amt, type Person, type Rolle, type Trainerprofil, type Ver
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
 import { ideenname } from './taktiken.ts';
 import { grundtaktik, vorliebe } from './trainertaktik.ts';
+import { pruefeMitglieder } from './trainerteam.ts';
 import { amtsantritt, rufVon } from './trainerwelt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
@@ -112,7 +113,7 @@ export function trainerkandidaten(w: Welt): Kandidat[] {
 function chef(w: Welt) { if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (w.modus !== 'sportdirektor') throw new Error('Über den Trainer entscheidet die Vereinsführung.'); if (w.vereint) throw new Error('Der Cheftrainer bist du selbst.'); return w.vereine[w.verein]; }
 export const trainerabfindung = (w: Welt) => trainerlohn(niveau(w, w.verein));
 export function entlasseTrainer(w: Welt) {
-  const v = chef(w), k = trainerabfindung(w), name = v.trainer; if (name === INTERIM) throw new Error('Zurzeit betreut ein Interimstrainer die Mannschaft.'); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');
+  const v = chef(w), k = trainerabfindung(w), name = v.trainer; pruefeMitglieder(w); if (name === INTERIM) throw new Error('Zurzeit betreut ein Interimstrainer die Mannschaft.'); if (k > v.konto) throw new Error('Das Budget reicht für die Abfindung nicht.');
   buche(v, 'gehaelter', -k); macheFrei(w, v.id, 'trainer', 28); nachricht(w, `Trennung von ${name}`, `Ein Interimstrainer übernimmt. Suche unter „Personal und Ämter“ einen Nachfolger. Ohne deine Entscheidung besetzt der Vorstand die Stelle in vier Wochen selbst.`, false, 'Vorstand');
 }
 export function verpflichteTrainer(w: Welt, name: string) {

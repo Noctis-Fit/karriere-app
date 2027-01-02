@@ -27,6 +27,7 @@ import { privattag } from './privat.ts';
 import { werteWetten } from './wetten.ts';
 import { wettaufsicht } from './wettskandal.ts';
 import { lottotag } from './casino/lotto.ts';
+import { besitzjahr, besitzmonat, besitztag, besitzwoche } from './besitz.ts';
 import { fuehrungsmonat, fuehrungswoche } from './aemter.ts';
 import { einfluss, stabsommer } from './stab.ts';
 import { kabinenwoche, nachDerKabine } from './kabine.ts';
@@ -173,10 +174,10 @@ function naechsterTag(w: Welt) {
     if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }
   mitKaderspeicher(() => {
-    if (monat) { betreueZweite(w); monatsabschluss(w); lizenztag(w); fuehrungsmonat(w); beraterAngebot(w, z); kaderplanung(w); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); spielermonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); folgeVerein(w); }
+    if (monat) { betreueZweite(w); monatsabschluss(w); lizenztag(w); fuehrungsmonat(w); besitzmonat(w); beraterAngebot(w, z); kaderplanung(w); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); spielermonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); folgeVerein(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); karrierewoche(w, z); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
-    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); messengertag(w); geschichtstag(w); privattag(w); lottotag(w); wettaufsicht(w);
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); karrierewoche(w, z); besitzwoche(w); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
+    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); messengertag(w); geschichtstag(w); privattag(w); besitztag(w); lottotag(w); wettaufsicht(w);
   });
   w.zufall = z.s;
 }
@@ -216,7 +217,7 @@ function saisonwechsel(w: Welt, z: Zufall) {
   nachricht(w, `Saison ${saisonName(alt)} beendet`, `${vereinsName(w, u21 ?? t[0].verein)} ist Meister der ${l.name}. ${w.verein ? `${vereinsName(w, w.verein)} beendet die Saison auf Platz ${platz}.` : ''}${jaeger[0] ? ` Bester Torschütze ist ${jaeger[0].name} mit ${jaeger[0].tore} Toren.` : ''}${tausch.filter(x => w.ligen.find(y => y.id === x.liga)!.land === l.land).map(x => ` Aufsteiger in die ${w.ligen.find(y => y.id === x.liga)!.name}: ${x.auf.map(v => vereinsName(w, v)).join(', ')}. Absteiger: ${x.ab.map(v => vereinsName(w, v)).join(', ')}.`).join('')}`, true);
   const hoch = tausch.some(x => x.auf.includes(w.verein)); if (hoch || tausch.some(x => x.ab.includes(w.verein))) nachricht(w, hoch ? 'Aufstieg geschafft' : 'Wir sind abgestiegen', `Wir spielen jetzt in der ${meineLiga(w).name}. ${hoch ? 'Einnahmen und Gehaltsrahmen steigen.' : 'Einnahmen und Gehaltsrahmen sinken, alle Gehälter werden um 20 % gekürzt.'}`, true, 'Vorstand');
   if (neue.length) nachricht(w, 'Neue Spieler aus der Jugend', `In den Profikader rücken auf: ${neue.map(s => `${s.name} (${s.pos}, ${alter(s.geb, w.datum)})`).join(', ')}.`, false, 'Jugendleiter');
-  mitKaderspeicher(() => { const vorher = w.verein; folgeVerein(w); neueSpielersaison(w); if (w.verein !== vorher) { stabsommer(w); return; } saisonurteil(w, platz, tausch.some(x => x.ab.includes(w.verein)), titel); vorstandsziel(w); stabsommer(w); });
+  mitKaderspeicher(() => { const vorher = w.verein; folgeVerein(w); neueSpielersaison(w); if (w.verein !== vorher) { stabsommer(w); return; } const ziel = w.ziel ?? platz; saisonurteil(w, platz, tausch.some(x => x.ab.includes(w.verein)), titel); besitzjahr(w, platz, ziel); vorstandsziel(w); stabsommer(w); });
 }
 
 const SOLL: [Pos, number][] = [['TW', 3], ['IV', 4], ['LV', 2], ['RV', 2], ['DM', 2], ['ZM', 3], ['OM', 2], ['LA', 2], ['RA', 2], ['ST', 3]];

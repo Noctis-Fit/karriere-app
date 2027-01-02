@@ -20,7 +20,8 @@ import { landVon } from './lebenslauf.ts';
 import { abgang, amtsende, findeNachfolger, pflegeMarkt, trainervertrag, verbaendewoche, type Umworben } from './trainerwelt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 import { leereTaktik } from './taktiken.ts';
-import { gesperrt as amtRuht, istCheftrainer, istCoTrainer, istJugendtrainer, istSpieler, unterChef } from './trainerteam.ts';
+import { gesperrt as amtRuht, istCheftrainer, istCoTrainer, istJugendtrainer, istSpieler, unterChef, absetzbar } from './trainerteam.ts';
+import { abgesetzt } from './besitz.ts';
 import { beendeInterim, beginneInterim, interimsangebot, nachProfispiel, trainerurteil, trainerwoche } from './trainerarbeit.ts';
 
 export const INTERIM = 'Interimstrainer', SCHONFRIST = 8, BEWAEHRUNG = 4;
@@ -52,7 +53,7 @@ export function nachSpiel(w: Welt, s: Spiel) {
   const erwartet = 1 / (1 + 10 ** (-(niveau(w, w.verein) - niveau(w, g) + (s.neutral ? 0 : heim ? 2.5 : -2.5)) / 13));
   if (istCoTrainer(w)) return nachProfispiel(w, s, d, erwartet);
   v.vertrauen = klemme(v.vertrauen + ((d > 0 ? 1 : d === 0 ? 0.45 : 0) - erwartet) * (w.modus === 'trainer' ? 8 : amtRang(aktuell(w)) > 1 ? 3 : 5) * (d < 0 ? 1 - einfluss(w, w.verein, 'praesident') * 0.12 : 1), 0, 100);
-  if (v.frist) {
+  if (v.frist && absetzbar(w)) {
     const l = ligaspiele(w, plusTage(v.frist.ab, 1)), p = punkte(w, l), rest = BEWAEHRUNG - l.length;
     if (p >= v.frist.punkte) { delete v.frist; v.vertrauen = Math.max(v.vertrauen, 45); nachricht(w, 'Der Vorstand spricht dir das Vertrauen aus', `Du hast ${p} ${p === 1 ? 'Punkt' : 'Punkte'} geholt und die Vorgabe erfüllt. Wir machen gemeinsam weiter.`, true, gremium(w)); }
     else if (p + rest * 3 < v.frist.punkte) entlasse(w, `Du solltest in ${BEWAEHRUNG} Ligaspielen mindestens ${v.frist.punkte} Punkte holen. Das ist nicht mehr möglich.`);
@@ -69,7 +70,7 @@ function vorstandswoche(w: Welt) {
   v.vertrauen = klemme(v.vertrauen, 0, 100); if (!v.frist) pruefe(w);
 }
 function pruefe(w: Welt) {
-  const v = w.vorstand!; if (v.vertrauen > 50) delete v.gewarnt;
+  const v = w.vorstand!; if (v.vertrauen > 50) delete v.gewarnt; if (!absetzbar(w)) { delete v.frist; return; }
   if (ligaspiele(w, v.seit).length < SCHONFRIST) return;
   if (v.vertrauen < 22) {
     const offen = w.spiele.filter(s => !s.erg && s.liga === meineLiga(w).id && (s.h === w.verein || s.a === w.verein)).length; if (offen < BEWAEHRUNG) return; // Dann zählt das Urteil am Saisonende.
@@ -79,20 +80,21 @@ function pruefe(w: Welt) {
 }
 
 /** Verlässt den Verein. Danach ist der Nutzer ohne Verein, bis er ein Angebot annimmt. */
-function verlasse(w: Welt, grund: string) {
+export function verlasse(w: Welt, grund: string) {
   const v = w.vereine[w.verein], z = w.laufbahn!.at(-1)!; z.bis = w.datum; z.grund = grund; w.letzteLiga = v.liga;
   if (istCheftrainer(w)) { v.trainer = INTERIM; v.taktik.auto = true; leereTaktik(v.taktik); } beendeInterim(w); delete w.arbeit;
   w.stellen = w.stellen!.filter(s => s.verein !== v.id); delete w.anfrage; delete w.sperre; if (w.fuehrung) w.fuehrung.freigaben = []; w.stellen.push({ verein: v.id, amt: aktuell(w), seit: w.datum, bis: plusTage(w.datum, 14) });
   if (v.trainer === INTERIM && !w.stellen.some(s => s.verein === v.id && s.amt === 'trainer')) w.stellen.push({ verein: v.id, amt: 'trainer', seit: w.datum, bis: plusTage(w.datum, 21) });
   w.wuensche = []; w.angebote = []; w.gespraeche = {}; for (const p of w.post) if (p.antworten && p.beantwortet === undefined) delete p.antworten;
-  w.jobs = w.jobs!.filter(j => j.verein !== v.id); delete w.vorstand!.frist; delete w.vorstand!.gewarnt; delete w.vertrag; delete w.ziel; w.verein = ''; oeffneVerbaende(w, verbandssaat(w));
+  w.jobs = w.jobs!.filter(j => j.verein !== v.id); delete w.vorstand!.frist; delete w.vorstand!.gewarnt; delete w.vertrag; delete w.ziel; w.verein = ''; if (!w.besitz) oeffneVerbaende(w, verbandssaat(w));
 }
 export function entlasse(w: Welt, grund: string) {
+  if (w.besitz) return abgesetzt(w, grund);
   const name = vereinsName(w, w.verein); verlasse(w, 'Entlassen'); w.ruf = w.ruf! - 1.5;
   nachricht(w, aktuell(w) === 'praesident' ? 'Du bist abgewählt' : `${name} trennt sich von dir`, `${grund} Du bist ab sofort nicht mehr ${amt(w)}. Wir danken dir für deine Arbeit.`, true, gremium(w));
   nachricht(w, 'Kopf hoch', 'Ich höre mich sofort bei anderen Vereinen um. Lass die Zeit weiterlaufen, ich melde mich, sobald es ein Angebot gibt. Unter „Karriere“ kannst du dich auch selbst bewerben.', false, BERATER);
 }
-export function tritZurueck(w: Welt) { if (istSpieler(w)) throw new Error('Als Spieler wechselst du über ein Angebot den Verein. Äußere dafür einen Wechselwunsch.'); if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); const name = vereinsName(w, w.verein); verlasse(w, 'Zurückgetreten'); w.ruf = w.ruf! - 0.5; nachricht(w, 'Dein Rücktritt', `Du bist als ${amt(w)} von ${name} zurückgetreten. Ich suche jetzt einen neuen Verein für dich.`, false, BERATER); }
+export function tritZurueck(w: Welt) { if (w.besitz) throw new Error('Als Klubbesitzer gibst du den Verein ab, indem du deine Anteile verkaufst.'); if (istSpieler(w)) throw new Error('Als Spieler wechselst du über ein Angebot den Verein. Äußere dafür einen Wechselwunsch.'); if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); const name = vereinsName(w, w.verein); verlasse(w, 'Zurückgetreten'); w.ruf = w.ruf! - 0.5; nachricht(w, 'Dein Rücktritt', `Du bist als ${amt(w)} von ${name} zurückgetreten. Ich suche jetzt einen neuen Verein für dich.`, false, BERATER); }
 
 /** Am 1. Juli: Urteil über die abgelaufene Saison, danach das Ende des eigenen Vertrags. */
 export function saisonurteil(w: Welt, platz: number, abstieg: boolean, titel: number) {
@@ -102,7 +104,7 @@ export function saisonurteil(w: Welt, platz: number, abstieg: boolean, titel: nu
   const v = w.vorstand, ziel = w.ziel ?? platz, name = vereinsName(w, w.verein); delete v.frist; delete v.gewarnt;
   const unten = unterChef(w); w.ruf = w.ruf! + (unten ? trainerurteil(w, platz, titel) : klemme((ziel - platz) * 0.35, -2, 2.5) + titel * 1.2 + (niveau(w, w.verein) - w.ruf!) * 0.2);
   const kurz = tageZwischen(v.seit, w.datum) < 90;
-  if (!unten && !kurz && ((abstieg && v.vertrauen < 50) || (platz > ziel + 4 && v.vertrauen < 35))) return entlasse(w, abstieg ? 'Nach dem Abstieg wollen wir einen Neuanfang.' : `Wir haben die Saison auf Platz ${platz} beendet. Das Ziel war Platz ${ziel}.`);
+  if (!unten && !kurz && absetzbar(w) && ((abstieg && v.vertrauen < 50) || (platz > ziel + 4 && v.vertrauen < 35))) return entlasse(w, abstieg ? 'Nach dem Abstieg wollen wir einen Neuanfang.' : `Wir haben die Saison auf Platz ${platz} beendet. Das Ziel war Platz ${ziel}.`);
   if (w.vertrag && w.vertrag.bis < w.datum) { verlasse(w, 'Vertrag ausgelaufen'); nachricht(w, 'Dein Vertrag ist ausgelaufen', `Die Zeit bei ${name} ist vorbei. Ich suche jetzt einen neuen Verein für dich.`, true, BERATER); return; }
   // Wer überzeugt, dem trägt der Verein von selbst das nächste Amt an.
   const naechstes = w.vereint ? undefined : AEMTER[AEMTER.indexOf(aktuell(w) as (typeof AEMTER)[number]) + 1]; if (v.vertrauen >= 78 && naechstes && naechstes !== 'praesident' && !amtshindernis(w, naechstes)) bieteAmt(w, naechstes, lohn(w, niveau(w, w.verein), naechstes), 'Wir sind sehr zufrieden mit dir und möchten dir mehr Verantwortung geben.');
@@ -140,9 +142,9 @@ export function karrierewoche(w: Welt, z: Zufall) {
   if (!w.laufbahn) return;
   for (const j of w.jobs!) if (j.frist <= w.datum) nachricht(w, `Angebot von ${vereinsName(w, j.verein)} abgelaufen`, 'Der Verein hat sich anders entschieden.', false, BERATER);
   w.jobs = w.jobs!.filter(j => j.frist > w.datum);
-  vorstandswoche(w); interneBewerbung(w, z); if (!istSpieler(w) && (!amtRuht(w) || w.nationaltrainer)) verbandswoche(w, z); trainervertrag(w, z); pflegeMarkt(w);
+  vorstandswoche(w); interneBewerbung(w, z); if (!istSpieler(w) && !w.besitz && (!amtRuht(w) || w.nationaltrainer)) verbandswoche(w, z); trainervertrag(w, z); pflegeMarkt(w);
   const tabellen = w.ligen.map(l => [l, ligatabelle(l, w.spiele)] as const);
-  besetze(w, z, tabellen.map(x => x[1])); oeffne(w, z, tabellen); verbaendewoche(w); if (istSpieler(w)) return; // Vereine werben hier um Trainer und Funktionäre
+  besetze(w, z, tabellen.map(x => x[1])); oeffne(w, z, tabellen); verbaendewoche(w); if (istSpieler(w) || w.besitz) return; // Vereine werben hier um Trainer und Funktionäre
   const frei = !w.verein && !w.nationaltrainer, auftrag = frei ? 'aktiv' : w.berater!.auftrag; if (frei) w.ruf = Math.max(50, w.ruf! - 0.05);
   if (amtRuht(w)) return; // Während einer Sperre stellt kein Verein den Nutzer ein.
   for (const s of w.stellen!) if (s.antwortAm && s.antwortAm <= w.datum) {
