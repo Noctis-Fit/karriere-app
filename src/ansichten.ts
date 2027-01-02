@@ -55,6 +55,7 @@ import { beratungsspiel, darfTeamWechseln, MAX_RAT, MAX_VORSCHLAEGE, trainierte,
 import { arbeitVon, BEREICHE, binIch, coacht, istCheftrainer, istCoTrainer, istJugendtrainer, istSpieler, MAX_FOERDERN, meinSpieler, SCHWERPUNKTE, unterChef } from './kern/trainerteam.ts';
 import { geruechtestand, netzansichten, ungelesenNetz } from './netzansichten.ts';
 import { sendungZu, showansichten } from './showansichten.ts';
+import { wettansichten } from './wettansichten.ts';
 import { eignung, rolleAusIdee, rollenFuer, spielweise } from './kern/rollen.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
 import { gegenmittel, passung } from './kern/taktikwirkung.ts';
@@ -172,7 +173,7 @@ export const ansichten = {
     return { ...nationalamt(w)!, turnier: t ? { id: t.id, name: t.name, beginn: t.beginn } : null, darf, abreise: t ? plusTage(t.beginn, -ABREISE) : null, nominierungAm: naechstes(w) ? plusTage(naechstes(w)!.beginn, -NOMINIERUNG) : null,
       kader: t ? sortiere(t.kader[n.land]).map(x => z(x)) : [], auswahl: auswahl ? (darf ? kandidaten(w, auswahl, n.land).slice(0, 60).map(x => z(x, abstellGrund(w, auswahl, x))) : t ? [] : kandidaten(w, { ...auswahl, kader: {} }, n.land).slice(0, 40).map(x => z(x))) : [] };
   },
-  ...netzansichten, ...showansichten, ...jugendansichten, ...geschichtsansichten, ...traineransichten,
+  ...netzansichten, ...showansichten, ...jugendansichten, ...geschichtsansichten, ...wettansichten, ...traineransichten,
   kopf(w: Welt) {
     const heute = eigenesSpielHeute(w) ?? eigenesLaenderspiel(w), jung = betreutesSpielHeute(w), l = meineLiga(w), land = w.nationaltrainer?.land ?? '';
     return { datum: w.datum, saison: saisonName(w.saison), modus: w.modus, amt: land ? 'Nationaltrainer' : amt(w), nation: land || null, freigaben: w.fuehrung?.freigaben.length ?? 0, nutzer: w.nutzer, verein: vk(w, land || w.verein), liga: l.id, ligaName: l.name, /** Karriere als Fußballer */ spieler: istSpieler(w), vereint: !!w.vereint, ich: meinSpieler(w)?.id ?? null, angebote: w.ich?.angebote.length ?? 0, spielHeute: heute ? spielZeile(w, heute) : jung ? jugendZeile(w, jung) : null, /** Weitere Spiele der U19 und U17 zum Ansehen */ jugendHeute: w.verein ? jugendspieleHeute(w).filter(s => s.id !== jung?.id).map(s => jugendZeile(w, s)) : [], coacht: coacht(w), /** Mannschaft des Jugendtrainers */ betreut: istJugendtrainer(w) ? arbeitVon(w).team : null, arbeit: istCoTrainer(w) ? 'cotrainer' as const : istJugendtrainer(w) ? 'jugendtrainer' as const : null, interim: !!w.interim, ungelesen: w.post.filter(n => !n.gelesen).length, fragen: w.medien?.fragen.filter(f => f.gewaehlt === undefined).length ?? 0, netz: ungelesenNetz(w) };

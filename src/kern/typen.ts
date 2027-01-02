@@ -191,7 +191,7 @@ export interface Ansprache { wann: 'vor' | 'pause'; ton: Ton; wer?: string; stan
 /** Kabine beim Verein des Nutzers. `vertrauen`: in den Nutzer als Trainer, 0 bis 100, ohne Eintrag 50. `paare`: gemeinsame Spiele zweier Spieler. `reden`: die letzten Ansprachen */
 export interface Kabine { verein: string; seit: string; vertrauen: Record<string, number>; paare: Record<string, number>; kapitaen?: string; reden: { datum: string; gegner: string; wann: 'vor' | 'pause'; ton: Ton; wer?: string; gut: number; schlecht: number; erg: [number, number] }[]; /** Letzter Konflikt */ streit?: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
-export interface Antwort { text: string; art: 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' | 'schlichten' | 'ermahnen' | 'laufenlassen' }
+export interface Antwort { text: string; art: 'gestehen' | 'leugnen' | 'schweigen' | 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' | 'schlichten' | 'ermahnen' | 'laufenlassen' }
 export type Wechselwunsch = 'spielzeit' | 'aufstieg' | 'geld';
 export interface Wechsel { /** Honorar der Berater, vom neuen Verein bezahlt */ provision?: number; /** Anteil des abgebenden Vereins am nächsten Verkauf */ weiter?: number; /** Zahlung an einen früheren Verein */ beteiligt?: { an: string; summe: number }; /** Ausstiegsklausel im neuen Vertrag */ neueKlausel?: number; /** Der Wechsel kam durch eine Ausstiegsklausel zustande */ gezogen?: boolean; /** Weitere Vereine, die sich bemüht haben */ rivalen?: number; id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
 export type Verbindung = 'jugend' | 'frueher' | 'heimat';
@@ -359,6 +359,28 @@ export interface Geschichte {
   derbys: Record<string, Derbybilanz>; trainer: Record<string, Trainerakte>; laufbahnen: Record<string, Laufbahn>; ruhm: Ruhm[];
   /** Anwärter auf die Wahlen im Herbst und Winter */ wahl?: { saison: number; spieler: [id: string, punkte: number, verein: string][]; talente: [id: string, punkte: number][]; trainer: [name: string, punkte: number][] };
 }
+/* ---------- Privates Geld des Nutzers: Konto, Wetten und Casino. Alles Spielgeld in Euro. ---------- */
+export type Wettmarkt = 'sieger' | 'doppelt' | 'tore' | 'beide' | 'vorsprung' | 'halbzeit' | 'ergebnis';
+/** Woher das Spiel stammt: Vereinsspiele, Jugendwettbewerbe oder Turniere der Nationalteams */
+export type Wettart = 'verein' | 'jugend' | 'land';
+/** Ein Tipp auf einem Wettschein. Namen und Quote gelten wie bei der Abgabe. `aus`: gewonnen, verloren oder ohne Wertung */
+export interface Tipp { art: Wettart; liga: string; spiel: string; datum: string; h: string; a: string; markt: Wettmarkt; wahl: string; quote: number; aus?: 'ja' | 'nein' | 'storno'; ende?: [number, number] }
+/** `richtige`: Bei Systemwetten zählen alle Kombinationen aus so vielen Tipps. `einsatz` gilt für den ganzen Schein. */
+export interface Wettschein { id: number; datum: string; einsatz: number; richtige: number; tipps: Tipp[]; stand: 'offen' | 'gewonnen' | 'verloren' | 'storno' | 'ausgezahlt'; auszahlung?: number }
+/** Schwere eines Verstoßes: 0 fremde Wettbewerbe, 1 eigener Wettbewerb, 2 eigene Mannschaft, 3 gegen die eigene Mannschaft */
+export type Wettschwere = 0 | 1 | 2 | 3;
+export interface Ermittlung { seit: string; urteil: string; schwere: Wettschwere; antwort?: 'gestehen' | 'leugnen' | 'schweigen' }
+export interface Lottoschein { datum: string; zahlen: number[][]; superzahl: number; einsatz: number }
+export interface Lottoziehung { datum: string; zahlen: number[]; superzahl: number; jackpot: number; /** Einsatz und Gewinn des Nutzers und seine beste Reihe */ einsatz: number; gewinn: number; klasse?: string }
+export interface Privat {
+  /** Vermögen in Euro */ konto: number; /** Tag, Betrag, Zweck, das Neueste zuerst */ buch: [string, number, string][];
+  /** Eigene Zufallsfolge, damit Wetten und Casino den Lauf der Spielwelt nicht ändern */ zufall: number; nr: number;
+  scheine: Wettschein[]; /** Auffälligkeit der Wetten und bisherige Verstöße nach Schwere */ verdacht: number; verstoesse: [number, number, number, number];
+  ermittlung?: Ermittlung; /** Sperre durch das Sportgericht */ sperre?: { seit: string; bis: string }; akte: { datum: string; text: string }[];
+  /** Selbst gesetzte Grenze für Verluste im Monat, `verlust` sind Einsätze minus Gewinne in diesem Monat */ limit?: number; monat: { ab: string; start: number; wetten: number; casino: number };
+  /** Angefangene Runde an einem Tisch im Casino. Nur `kern/casino` kennt den Inhalt. */ tisch?: { spiel: string; [feld: string]: any };
+  lotto: Lottoschein[]; ziehungen: Lottoziehung[]; jackpot: number; /** Je Spiel: Runden, Einsätze, Gewinne, höchster Gewinn */ bilanz: Record<string, [number, number, number, number]>;
+}
 /* ---------- Karriere als Fußballer ---------- */
 export type Trainingsziel = 'tempo' | 'schuss' | 'passen' | 'dribbling' | 'flanken' | 'kopfball' | 'defensive' | 'physis' | 'ausdauer' | 'ruhe' | 'reflexe' | 'strafraum' | 'eins' | 'fuss';
 export type Belastung = 'locker' | 'normal' | 'hart';
@@ -379,6 +401,7 @@ export interface Spielerich {
 }
 export interface Welt {
   kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
+  /** Fehlt in älteren Spielständen, bis Zeit vergeht (privat.ts) */ privat?: Privat;
   geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;
   jugend?: Jugend;

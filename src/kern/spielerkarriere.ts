@@ -3,17 +3,18 @@
  * Der Trainer stellt nach Leistung auf, sein Vertrauen verschiebt die Entscheidung. Angebote kommen von echten Vereinen der Spielwelt, sie zahlen aus ihrem Konto.
  * `w.verein` folgt immer dem Verein des Spielers und ist leer, solange er vereinslos ist. Alle Zahlen sind von uns geschätzt.
  */
-import { besteElf, bereiteVor, einsatzbereit, guete, kader, verwirfKaderspeicher } from './aufstellung.ts';
+import { besteElf, bereiteVor, einsatzbereit, guete, kader, verwirfKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
 import { alter, plusTage, tageZwischen, zeige } from './datum.ts';
 import { buche } from './finanzen.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { uebernimmVerein } from './jugend.ts';
 import { klauselPflicht, klauselwahl } from './klauseln.ts';
 import { INTERIM, nachSpielerlaufbahn } from './karriere.ts';
-import { abloesefrei, forderung, geplanterLohn, marktwert, niveau, preis, ueblichesGehalt, vereinbare, vereinbarung, wechselhindernis, zeigeGeld } from './markt.ts';
+import { abloesefrei, forderung, geplanterLohn, marktwert, niveau, preis, raeumePlatz, ueblichesGehalt, vereinbare, vereinbarung, wechselhindernis, zeigeGeld } from './markt.ts';
 import { vorstandsziel } from './post.ts';
 import { naechsterWechseltermin, saisonEnde, spieltage, vorvertragErlaubt } from './regeln.ts';
 import { geschuetzt } from './schutz.ts';
+import { zahleHandgeld } from './privat.ts';
 import { ergaenzeScouting } from './scouting.ts';
 import type { Mann } from './spiel.ts';
 import { ergaenzeStab } from './stab.ts';
@@ -22,7 +23,7 @@ import { ALTER, GROESSE, type Spielerwahl } from './spielerwahl.ts';
 import { STILE, stileFuer } from './stile.ts';
 import { ligatabelle } from './tabelle.ts';
 import { besterPlatz } from './trainerarbeit.ts';
-import { binIch, istSpieler, meinSpieler, zuneigung } from './trainerteam.ts';
+import { binIch, gesperrt, istSpieler, meinSpieler, zuneigung } from './trainerteam.ts';
 import type { Anweisung, Aussicht, Belastung, Eigenspiel, Gespraechsthema, Pos, Spiel, Spieler, Spielerangebot, Spielerich, Spielerziel, Trainingsziel, Verein, Welt } from './typen.ts';
 import { attributeFuer, leereStatistik, meineLiga, nachricht, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -176,7 +177,7 @@ const REGE = [0.05, 0.03, 0.05, 0.09, 0.14, 0.2, 0.02, 0.02, 0.02, 0.04, 0.09, 0
 export const MAX_ANGEBOTE = 4;
 function sucheAngebote(w: Welt, s: Spieler, i: Spielerich, z: Zufall) {
   for (const a of i.angebote) if (a.frist <= w.datum) nachricht(w, 'Angebot abgelaufen', `${vereinsName(w, a.verein)} wartet nicht länger auf deine Antwort.`, false, BERATER);
-  i.angebote = i.angebote.filter(a => a.frist > w.datum); if (vereinbarung(w, s.id) || s.karriereende || s.leiheVon) return;
+  i.angebote = i.angebote.filter(a => a.frist > w.datum); if (vereinbarung(w, s.id) || s.karriereende || s.leiheVon || gesperrt(w)) return;
   const frei = !s.verein, d = saisonwerte(s), gut = d.sp >= 5 ? klemme((d.note / d.sp - 6.6) * 0.18, -0.03, 0.12) : 0, vorvertrag = !frei && vorvertragErlaubt(w.datum, s.vertragBis), p = frei ? 0.7 : i.wunsch ? 0.4 : (REGE[+w.datum.slice(5, 7) - 1] + gut) * (vorvertrag ? 2.5 : 1);
   if (i.angebote.length < MAX_ANGEBOTE && z.chance(p)) macheAngebot(w, s, i, z, i.wunsch === 'leihe' && !frei ? 'leihe' : 'wechsel');
   if (!frei && tageZwischen(w.datum, s.vertragBis) <= 420 && !i.wunsch && z.chance(0.12)) verlaengerung(w, s, i);
@@ -212,11 +213,12 @@ export function nimmAngebotAn(w: Welt, id: number): string {
   const { s, a, i } = hole(w, id), v = w.vereine[a.verein];
   if (w.spiele.some(x => x.datum === w.datum && !x.erg && w.verein && (x.h === w.verein || x.a === w.verein))) throw new Error('Heute ist noch ein Spiel. Danach kannst du unterschreiben.');
   if (a.art === 'verlaengerung') {
-    if (s.verein !== a.verein) throw new Error('Dieses Angebot gilt nicht mehr.'); s.gehalt = a.gehalt; s.vertragBis = `${+s.vertragBis.slice(0, 4) + a.jahre}-06-30`; s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -a.handgeld); i.verdient += a.handgeld;
+    if (s.verein !== a.verein) throw new Error('Dieses Angebot gilt nicht mehr.'); s.gehalt = a.gehalt; s.vertragBis = `${+s.vertragBis.slice(0, 4) + a.jahre}-06-30`; s.herkunft.vertrag = 'erzeugt'; buche(v, 'handgeld', -a.handgeld); i.verdient += a.handgeld; zahleHandgeld(w, a.handgeld);
     i.angebote = i.angebote.filter(x => x !== a); delete i.wunsch; s.liste = false; s.zufrieden = Math.max(s.zufrieden, 75); bewege(w, 4); gleicheVertragAb(w, s); delete s.wunsch; const k = pflichtklausel(w, s, v.id); if (k) s.klausel = k; else delete s.klausel; return `Du hast bis ${zeige(s.vertragBis)} verlängert.`;
   }
+  if (gesperrt(w)) throw new Error(`Bis zum Ende deiner Sperre am ${zeige(w.privat!.sperre!.bis)} darfst du den Verein nicht wechseln.`);
   const h = wechselhindernis(w, s, a.verein); if (h) { i.angebote = i.angebote.filter(x => x !== a); throw new Error(h); } if (v.konto < a.abloese) { i.angebote = i.angebote.filter(x => x !== a); throw new Error(`${v.name} kann die Ablöse nicht mehr bezahlen und zieht sich zurück.`); }
-  const x = vereinbare(w, s, a.verein, { abloese: a.abloese, gehalt: a.gehalt, handgeld: a.handgeld, jahre: a.jahre, leihe: a.art === 'leihe', klausel: a.art === 'leihe' ? null : pflichtklausel(w, s, a.verein) }); i.angebote = []; delete i.wunsch; i.verdient += a.handgeld; s.liste = false;
+  const x = vereinbare(w, s, a.verein, { abloese: a.abloese, gehalt: a.gehalt, handgeld: a.handgeld, jahre: a.jahre, leihe: a.art === 'leihe', klausel: a.art === 'leihe' ? null : pflichtklausel(w, s, a.verein) }); i.angebote = []; delete i.wunsch; i.verdient += a.handgeld; zahleHandgeld(w, a.handgeld); s.liste = false;
   if (x.vollzogen) { folgeVerein(w); return `Willkommen bei ${v.name}! Du bist sofort spielberechtigt.`; }
   nachricht(w, `Du wechselst zu ${v.name}`, `Der Wechsel gilt ab dem ${zeige(x.termin)}${s.verein ? `. Bis dahin spielst du weiter für ${vereinsName(w, s.verein)}` : ''}.`, false, BERATER); return `Einig! Am ${zeige(x.termin)} wechselst du zu ${v.name}.`;
 }
@@ -261,18 +263,25 @@ export function setzeVerhalten(w: Welt, a: Anweisung | null) { if (!w.ich) throw
 
 /* ---------- Vereinswechsel ---------- */
 /** Führt `w.verein` nach, wenn der Spieler den Verein gewechselt hat, vereinslos wurde oder aufgehört hat. */
-export function folgeVerein(w: Welt) {
+export function folgeVerein(w: Welt, /** Der Verein hat den Vertrag gekündigt */ gekuendigt = false) {
   const i = w.ich; if (!i) return; const s = w.spieler[i.id]; if (!s) return endeLaufbahn(w); if (!istSpieler(w)) return; const neu = s.verein ?? '', alt = w.verein; if (neu === alt) { gleicheVertragAb(w, s); return; }
-  if (alt) { const l = w.laufbahn!.at(-1)!; l.bis = w.datum; l.grund = !neu ? 'Vertrag ausgelaufen' : s.leiheVon ? 'Verliehen' : w.vereine[alt].hauptverein === neu || w.vereine[neu].hauptverein === alt ? 'In die andere Mannschaft des Vereins' : 'Zu einem anderen Verein gewechselt'; w.letzteLiga = w.vereine[alt].liga; }
+  if (alt) { const l = w.laufbahn!.at(-1)!; l.bis = w.datum; l.grund = !neu ? gekuendigt ? 'Vertrag aufgelöst' : 'Vertrag ausgelaufen' : s.leiheVon ? 'Verliehen' : w.vereine[alt].hauptverein === neu || w.vereine[neu].hauptverein === alt ? 'In die andere Mannschaft des Vereins' : 'Zu einem anderen Verein gewechselt'; w.letzteLiga = w.vereine[alt].liga; }
   w.verein = neu; i.verein = neu || alt; w.wuensche = []; w.angebote = []; w.gespraeche = {}; w.jobs = []; delete w.ziel; delete w.anfrage; delete w.sperre; for (const p of w.post) if (p.antworten && p.beantwortet === undefined) delete p.antworten;
   delete i.wunsch; delete i.versprochen; i.gespraeche = {}; i.angebote = []; w.vorstand = { vertrauen: 60, seit: w.datum }; gleicheVertragAb(w, s); ergaenzeStab(w); uebernimmVerein(w); ergaenzeScouting(w);
   if (!neu) {
-    setzeZiele(w, s); nachricht(w, 'Du bist ohne Verein', `Dein Vertrag ist ausgelaufen. Ich suche einen neuen Verein für dich. ${naechsterWechseltermin(w.datum) === w.datum ? 'Wer heute unterschreibt, ist sofort spielberechtigt.' : `Spielberechtigt bist du ab dem nächsten Wechseltermin am ${zeige(naechsterWechseltermin(w.datum))}.`}`, true, BERATER); macheAngebot(w, s, i, wuerfel(w, 'frei'), 'wechsel', 3); return;
+    setzeZiele(w, s); if (gesperrt(w)) { nachricht(w, 'Du bist ohne Verein', `Während deiner Sperre stellt dich kein Verein ein. Ab dem ${zeige(w.privat!.sperre!.bis)} suche ich einen neuen Verein für dich.`, true, BERATER); return; }
+    nachricht(w, 'Du bist ohne Verein', `Dein Vertrag ${gekuendigt ? 'ist aufgelöst' : 'ist ausgelaufen'}. Ich suche einen neuen Verein für dich. ${naechsterWechseltermin(w.datum) === w.datum ? 'Wer heute unterschreibt, ist sofort spielberechtigt.' : `Spielberechtigt bist du ab dem nächsten Wechseltermin am ${zeige(naechsterWechseltermin(w.datum))}.`}`, true, BERATER); macheAngebot(w, s, i, wuerfel(w, 'frei'), 'wechsel', 3); return;
   }
   const v = w.vereine[neu]; w.laufbahn!.push({ verein: neu, amt: 'spieler', von: w.datum }); i.chef = v.trainer; i.trainer = 55; setzeZiele(w, s);
   nachricht(w, `Willkommen bei ${v.name}`, `${v.trainer === INTERIM ? 'Zurzeit betreut uns ein Interimstrainer.' : `Dein Trainer ist ${v.trainer}.`} Er plant mit dir als ${AUSSICHT[aussichtBei(w, s, neu)]}.${s.leiheVon ? ` Die Leihe endet am ${zeige(s.leiheEnde ?? saisonEnde(w.saison))}.` : ''}`, true, v.trainer === INTERIM ? 'Vorstand' : TRAINER); vorstandsziel(w);
 }
 
+/** Der Verein löst den Vertrag des eigenen Spielers auf, ohne Abfindung. Eine Leihe und ein schon vereinbarter Wechsel enden damit auch. */
+export function verliereVertrag(w: Welt, grund: string) {
+  const s = meinSpieler(w); if (!s?.verein) return; const v = w.vereine[s.verein]; raeumePlatz(v, s.id); w.wechsel = w.wechsel.filter(x => x.spieler !== s.id || x.vollzogen); w.angebote = w.angebote.filter(a => a.spieler !== s.id);
+  wechsleImSpeicher(s, null); s.leiheVon = s.leiheAn = null; delete s.leiheEnde; s.nr = 0; s.vertragBis = w.datum; delete s.klausel; delete s.weiter; delete s.wunsch; s.liste = false;
+  nachricht(w, `${v.name} trennt sich von dir`, grund, true, 'Vorstand'); folgeVerein(w, true);
+}
 /** Gemeinsamer Modus: Übernimmt der Nutzer einen anderen Verein, holt er seinen Spieler zum nächsten Wechseltermin nach. Der neue Verein zahlt, was er kann. */
 export function holeMitspieler(w: Welt) {
   const s = meinSpieler(w); if (!w.vereint || !s || !w.verein || s.verein === w.verein || s.karriereende || vereinbarung(w, s.id)) return; const alt = s.verein, v = w.vereine[w.verein], frei = abloesefrei(w, s);
