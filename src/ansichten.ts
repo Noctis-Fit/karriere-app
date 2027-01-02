@@ -12,6 +12,7 @@ import { FORMATIONEN, formationsname } from './kern/formationen.ts';
 import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonEnde, saisonName, saisonStart, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
 import { mitarbeiter } from './kern/grashalmteam.ts';
+import { festeEinnahmen, gesperrt, grenzeFuer, insolvenzpunkte, kaderkosten, reichweite, schluessel, spieltEuropa, trikotverkauf } from './kern/wirtschaft.ts';
 import type { Auftrag } from './kern/selbst.ts';
 import { trikots } from './ui/farben.ts';
 import { besetzung, kommentiere } from './kern/grashalm.ts';
@@ -164,6 +165,16 @@ function spielanalyse(w: Welt, a: Spielanalyse, h: string, g: string) {
 /** Zwischenstand der Analyse für die Pause */
 export const liveanalyse = (w: Welt, p: Partie) => { const a = analysiereSpiel(w, p, einsatzminuten(w, p)); return a ? spielanalyse(w, a, p.teams[0].verein, p.teams[1].verein) : null; };
 export type Analyseansicht = ReturnType<typeof spielanalyse>;
+/** Fernsehgeld, Trikots, Kaderkosten und Lizenz des eigenen Vereins */
+function wirtschaftslage(w: Welt, v: Welt['vereine'][string]) {
+  const x = v.finanzen!, m = festeEinnahmen(w, v), t = trikotverkauf(w, v), k = kaderkosten(w, v), l = w.ligen.find(l => l.id === v.liga), eu = spieltEuropa(w, v.id), laender = Object.entries(w.wirtschaft?.laender ?? {}).map(([land, y]) => ({ land, punkte: Math.round(y.punkte.reduce((a, b) => a + b, 0) * 10) / 10, faktor: y.faktor })).sort((a, b) => b.punkte - a.punkte), rang = laender.findIndex(y => y.land === l?.land);
+  return {
+    fernsehen: x.tv && l && l.art !== 'u21' ? { jahr: Math.round(m.tv * 12), platz: x.tv.platz, erwartet: x.tv.erwartet, plus: x.tv.ist - x.tv.soll, stufe: x.tv.stufe, schluessel: schluessel(l.land), liga: l.name, staerke: rang < 0 ? null : { rang: rang + 1, von: laender.length, ...laender[rang] } } : null,
+    trikots: { jahr: Math.round(t.jahr), faktor: t.faktor, liste: t.liste.map(y => ({ id: y.s.id, name: y.s.name, nr: y.s.nr, stueck: y.stueck })) },
+    kader: { quote: k.quote, kosten: k.kosten, basis: k.basis, grenze: grenzeFuer(w, v, eu), europa: eu, erste: !x.jahre?.length, urteil: x.urteil ?? null },
+    lizenz: x.lizenz ?? null, reichweite: reichweite(w, v), sperre: gesperrt(w, v.id), vorgemerkt: x.vorgemerkt ?? null, abzug: l?.strafen?.[v.id] ?? 0, insolvenz: l ? insolvenzpunkte(l) : 9, offen: x.offen ?? 0,
+  };
+}
 export const ansichten = {
   /** Die Nationalmannschaft des Nutzers: Kader und, vor der Abreise, die Auswahl zum Tauschen. Ohne benannten Kader die stärksten Spieler des Landes. */
   nationalteam(w: Welt) {
@@ -321,7 +332,7 @@ export const ansichten = {
   finanzen(w: Welt, plaetzeNeu = 2000) {
     const v = w.vereine[w.verein], x = v?.finanzen; if (!v || !x) return null;
     const heim = w.spiele.filter(s => s.h === v.id && s.erg && s.zuschauer && !s.neutral), plan = (p: Plan) => ({ ...kosten(v, p), hindernis: bauhindernis(w, v, p, false), mitKredit: bauhindernis(w, v, p, true) });
-    return { chef: w.modus === 'sportdirektor', konto: v.konto, ruecklage: x.ruecklage, schulden: x.schulden, kreditrahmen: kreditrahmen(v), lohn: jahresgehalt(w, v.id), lohnrahmen: v.lohnrahmen, buch: x.buch, vorjahr: x.vorjahr, preis: x.preis, jeBesucher: jeBesucher(w, v),
+    return { chef: w.modus === 'sportdirektor', konto: v.konto, ruecklage: x.ruecklage, schulden: x.schulden, kreditrahmen: kreditrahmen(v), lohn: jahresgehalt(w, v.id), lohnrahmen: v.lohnrahmen, buch: x.buch, vorjahr: x.vorjahr, preis: x.preis, ...wirtschaftslage(w, v), jeBesucher: jeBesucher(w, v),
       stadion: { name: v.stadion || 'Stadion', kapazitaet: v.kapazitaet, offen: plaetze(v), schnitt: heim.length ? Math.round(heim.reduce((n, s) => n + s.zuschauer!, 0) / heim.length) : null, interesse: Math.round(x.nachfrage / x.preis), ausbau: plan({ art: 'stadion', plaetze: plaetzeNeu }) },
       anlagen: ARTEN.map(a => ({ art: a, name: ANLAGEN[a].name, wirkung: ANLAGEN[a].wirkung, stufe: x.stufen[a], max: MAX_STUFE, ausbau: x.stufen[a] < MAX_STUFE ? { ...plan({ art: a }), unterhalt: unterhalt(a, x.stufen[a] + 1) - unterhalt(a, x.stufen[a]) } : null })),
       bau: x.bau.map(b => ({ ...b, name: b.art === 'stadion' ? `Stadionausbau um ${b.plaetze!.toLocaleString('de')} Plätze` : ANLAGEN[b.art].name })) };

@@ -10,12 +10,13 @@ import { einfluss } from './stab.ts';
 import type { Anlage, Buch, Posten, Projekt, Spiel, Verein, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
 import { andrang, stimmung } from './fans.ts';
+import { festeEinnahmen, zahlungsunfaehig } from './wirtschaft.ts';
 import type { Zufall } from './zufall.ts';
 import { unterChef } from './trainerteam.ts';
 
 const MIO = 1e6, GAST = 'gast';
 export const MAX_STUFE = 6, MAX_PLAETZE = 100_000, ZINS = 0.05, TILGUNG = 0.1;
-export const EINNAHMEN: Posten[] = ['tv', 'sponsoren', 'spieltag', 'praemien', 'verkaeufe'];
+export const EINNAHMEN: Posten[] = ['tv', 'sponsoren', 'trikots', 'spieltag', 'praemien', 'verkaeufe'];
 /** Kosten je Ausbaustufe in Mio. Euro (Stufe 2 bis 6) und Dauer in Tagen je Stufe. */
 export const ANLAGEN: Record<Anlage, { name: string; wirkung: string; kosten: number[]; tage: number }> = {
   training: { name: 'Trainingszentrum', wirkung: 'Spieler entwickeln sich schneller.', kosten: [1.5, 4, 10, 25, 55], tage: 75 },
@@ -25,7 +26,7 @@ export const ANLAGEN: Record<Anlage, { name: string; wirkung: string; kosten: nu
   fanshop: { name: 'Fanshops', wirkung: 'Mehr Einnahmen aus Sponsoring und Fanartikeln.', kosten: [0.4, 1.2, 3.5, 9, 20], tage: 40 },
 };
 export const ARTEN = Object.keys(ANLAGEN) as Anlage[];
-export const leeresBuch = (): Buch => ({ tv: 0, sponsoren: 0, spieltag: 0, praemien: 0, verkaeufe: 0, gehaelter: 0, kaeufe: 0, handgeld: 0, provision: 0, betrieb: 0, zinsen: 0, bau: 0 });
+export const leeresBuch = (): Buch => ({ tv: 0, sponsoren: 0, spieltag: 0, praemien: 0, verkaeufe: 0, gehaelter: 0, kaeufe: 0, handgeld: 0, provision: 0, betrieb: 0, zinsen: 0, bau: 0, trikots: 0, strafen: 0 });
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const staerkeVon = (w: Welt, id: string) => kaderstaerke(w, id, 55);
 /** Übliche Größe der Anhängerschaft nach sportlicher Stärke. */
@@ -85,8 +86,8 @@ export function spieltag(w: Welt, s: Spiel) {
 /** Am Monatsersten: feste Einnahmen, Gehälter, laufende Kosten, Zinsen und Tilgung. */
 export function monatsbuchung(w: Welt) {
   for (const v of Object.values(w.vereine)) {
-    const x = f(v), fest = v.einnahmen * (1 - x.anteil) / 12, tv = v.liga === GAST ? 0.3 : 0.55;
-    buche(v, 'tv', fest * tv); buche(v, 'sponsoren', fest * (1 - tv) * (1 + (x.stufen.fanshop - x.start.fanshop) * 0.05) * (v.id === w.verein ? sponsorfaktor(w) * (1 + einfluss(w, v.id, 'geschaeftsfuehrer') * 0.03) : 1));
+    const x = f(v), m = festeEinnahmen(w, v), shop = 1 + (x.stufen.fanshop - x.start.fanshop) * 0.05;
+    buche(v, 'tv', m.tv); if (m.trikots) buche(v, 'trikots', m.trikots * shop); buche(v, 'sponsoren', m.sponsoren * shop * (v.id === w.verein ? sponsorfaktor(w) * (1 + einfluss(w, v.id, 'geschaeftsfuehrer') * 0.03) : 1));
     buche(v, 'gehaelter', -jahresgehalt(w, v.id) / 12); buche(v, 'betrieb', -mehrkosten(v) / 12);
     if (x.schulden > 0) { const rate = Math.min(x.schulden, x.kredit! * TILGUNG / 12); buche(v, 'zinsen', -x.schulden * ZINS / 12); v.konto -= Math.round(rate); x.schulden = Math.max(0, Math.round(x.schulden - rate)); if (!x.schulden) delete x.kredit; }
     notlage(w, v);
@@ -94,9 +95,9 @@ export function monatsbuchung(w: Welt) {
 }
 /** Rutscht das Konto ins Minus, hilft erst die Rücklage, dann ein Kredit. Danach muss der Verein sparen. */
 function notlage(w: Welt, v: Verein) {
-  if (v.konto >= 0) { if (f(v).notlage && v.konto > v.einnahmen * 0.03) delete f(v).notlage; return; }
-  const x = f(v), ich = v.id === w.verein, aus = Math.min(x.ruecklage, -v.konto); x.ruecklage -= aus; v.konto += aus; if (v.konto >= 0) return;
-  const fehlt = -v.konto, frei = kreditrahmen(v); if (frei >= fehlt) nimmKredit(v, fehlt);
+  if (v.konto >= 0) { delete f(v).offen; if (f(v).notlage && v.konto > v.einnahmen * 0.03) delete f(v).notlage; return; }
+  const x = f(v), ich = v.id === w.verein, aus = Math.min(x.ruecklage, -v.konto); x.ruecklage -= aus; v.konto += aus; if (v.konto >= 0) { delete x.offen; return; }
+  const fehlt = -v.konto, frei = kreditrahmen(v); if (frei >= fehlt) { nimmKredit(v, fehlt); delete x.offen; } else zahlungsunfaehig(w, v);
   if (x.notlage) return; x.notlage = true; v.lohnrahmen = Math.round(v.lohnrahmen * 0.93);
   if (!ich || w.modus === 'trainer') for (const s of kader(w, v.id).filter(s => !s.leiheVon).sort((a, b) => b.gehalt - a.gehalt).slice(3, 6)) s.liste = true;
   if (ich) nachricht(w, 'Finanzielle Schieflage', `Unser Budget war aufgebraucht. ${frei >= fehlt ? 'Wir mussten einen Kredit aufnehmen.' : 'Die Banken geben uns keinen Kredit mehr.'} Der Gehaltsrahmen sinkt um 7 %.${w.modus === 'sportdirektor' ? ' Wir müssen Spieler verkaufen oder Verträge auflösen.' : ' Wir haben Spieler mit hohen Gehältern auf die Transferliste gesetzt.'}`, true, 'Geschäftsführung');

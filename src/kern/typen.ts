@@ -147,7 +147,7 @@ export interface Trainerwelt { wechsel: Trainerwechsel[]; rivalen: Trainerrivale
 /** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
 export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; /** Leer bei Nationalteams, dann steht `land` */ verein: string; land?: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
-export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'provision' | 'betrieb' | 'zinsen' | 'bau';
+export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'provision' | 'betrieb' | 'zinsen' | 'bau' | /** Verkauf von Trikots */ 'trikots' | /** Geldbußen der Verbände */ 'strafen';
 export type Buch = Record<Posten, number>;
 export interface Projekt { art: 'stadion' | Anlage; fertig: string; kosten: number; plaetze?: number; /** Während des Baus gesperrte Plätze */ gesperrt?: number }
 export interface Finanzen {
@@ -155,8 +155,12 @@ export interface Finanzen {
   /** Eintrittspreis im Verhältnis zum üblichen Preis */ preis: number; /** Geplanter Anteil des Spieltags an den Einnahmen */ anteil: number;
   /** Interessenten je Ligaspiel und erwartete Zuschauer zu Beginn */ nachfrage: number; basis: number;
   stufen: Record<Anlage, number>; start: Record<Anlage, number>; plaetze: number; bau: Projekt[]; buch: Buch; vorjahr: Buch | null;
+  /** Fernsehgeld dieser Saison (wirtschaft.ts). `soll`: im Haushalt enthalten, `stufe`: Unterschied je Tabellenplatz */ tv?: { soll: number; ist: number; platz: number; erwartet: number; stufe: number };
+  /** Gewohnte Zugkraft des Kaders beim Trikotverkauf */ zug?: number; /** Ablösen und Erlöse der letzten zwei Jahre */ jahre?: [number, number][];
+  /** Letzte Strafe wegen zu hoher Kaderkosten */ urteil?: { saison: number; quote: number; grenze: number; busse: number }; /** Bis dahin sind nur ablösefreie Spieler erlaubt */ sperre?: string;
+  /** Ergebnis der Lizenzprüfung im März */ lizenz?: { stand: 'ohne' | 'auflagen' | 'bedingung' | 'verstoss'; luecke: number }; /** Punktabzug zu Beginn der nächsten Saison */ vorgemerkt?: { punkte: number; grund: string }; /** Monate ohne Geld für Rechnungen */ offen?: number;
 }
-export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
+export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Punktabzüge dieser Saison */ strafen?: Record<string, number>; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
   | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Ein Spieler ist beflügelt, verunsichert oder gereizt */ 'emotion' | /** Schuss im Elfmeterschießen */ 'elfer';
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Grashalm Sport dazu */ stimme?: { name: string; text: string } }
@@ -201,7 +205,7 @@ export type Exrolle = 'cheftrainer' | 'cotrainer' | 'jugendtrainer' | 'torwarttr
 export interface Ehemaliger { id: string; name: string; geb: string; nat: string; pos: Pos; ruf: number; ende: string; grund: 'alter' | 'verletzung'; vereine: string[]; mein?: boolean; koennen: number; ziel?: Exrolle; ab?: string; trainer?: boolean; stationen: { was: Exrolle; verein: string | null; von: string; bis?: string }[] }
 /** Angebot eines KI-Vereins für einen Spieler des Nutzers. `grenze` ist das unbekannte Höchstgebot. */
 export interface Angebot { id: number; spieler: string; von: string; abloese: number; grenze: number; frist: string; leihe: boolean; nachgefragt?: boolean; /** Der Verein zahlt die Ausstiegsklausel. Nach Ablauf der Frist wechselt der Spieler, außer sein Vertrag wurde vorher erneuert. */ klausel?: boolean; /** Beteiligung am Weiterverkauf */ weiter?: number }
-export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number }
+export interface TabellenZeile { verein: string; sp: number; s: number; u: number; n: number; tore: number; gegen: number; punkte: number; /** Abgezogene Punkte, in `punkte` schon berücksichtigt */ abzug?: number }
 export interface Pokal {
   id: string; name: string; art: 'ko' | 'europa' | 'super'; land?: string; /** Termin und Ort des Finales bei Superpokalen */ finale?: string; ort?: string;
   /** Laufende K.-o.-Runde, 0 in der Ligaphase */ runde: number;
@@ -400,6 +404,7 @@ export interface Spielerich {
   /** Turnier, zu dem die Nominierung schon gemeldet ist */ turnier?: string;
 }
 export interface Welt {
+  /** Punkte der letzten fünf Jahre im Europapokal und Wirkung auf das Fernsehgeld, je Land */ wirtschaft?: { laender: Record<string, { punkte: number[]; faktor: number }> };
   kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
   /** Fehlt in älteren Spielständen, bis Zeit vergeht (privat.ts) */ privat?: Privat;
   geschichte?: Geschichte;

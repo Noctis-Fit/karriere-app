@@ -27,6 +27,7 @@ import { ergaenzeWerte, istWerttag, kaderwert, kurve, marktwert, runde, vertrags
 export { marktwert } from './marktwert.ts';
 import { haltung } from './vereinswelt.ts';
 import { binIch } from './trainerteam.ts';
+import { gesperrt } from './wirtschaft.ts';
 import { ergaenzeKlauseln, klauselfaktor, klauselPflicht, klauselwahl, MAX_ANTEIL, nachlass, neueBeteiligung, neueKlausel, provision, zahleBeteiligung } from './klauseln.ts';
 import { kauflust, linie, passung, hoechstens, reichtumsaufschlag, rueckhalt, unverkaeuflich } from './transferstrategie.ts';
 
@@ -103,14 +104,15 @@ export function wechselhindernis(w: Welt, s: Spieler, nach: string): string | nu
   if (vereinbarung(w, s.id)) return `${s.name} hat sich bereits mit ${vereinsName(w, vereinbarung(w, s.id)!.nach)} geeinigt.`;
   if (s.leiheVon || s.leiheAn) return `${s.name} ist derzeit verliehen.`;
   if (s.karriereende) return `${s.name} beendet im Sommer die Karriere.`;
+  const sperre = s.verein && !abloesefrei(w, s) ? gesperrt(w, nach) : null; if (sperre) return `Bis ${zeige(sperre)} gilt eine Transfersperre. Erlaubt sind nur ablösefreie Spieler.`;
   if (s.verein && (wechselListe(w).letzter.get(s.id) ?? '') > plusTage(w.datum, -300)) return `${s.name} ist erst vor Kurzem gewechselt und will bleiben.`;
   if (kuenftig(w, nach) >= MAX_KADER) return `Der Kader ist mit ${MAX_KADER} Spielern voll.`;
   return null;
 }
 /** Wie `hindernis`, aber ohne Begründung und für viele Spieler nacheinander. Was nur am Käufer liegt, wird einmal geprüft. */
 function kaufpruefung(w: Welt, nach: string): (s: Spieler) => boolean {
-  const zweite = partner(w, nach), u21 = istU21(w, nach), voll = kuenftig(w, nach) >= MAX_KADER, seit = plusTage(w.datum, -300), o = wechselListe(w);
-  return s => !voll && !binIch(w, s.id) && !(s.verein && (s.verein === zweite || s.verein === nach)) && !s.leiheVon && !s.leiheAn && !s.karriereende && !(u21 && zuAltFuerU21(w, s)) && !o.offen.has(s.id) && !(s.verein && (o.letzter.get(s.id) ?? '') > seit);
+  const zweite = partner(w, nach), u21 = istU21(w, nach), voll = kuenftig(w, nach) >= MAX_KADER, seit = plusTage(w.datum, -300), o = wechselListe(w), sperre = !!gesperrt(w, nach);
+  return s => !voll && !(sperre && !abloesefrei(w, s)) && !binIch(w, s.id) && !(s.verein && (s.verein === zweite || s.verein === nach)) && !s.leiheVon && !s.leiheAn && !s.karriereende && !(u21 && zuAltFuerU21(w, s)) && !o.offen.has(s.id) && !(s.verein && (o.letzter.get(s.id) ?? '') > seit);
 }
 /** Zahlt ein KI-Verein diesen Preis? Kleine Beträge sind ihm nicht so wichtig. */
 const zuTeuer = (w: Welt, s: Spieler, p: number, nach: string) => p > 2 * MIO && p > marktwert(w, s) * hoechstens(w, nach, marktwert(w, s));
@@ -407,7 +409,7 @@ export function marktwertUpdate(w: Welt) {
 export function saisonpraemie(w: Welt, tabellen: Record<string, { verein: string }[]>) {
   for (const t of Object.values(tabellen)) t.forEach((x, i) => { const v = w.vereine[x.verein], q = 1 - i / (t.length - 1); buche(v, 'praemien', runde(v.einnahmen * 0.12 * q)); v.einnahmen = Math.round(v.einnahmen * (0.985 + 0.03 * q)); v.lohnrahmen = Math.round(v.lohnrahmen * (0.985 + 0.03 * q));
     // Sehr hohe Überschüsse gehen zum größten Teil in die Rücklagen des Vereins.
-    const grenze = v.einnahmen * 0.5; if (v.konto > grenze) { const rest = Math.round((v.konto - grenze) * 0.7); v.konto -= rest; const platz = v.finanzen ? Math.max(0, Math.round(v.einnahmen * 0.6) - v.finanzen.ruecklage) : 0; if (v.finanzen) v.finanzen.ruecklage += Math.min(rest, platz); if (v.id === w.verein) nachricht(w, 'Neues Transferbudget', `${platz ? `Die Geschäftsführung legt ${geld(Math.min(rest, platz))} in die Rücklage für Bauprojekte.` : 'Die Rücklage für Bauprojekte ist gut gefüllt.'}${rest > platz ? ` ${geld(rest - platz)} gehen an Steuern und Gesellschafter.` : ''} Für Transfers stehen dir ${geld(v.konto)} zur Verfügung.`, false, 'Geschäftsführung'); } });
+    const grenze = v.einnahmen * 0.5; if (v.konto > grenze) { const rest = Math.round((v.konto - grenze) * 0.7 + (v.id === w.verein ? 0 : Math.max(0, v.konto - v.einnahmen * 0.8) * 0.3)); v.konto -= rest; const platz = v.finanzen ? Math.max(0, Math.round(v.einnahmen * 0.6) - v.finanzen.ruecklage) : 0; if (v.finanzen) v.finanzen.ruecklage += Math.min(rest, platz); if (v.id === w.verein) nachricht(w, 'Neues Transferbudget', `${platz ? `Die Geschäftsführung legt ${geld(Math.min(rest, platz))} in die Rücklage für Bauprojekte.` : 'Die Rücklage für Bauprojekte ist gut gefüllt.'}${rest > platz ? ` ${geld(rest - platz)} gehen an Steuern und Gesellschafter.` : ''} Für Transfers stehen dir ${geld(v.konto)} zur Verfügung.`, false, 'Geschäftsführung'); } });
 }
 /** Nach Auf- oder Abstieg nähern sich Einnahmen und Gehaltsrahmen der neuen Liga an. Absteiger zahlen 20 % weniger Gehalt. */
 export function ligawechsel(w: Welt, id: string, hoch: boolean) {
