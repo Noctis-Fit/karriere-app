@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Analyseansicht, Spielbild } from '../ansichten.ts';
 import '../3d/chance.css';
+import { formationsname } from '../kern/formationen.ts';
 import type { Chancenergebnis } from '../kern/selbst.ts';
 import type { Ereignis } from '../kern/typen.ts';
 import { merkeFehler } from './absturz.ts';
 import { Analyse } from './Analyse.tsx';
+import { Formationsliste, LiveBibliothek, useBibliothek } from './Bibliothek.tsx';
 import { Vorberichtfenster } from './Vorbericht.tsx';
 import { DEHNUNG, zeiten } from './buehne.ts';
 import { Feld } from './Feld.tsx';
@@ -121,7 +123,7 @@ function Punkte({ e, h, a }: { e: NonNullable<Spielbild['elfer']>; h: string; a:
 /** Name einer Stufe, wie er auch auf den Schaltern steht */
 const wort = <T,>(l: readonly (readonly [T, string])[], x: T) => (l.find(y => y[0] === x)?.[1] ?? '').toLowerCase();
 function Eingriff({ b, ich, er, zu, mach }: { b: Spielbild; ich: Spielbild['teams'][0]; er: Spielbild['teams'][0]; zu: () => void; mach: (p: Promise<Spielbild>) => Promise<boolean> }) {
-  const [raus, setRaus] = useState<string | null>(null), s = ich.elf.find(m => m.id === raus), n = b.anzahl;
+  const [raus, setRaus] = useState<string | null>(null), s = ich.elf.find(m => m.id === raus), n = b.anzahl, [bib] = useBibliothek(b);
   return <Fenster titel={s ? s.name : b.rat !== null ? 'Rat an den Cheftrainer' : 'Eingreifen'} zu={zu}>{s ? <>
     <button className="zurueck" onClick={() => setRaus(null)}>‹ Zur Elf</button>
     <div className="feld">Einzelanweisung<Wahl name="Einzelanweisung" wert={ich.anweisungen[s.id] ?? 'keine'} optionen={ANWEISUNGEN} onWahl={a => { const x = { ...ich.anweisungen }; if (a === 'keine') delete x[s.id]; else x[s.id] = a; mach(kern.liveTaktik({ anweisungen: x }, n)); }} /></div>
@@ -129,11 +131,12 @@ function Eingriff({ b, ich, er, zu, mach }: { b: Spielbild; ich: Spielbild['team
     <h3>Auswechseln gegen</h3>{ich.wechselFrei === 0 ? <p>Alle Wechsel sind aufgebraucht.</p> : <ul className="liste">{ich.bank.map(x => <li key={x.id}><button onClick={async () => { if (await mach(kern.liveWechsel(s.id, x.id, n))) setRaus(null); }}><span><i className="pos">{x.pos}</i> {x.name}<small>{x.stil}</small></span><Fit n={x.fit} /><Staerke n={x.staerke} /></button></li>)}</ul>}
   </> : <>
     {b.rat !== null && <p className="unter">{b.rat ? `Der Cheftrainer hört dir noch ${b.rat === 1 ? 'einmal' : `${b.rat}-mal`} zu. Ob er deinem Rat folgt, entscheidet er selbst.` : 'Der Cheftrainer hat heute genug gehört.'}</p>}
-    <div className="regler"><label className="feld">Formation<select value={ich.formation} onChange={e => mach(kern.liveTaktik({ formation: e.target.value }, n))}>{b.formationen.map(f => <option key={f}>{f}</option>)}</select></label>
+    <LiveBibliothek b={bib} rat={b.rat !== null} onWahl={(id, nr) => mach(kern.liveGespeichert(id, nr, n))} />
+    <div className="regler"><label className="feld">Formation<Formationsliste wert={ich.formation} feste={b.formationen} eigen={bib?.formationen ?? []} onWahl={f => mach(kern.liveTaktik({ formation: f }, n))} /></label>
       <div className="feld">Ausrichtung<Wahl name="Ausrichtung" wert={ich.ausrichtung} optionen={AUSRICHTUNG} onWahl={x => mach(kern.liveTaktik({ ausrichtung: x }, n))} /></div>
       <div className="feld">Pressing<Wahl name="Pressing" wert={ich.pressing} optionen={PRESSING} onWahl={x => mach(kern.liveTaktik({ pressing: x }, n))} /></div></div>
     <details className="auf"><summary>Spielidee: {ideeText(ich.stil).name}</summary><div className="regler"><IdeeWahl stil={ich.stil} angepasst={false} darf onWahl={x => mach(kern.liveTaktik({ stil: x }, n))} /><VorgabenWahl v={ich.vorgaben} darf onWahl={x => mach(kern.liveTaktik({ vorgaben: x }, n))} /></div></details>
-    <p className="unter">{er.name} spielt {er.formation}, {ideeText(er.stil).name}. Ausrichtung: {wort(AUSRICHTUNG, er.ausrichtung)}, Pressing: {wort(PRESSING, er.pressing)}.{b.tipp && ` Der Co-Trainer rät: ${b.tipp}.`}</p>
+    <p className="unter">{er.name} spielt {formationsname(er.formation)}, {ideeText(er.stil).name}. Ausrichtung: {wort(AUSRICHTUNG, er.ausrichtung)}, Pressing: {wort(PRESSING, er.pressing)}.{b.tipp && ` Der Co-Trainer rät: ${b.tipp}.`}</p>
     <h3>Auf dem Platz, noch {ich.wechselFrei} Wechsel</h3>
     <ul className="liste">{ich.elf.map(m => <li key={m.id}><button onClick={() => setRaus(m.id)}><span><i className="pos">{m.pos}</i> {m.name}{m.gelb && <i className="gelbe" aria-label="Gelbe Karte" />}<small>{[m.stil, ich.anweisungen[m.id], m.laune].filter(Boolean).join(', ')}</small></span><Fit n={m.fit} /><em>{m.note.toFixed(1).replace('.', ',')}</em></button></li>)}</ul></>}
   </Fenster>;

@@ -1,6 +1,7 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
 import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
+import { alsEingriff, benenneUm, entferne, findeVariante, gespielt, leereBibliothek, merke, merkeFormation, vergissFormation, wendeAn, wendeLiveAn, type Bibliothek, type Ziel as Merkziel } from './kern/bibliothek.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern/selbst.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -13,11 +14,12 @@ import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from '
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
-import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
+import { setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
 import { ergaenzeTrainerwelt, uebernimmNationaltrainer, uebernimmTrainerdaten } from './kern/trainerwelt.ts';
 import { ergaenzeWerte } from './kern/marktwert.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
+import { ergaenzeKlauseln } from './kern/klauseln.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
 import { ANLAGEN, baue, ergaenzeFinanzen, PREISE, schichteUm, tilge, type Plan } from './kern/finanzen.ts';
 import { bewirb, ergaenzeKarriere, lehneAb, nimmAn, tritZurueck } from './kern/karriere.ts';
@@ -108,7 +110,7 @@ export class Sitzung {
     try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else { this.neues = false; await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p }), { geaendert: neues }); } }
     catch (e) { this.offen = was; this.neues ||= neues; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); if (roh.version < 4) benennePartieUm(roh, partie); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); if (roh.version < 4) benennePartieUm(roh, partie); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeKlauseln(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -247,9 +249,9 @@ export class Sitzung {
 
   private chef() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Das entscheidet die Vereinsführung.'); return w; }
   private haendler() { const w = this.chef(); if (w.fuehrung?.delegiert) throw new Error('Transfers und Verträge führt zurzeit dein Sportdirektor.'); return w; }
-  async angebotVerein(id: string, betrag: number, leihe = false) { const r = bieteVerein(this.haendler(), id, betrag, leihe); await this.sichere(); return r; }
+  async angebotVerein(id: string, betrag: number, leihe = false, weiter = 0) { const r = bieteVerein(this.haendler(), id, betrag, leihe, weiter); await this.sichere(); return r; }
   async angebotSpieler(id: string, a: Vertragsangebot) { const r = bieteSpieler(this.haendler(), id, a); await this.sichere(); return r; }
-  async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number) { const r = beantworte(this.haendler(), id, wie); await this.sichere(); return r; }
+  async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number, weiter?: number) { const r = beantworte(this.haendler(), id, wie, weiter); await this.sichere(); return r; }
   async transferliste(id: string, an: boolean) { const s = this.haendler().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); s.liste = an; await this.sichere(); }
   async vertragAufloesen(id: string) { loeseAuf(this.haendler(), id); await this.sichere(); }
   private bestimmt() { const w = this.welt; if (unterChef(w) && !w.interim) throw new Error('Das entscheidet der Cheftrainer.'); }
@@ -331,6 +333,22 @@ export class Sitzung {
   async rollenVorschlag(an: boolean) { const w = this.feld, t = this.eigeneTaktik(w).taktik; t.rollen = an ? Object.fromEntries(t.elf.flatMap((id, i) => { const s = id ? w.spieler[id] : null, r = s && besteRolle(s, FORMATIONEN[t.formation][i].pos, stilId(s)); return r ? [[id!, r]] : []; })) : {}; await this.sichere(); }
   async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
 
+  /* Die Taktikbibliothek gehört keiner Karriere. Sie liegt neben den Spielständen auf dem Gerät und wird sofort gesichert. */
+  private async liesBibliothek() { return await this.ablage.sammlung<Bibliothek>('taktiken') ?? leereBibliothek(); }
+  private async aendereBibliothek<T>(f: (b: Bibliothek) => T): Promise<T> { const b = await this.liesBibliothek(), r = f(b); await this.ablage.setzeSammlung('taktiken', b); return r; }
+  /** Alle gespeicherten Taktiken und welche davon gerade gespielt wird, im laufenden Spiel nach dem Stand auf dem Platz */
+  async bibliothek() {
+    const b = await this.liesBibliothek(), p = this.p; if (p) { const t = p.teams[this.seite()]; return { ...b, jetzt: gespielt(b, t, t.vorgaben, Array.from({ length: 11 }, (_, i) => t.elf.find(m => m.platz === i)?.id), t.rollen) }; }
+    const w = this.feld, t = w.vereine[w.verein]?.taktik; return { ...b, jetzt: t ? gespielt(b, t, vorgabenVon(t), t.elf, t.rollen ?? {}) : null };
+  }
+  async taktikMerken(z: Merkziel) { const w = this.feld, t = this.eigeneTaktik(w).taktik; return this.aendereBibliothek(b => merke(b, w, t, z)); }
+  /** Übernimmt eine gespeicherte Taktik und nennt Spieler der gespeicherten Startelf, die heute fehlen. */
+  async taktikAnwenden(eintrag: number, nr: number) { const x = findeVariante(await this.liesBibliothek(), eintrag, nr), w = this.feld, fehlt = wendeAn(w, this.eigeneTaktik(w), x); await this.sichere(); return fehlt; }
+  async taktikUmbenennen(eintrag: number, name: string, nr?: number) { await this.aendereBibliothek(b => benenneUm(b, eintrag, name, nr)); }
+  async taktikLoeschen(eintrag: number, nr?: number) { await this.aendereBibliothek(b => entferne(b, eintrag, nr)); }
+  async formationMerken(f: string, statt?: string) { await this.aendereBibliothek(b => merkeFormation(b, f, statt)); }
+  async formationLoeschen(f: string) { await this.aendereBibliothek(b => vergissFormation(b, f)); }
+
   /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
   async liveStart(id?: string): Promise<Spielbild> {
     if (this.p) return spielbild(this.arena, this.p);
@@ -384,6 +402,11 @@ export class Sitzung {
   /** Ansprache an die Mannschaft oder an einen Spieler, vor dem Anpfiff oder in der Halbzeitpause */
   async liveAnsprache(ton: Ton, wer: string | null, ab = 0) { halteAnsprache(this.arena, this.partie, ton, wer ?? undefined); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
   async kapitaen(id: string) { setzeKapitaen(this.ohneSpiel(), id); await this.sichere(); }
+  /** Wechselt im laufenden Spiel auf eine gespeicherte Taktik. Als Co-Trainer zählt das als ein Rat. */
+  async liveGespeichert(eintrag: number, nr: number, ab = 0) {
+    const x = findeVariante(await this.liesBibliothek(), eintrag, nr), i = this.meins(); await this.frage(alsEingriff(this.partie.teams[i], x));
+    wendeLiveAn(this.arena, this.partie, i, x); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
+  }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
   async liveAbschluss() { const id = await this.sicher(() => this.werte()); await this.sichere(); return id; }
   private werte() { const w = this.welt, p = this.partie, j = this.jugendspiel; if (j) { werteJugendspiel(w, j, p); this.p = this.a = null; return j.id; } const l = eigenesLaenderspiel(w); if (l) { schliesseLaenderspielAb(w, l, this.arena, p); this.p = this.a = null; return l.id; } const s = w.spiele.find(x => x.id === p.id)!; uebernimm(w, s, p); this.p = null; spieleDesTages(w); return s.id; }

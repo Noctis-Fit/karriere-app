@@ -8,7 +8,7 @@ import { amtVon, EXROLLEN } from './kern/ehemalige.ts';
 import { analysiereSpiel, schwaechen, type Hebel } from './kern/analyse.ts';
 import { formlage } from './kern/form.ts';
 import { WARUM } from './kern/lebenslauf.ts';
-import { FORMATIONEN } from './kern/formationen.ts';
+import { FORMATIONEN, formationsname } from './kern/formationen.ts';
 import { aufstiegsreihe, darueber, darunter, hauptrunde, mitOberem, regelFuer, saisonEnde, saisonName, saisonStart, spielplaetze, teilung } from './kern/regeln.ts';
 import { maxWechsel, minute, type Partie, elferstand, gewicht } from './kern/spiel.ts';
 import { mitarbeiter } from './kern/grashalmteam.ts';
@@ -20,6 +20,8 @@ import { eingewoehnung, gesamtwert, paare } from './kern/chemie.ts';
 import { EINZELN, kabinenlage, kapitaen, redezeit, vertrauen } from './kern/kabine.ts';
 import { geschuetzt } from './kern/schutz.ts';
 import { rohwert, staerke, staerkeAuf } from './kern/staerke.ts';
+import { honorarsatz, klauselwahl, MAX_ANTEIL, nachlass } from './kern/klauseln.ts';
+import { linie, WUNSCHTEXT } from './kern/transferstrategie.ts';
 import { kennwerte, stilId, stilVon } from './kern/stile.ts';
 import { ligatabelle } from './kern/tabelle.ts';
 import { spieleVonVerein } from './kern/spielbuch.ts';
@@ -66,10 +68,12 @@ const namen = (w: Welt, l?: string[]) => [...new Set((l ?? []).flatMap(id => w.v
 /** Langfristige Lage eines Vereins für seine Seite. Fehlt bei Zweitvertretungen und Gastvereinen. */
 function profil(w: Welt, id: string) {
   const v = w.vereine[id], g = v.weg; if (!g) return null; const d = g.tradition - v.niveau;
-  return { ziel: ZIELE[g.ziel].name, text: ZIELE[g.ziel].text, seit: g.zielSeit, lage: lage(v), rang: d > 3 ? 'Großer Name, der bessere Zeiten kannte' : d < -3 ? 'Aufsteiger der letzten Jahre' : null,
+  return { ziel: ZIELE[g.ziel].name, text: ZIELE[g.ziel].text, seit: g.zielSeit, transfers: { name: linie(w, id).name, text: linie(w, id).text }, lage: lage(v), rang: d > 3 ? 'Großer Name, der bessere Zeiten kannte' : d < -3 ? 'Aufsteiger der letzten Jahre' : null,
     investor: g.investor ? { name: g.investor.name, art: INVESTOREN[g.investor.art], seit: g.investor.seit } : null, umbauBis: g.umbau ? g.umbau.bis + 1 : null,
     verlauf: [...g.verlauf].reverse().map(([s, l, p]) => ({ saison: saisonName(s), liga: w.ligen.find(x => x.id === l)?.name ?? '', platz: p })), ereignisse: (w.chronik ?? []).filter(e => e.verein === id).slice(0, 8).map(e => ({ id: e.id, datum: e.datum, text: e.text })) };
 }
+/** Klausel und Weiterverkaufsbeteiligung. Klauseln aus der Zeit vor der Karriere sind geschätzt. */
+const vertragsdetails = (w: Welt, s: Spieler) => ({ klausel: s.klausel ?? null, klauselGeschaetzt: !!s.klausel && s.herkunft.vertrag !== 'erzeugt', weiter: s.weiter && w.vereine[s.weiter.an] ? { an: w.vereine[s.weiter.an].name, anteil: s.weiter.anteil, basis: s.weiter.basis } : null });
 /** Fans eines Vereins: Stimmung, Erwartung, Fanszene, Rivalen und Freunde. Fehlt bei Zweitvertretungen und Gastvereinen. */
 function fanlage(w: Welt, id: string) {
   const v = w.vereine[id], f = v?.fans; if (!f) return null; const l = w.ligen.find(x => x.id === v.liga)!, t = ligatabelle(l, w.spiele), x = szene(v), p = f.protest;
@@ -186,7 +190,7 @@ export const ansichten = {
   },
   kader(w: Welt, id: string = w.verein) {
     const v = w.vereine[id], alle = Object.values(w.spieler).filter(s => s.verein === id);
-    return { verein: { ...vk(w, id), stadion: v.stadion, kapazitaet: v.kapazitaet, trainer: v.trainer, formation: v.taktik.formation, quelle: v.quelle, taktik: trainertaktik(w, v) }, eigener: id === w.verein, besuch: (s => s && { ...spielZeile(w, s), geplant: w.scouting?.reise === s.id })(w.verein ? besuchbar(w, id) : null), beobachtet: w.scouting?.scouts.some(c => c.auftrag?.art === 'verein' && c.auftrag.ziel === id) ?? false, partner: partner(w, id) ? vk(w, partner(w, id)!) : null, ligaName: w.ligen.find(l => l.id === v.liga)?.name ?? 'Gastverein im Pokal',
+    return { verein: { ...vk(w, id), stadion: v.stadion, kapazitaet: v.kapazitaet, trainer: v.trainer, formation: formationsname(v.taktik.formation), quelle: v.quelle, taktik: trainertaktik(w, v) }, eigener: id === w.verein, besuch: (s => s && { ...spielZeile(w, s), geplant: w.scouting?.reise === s.id })(w.verein ? besuchbar(w, id) : null), beobachtet: w.scouting?.scouts.some(c => c.auftrag?.art === 'verein' && c.auftrag.ziel === id) ?? false, partner: partner(w, id) ? vk(w, partner(w, id)!) : null, ligaName: w.ligen.find(l => l.id === v.liga)?.name ?? 'Gastverein im Pokal',
       profil: profil(w, id), fans: fanlage(w, id), ehemalige: imAmt(w, id), spieler: zeilen(w, alle.filter(s => !s.leiheAn)), verliehen: zeilen(w, alle.filter(s => s.leiheAn)) };
   },
   /** Chronik der Fußballwelt, dazu die Vereine, die sich in den letzten Jahren am stärksten verändert haben. */
@@ -208,7 +212,7 @@ export const ansichten = {
   spieler(w: Welt, id: string) {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
     const v = vereinbarung(w, s.id), andere = s.verein && partner(w, s.verein), unsere = !!andere && (s.verein === w.verein || andere === w.verein), k = kenntnis(w, s), ca = (x: number, name: string) => { const e = schaetze(w, s, x, name, k, 12); return { name, wert: e.wert, u: e.u }; };
-    return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, ausbildung: s.ausbildung ? w.vereine[s.ausbildung]?.name ?? null : null, jugendvereine: namen(w, s.jugendvereine), frueher: namen(w, s.frueher), karriereende: s.karriereende ?? null, absturz: s.absturz?.gemeldet ? { seit: s.absturz.seit, vorher: s.absturz.vorher, vorbei: !!s.absturz.ende } : null, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, bestimmt: !unterChef(w) || !!w.interim, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
+    return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, ausbildung: s.ausbildung ? w.vereine[s.ausbildung]?.name ?? null : null, jugendvereine: namen(w, s.jugendvereine), frueher: namen(w, s.frueher), karriereende: s.karriereende ?? null, absturz: s.absturz?.gemeldet ? { seit: s.absturz.seit, vorher: s.absturz.vorher, vorbei: !!s.absturz.ende } : null, gehalt: s.gehalt, eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, bestimmt: !unterChef(w) || !!w.interim, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), wechselwunsch: s.wunsch ? WUNSCHTEXT[s.wunsch] : null, ...vertragsdetails(w, s), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
       /** Bei anderen Vereinen erst nach gründlicher Beobachtung bekannt */ charakter: s.verein === w.verein || k >= 60 ? { ...TYPEN[charaktertyp(w, s)], jung: geschuetzt(w, s), werte: charakter(w, s), vertrauen: s.verein === w.verein && coacht(w) ? Math.round(vertrauen(w, s.id)) : null, neu: eingewoehnung(w, s) < 1 ? Math.round(eingewoehnung(w, s) * 100) : null } : null,
       werte: s.werte ?? [], einfluesse: einfluesse(w, s, k),
       kenntnis: Math.round(k), pot: schaetzePotenzial(w, s, k), gutachten: gutachten(w, s), beobachtet: w.scouting?.liste.includes(s.id) ?? false, scout: w.scouting?.scouts.find(c => c.auftrag?.art === 'spieler' && c.auftrag.ziel === s.id)?.name ?? null,
@@ -291,16 +295,16 @@ export const ansichten = {
     return { anzahl: l.length, spieler: l.slice(0, 60).map(({ s, st }) => ({ ...zeile(w, s, st), v: s.verein ? vk(w, s.verein) : null, frei: abloesefrei(w, s) })) };
   },
   transfers(w: Welt) {
-    const v = w.vereine[w.verein], sp = (id: string) => zeile(w, w.spieler[id]), z = (x: Welt['wechsel'][0]) => ({ id: x.id, spieler: w.spieler[x.spieler] ? x.spieler : null, name: x.name, von: x.von ? vk(w, x.von) : null, nach: vk(w, x.nach), abloese: x.abloese, termin: x.termin, leihe: x.leihe, vereinbart: x.vereinbart, grund: x.grund ? WARUM[x.grund] : null });
-    return { modus: w.modus, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), konto: v.konto, lohn: geplanterLohn(w, v.id), lohnrahmen: v.lohnrahmen, trainer: v.trainer, einnahmen: v.einnahmen,
-      angebote: selbst(w, w.verein) ? w.angebote.map(a => ({ id: a.id, s: sp(a.spieler), von: vk(w, a.von), abloese: a.abloese, frist: a.frist, leihe: a.leihe })) : [],
+    const v = w.vereine[w.verein], sp = (id: string) => zeile(w, w.spieler[id]), z = (x: Welt['wechsel'][0]) => ({ id: x.id, spieler: w.spieler[x.spieler] ? x.spieler : null, name: x.name, von: x.von ? vk(w, x.von) : null, nach: vk(w, x.nach), abloese: x.abloese, termin: x.termin, leihe: x.leihe, vereinbart: x.vereinbart, grund: x.grund ? WARUM[x.grund] : null, gezogen: !!x.gezogen, weiter: x.weiter ?? 0, beteiligt: x.beteiligt ? { an: w.vereine[x.beteiligt.an]?.name ?? '', summe: x.beteiligt.summe } : null, rivalen: x.rivalen ?? 0 });
+    return { modus: w.modus, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), konto: v.konto, lohn: geplanterLohn(w, v.id), lohnrahmen: v.lohnrahmen, trainer: v.trainer, einnahmen: v.einnahmen, linie: { name: linie(w, v.id).name, text: linie(w, v.id).text },
+      angebote: selbst(w, w.verein) ? w.angebote.map(a => ({ id: a.id, s: sp(a.spieler), von: vk(w, a.von), abloese: a.abloese, frist: a.frist, leihe: a.leihe, klausel: !!a.klausel, weiter: a.weiter ?? 0 })) : [],
       eigene: offen(w).filter(x => x.von === v.id || x.nach === v.id).map(z), ticker: w.wechsel.slice(0, 40).map(z),
       wuensche: w.wuensche.filter(i => w.spieler[i]).map(sp), vorschlaege: trainerwuensche(w).map(x => ({ pos: x.pos, spieler: x.spieler.map(s => zeile(w, s)) })) };
   },
   /** Alles, was für ein Verhandlungsfenster nötig ist. */
   verhandlung(w: Welt, id: string) {
     const s = w.spieler[id], eigener = s.verein === w.verein, e = einigung(w, id), frei = !eigener && abloesefrei(w, s), leihe = !!e?.leihe && !frei, v = w.vereine[w.verein], f = forderung(w, s, w.verein, leihe);
-    return { ...zeile(w, s), eigener, frei, einigung: e, leihe, verein: s.verein ? w.vereine[s.verein].name : null, forderung: f, gehalt: s.gehalt, konto: v.konto, lohnFrei: v.lohnrahmen - geplanterLohn(w, w.verein), abfindung: eigener ? abfindung(w, s) : 0,
+    return { ...zeile(w, s), eigener, frei, einigung: e, leihe, verein: s.verein ? w.vereine[s.verein].name : null, forderung: f, ...vertragsdetails(w, s), klauselwahl: klauselwahl(w, s, w.verein), honorar: { fest: eigener || leihe ? 0 : (frei ? 0 : e?.abloese ?? 0) * 0.06, satz: eigener || leihe ? 0 : honorarsatz(frei ? 0 : e?.abloese ?? 0) }, anteile: [0, 0.1, 0.2, MAX_ANTEIL].map(n => ({ n, nachlass: 1 - nachlass(n) })), wechselwunsch: s.wunsch ? WUNSCHTEXT[s.wunsch] : null, gehalt: s.gehalt, konto: v.konto, lohnFrei: v.lohnrahmen - geplanterLohn(w, w.verein), abfindung: eigener ? abfindung(w, s) : 0,
       hindernis: eigener ? (s.leiheVon ? `${s.name} ist nur ausgeliehen.` : vereinbarung(w, id) ? `${s.name} hat bereits bei einem anderen Verein unterschrieben.` : null) : hindernis(w, s, w.verein), vorschlag: s.verein && !frei ? runde(marktwert(w, s) * vertragsaufschlag(s, w.datum)) : marktwert(w, s), text: zeigeGeld(s.gehalt) };
   },
   archiv(w: Welt) {
@@ -341,7 +345,7 @@ export const ansichten = {
     if (!w.verein || w.stab?.verein !== w.verein) return null; const v = w.vereine[w.verein], ich = aktuell(w), rang = amtRang(ich), f = w.fuehrung!, chef = w.modus === 'sportdirektor', p = w.trainer?.[v.trainer], z = (x: { koennen: number }) => x.koennen, ab = investorAb(w);
     return { amt: AMTSNAME[ich], aufgaben: AUFGABEN[ich], chef, vertrauen: Math.round(w.vorstand!.vertrauen), konto: v.konto, anfrage: w.anfrage ? { amt: AMTSNAME[w.anfrage.amt], am: w.anfrage.am } : null,
       aemter: AEMTER.filter(a => a !== ich && (a !== 'praesident' || w.stab!.personen.praesident)).map(a => ({ amt: a, name: AMTSNAME[a], person: a === 'trainer' ? v.trainer : w.stab!.personen[a]?.name ?? null, aufgaben: AUFGABEN[a], hindernis: amtshindernis(w, a) })),
-      trainer: { name: v.trainer, ...trainerinfo(w, v.trainer), interim: v.trainer === INTERIM, ich: ich === 'trainer', koennen: p ? z(p) : null, jugend: p?.jugend ?? null, taktik: trainertaktik(w, v), formation: v.taktik.formation, pressing: v.taktik.pressing, abfindung: trainerabfindung(w), kandidaten: chef && v.trainer === INTERIM ? trainerkandidaten(w).map(k => ({ ...k, ...trainerinfo(w, k.name), idee: ideenname(vorliebe(k.name, k.profil).stil), verein: k.verein ? vk(w, k.verein) : null })) : [] },
+      trainer: { name: v.trainer, ...trainerinfo(w, v.trainer), interim: v.trainer === INTERIM, ich: ich === 'trainer', koennen: p ? z(p) : null, jugend: p?.jugend ?? null, taktik: trainertaktik(w, v), formation: formationsname(v.taktik.formation), pressing: v.taktik.pressing, abfindung: trainerabfindung(w), kandidaten: chef && v.trainer === INTERIM ? trainerkandidaten(w).map(k => ({ ...k, ...trainerinfo(w, k.name), idee: ideenname(vorliebe(k.name, k.profil).stil), verein: k.verein ? vk(w, k.verein) : null })) : [] },
       stab: ROLLENLISTE.filter(r => w.stab!.personen[r]).map(r => { const x = w.stab!.personen[r]!; return { rolle: r, titel: ROLLEN[r].name, aufgabe: ROLLEN[r].aufgabe, ...x, darf: darfBesetzen(w, r), abfindung: abfindungPerson(x) }; }), norm: w.stab.norm, bewerber: rolle && darfBesetzen(w, rolle) ? bewerber(w, rolle) : [],
       fuehrung: rang < 2 ? null : { delegiert: f.delegiert, strategie: f.strategie, strategien: Object.entries(STRATEGIEN).map(([id, s]) => ({ id: id as keyof typeof STRATEGIEN, ...s })), rahmen: v.lohnrahmen, rahmenFrei: f.rahmen !== w.saison, lohn: geplanterLohn(w, v.id),
         freigaben: f.freigaben.filter(x => w.spieler[x.spieler]).map(x => ({ ...x, s: zeile(w, w.spieler[x.spieler]), kauf: x.nach === w.verein, von: w.spieler[x.spieler].verein ? vk(w, w.spieler[x.spieler].verein!) : null, zu: vk(w, x.nach) })),
@@ -354,7 +358,7 @@ export const ansichten = {
     return { amt: co ? 'cotrainer' as const : 'jugendtrainer' as const, interim: !!w.interim, chef: v.trainer, vertrauen: Math.round(w.vorstand!.vertrauen), team: a.team, teamwechsel: darfTeamWechseln(w), lage: co ? null : jugendlage(w, a.team), aufgerueckt: a.aufgerueckt,
       schwerpunkt: a.schwerpunkt, schwerpunkte: Object.entries(SCHWERPUNKTE).map(([id, x]) => ({ id: id as Schwerpunkt, ...x })), bereiche: Object.entries(BEREICHE).map(([id, x]) => [id as Bereich, x.name] as [Bereich, string]), hoechstens: MAX_FOERDERN,
       spieler: [...l].sort((x, y) => POS_REIHE.indexOf(x.pos) - POS_REIHE.indexOf(y.pos) || staerke(y) - staerke(x)).map(s => { const f = a.foerdern.find(x => x.id === s.id); return { id: s.id, name: s.name, pos: s.pos, alter: alter(s.geb, w.datum), staerke: staerke(s), pot: pot(s), fit: Math.round(s.fit), bereich: f?.bereich ?? null, plus: f ? Math.round((rohwert(s.attr, s.pos) - f.ab) * 10) / 10 : null }; }),
-      beratung: !co || w.interim ? null : { spiel: spiel ? spielZeile(w, spiel) : null, frei: MAX_VORSCHLAEGE - da.length, vorschlaege: da.map(x => ({ was: was(x), ja: x.ja, text: x.text })), formation: v.taktik.formation, formationen: Object.keys(FORMATIONEN).filter(f => f !== v.taktik.formation), stil: ideenname(v.taktik.stil ?? 'ausgewogen'), ideen: Object.entries(TAKTIKEN).filter(([id]) => id !== (v.taktik.stil ?? 'ausgewogen')).map(([id, x]) => [id, x.name] as [string, string]), spieler: sortiert(kader(w, w.verein).filter(s => einsatzbereit(s) && !elf.has(s.id))).map(s => ({ id: s.id, name: s.name, pos: s.pos, staerke: staerke(s) })) } };
+      beratung: !co || w.interim ? null : { spiel: spiel ? spielZeile(w, spiel) : null, frei: MAX_VORSCHLAEGE - da.length, vorschlaege: da.map(x => ({ was: was(x), ja: x.ja, text: x.text })), formation: formationsname(v.taktik.formation), formationen: Object.keys(FORMATIONEN).filter(f => f !== v.taktik.formation), stil: ideenname(v.taktik.stil ?? 'ausgewogen'), ideen: Object.entries(TAKTIKEN).filter(([id]) => id !== (v.taktik.stil ?? 'ausgewogen')).map(([id, x]) => [id, x.name] as [string, string]), spieler: sortiert(kader(w, w.verein).filter(s => einsatzbereit(s) && !elf.has(s.id))).map(s => ({ id: s.id, name: s.name, pos: s.pos, staerke: staerke(s) })) } };
   },
   /** Die eigene Laufbahn: Vertrauen, Vertrag, Berater, Angebote und freie Stellen. */
   karriere(w: Welt) {
