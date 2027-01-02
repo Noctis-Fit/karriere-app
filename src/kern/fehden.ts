@@ -5,7 +5,7 @@
 import { kader } from './aufstellung.ts';
 import { plusTage, tageZwischen } from './datum.ts';
 import { istDerby } from './derbys.ts';
-import { BETTENBERG, DIDI } from './schierteam.ts';
+import { TUERSPALT, HUBERT } from './grashalmteam.ts';
 import { DREHBUCH, EINMISCHUNG, FAZIT, FEHDENECHO, REAKTIONSVIDEO, VERPUFFT, type Drehbuch } from './fehdentexte.ts';
 import { niveau } from './markt.ts';
 import { fanname, fans, klemme, laune, poste, team, vertrauen, wuerfel } from './medien.ts';
@@ -42,12 +42,12 @@ function sage(w: Welt, z: Zufall, f: Fehde, wer: 'a' | 'b', text: string): Beitr
 export function beginne(w: Welt, z: Zufall, art: Fehdenart, a: Partei, b: Partei, e?: string, /** Beitrag, auf den der erste Satz antwortet */ zu?: number): Fehde {
   const m = w.medien!, l = m.fehden ??= [], f: Fehde = { id: m.nr++, art, a, b, datum: w.datum, naechste: plusTage(w.datum, z.zahl(1, 2)), runde: 1, runden: z.zahl(2, 5), hitze: z.zahl(30, 60), ...(e && { e }), ...(zu !== undefined && { letzter: zu }) };
   l.unshift(f); if (l.length > MERKE) m.fehden = l.filter((x, i) => !x.ende || i < MERKE); sage(w, z, f, 'a', z.aus(DREHBUCH[art].auftakt));
-  if (b.art === 'ich') melde(w, 'gewitter', `${kurz(a)} legt sich mit dir an. Willst du antworten?`, f.letzter); else if (w.verein && (a.verein === w.verein || b.verein === w.verein)) melde(w, 'gewitter', `${kurz(a)} gegen ${kurz(b)}. Du kannst dich einmischen.`, f.letzter);
+  if (b.art === 'ich') melde(w, 'meckerecke', `${kurz(a)} legt sich mit dir an. Willst du antworten?`, f.letzter); else if (w.verein && (a.verein === w.verein || b.verein === w.verein)) melde(w, 'meckerecke', `${kurz(a)} gegen ${kurz(b)}. Du kannst dich einmischen.`, f.letzter);
   return f;
 }
 function beende(w: Welt, z: Zufall, f: Fehde, frieden: boolean, wer: 'a' | 'b' = z.chance(0.5) ? 'a' : 'b') {
   f.ende = frieden ? 'versöhnt' : 'verpufft'; if (frieden) { sage(w, z, f, f[wer].art === 'ich' ? 'a' : wer, z.aus(DREHBUCH[f.art][f[wer].art === 'ich' || wer === 'a' ? 'friedenA' : 'friedenB'])); return; }
-  const neutral = (['twofootball', 'mord1', 'schier'] as const).filter(h => h !== f.a.haus && h !== f.b.haus); poste(w, z, { thema: 'fehde', art: 'presse', haus: z.aus(neutral), verein: f.a.verein ?? f.b.verein, text: fuelle(w, f, z.aus(VERPUFFT)), mixThema: 'meldung', mix: ['fan', 'fan'], extra: { fehde: f.id } });
+  const neutral = (['stollenfunk', 'krawall', 'grashalm'] as const).filter(h => h !== f.a.haus && h !== f.b.haus); poste(w, z, { thema: 'fehde', art: 'presse', haus: z.aus(neutral), verein: f.a.verein ?? f.b.verein, text: fuelle(w, f, z.aus(VERPUFFT)), mixThema: 'meldung', mix: ['fan', 'fan'], extra: { fehde: f.id } });
 }
 const ABLAUF: (keyof Drehbuch)[] = ['auftakt', 'antwort', 'nachlegen', 'konter'];
 function weiter(w: Welt, z: Zufall, f: Fehde) {
@@ -59,9 +59,9 @@ function weiter(w: Welt, z: Zufall, f: Fehde) {
   const da = new Set(w.medien!.beitraege.filter(b => b.fehde === f.id).map(b => b.text)), texte = (DREHBUCH[f.art][ABLAUF[f.runde % 4]] as readonly string[]).filter(t => !da.has(fuelle(w, f, t)));
   if (!texte.length) return beende(w, z, f, z.chance(0.5)); if (f[wer].art !== 'ich') sage(w, z, f, wer, z.aus(texte)); f.runde++; f.hitze = klemme(f.hitze + z.zahl(4, 14)); f.naechste = plusTage(w.datum, z.zahl(1, 2));
   if (f.runde !== 2) return; const verein = f.a.verein ?? f.b.verein, likes = w.medien!.beitraege[0].likes * 3;
-  if (z.chance(0.6)) { const x = Math.round(z.zahl(28, 52)), y = z.zahl(24, 40); poste(w, z, { thema: 'fehde', art: 'presse', haus: f.a.haus === 'twofootball' || f.b.haus === 'twofootball' ? 'schier' : 'twofootball', verein, text: fuelle(w, f, '{a} gegen {b}: Wer hat recht?'), mixThema: 'meldung', mix: ['fan'], extra: { fehde: f.id, umfrage: { optionen: [kurz(f.a), kurz(f.b), 'Beide sollen spielen'], stimmen: [x, y, 100 - x - y] } } }); }
-  if (z.chance(0.6)) lege(w, z, { netz: 'trak', name: fanname(z), art: 'fan', verein, text: fuelle(w, f, z.aus(REAKTIONSVIDEO)), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
-  if (z.chance(0.45)) lege(w, z, { netz: 'boom', name: HAEUSER.mord1.name, art: 'presse', verein, text: fuelle(w, f, '{a} gegen {b}: Es wird lauter!'), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
+  if (z.chance(0.6)) { const x = Math.round(z.zahl(28, 52)), y = z.zahl(24, 40); poste(w, z, { thema: 'fehde', art: 'presse', haus: f.a.haus === 'stollenfunk' || f.b.haus === 'stollenfunk' ? 'grashalm' : 'stollenfunk', verein, text: fuelle(w, f, '{a} gegen {b}: Wer hat recht?'), mixThema: 'meldung', mix: ['fan'], extra: { fehde: f.id, umfrage: { optionen: [kurz(f.a), kurz(f.b), 'Beide sollen spielen'], stimmen: [x, y, 100 - x - y] } } }); }
+  if (z.chance(0.6)) lege(w, z, { netz: 'zappelfilm', name: fanname(z), art: 'fan', verein, text: fuelle(w, f, z.aus(REAKTIONSVIDEO)), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
+  if (z.chance(0.45)) lege(w, z, { netz: 'linsensalat', name: HAEUSER.krawall.name, art: 'presse', verein, text: fuelle(w, f, '{a} gegen {b}: Es wird lauter!'), motive: ['portrait'], laune: 'neutral', likes, fehde: f.id });
 }
 
 /* ---------- Anlässe ---------- */
@@ -74,13 +74,13 @@ function anlass(w: Welt, z: Zufall): Fehde | null {
     if (!remis) wahl.push([g * 0.8, neu(() => ['vereine', alsVerein(w, sieger), alsVerein(w, verlierer), e])]);
     if (w.verein && (s.h === w.verein || s.a === w.verein) && !(w.medien!.fehden ?? []).some(f => f.art === 'nutzer' && tageZwischen(f.datum, w.datum) < 30)) wahl.push([4, neu(() => ['nutzer', alsTrainer(w, s.h === w.verein ? s.a : s.h), { art: 'ich', name: w.nutzer, verein: w.verein }])]);
   }
-  const falsch = (w.medien!.geruechte ?? []).filter(g => g.ausgang === 'falsch' && g.haus !== 'bambizimo' && g.spieler && w.spieler[g.spieler]?.verein && tageZwischen(g.klar, w.datum) <= 5); if (falsch.length) { const g = z.aus(falsch); wahl.push([1.3, neu(() => ['geruecht', alsSpieler(w.spieler[g.spieler!]), alsHaus(w, g.haus)])], [0.7, neu(() => ['medien', alsHaus(w, g.haus === 'dicker' ? 'schier' : 'dicker'), alsHaus(w, g.haus)])]); }
-  // Plorian Bettenberg und Mario Bambizimo streiten ab und zu, ob eine Transfermeldung stimmt. Es beginnt, wer die Meldung des anderen anzweifelt.
-  const strittig = (w.medien!.geruechte ?? []).filter(g => !g.ausgang && (g.haus === 'bambizimo' || g.von === BETTENBERG) && g.spieler && w.spieler[g.spieler] && ['einigung', 'interesse', 'wunsch'].includes(g.art) && tageZwischen(g.datum, w.datum) <= 5); if (strittig.length) wahl.push([3, () => {
-    const g = z.aus(strittig), paar = [{ art: 'presse' as const, name: BETTENBERG, haus: 'schier' as const }, alsHaus(w, 'bambizimo')], [a, b] = g.von ? paar.reverse() : paar, f = neu(() => ['transfernews', { ...a, verein: g.verein === w.verein || g.ziel === w.verein ? w.verein : g.verein }, b, w.spieler[g.spieler!].name])(); if (f) f.geruecht = g.id; return f;
+  const falsch = (w.medien!.geruechte ?? []).filter(g => g.ausgang === 'falsch' && g.haus !== 'koffer' && g.spieler && w.spieler[g.spieler]?.verein && tageZwischen(g.klar, w.datum) <= 5); if (falsch.length) { const g = z.aus(falsch); wahl.push([1.3, neu(() => ['geruecht', alsSpieler(w.spieler[g.spieler!]), alsHaus(w, g.haus)])], [0.7, neu(() => ['medien', alsHaus(w, g.haus === 'kreidestrich' ? 'grashalm' : 'kreidestrich'), alsHaus(w, g.haus)])]); }
+  // Theo Türspalt und Konrad Koffer streiten ab und zu, ob eine Transfermeldung stimmt. Es beginnt, wer die Meldung des anderen anzweifelt.
+  const strittig = (w.medien!.geruechte ?? []).filter(g => !g.ausgang && (g.haus === 'koffer' || g.von === TUERSPALT) && g.spieler && w.spieler[g.spieler] && ['einigung', 'interesse', 'wunsch'].includes(g.art) && tageZwischen(g.datum, w.datum) <= 5); if (strittig.length) wahl.push([3, () => {
+    const g = z.aus(strittig), paar = [{ art: 'presse' as const, name: TUERSPALT, haus: 'grashalm' as const }, alsHaus(w, 'koffer')], [a, b] = g.von ? paar.reverse() : paar, f = neu(() => ['transfernews', { ...a, verein: g.verein === w.verein || g.ziel === w.verein ? w.verein : g.verein }, b, w.spieler[g.spieler!].name])(); if (f) f.geruecht = g.id; return f;
   }]);
   const weg = w.wechsel.filter(x => x.stamm && x.von && !x.leihe && tageZwischen(x.vereinbart, w.datum) <= 12 && w.vereine[x.von].liga === l.id && w.spieler[x.spieler] && w.medien!.beitraege.some(b => b.spieler === x.spieler && b.art !== 'spieler' && !b.geruecht)); if (weg.length) { const x = z.gewichtet(weg, x => x.von === w.verein ? 4 : 1); wahl.push([3, neu(() => ['transfer', alsFans(w, x.von!), { ...alsSpieler(w.spieler[x.spieler], x.nach), wechsel: true }])]); }
-  const t = ligatabelle(l, w.spiele); if (t[0].sp >= 6) { const n = new Map(l.vereine.map(v => [v, niveau(w, v)])), rang = [...l.vereine].sort((a, b) => n.get(b)! - n.get(a)!), tief = t.filter((x, i) => i - rang.indexOf(x.verein) >= 4); if (tief.length) { const v = z.gewichtet(tief, x => x.verein === w.verein ? 3 : 1).verein; wahl.push([1.5, neu(() => ['kritik', { ...alsHaus(w, 'mord1'), verein: v }, alsTrainer(w, v)])]); } }
+  const t = ligatabelle(l, w.spiele); if (t[0].sp >= 6) { const n = new Map(l.vereine.map(v => [v, niveau(w, v)])), rang = [...l.vereine].sort((a, b) => n.get(b)! - n.get(a)!), tief = t.filter((x, i) => i - rang.indexOf(x.verein) >= 4); if (tief.length) { const v = z.gewichtet(tief, x => x.verein === w.verein ? 3 : 1).verein; wahl.push([1.5, neu(() => ['kritik', { ...alsHaus(w, 'krawall'), verein: v }, alsTrainer(w, v)])]); } }
   while (wahl.length) { const x = z.gewichtet(wahl, x => x[0]), f = x[1](); if (f) return f; wahl.splice(wahl.indexOf(x), 1); } return null;
 }
 /** Hat sich die umstrittene Meldung geklärt, räumt der Unterlegene es öffentlich ein. */
@@ -90,11 +90,11 @@ function rechneAb(w: Welt, z: Zufall) {
     f.fazit = true; if (g) { f.ende = 'versöhnt'; sage(w, z, f, g.ausgang === 'wahr' ? 'a' : 'b', z.aus(FAZIT[g.ausgang === 'wahr' ? 'zweifel' : 'melder'])); }
   }
 }
-/** Jemand widerspricht einer steilen These von Didi Hähnchen: der betroffene Verein, sein Trainer oder ein anderer Experte. */
+/** Jemand widerspricht einer steilen These von Hubert Hitzkopf: der betroffene Verein, sein Trainer oder ein anderer Experte. */
 export function widersprich(w: Welt, z: Zufall, these: number, verein?: string) {
   const m = w.medien!; if (laufend(w).length >= HOECHSTENS || (m.fehden ?? []).some(f => f.art === 'hottake' && tageZwischen(f.datum, w.datum) < 60)) return;
-  const experte = (): Partei => ({ art: 'presse', name: z.aus(['Lothar Matjes', 'Fredi Bobitz', 'Erik Eier']), haus: 'schier' }), a = (verein && z.chance(0.6) ? z.chance(0.6) ? alsTrainer(w, verein) : alsVerein(w, verein) : null) ?? experte();
-  beginne(w, z, 'hottake', a, { art: 'presse', name: DIDI, haus: 'schier' }, undefined, these);
+  const experte = (): Partei => ({ art: 'presse', name: z.aus(['Gustav Gugelhupf', 'Veit Vesperbrot', 'Anton Abakus']), haus: 'grashalm' }), a = (verein && z.chance(0.6) ? z.chance(0.6) ? alsTrainer(w, verein) : alsVerein(w, verein) : null) ?? experte();
+  beginne(w, z, 'hottake', a, { art: 'presse', name: HUBERT, haus: 'grashalm' }, undefined, these);
 }
 export function fehdentag(w: Welt) {
   const z = wuerfel(w, 'fehden'); rechneAb(w, z); for (const f of laufend(w)) if (f.naechste <= w.datum) weiter(w, z, f);
@@ -104,7 +104,7 @@ export function fehdentag(w: Welt) {
 /* ---------- Der Nutzer mischt mit ---------- */
 export function misch(w: Welt, id: number, was: Einmischung): string {
   const m = w.medien!, f = m.fehden?.find(x => x.id === id); if (!f || f.ende) throw new Error('Dieser Streit ist schon vorbei.'); if (!w.verein) throw new Error('Ohne Verein hört dir gerade niemand zu.'); if (f.gewaehlt !== undefined) throw new Error('Du hast dich hier schon geäußert.'); const ich = f.b.art === 'ich'; if (!['a', 'b', 'schlichten', 'oel'].includes(was) || (ich && was === 'a')) throw new Error('Das geht hier nicht.');
-  const z = wuerfel(w, `fehde/${id}`), n = m.netz!, eigen = (p: Partei) => p.art !== 'ich' && p.verein === w.verein && p.art !== 'presse', spieler = (p: Partei) => p.spieler ? w.spieler[p.spieler] : undefined, ruf = (q: number) => { const plus = Math.round(n.ich.gewitter * q) + 10; n.ich.gewitter += plus; n.plus.gewitter += plus; };
+  const z = wuerfel(w, `fehde/${id}`), n = m.netz!, eigen = (p: Partei) => p.art !== 'ich' && p.verein === w.verein && p.art !== 'presse', spieler = (p: Partei) => p.spieler ? w.spieler[p.spieler] : undefined, ruf = (q: number) => { const plus = Math.round(n.ich.meckerecke * q) + 10; n.ich.meckerecke += plus; n.plus.meckerecke += plus; };
   const schreibe = (texte: readonly string[], x = '') => { const alt = m.beitraege.find(b => b.id === f.letzter); poste(w, z, { thema: 'fehde', art: 'ich', name: w.nutzer, text: fuelle(w, f, z.aus(texte)).replace(/\{x\}/g, x), mixThema: was === 'schlichten' ? 'gut' : 'provoziert', mix: ['fan', 'fan', 'gegner'], wucht: 1.6, extra: { fehde: f.id, ...(alt && { zitat: { id: alt.id, name: alt.name, text: alt.text } }) } }); if (ich && was !== 'schlichten') f.letzter = m.beitraege.find(b => b.art === 'ich')!.id; };
   f.gewaehlt = was;
   if (was === 'schlichten') {
