@@ -31,6 +31,8 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/ui`: Oberfläche in React
 - `src/ui/bilder`: selbst gezeichnete Bilder, erzeugt mit `werkzeug/bilder.mjs`. Keine echten Wappen, Pokale oder fremden Fotos
 - `src/kern/netz*.ts`, `src/ui/Netz*.tsx`, `src/ui/Zappelfilm.tsx`: die simulierten Netzwerke Meckerecke, Linsensalat und Zappelfilm, ohne Verbindung nach außen
+- `src/ui/Handy.tsx`: das Handy mit allen Apps. Eine neue App ist eine Zeile in `APPS` und eine Seite in `App.tsx`. Mail (`Mail.tsx`) zeigt `w.post`
+- `src/kern/messenger.ts`, `messengertexte.ts`, `src/handyansichten.ts`, `src/ui/Messenger.tsx`: Messenger Flüsterpost. Das Verhältnis (`naehe`) entscheidet, wer dem Nutzer schreibt. Jeder Anlass folgt aus der Spielwelt, Minderjährige kommen nie vor. Andere Teile des Spiels schreiben mit `schreibeDir`
 - `src/kern/medienhaeuser.ts`, `geruechte.ts`, `meldungen.ts`: erfundene Medienhäuser, Gerüchte mit Klärung, tägliche Beiträge aller Beteiligten
 - `src/kern/shows.ts`, `presse.ts`, `showtexte.ts`, `pressetexte.ts`, `src/ui/Sendung.tsx`: Talkshows (Sonntagsgrätsche, Sofakonferenz) und Pressekonferenzen mit Gästen in 3D und Ausschnitten in den Netzwerken
 - `src/kern/grashalmteam.ts`, `grashalm.ts`, `grashalmtexte.ts`: Reporter, Kommentatoren und Experten von Grashalm Sport, Stimmen im Live-Ticker und Analysen
