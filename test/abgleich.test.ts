@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
 import { expect, test } from 'vitest';
+import { ergaenzeAus, leereBibliothek, MAX_EINTRAEGE, type Bibliothek, type Variante } from '../src/kern/bibliothek.ts';
+import { FORMATIONEN, formationsKennung, formationsname } from '../src/kern/formationen.ts';
 import { Sitzung } from '../src/sitzung.ts';
 import { baueDatei, istGesichert, liesDatei, vereine, vergleiche } from '../src/speicher/abgleich.ts';
 import { Ablage } from '../src/speicher/ablage.ts';
@@ -66,4 +68,19 @@ test('Beschädigte und fremde Dateien ändern nichts, volle Plätze werden gemel
 test('Als gesichert gilt nur, was der Nutzer abgelegt hat', async () => {
   const { x } = await zwei(), a = async () => (await x.s.start()).plaetze[0].stand!.abgleich!, d = await x.s.exportiere('trainer-1'); expect(istGesichert(await a())).toBe(false); expect(d.name).toMatch(/^Verein 3, Trainer 1, 2026-07-01, gesichert \d{4}-\d\d-\d\d \d\d\.\d\d\.karriere$/);
   await x.s.merkeGesichert([d]); expect(istGesichert(await a())).toBe(true); await spiele(x); expect(istGesichert(await a())).toBe(false);
+});
+test('Gespeicherte Taktiken wandern mit, ohne eigene zu ändern oder zu verdoppeln', async () => {
+  const { x, y } = await zwei(), namen = async (g: G) => ((await g.a.sammlung<Bibliothek>('taktiken')) ?? leereBibliothek()).eintraege.map(e => e.name), f = formationsKennung('Mein System', FORMATIONEN['4-3-3']), g = formationsKennung('Mein System', FORMATIONEN['4-4-2']);
+  await x.s.lade('trainer-1'); await x.s.taktikMerken({ name: 'Pressing', elf: false }); await x.s.formationMerken(f); await x.s.schliesse(); const b = await datei(x);
+  expect((await y.s.pruefeDatei(b)).taktiken).toEqual({ taktiken: 1, formationen: 1, voll: 0 }); await y.s.uebernimm(b, 'laden'); expect(await namen(y)).toEqual([]); // nur auf Wunsch
+  await y.s.lade('trainer-1'); await y.s.taktik({ ausrichtung: 1 }); await y.s.taktikMerken({ name: 'Pressing', elf: false }); await y.s.formationMerken(g); const vorher = (await y.s.bibliothek()).eintraege[0];
+  expect(await y.s.uebernimmTaktiken(b)).toEqual({ taktiken: 1, formationen: 1, voll: 0 }); expect(await y.s.uebernimmTaktiken(b)).toEqual({ taktiken: 0, formationen: 0, voll: 0 });
+  const by = await y.s.bibliothek(); expect(by.eintraege.map(e => e.name)).toEqual(['Pressing', 'Pressing (iPhone)']); expect(by.eintraege[0]).toEqual(vorher); expect(new Set(by.eintraege.map(e => e.id)).size).toBe(2); expect(by.formationen.map(formationsname)).toEqual(['Mein System', 'Mein System (iPhone)']); await y.s.schliesse();
+  const zurueck = (await y.s.exportiere('trainer-1', 'iPad')).inhalt; expect(await x.s.uebernimmTaktiken(zurueck)).toEqual({ taktiken: 1, formationen: 1, voll: 0 }); await x.s.lade('trainer-1'); expect(await namen(x)).toEqual(['Pressing', 'Pressing (iPad)']);
+  expect(await y.s.uebernimmTaktiken((await x.s.exportiere('trainer-1', 'iPhone')).inhalt)).toEqual({ taktiken: 0, formationen: 0, voll: 0 });
+});
+test('Taktiken: Obergrenze und Unlesbares', () => {
+  const v = { name: 'Grundordnung', formation: '4-3-3', stil: 'ausgewogen', ausrichtung: 0, pressing: 0, rollen: Array(11).fill(null), anweisungen: Array(11).fill(null) } as unknown as Variante, bib = (n: number, ab = 0): Bibliothek => ({ fassung: 1, formationen: [], eintraege: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `T${ab + i}`, varianten: [{ ...v, name: `V${ab + i}` }] })) });
+  const b = bib(MAX_EINTRAEGE - 1); expect(ergaenzeAus(b, bib(3, 100), 'iPad')).toEqual({ taktiken: 1, formationen: 0, voll: 2 }); expect(b.eintraege).toHaveLength(MAX_EINTRAEGE);
+  const l = leereBibliothek(); expect(ergaenzeAus(l, { fassung: 1, formationen: ['kaputt', '4-3-3'], eintraege: [{ id: 1, name: 'x', varianten: [{ ...v, formation: 'weg' }] }] }, 'iPad')).toEqual({ taktiken: 0, formationen: 0, voll: 0 }); expect(l).toEqual(leereBibliothek());
 });
