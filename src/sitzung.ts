@@ -1,6 +1,7 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
 import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
+import { alsEingriff, benenneUm, entferne, findeVariante, gespielt, leereBibliothek, merke, merkeFormation, vergissFormation, wendeAn, wendeLiveAn, type Bibliothek, type Ziel as Merkziel } from './kern/bibliothek.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
 import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern/selbst.ts';
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
@@ -13,11 +14,12 @@ import { neueWelt, uebernimmAussehen, uebernimmLaufbahn, uebernimmStile } from '
 import { uebernimmTrainer } from './kern/trainertaktik.ts';
 import { besteRolle, SPIELERROLLEN } from './kern/rollen.ts';
 import { stilId } from './kern/stile.ts';
-import { setzeIdee, setzeVorgaben, TAKTIKEN } from './kern/taktiken.ts';
+import { setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
 import { ergaenzeTrainerwelt, uebernimmNationaltrainer, uebernimmTrainerdaten } from './kern/trainerwelt.ts';
 import { ergaenzeWerte } from './kern/marktwert.ts';
 import { ergaenzeNationen } from './kern/turnier.ts';
 import { bewirbVerband, eigenesLaenderspiel, lehneVerbandAb, schliesseLaenderspielAb, tauscheNominierten, teamwelt, tritAlsNationaltrainerZurueck, uebernimmLand } from './kern/nationaltrainer.ts';
+import { ergaenzeKlauseln } from './kern/klauseln.ts';
 import { beantworte, bieteSpieler, bieteVerein, loeseAuf, MAX_WUENSCHE, type Vertragsangebot } from './kern/markt.ts';
 import { ANLAGEN, baue, ergaenzeFinanzen, PREISE, schichteUm, tilge, type Plan } from './kern/finanzen.ts';
 import { bewirb, ergaenzeKarriere, lehneAb, nimmAn, tritZurueck } from './kern/karriere.ts';
@@ -44,6 +46,7 @@ import { entferneDoppelte, pruefeWelt } from './kern/pruefung.ts';
 import { GEWICHTE } from './kern/staerke.ts';
 import { streuwert } from './kern/zufall.ts';
 import { Ablage, entpackeZeilen, KEIN_STAND, type Meta } from './speicher/ablage.ts';
+import { baueDatei, liesDatei, neueMarke, vereine, vergleiche, type Abgleich, type Dateikopf, type Verhaeltnis } from './speicher/abgleich.ts';
 import { liesZeilen, schreibeZeilen, type Inhalt } from './speicher/packen.ts';
 
 export const PLAETZE: { platz: string; modus: Modus; nr: number }[] = (['trainer', 'sportdirektor'] as const).flatMap(modus => [1, 2, 3].map(nr => ({ platz: `${modus}-${nr}`, modus, nr })));
@@ -55,6 +58,11 @@ const aussehenKennung = (d: Startdaten) => { const l = d.spieler.filter(s => s.a
 const laufbahnKennung = (d: Startdaten) => { const n = d.spieler.filter(s => s.jugend || s.frueher).length; return n ? `/v${n}` : ''; };
 const fasseKurz = (d: Startdaten) => ({ fassung: KURZFASSUNG, kennung: `${d.stand}/${d.spieler.length}${aussehenKennung(d)}${laufbahnKennung(d)}${d.trainer ? `/t${streuwert(JSON.stringify(d.trainer)) >>> 0}` : ''}`, stand: d.stand, status: d.status, spieler: d.spieler.length, ligen: d.wettbewerbe.map(l => ({ id: l.id, name: l.name, land: l.land, stufe: l.stufe })), vereine: d.vereine.filter(v => v.liga !== 'gast').map(v => ({ id: v.id, name: v.name, farbe: v.farbe, liga: v.liga, trainer: v.trainer, stadion: v.stadion, staerke: v.staerke })) });
 type Datenkurz = ReturnType<typeof fasseKurz>;
+/** Kennung der Karriere. Sie folgt aus der Spielwelt selbst, deshalb gilt sie auch für ältere Stände und auf jedem Gerät. */
+const karriereVon = (w: Welt) => `${(w.saat >>> 0).toString(36)}-${(streuwert(`${w.nutzer}/${w.start ?? w.modus}`) >>> 0).toString(36)}`;
+/** Was eine Datei enthält und was sie für dieses Gerät bedeutet. `neu`: Die Karriere gibt es hier nicht. */
+export interface Dateilage { kopf: Omit<Dateikopf, 'spiel'>; stand: Verhaeltnis | 'neu'; /** Die Datei stammt aus einer App ohne Abgleich, die Reihenfolge ist unbekannt */ unklar: boolean; /** Dieselbe Karriere auf diesem Gerät */ hier: Meta | null; /** Erster freier Platz in diesem Modus */ frei: string | null }
+export type Uebernahme = 'laden' | 'ersetzen' | 'behalten' | 'beide';
 /** Zeitgeber für verzögertes Sichern. Tests sichern sofort, im Hintergrund-Thread entscheidet der Arbeiter. */
 export interface Planer { (sichern: () => Promise<void>, dauer: number): void }
 
@@ -76,7 +84,7 @@ export class Rechenfehler extends Error { override name = 'Rechenfehler'; }
 export class Sitzung {
   private w: Welt | null = null; private p: Partie | null = null; private platz = '';
   private ablage: Ablage; private saat: () => number;
-  private planer: Planer | null; private offen: 'nein' | 'spiel' | 'alles' = 'nein'; private dauer = 0;
+  private planer: Planer | null; private offen: 'nein' | 'spiel' | 'alles' = 'nein'; private dauer = 0; /** Es gibt etwas Neues, das noch nicht gespeichert ist */ private neues = false;
   constructor(ablage: Ablage, saat = () => (Math.random() * 2 ** 31) | 0, planer: Planer | null = null) { this.ablage = ablage; this.saat = saat; this.planer = planer; }
   /** Die Welt des laufenden Spiels: bei Länderspielen eine kleine Welt mit beiden Mannschaften, sonst der ganze Spielstand. */
   private a: { id: string; welt: Welt } | null = null;
@@ -86,21 +94,22 @@ export class Sitzung {
   private get arena(): Welt { const w = this.welt, j = this.jugendspiel; if (j) return this.jugendarena(j); const l = eigenesLaenderspiel(w); if (!l) return w; if (this.a?.id !== l.id || this.a.welt.id !== w.id) this.a = { id: l.id, welt: teamwelt(w, l)! }; return this.a.welt; }
   private get welt() { if (!this.w) throw new Error(KEIN_STAND); return this.w; }
   private get partie() { if (!this.p) throw new Error('Es läuft kein Spiel.'); return this.p; }
-  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
+  private meta(platz: string, w: Welt) { const v = w.vereine[w.verein]; return { karriere: karriereVon(w), platz, name: w.nutzer, verein: w.verein, vereinName: v?.name ?? 'Ohne Verein', farbe: v?.farbe ?? '#5b6470', modus: w.modus, amt: AMTSNAME[aktuell(w)], datum: w.datum, saison: w.saison, lage: kurzlage(w) }; }
   /**
    * Merkt vor, dass sich etwas geändert hat. Mit Planer wird gesammelt und erst nach einer Pause gesichert, denn ein großer Spielstand
    * kostet auf dem iPhone mehrere Sekunden und viel Arbeitsspeicher. Im laufenden Spiel ändert sich nur die Partie, dann genügt sie.
    */
-  private async sichere(was: 'spiel' | 'alles' = 'alles') {
+  private async sichere(was: 'spiel' | 'alles' = 'alles', /** Gelesene Nachrichten machen aus dem Stand keinen neueren */ neu = true) {
+    this.neues ||= neu;
     if (this.offen !== 'alles') this.offen = was; if (this.planer) this.planer(() => this.sichereJetzt(), this.dauer); else await this.sichereJetzt();
   }
   /** Schreibt vorgemerkte Änderungen. Die Oberfläche ruft das auch auf, bevor die App in den Hintergrund geht. */
   async sichereJetzt() {
-    const was = this.offen; if (!this.w || was === 'nein') return; this.offen = 'nein'; const t = Date.now();
-    try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p })); }
-    catch (e) { this.offen = was; throw e; } this.dauer = Date.now() - t;
+    const was = this.offen; if (!this.w || was === 'nein') return; this.offen = 'nein'; const t = Date.now(), { neues } = this;
+    try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else { this.neues = false; await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p }), { geaendert: neues }); } }
+    catch (e) { this.offen = was; this.neues ||= neues; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); if (roh.version < 4) benennePartieUm(roh, partie); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); if (roh.version < 4) benennePartieUm(roh, partie); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeKlauseln(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -125,7 +134,7 @@ export class Sitzung {
   }
   /** `fassung`: genau diese ältere Sicherung zurückholen. Der bisherige Stand bleibt dabei als Sicherung erhalten. */
   async lade(platz: string, fassung?: number) {
-    await this.sichereJetzt(); this.w = this.p = this.a = null; let umgestellt = false;
+    await this.sichereJetzt(); this.w = this.p = this.a = null; this.neues = false; let umgestellt = false;
     const g = await this.ablage.erste(platz, b => this.lies(b, () => { umgestellt = true; }), fassung), i = g.inhalt, spiel = await this.ablage.spiel(platz, g.fassung); if (spiel) i.partie = passePartieAn(i.welt, JSON.parse(spiel));
     // Eine neuere Kaderdatei kann Spielstile enthalten, die der Spielstand noch nicht kennt. Nur dann wird sie ganz gelesen.
     const kennung = (await this.datenKurz())?.kennung;
@@ -133,7 +142,7 @@ export class Sitzung {
     mitKaderspeicher(() => ergaenzeTrainerwelt(i.welt));
     // Der Stand von vorher bleibt, falls mit der Umstellung oder dem älteren Stand etwas nicht stimmt.
     if (fassung !== undefined) await this.ablage.behalte(platz, undefined, fassung); else if (umgestellt || g.beschaedigt) await this.ablage.behalte(platz, g.fassung);
-    this.w = i.welt; this.p = i.partie; this.platz = platz; if (fassung !== undefined) { this.offen = 'alles'; await this.sichereJetzt(); }
+    this.w = i.welt; this.p = i.partie; this.platz = platz; if (fassung !== undefined) { this.offen = 'alles'; this.neues = true; await this.sichereJetzt(); }
     return { live: !!i.partie, hinweis: g.beschaedigt ? `Die neueste Fassung war beschädigt. Geladen wurde der Stand vom ${zeigeTag(i.welt.datum)}.` : null };
   }
   /**
@@ -143,7 +152,7 @@ export class Sitzung {
   private async sicher<T>(f: () => T): Promise<T> {
     try { return f(); } catch (e) {
       if (!(e instanceof Error) || e.name === 'Error') throw e;
-      const { platz } = this, datum = this.w?.datum; this.offen = 'nein'; this.gesichert = null; this.w = this.p = null; let danach = 'Bitte öffne die Karriere neu.';
+      const { platz } = this, datum = this.w?.datum; this.offen = 'nein'; this.neues = false; this.gesichert = null; this.w = this.p = null; let danach = 'Bitte öffne die Karriere neu.';
       try { await this.lade(platz); danach = 'Der letzte gespeicherte Stand ist wieder geladen.'; } catch { /* Dann bleibt keine Karriere geöffnet. */ }
       throw new Rechenfehler(`Beim Berechnen ist ein Fehler aufgetreten (${datum}). ${danach}`, { cause: e });
     }
@@ -151,19 +160,64 @@ export class Sitzung {
   async schliesse() { if (this.w) { this.offen = 'alles'; await this.sichereJetzt(); } this.w = this.p = null; }
   /** Nummern der eigenen Videos, die Beiträge dieser Karriere noch zeigen */
   async videos() { return { platz: this.platz, ids: (this.welt.medien?.beitraege ?? []).flatMap(b => b.video ? [b.video.id] : []) }; }
-  async loesche(platz: string) { if (this.platz === platz) { this.w = this.p = null; this.offen = 'nein'; } await this.ablage.loesche(platz); }
-  async exportiere(platz: string) { await this.sichereJetzt(); const m = (await this.ablage.uebersicht()).find(x => x.platz === platz); return { name: `karriere-${m?.verein}-${m?.datum}.karriere`, inhalt: (await this.ablage.gepackt(platz)).inhalt }; }
-  async importiere(platz: string, b: Uint8Array) {
-    const i = await this.lies(b), ort = PLAETZE.find(p => p.platz === platz)!;
-    if ((await this.ablage.uebersicht()).some(m => m.platz === platz)) throw new Error('Dieser Speicherplatz ist belegt.');
-    const beginn = i.welt.start ?? i.welt.modus; if (beginn !== ort.modus) throw new Error(`Diese Karriere gehört in den Modus ${beginn === 'trainer' ? 'Trainer' : 'Sportdirektor'}.`);
-    await this.ablage.speichere(this.meta(platz, i.welt), schreibeZeilen(i));
+  async loesche(platz: string) { if (this.platz === platz) { this.w = this.p = null; this.offen = 'nein'; this.neues = false; } await this.ablage.loesche(platz); }
+  /** Packt eine Karriere als Datei. Der Stand bekommt dabei eine Marke, an der ihn das andere Gerät erkennt. */
+  async exportiere(platz: string, geraet = 'Gerät') {
+    await this.sichereJetzt(); const g = await this.ablage.gepackt(platz), spiel = await this.ablage.spiel(platz, g.fassung); let m = await this.ablage.meta(platz);
+    // Stände aus älteren Fassungen der App kennen ihre Kennung noch nicht, sie steht nur in der Spielwelt.
+    if (!m!.abgleich) { const { welt } = await liesZeilen(entpackeZeilen(g.inhalt)); await this.ablage.setzeAbgleich(platz, () => ({ id: karriereVon(welt), marken: [], offen: true })); }
+    // Ist die neueste Fassung beschädigt, enthält die Datei eine ältere und darf nicht als der jetzige Stand gelten.
+    if (!g.beschaedigt) m = await this.ablage.markiere(platz);
+    const ort = PLAETZE.find(p => p.platz === platz)!, jetzt = new Date(), zwei = (n: number) => String(n).padStart(2, '0');
+    const zeit = `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())} ${zwei(jetzt.getHours())}.${zwei(jetzt.getMinutes())}`, marke = g.beschaedigt ? null : m!.abgleich!.marken.at(-1)!;
+    const kopf = (): Dateikopf => ({ abgleich: { id: m!.abgleich!.id, marken: m!.abgleich!.marken, offen: false }, name: m!.name, vereinName: m!.vereinName, farbe: m!.farbe, amt: m!.amt, modus: ort.modus, datum: m!.datum, saison: m!.saison, lage: m!.lage, zeit: jetzt.toISOString(), geraet, ...(spiel && { spiel }) });
+    return { platz, marke, name: `${m!.vereinName.replace(/[\\/:*?"<>|]/g, ' ')}, ${ort.modus === 'trainer' ? 'Trainer' : 'Sportdirektor'} ${ort.nr}, ${m!.datum}, gesichert ${zeit}.karriere`, inhalt: g.beschaedigt ? g.inhalt : baueDatei(kopf(), g.inhalt) };
   }
+  /** Der Nutzer hat diese Dateien abgelegt. */
+  async merkeGesichert(l: { platz: string; marke: string | null }[]) { for (const { platz, marke } of l) { const m = await this.ablage.meta(platz); if (marke && m?.abgleich?.marken.includes(marke)) await this.ablage.setzeAbgleich(platz, a => a && { ...a, gesichert: { zeit: new Date().toISOString(), datum: m.datum, marke } }); } }
+
+  private async oeffneDatei(datei: Blob | Uint8Array) {
+    const { kopf, stand } = liesDatei(datei instanceof Uint8Array ? datei : new Uint8Array(await datei.arrayBuffer())); if (kopf) return { kopf, stand, unklar: false, inhalt: null };
+    const inhalt = await this.lies(stand), w = inhalt.welt, { karriere, name, vereinName, farbe, amt, datum, saison, lage } = this.meta('', w);
+    return { stand, unklar: true, inhalt, kopf: { abgleich: { id: karriere, marken: [], offen: true }, name, vereinName, farbe, amt, modus: w.start ?? w.modus, datum, saison, lage, zeit: '', geraet: '' } as Dateikopf };
+  }
+  private async lageVon(kopf: Dateikopf, unklar: boolean): Promise<Dateilage> {
+    const alle = await this.ablage.uebersicht(), belegt = new Set(alle.map(m => m.platz)); let hier: Meta | null = null;
+    for (let m of alle) {
+      // Auch ein älterer Stand auf diesem Gerät soll erkannt werden, bevor eine Datei ein zweites Mal dieselbe Karriere anlegt.
+      if (!m.abgleich && m.name === kopf.name && PLAETZE.find(p => p.platz === m.platz)?.modus === kopf.modus) try { const id = karriereVon((await liesZeilen(entpackeZeilen((await this.ablage.gepackt(m.platz)).inhalt))).welt); m = (await this.ablage.setzeAbgleich(m.platz, () => ({ id, marken: [], offen: true })))!; } catch { /* Ein beschädigter Stand bleibt, wie er ist. */ }
+      if (m.abgleich?.id === kopf.abgleich.id) { hier = m; break; }
+    }
+    const { spiel: _, ...rest } = kopf; return { kopf: rest, unklar, hier, stand: hier ? vergleiche(hier.abgleich!, kopf.abgleich) : 'neu', frei: PLAETZE.find(p => p.modus === kopf.modus && !belegt.has(p.platz))?.platz ?? null };
+  }
+  /** Beurteilt eine Datei, ohne etwas zu ändern. */
+  async pruefeDatei(datei: Blob | Uint8Array): Promise<Dateilage> { await this.sichereJetzt(); const d = await this.oeffneDatei(datei); return this.lageVon(d.kopf, d.unklar); }
+  /**
+   * Übernimmt eine Datei. `laden`: als Karriere, die es hier noch nicht gibt. `ersetzen`: anstelle des hiesigen Stands, der als Sicherung bleibt.
+   * `behalten`: Der hiesige Stand gilt und löst beim nächsten Sichern die Datei ab. `beide`: Die Datei wird zu einer eigenen, zweiten Karriere.
+   */
+  async uebernimm(datei: Blob | Uint8Array, wie: Uebernahme, platz?: string): Promise<string> {
+    await this.sichereJetzt(); const d = await this.oeffneDatei(datei), { kopf } = d, l = await this.lageVon(kopf, d.unklar), hier = l.hier;
+    if ((wie === 'ersetzen' || wie === 'behalten') && !hier) throw new Error('Diese Karriere gibt es auf diesem Gerät nicht mehr.');
+    if (wie === 'laden' && hier) throw new Error('Diese Karriere gibt es auf diesem Gerät schon.');
+    if (wie === 'behalten') { await this.ablage.setzeAbgleich(hier!.platz, a => a && { ...a, marken: vereine(a.marken, kopf.abgleich.marken), offen: true }); return hier!.platz; }
+    const ziel = wie === 'ersetzen' ? hier!.platz : platz ?? l.frei; if (!ziel) throw new Error('In diesem Modus sind alle drei Plätze belegt.');
+    if (wie !== 'ersetzen' && await this.ablage.meta(ziel)) throw new Error('Dieser Speicherplatz ist belegt.');
+    // Erst wenn sich die Datei ganz öffnen ließ, ändert sich etwas auf dem Gerät.
+    const { welt } = d.inhalt ?? await this.lies(d.stand), beginn = welt.start ?? welt.modus; if (!ziel.startsWith(`${beginn}-`)) throw new Error(`Diese Karriere gehört in den Modus ${beginn === 'trainer' ? 'Trainer' : 'Sportdirektor'}.`);
+    if (this.platz === ziel) { this.w = this.p = null; this.offen = 'nein'; this.neues = false; }
+    // Zurück auf einen älteren Stand ist selbst eine Änderung, sonst holte das andere Gerät den verworfenen wieder.
+    const a = kopf.abgleich, abgleich: Abgleich = wie === 'beide' ? { id: neueMarke(), marken: [], offen: true } : { id: a.id, marken: vereine(a.marken, hier?.abgleich?.marken ?? []), offen: d.unklar || l.stand === 'aelter' };
+    if (wie === 'ersetzen') await this.ablage.behalte(ziel);
+    await this.ablage.lege(this.meta(ziel, welt), d.stand, { abgleich }); if (kopf.spiel) await this.ablage.speichereSpiel(ziel, kopf.spiel, false); return ziel;
+  }
+  /** Lädt eine Datei auf einen bestimmten freien Platz. Gibt es die Karriere schon, entsteht eine zweite. */
+  async importiere(platz: string, b: Uint8Array) { await this.uebernimm(b, (await this.pruefeDatei(b)).hier ? 'beide' : 'laden', platz); }
 
   async zeige<K extends keyof Ansichten>(name: K, ...a: Parameters<Ansichten[K]> extends [any, ...infer R] ? R : never): Promise<ReturnType<Ansichten[K]>> { const w = name === 'taktik' ? this.feld : this.welt; const f = () => (ansichten[name] as any)(w, ...a);
     // Die Ansicht des Nationalteams mischt zwei Spielwelten, dort gilt der Zwischenspeicher nicht.
     return name === 'nationalteam' ? f() : mitKaderspeicher(f); }
-  async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere(); }
+  async gelesen(id?: number) { for (const n of this.welt.post) if (id === undefined || n.id === id) n.gelesen = true; await this.sichere('alles', false); }
   async weiter(ziel: Ziel) { if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); const h = await this.sicher(() => weiter(this.welt, ziel)); await this.sichere(); return h; }
 
   /**
@@ -190,13 +244,13 @@ export class Sitzung {
   }
   private gesichert: string | null = null;
   /** Speichert den Stand einer beendeten oder angehaltenen Simulation. */
-  async simulationEnde() { this.gesichert = null; this.offen = 'alles'; await this.sichereJetzt(); }
+  async simulationEnde() { this.gesichert = null; this.offen = 'alles'; this.neues = true; await this.sichereJetzt(); }
 
   private chef() { const w = this.welt; if (!w.verein) throw new Error('Du bist zurzeit ohne Verein.'); if (this.p) throw new Error('Zuerst das laufende Spiel beenden.'); if (w.modus !== 'sportdirektor') throw new Error('Das entscheidet die Vereinsführung.'); return w; }
   private haendler() { const w = this.chef(); if (w.fuehrung?.delegiert) throw new Error('Transfers und Verträge führt zurzeit dein Sportdirektor.'); return w; }
-  async angebotVerein(id: string, betrag: number, leihe = false) { const r = bieteVerein(this.haendler(), id, betrag, leihe); await this.sichere(); return r; }
+  async angebotVerein(id: string, betrag: number, leihe = false, weiter = 0) { const r = bieteVerein(this.haendler(), id, betrag, leihe, weiter); await this.sichere(); return r; }
   async angebotSpieler(id: string, a: Vertragsangebot) { const r = bieteSpieler(this.haendler(), id, a); await this.sichere(); return r; }
-  async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number) { const r = beantworte(this.haendler(), id, wie); await this.sichere(); return r; }
+  async angebotBeantworten(id: number, wie: 'annehmen' | 'ablehnen' | number, weiter?: number) { const r = beantworte(this.haendler(), id, wie, weiter); await this.sichere(); return r; }
   async transferliste(id: string, an: boolean) { const s = this.haendler().spieler[id]; if (s?.verein !== this.welt.verein || s.leiheVon) throw new Error('Dieser Spieler lässt sich nicht anbieten.'); s.liste = an; await this.sichere(); }
   async vertragAufloesen(id: string) { loeseAuf(this.haendler(), id); await this.sichere(); }
   private bestimmt() { const w = this.welt; if (unterChef(w) && !w.interim) throw new Error('Das entscheidet der Cheftrainer.'); }
@@ -278,6 +332,22 @@ export class Sitzung {
   async rollenVorschlag(an: boolean) { const w = this.feld, t = this.eigeneTaktik(w).taktik; t.rollen = an ? Object.fromEntries(t.elf.flatMap((id, i) => { const s = id ? w.spieler[id] : null, r = s && besteRolle(s, FORMATIONEN[t.formation][i].pos, stilId(s)); return r ? [[id!, r]] : []; })) : {}; await this.sichere(); }
   async anweisung(id: string, a: Anweisung | null) { const t = this.eigeneTaktik().taktik; if (a) t.anweisungen[id] = a; else delete t.anweisungen[id]; await this.sichere(); }
 
+  /* Die Taktikbibliothek gehört keiner Karriere. Sie liegt neben den Spielständen auf dem Gerät und wird sofort gesichert. */
+  private async liesBibliothek() { return await this.ablage.sammlung<Bibliothek>('taktiken') ?? leereBibliothek(); }
+  private async aendereBibliothek<T>(f: (b: Bibliothek) => T): Promise<T> { const b = await this.liesBibliothek(), r = f(b); await this.ablage.setzeSammlung('taktiken', b); return r; }
+  /** Alle gespeicherten Taktiken und welche davon gerade gespielt wird, im laufenden Spiel nach dem Stand auf dem Platz */
+  async bibliothek() {
+    const b = await this.liesBibliothek(), p = this.p; if (p) { const t = p.teams[this.seite()]; return { ...b, jetzt: gespielt(b, t, t.vorgaben, Array.from({ length: 11 }, (_, i) => t.elf.find(m => m.platz === i)?.id), t.rollen) }; }
+    const w = this.feld, t = w.vereine[w.verein]?.taktik; return { ...b, jetzt: t ? gespielt(b, t, vorgabenVon(t), t.elf, t.rollen ?? {}) : null };
+  }
+  async taktikMerken(z: Merkziel) { const w = this.feld, t = this.eigeneTaktik(w).taktik; return this.aendereBibliothek(b => merke(b, w, t, z)); }
+  /** Übernimmt eine gespeicherte Taktik und nennt Spieler der gespeicherten Startelf, die heute fehlen. */
+  async taktikAnwenden(eintrag: number, nr: number) { const x = findeVariante(await this.liesBibliothek(), eintrag, nr), w = this.feld, fehlt = wendeAn(w, this.eigeneTaktik(w), x); await this.sichere(); return fehlt; }
+  async taktikUmbenennen(eintrag: number, name: string, nr?: number) { await this.aendereBibliothek(b => benenneUm(b, eintrag, name, nr)); }
+  async taktikLoeschen(eintrag: number, nr?: number) { await this.aendereBibliothek(b => entferne(b, eintrag, nr)); }
+  async formationMerken(f: string, statt?: string) { await this.aendereBibliothek(b => merkeFormation(b, f, statt)); }
+  async formationLoeschen(f: string) { await this.aendereBibliothek(b => vergissFormation(b, f)); }
+
   /** Startet das heutige eigene Spiel. Fehlende Spieler werden vorher ersetzt. */
   async liveStart(id?: string): Promise<Spielbild> {
     if (this.p) return spielbild(this.arena, this.p);
@@ -327,6 +397,11 @@ export class Sitzung {
   async liveTaktik(n: Parameters<typeof aendereTaktik>[3], ab = 0) {
     if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.'); await this.frage(n);
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
+  }
+  /** Wechselt im laufenden Spiel auf eine gespeicherte Taktik. Als Co-Trainer zählt das als ein Rat. */
+  async liveGespeichert(eintrag: number, nr: number, ab = 0) {
+    const x = findeVariante(await this.liesBibliothek(), eintrag, nr), i = this.meins(); await this.frage(alsEingriff(this.partie.teams[i], x));
+    wendeLiveAn(this.arena, this.partie, i, x); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
   /** Wertet das beendete Spiel und rechnet die übrigen Partien des Tages. */
   async liveAbschluss() { const id = await this.sicher(() => this.werte()); await this.sichere(); return id; }

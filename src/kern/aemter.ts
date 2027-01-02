@@ -6,6 +6,7 @@ import { buche } from './finanzen.ts';
 import { medienthema } from './medien.ts';
 import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { geplanterLohn, hindernis, preis, abloesefrei, vereinbare, zeigeGeld } from './markt.ts';
+import { neueKlausel, provision } from './klauseln.ts';
 import { amtRang, hatPraesident } from './stab.ts';
 import { istCoTrainer, istJugendtrainer } from './trainerteam.ts';
 import { AEMTER, type Amt, type Freigabe, type Fuehrung, type Spieler, type Strategie, type Verein, type Welt } from './typen.ts';
@@ -103,8 +104,8 @@ export function legeVor(w: Welt, s: Spieler, x: Omit<Freigabe, 'id' | 'spieler' 
 export function entscheideFreigabe(w: Welt, id: number, ja: boolean): string {
   const f = fuehrung(w, 'sportvorstand'), x = f.freigaben.find(y => y.id === id); if (!x) throw new Error('Dieser Vorgang ist nicht mehr offen.'); f.freigaben = f.freigaben.filter(y => y !== x);
   const s = w.spieler[x.spieler], v = w.vereine[x.nach]; if (!ja) { w.gespraeche[`freigabe/${x.spieler}`] = { n: 1, bis: plusTage(w.datum, 120) }; return 'Der Transfer ist abgelehnt.'; }
-  if (!s || s.verein === x.nach || hindernis(w, s, x.nach) || (!abloesefrei(w, s) && preis(w, s) === null)) return 'Der Transfer ist inzwischen nicht mehr möglich.'; if (x.abloese + x.handgeld > v.konto) return 'Dafür reicht das Budget inzwischen nicht mehr.';
-  vereinbare(w, s, x.nach, { abloese: x.abloese, gehalt: x.gehalt, handgeld: x.handgeld, jahre: x.jahre }); return `Der Transfer von ${s.name} ist freigegeben.`;
+  if (!s || s.verein === x.nach || hindernis(w, s, x.nach) || (!abloesefrei(w, s) && preis(w, s) === null)) return 'Der Transfer ist inzwischen nicht mehr möglich.'; if (x.abloese + x.handgeld + provision(x.abloese, x.gehalt) > v.konto) return 'Dafür reicht das Budget inzwischen nicht mehr.';
+  vereinbare(w, s, x.nach, { abloese: x.abloese, gehalt: x.gehalt, handgeld: x.handgeld, jahre: x.jahre, weiter: x.weiter, gezogen: x.gezogen, klausel: neueKlausel(w, s, x.nach, new Zufall(x.id * 7919)) }); return `Der Transfer von ${s.name} ist freigegeben.`;
 }
 /** Einmal je Woche: alte Freigaben verfallen. */
 export function fuehrungswoche(w: Welt) { const f = w.fuehrung; if (f) f.freigaben = f.freigaben.filter(x => x.frist > w.datum && w.spieler[x.spieler]); }

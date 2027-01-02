@@ -9,7 +9,7 @@ import { fuehre, merkeChance, neueGrundlage, neuerCoach, wecke, type Bild, type 
 import { kulisse, rueckhalt } from './fans.ts';
 import { ablaufVon, type Ablauf } from './ablauf.ts';
 import { beginne, bewerte, erfasse, vorSchritt, type Mitschrift } from './analyse.ts';
-import { FORMATIONEN } from './formationen.ts';
+import { FORMATIONEN, formationsname } from './formationen.ts';
 import { abzug, staerkeAuf } from './staerke.ts';
 import { besteElf, kaderstaerke } from './aufstellung.ts';
 import { formwert } from './form.ts';
@@ -681,7 +681,7 @@ export function aendereTaktik(w: Welt, p: Partie, i: 0 | 1, neu: Eingriff) {
     const auf = t.elf.map(m => ({ ...w.spieler[m.id], fit: 100, form: 0, phase: undefined, verletzt: null, sperre: 0 })), { elf } = besteElf(auf, neu.formation);
     t.formation = neu.formation;
     for (const m of t.elf) m.platz = elf.indexOf(m.id);
-    melde(p, 'taktik', i, `${w.vereine[t.verein].name} stellt auf ${neu.formation} um.`);
+    melde(p, 'taktik', i, `${w.vereine[t.verein].name} stellt auf ${formationsname(neu.formation)} um.`);
   }
   // Wer selbst eingreift, hebt den vorbereiteten Plan für dieses Spiel auf.
   if (neu.stil || neu.vorgaben || neu.ausrichtung !== undefined || neu.pressing !== undefined) { delete t.plan; delete t.vorher; }

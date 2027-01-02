@@ -7,6 +7,8 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/fans.ts`, `src/ui/Fans.tsx`: Stimmung, Erwartungen, Fanszenen, Rivalen, Fanfreundschaften und Proteste. Feste Rivalen und Freunde stehen mit Quelle in `src/kern/derbys.ts`, neue entstehen im Spiel. Die Stimmung beim eigenen Verein ist `w.medien.stimmung`, bei allen anderen `v.fans.stimmung`, gelesen wird sie über `stimmung(w, id)`. Namen der Gruppen sind erfunden, beziehen sich aber auf den Verein (`src/kern/fannamen.ts`)
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
+- `src/kern/transferstrategie.ts`: Transferlinien der Vereine, Preisgrenzen der KI-Vereine, Wechselwünsche und Kaderplanung
+- `src/kern/klauseln.ts`: Ausstiegsklauseln, Beteiligung am Weiterverkauf, Provision der Berater
 - `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
 - `src/kern/geschichte.ts`, `ehrungen.ts`: Fußballgeschichte der Karriere mit ewigen Tabellen, Rekorden, Derbys, Laufbahnen, Auszeichnungen, Wahlen und Hall of Fame. Geschrieben wird einmal im Jahr in `saisonwechsel`, alles liegt in `w.geschichte`. Sichten in `src/geschichtsansichten.ts`, Seiten in `src/ui/Geschichte.tsx`
 - `src/kern/saisonwerte.ts`: Spiele und Tore einer Saison je Verein. Wer den Verein eines Spielers ändert, muss `wechsleImSpeicher` benutzen, sonst zählt die ganze Saison beim neuen Verein
@@ -16,6 +18,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/emotion.ts`: Mut und Wut je Spieler im Spiel, wirken auf Leistung, Fouls und Karten
 - `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Matchplan gegen den nächsten Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
 - `src/kern/trainerwelt.ts`: Ruf, Verträge, Rücktritte, Nachfolger, Nationaltrainer und Rivalitäten aller Trainer, alles liegt in `w.trainerwelt` und in den Profilen. Der Wochenlauf dazu steht in `karriere.ts`. Alter, Herkunft und echte Nationaltrainer kommen aus dem Feld `trainerdaten` der Kaderdatei. Sichten in `src/traineransichten.ts`, Seite in `src/ui/Trainerwelt.tsx`
+- `src/kern/bibliothek.ts`, `src/ui/Bibliothek.tsx`: gespeicherte Taktiken mit Varianten und eigene Formationen. Sie liegen in der Sammlung `taktiken` neben den Spielständen und gelten für alle Karrieren. Eine eigene Formation steckt vollständig in ihrer Kennung, `FORMATIONEN[kennung]` liefert ihre elf Plätze, `Object.keys(FORMATIONEN)` enthält nur die bekannten. Angezeigt wird immer `formationsname(kennung)`
 - `src/ui/buehne.ts`: Bewegungsablauf der 2D-Ansicht, ohne Einfluss auf das Ergebnis
 - `src/kern/kalender.ts`, `src/ui/Kalender.tsx`: Termine des Nutzers und Simulation bis zu einem gewählten Tag. Neue Arten von Fristen oder Terminen in `termine` ergänzen
 - `src/speicher`: Spielstände in IndexedDB (gzip, Prüfsumme, drei Fassungen je Platz)
@@ -32,6 +35,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/aufstellung.ts` (`mitKaderspeicher`): Kader und Stärken je Verein, gültig während einer Berechnung. Vereinswechsel laufen darin nur über `wechsleImSpeicher`
 - `src/kern/pruefung.ts`: Prüfung geladener Spielstände und Entfernen doppelter Einträge
 - `src/speicher/ablage.ts`: Spielstände auf dem Gerät, je Karriere drei Fassungen und bis zu drei ältere Sicherungen
+- `src/speicher/abgleich.ts`, `src/ui/Sicherung.tsx`: Sichern in iCloud Drive und Holen auf dem anderen Gerät, auf Tipp und ohne Konto. Jede Sicherung hängt eine Marke an, daran erkennt das Spiel, ob eine Datei neuer oder älter ist oder ob auf beiden Geräten weitergespielt wurde. Wer Änderungen am Spielstand speichert, benutzt `sichere()`, sonst gilt der Stand als unverändert
 - `src/ui/absturz.ts`: Fehlerprotokoll, bleibt auf dem Gerät
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
 - `src/kern/youthleague.ts`: wer aus zweiter und erster Mannschaft in der Youth League aushelfen darf (UEFA-Regeln 2026/27)

@@ -5,7 +5,7 @@
 import type { Hebel } from './analyse.ts';
 import { bereiteVor, einsatzbereit, kader, mitKaderspeicher } from './aufstellung.ts';
 import { tageZwischen } from './datum.ts';
-import { FORMATIONEN } from './formationen.ts';
+import { FORMATIONEN, formationsname } from './formationen.ts';
 import { fertigeMaenner, neuePartie, schritt, type Partie } from './spiel.ts';
 import { eignung, gegenmittel, type Taktikwerte } from './taktikwirkung.ts';
 import { ideenname, vorgabenVon } from './taktiken.ts';
@@ -58,7 +58,7 @@ export function vorbericht(w: Welt, s: Spiel, partie?: Partie | null) {
   const ausfaelle = (id: string) => kader(k, id).filter(x => !einsatzbereit(x)).sort((a, b) => b.gehalt - a.gehalt).slice(0, 5).map(x => ({ id: x.id, name: x.name, grund: x.verletzt ? 'verletzt' : x.sperre ? 'gesperrt' : 'bei der Nationalmannschaft' }));
   return {
     id: s.id, mein, proben: PROBEN, xg: [xg[mein], xg[er]] as [number, number], chancen: aussichten(xg[mein], xg[er]),
-    gegner: { id: g.id, name: g.name, formation: g.taktik.formation, idee: ideenname(g.taktik.stil), trainer: g.trainer, /** Wie sich der Gegner auf uns einstellt */ plan: matchplan(w, w.vereine[g.id], s)?.text ?? null, ausfaelle: ausfaelle(g.id) },
+    gegner: { id: g.id, name: g.name, formation: formationsname(g.taktik.formation), idee: ideenname(g.taktik.stil), trainer: g.trainer, /** Wie sich der Gegner auf uns einstellt */ plan: matchplan(w, w.vereine[g.id], s)?.text ?? null, ausfaelle: ausfaelle(g.id) },
     /** Woher die Chancen kommen, jeweils aus Sicht der angreifenden Mannschaft */ angriff: seiten[mein], angriffGegner: seiten[er], gefahr,
     gefaehrlich: [...leute].filter(([id]) => k.spieler[id]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, x]) => ({ ...spieler(id), beteiligung: x })),
     muede: elf.filter(x => x.fit < 75).sort((a, b) => a.fit - b.fit).slice(0, 4).map(x => ({ id: x.s.id, name: x.s.name, fit: Math.round(x.fit) })),
