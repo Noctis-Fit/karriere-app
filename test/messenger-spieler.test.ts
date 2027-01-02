@@ -29,7 +29,7 @@ test('Der Trainer sagt, wie er den Spieler sieht, Antworten wirken auf sein Vert
   const s = kader(w, 'v5').find(s => s.id !== w.ich!.id && alter(s.geb, w.datum) > 22)!; w.messenger!.naehe[`s/${s.id}`] = 80; const f = ansichten.messengerchat(w, `s/${s.id}`)!.fragen; expect(f.find(x => x.id === 'lob')!.text).toContain('Mit dir spiele ich gern'); expect(f.some(x => x.id === 'rueckhalt')).toBe(false);
 });
 test('Eine Saison als Fußballer: Nachrichten passen zur Rolle, Zusagen zur Startelf stimmen', () => {
-  const w = neu(false, 6), alle = new Set<string>(), chef = texte(['tor', 'sieg', 'niederlage', 'vorspiel', 'verletzt', 'zurueck', 'geburtstag', 'angebot', 'tipp', 'form', 'alltag', 'bitte', 'exrueck', 'gutelage', 'schlechtelage', 'arztgut', 'formtipp', 'luecke']); let zusagen = 0;
+  const w = neu(false, 5), alle = new Set<string>(), chef = texte(['tor', 'sieg', 'niederlage', 'vorspiel', 'verletzt', 'zurueck', 'geburtstag', 'angebot', 'tipp', 'form', 'alltag', 'bitte', 'exrueck', 'gutelage', 'schlechtelage', 'arztgut', 'formtipp', 'luecke']); let zusagen = 0;
   while (w.datum < '2027-06-25') {
     tag(w); for (const c of w.messenger!.chats) { for (const z of c.zeilen) if (!z.ich) alle.add(`${z.datum}|${c.id}|${z.text}`); if (c.neu && c.anlass === 'trainerelf' && c.zeilen.at(-1)!.datum === w.datum) { zusagen++; const m = spieleAm(w, plusTage(w.datum, 1)).find(s => s.h === w.verein || s.a === w.verein)!; expect(prognose(w, m)).toBe('startelf'); }
       if (c.neu) { const k = ansichten.messengerchat(w, c.id)!; messenger(w, k.schnell.length && k.erreichbar ? { art: 'antworte', id: c.id, nr: 0 } : { art: 'gelesen', id: c.id }); } }

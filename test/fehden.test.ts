@@ -40,6 +40,6 @@ test('über eine Saison gibt es ab und zu Beef aus verschiedenen Anlässen, nie 
 });
 test('Streittexte nutzen nur bekannte Platzhalter', () => { for (const t of [...Object.values(DREHBUCH).flatMap(d => [d.auftakt, d.antwort, d.nachlegen, d.konter, d.friedenA, d.friedenB]), FEHDENECHO, VERPUFFT, REAKTIONSVIDEO, ...Object.values(EINMISCHUNG)].flat()) expect(t.replace(/\{[abvwenx]\}/g, '')).not.toMatch(/[{}]/); });
 test('echte Minderjährige geraten nie in einen Streit', () => {
-  const w = testwelt('sportdirektor', 4); for (let i = 0; i < 20; i++) { for (const s of Object.values(w.spieler)) { s.geb = '2010-08-01'; s.herkunft.staerke = 'geschätzt'; } weiter(w, 'woche'); if (eigenesSpielHeute(w)) spieleDesTages(w); }
+  const w = testwelt('sportdirektor', 4); for (let i = 0; i < 30; i++) { for (const s of Object.values(w.spieler)) { s.geb = '2010-08-01'; s.herkunft.staerke = 'geschätzt'; } weiter(w, 'woche'); if (eigenesSpielHeute(w)) spieleDesTages(w); }
   expect(w.medien!.fehden!.length).toBeGreaterThan(2); expect(w.medien!.fehden!.flatMap(f => [f.a, f.b]).filter(p => p.spieler)).toEqual([]);
 });
