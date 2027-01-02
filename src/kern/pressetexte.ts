@@ -132,7 +132,7 @@ export const FRAGEBOGEN: Record<Lage, Bogen> = {
     { frage: '{n} Siege in Folge. Verraten Sie uns das Geheimnis?', antworten: [['Es gibt keines. Wir trainieren gut und bleiben gesund.', 0, 0.5, 0.3], ['Diese Mannschaft mag sich. Das können Sie nicht kaufen.', 0.9, 0, 0.8], ['Wenn ich es verrate, gewinnt am Ende noch jemand anderes.', 0.9, -0.1, 0.2]] },
   ],
 };
-/** Fragen aus dem Publikum und dem Chat für atsiski */
+/** Fragen aus dem Publikum und dem Chat der Sofakonferenz */
 export const CHATFRAGEN: Bogen = [
   { frage: 'Der Chat fragt: Was machst du, wenn deine Mannschaft in der 90. Minute trifft?', antworten: [['Ich gucke auf die Uhr und sage: noch vier Minuten hinten stehen.', 0.2, 0.3, 0.2], ['Ich renne. Ich weiß nie, wohin, aber ich renne.', 1.3, 0, 0.5], ['Ich schaue zur anderen Bank und winke.', 1.2, -0.4, 0.3]] },
   { frage: 'Der Chat will wissen: Wie viele Liegestütze schaffst du gegen deine eigene Mannschaft?', antworten: [['Genug, um aufzuhören, bevor es peinlich wird.', 0.4, 0.1, 0.3], ['Ich mache gern mit. Danach lacht die ganze Kabine eine Woche lang.', 0.9, 0, 0.8], ['Mehr als der Torwart. Und das darf er gern hören.', 0.8, 0, 0.1]] },

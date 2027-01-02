@@ -43,7 +43,7 @@ describe('Neue Werte im Lauf der Saison', () => {
     const w = testwelt(), s = Object.values(w.spieler).find(x => x.verein === w.verein && x.pos === 'ST')!, vorher = s.wert!; expect(s.werte).toHaveLength(1);
     s.attr = s.attr.map(x => Math.min(99, x + 6)); w.datum = '2026-09-13'; w.spiele = []; weiter(w, 'tag'); expect(istWerttag(w.datum)).toBe(false); expect(marktwert(w, s)).toBe(vorher);
     weiter(w, 'tag'); expect(w.datum).toBe('2026-09-15'); expect(marktwert(w, s)).toBeGreaterThan(vorher); expect(s.werte!.at(-1)).toEqual(['2026-09-15', s.wert]);
-    const p = w.post.find(x => x.titel === 'Neue Marktwerte')!; expect(p.von).toBe('Transferramsch'); expect(p.text).toContain(s.name);
+    const p = w.post.find(x => x.titel === 'Neue Marktwerte')!; expect(p.von).toBe('Wechselbude'); expect(p.text).toContain(s.name);
   });
   test('der Wert folgt der Schätzung in Schritten und die Ablöse folgt dem Wert', () => {
     const w = testwelt(), s = feld(w), p = preis(w, s)!, vorher = s.wert!; s.attr = s.attr.map(x => x - 8); expect(marktwert(w, s)).toBe(vorher);

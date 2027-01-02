@@ -2,8 +2,8 @@
  * Texte der drei simulierten Netzwerke. Alles ist erfunden. Platzhalter wie in medientexte.ts.
  */
 export type Laune = 'gut' | 'neutral' | 'schlecht';
-/** Bildunterschriften für SinsterBoom, Schlüssel: Thema und Absender. Fehlt einer, gilt der Text von geWITTER. */
-export const BOOM: Record<string, readonly string[]> = {
+/** Bildunterschriften für Linsensalat, Schlüssel: Thema und Absender. Fehlt einer, gilt der Text von Meckerecke. */
+export const FOTOTEXTE: Record<string, readonly string[]> = {
   'sieg.verein': ['Drei Punkte. Wischt durch für die Bilder des Tages.', 'Diese Gesichter sagen alles.', 'Ein Sieg, viele Helden.'],
   'sieg.spieler': ['Das Gefühl nach dem Abpfiff.', 'Team.', 'Danke für diese Stimmung!', 'Genau dafür trainieren wir.'],
   'tore.spieler': ['Heute hat einfach alles gepasst.', 'Der Ball kommt mit nach Hause.'],
@@ -23,8 +23,8 @@ export const BOOM: Record<string, readonly string[]> = {
   'titel.verein': ['DAS DING GEHÖRT UNS!'],
   'form.spieler': ['Selbstvertrauen kommt mit jedem Spiel.'],
 };
-/** Bildunterschriften für Tik Trak */
-export const TRAK: Record<string, readonly string[]> = {
+/** Bildunterschriften für Zappelfilm */
+export const FILMTEXTE: Record<string, readonly string[]> = {
   'sieg.verein': ['Das Tor des Tages, so oft ihr wollt.', 'Ton an. Kurve hören.', 'POV: Du stehst heute in unserer Kurve.'],
   'tore.spieler': ['Einmal in Zeitlupe bitte.', 'Wenn der Ball macht, was du willst.'],
   'derbysieg.verein': ['Derby. Sieg. Kurve. Mehr muss man nicht sagen.'],
@@ -36,40 +36,40 @@ export const TRAK: Record<string, readonly string[]> = {
   'provokation.trainer': ['Er hat es wirklich gesagt. Unsere Antwort kommt am Spieltag.'],
 };
 /** Beiträge aus dem Alltag, ohne Anlass in der Spielwelt. `wer` nennt den Absender. */
-export const ALLTAG: { netz: 'boom' | 'trak' | 'gewitter'; wer: 'verein' | 'spieler' | 'fan'; motiv?: string; story?: true; laune?: Laune; text: string }[] = [
-  { netz: 'boom', wer: 'verein', motiv: 'stadion', text: 'Unser Wohnzimmer. Wer war zuletzt da?' },
-  { netz: 'boom', wer: 'verein', motiv: 'training', text: 'Dienstag, zehn Uhr, voller Einsatz.' },
-  { netz: 'boom', wer: 'verein', motiv: 'taktik', text: 'Psst. Mehr zeigen wir nicht.' },
-  { netz: 'boom', wer: 'verein', motiv: 'bus', story: true, text: 'Abfahrt!' },
-  { netz: 'boom', wer: 'spieler', motiv: 'training', text: 'Extraschicht.' },
-  { netz: 'boom', wer: 'spieler', motiv: 'portrait', text: 'Fokus.' },
-  { netz: 'boom', wer: 'spieler', motiv: 'kabine', text: 'Bester Arbeitsplatz der Welt.' },
-  { netz: 'boom', wer: 'spieler', motiv: 'trick', story: true, text: 'Kleiner Zeitvertreib nach dem Training' },
-  { netz: 'boom', wer: 'spieler', motiv: 'kabine', story: true, text: 'Wer hat meine Schuhe gesehen?' },
-  { netz: 'boom', wer: 'fan', motiv: 'kurve', text: 'Mein Platz. Seit vielen Jahren.' },
-  { netz: 'boom', wer: 'fan', motiv: 'stadion', text: 'Flutlicht ist das schönste Licht.' },
-  { netz: 'trak', wer: 'verein', motiv: 'tanz', text: 'Die Kabine hat den Rhythmus. Fast alle jedenfalls.' },
-  { netz: 'trak', wer: 'verein', motiv: 'trick', text: 'Wie viele Berührungen schafft ihr? #BallHochChallenge' },
-  { netz: 'trak', wer: 'verein', motiv: 'bus', text: 'Auswärtsfahrt: Wer schläft zuerst ein?' },
-  { netz: 'trak', wer: 'verein', motiv: 'training', text: 'Aufwärmen, aber mit Musik.' },
-  { netz: 'trak', wer: 'spieler', motiv: 'trick', text: 'Meine Runde für die #BallHochChallenge. Du bist dran!' },
-  { netz: 'trak', wer: 'spieler', motiv: 'tanz', text: 'Wette verloren.' },
-  { netz: 'trak', wer: 'spieler', motiv: 'training', text: 'Drei Übungen für einen schnellen Antritt.' },
-  { netz: 'trak', wer: 'fan', motiv: 'kurve', text: 'Gänsehaut. Jedes einzelne Mal.' },
-  { netz: 'trak', wer: 'fan', motiv: 'trick', text: 'Ich gegen den Ball, Runde 214. #BallHochChallenge' },
-  { netz: 'trak', wer: 'fan', motiv: 'stadion', text: 'So sieht mein perfekter Samstag aus. #Stadionliebe' },
-  { netz: 'trak', wer: 'fan', motiv: 'taktik', text: 'Taktik in 30 Sekunden: So knackt man eine Abwehrkette.' },
-  { netz: 'gewitter', wer: 'fan', text: 'Unpopuläre Meinung: Ecken gehören kurz ausgeführt.' },
-  { netz: 'gewitter', wer: 'fan', text: 'Ich habe heute im Büro nur über Fußball geredet. Produktiver Tag.' },
-  { netz: 'gewitter', wer: 'fan', text: 'Wer fährt am Wochenende mit?' },
+export const ALLTAG: { netz: 'linsensalat' | 'zappelfilm' | 'meckerecke'; wer: 'verein' | 'spieler' | 'fan'; motiv?: string; story?: true; laune?: Laune; text: string }[] = [
+  { netz: 'linsensalat', wer: 'verein', motiv: 'stadion', text: 'Unser Wohnzimmer. Wer war zuletzt da?' },
+  { netz: 'linsensalat', wer: 'verein', motiv: 'training', text: 'Dienstag, zehn Uhr, voller Einsatz.' },
+  { netz: 'linsensalat', wer: 'verein', motiv: 'taktik', text: 'Psst. Mehr zeigen wir nicht.' },
+  { netz: 'linsensalat', wer: 'verein', motiv: 'bus', story: true, text: 'Abfahrt!' },
+  { netz: 'linsensalat', wer: 'spieler', motiv: 'training', text: 'Extraschicht.' },
+  { netz: 'linsensalat', wer: 'spieler', motiv: 'portrait', text: 'Fokus.' },
+  { netz: 'linsensalat', wer: 'spieler', motiv: 'kabine', text: 'Bester Arbeitsplatz der Welt.' },
+  { netz: 'linsensalat', wer: 'spieler', motiv: 'trick', story: true, text: 'Kleiner Zeitvertreib nach dem Training' },
+  { netz: 'linsensalat', wer: 'spieler', motiv: 'kabine', story: true, text: 'Wer hat meine Schuhe gesehen?' },
+  { netz: 'linsensalat', wer: 'fan', motiv: 'kurve', text: 'Mein Platz. Seit vielen Jahren.' },
+  { netz: 'linsensalat', wer: 'fan', motiv: 'stadion', text: 'Flutlicht ist das schönste Licht.' },
+  { netz: 'zappelfilm', wer: 'verein', motiv: 'tanz', text: 'Die Kabine hat den Rhythmus. Fast alle jedenfalls.' },
+  { netz: 'zappelfilm', wer: 'verein', motiv: 'trick', text: 'Wie viele Berührungen schafft ihr? #BallHochChallenge' },
+  { netz: 'zappelfilm', wer: 'verein', motiv: 'bus', text: 'Auswärtsfahrt: Wer schläft zuerst ein?' },
+  { netz: 'zappelfilm', wer: 'verein', motiv: 'training', text: 'Aufwärmen, aber mit Musik.' },
+  { netz: 'zappelfilm', wer: 'spieler', motiv: 'trick', text: 'Meine Runde für die #BallHochChallenge. Du bist dran!' },
+  { netz: 'zappelfilm', wer: 'spieler', motiv: 'tanz', text: 'Wette verloren.' },
+  { netz: 'zappelfilm', wer: 'spieler', motiv: 'training', text: 'Drei Übungen für einen schnellen Antritt.' },
+  { netz: 'zappelfilm', wer: 'fan', motiv: 'kurve', text: 'Gänsehaut. Jedes einzelne Mal.' },
+  { netz: 'zappelfilm', wer: 'fan', motiv: 'trick', text: 'Ich gegen den Ball, Runde 214. #BallHochChallenge' },
+  { netz: 'zappelfilm', wer: 'fan', motiv: 'stadion', text: 'So sieht mein perfekter Samstag aus. #Stadionliebe' },
+  { netz: 'zappelfilm', wer: 'fan', motiv: 'taktik', text: 'Taktik in 30 Sekunden: So knackt man eine Abwehrkette.' },
+  { netz: 'meckerecke', wer: 'fan', text: 'Unpopuläre Meinung: Ecken gehören kurz ausgeführt.' },
+  { netz: 'meckerecke', wer: 'fan', text: 'Ich habe heute im Büro nur über Fußball geredet. Produktiver Tag.' },
+  { netz: 'meckerecke', wer: 'fan', text: 'Wer fährt am Wochenende mit?' },
 ];
 /** Geschichten am Spieltag */
 export const SPIELTAG = ['SPIELTAG! Heute gegen {g}.', 'Heute zählt es. {g} wartet.', 'Trikot an, Schal um. Es geht gegen {g}.'] as const;
 /** Kommentare nach Netzwerk und Laune */
-export const KOMMENTARE: Record<'boom' | 'trak' | 'gewitter', Record<Laune, readonly string[]>> = {
-  gewitter: { gut: ['Genau so!', 'Mehr davon.', 'Endlich sagt es mal einer.'], neutral: ['Sehe ich anders, aber gut.', 'Steile These.', 'Quelle: Vertrau mir.', 'Bin dabei.'], schlecht: ['Schwach.', 'Muss das sein?', 'Reden könnt ihr.'] },
-  boom: { gut: ['Was für ein Bild!', 'Neuer Hintergrund fürs Handy.', 'Gänsehaut.', 'Einfach nur stark.', 'Liebe geht raus!', 'Das hänge ich mir hin.'], neutral: ['Schönes Foto.', 'Wo ist das?', 'Grüße aus dem Fanblock!', 'Die Schuhe, bitte verlinken.', 'Bester Verein.'], schlecht: ['Weniger Fotos, mehr Tore.', 'Kein guter Tag für Bilder.', 'Schaut lieber auf die Tabelle.'] },
-  trak: { gut: ['Zum zehnten Mal angeschaut.', 'Ich bin nicht am Weinen, du bist am Weinen.', 'Der Ton dazu ist perfekt.', 'Gib dem Social-Media-Team eine Gehaltserhöhung.', 'Legendär.'], neutral: ['Wer schaut das auch nachts?', 'Teil zwei bitte!', 'Mein Rekord liegt bei vier.', 'Der ganz links ist mein Lieblingsmensch.', 'Und jetzt mit dem schwachen Fuß.'], schlecht: ['Das Timing dieses Videos ist mutig.', 'Lieber trainieren.', 'Ich scrolle dann mal weiter.'] },
+export const KOMMENTARE: Record<'linsensalat' | 'zappelfilm' | 'meckerecke', Record<Laune, readonly string[]>> = {
+  meckerecke: { gut: ['Genau so!', 'Mehr davon.', 'Endlich sagt es mal einer.'], neutral: ['Sehe ich anders, aber gut.', 'Steile These.', 'Quelle: Vertrau mir.', 'Bin dabei.'], schlecht: ['Schwach.', 'Muss das sein?', 'Reden könnt ihr.'] },
+  linsensalat: { gut: ['Was für ein Bild!', 'Neuer Hintergrund fürs Handy.', 'Gänsehaut.', 'Einfach nur stark.', 'Liebe geht raus!', 'Das hänge ich mir hin.'], neutral: ['Schönes Foto.', 'Wo ist das?', 'Grüße aus dem Fanblock!', 'Die Schuhe, bitte verlinken.', 'Bester Verein.'], schlecht: ['Weniger Fotos, mehr Tore.', 'Kein guter Tag für Bilder.', 'Schaut lieber auf die Tabelle.'] },
+  zappelfilm: { gut: ['Zum zehnten Mal angeschaut.', 'Ich bin nicht am Weinen, du bist am Weinen.', 'Der Ton dazu ist perfekt.', 'Gib dem Social-Media-Team eine Gehaltserhöhung.', 'Legendär.'], neutral: ['Wer schaut das auch nachts?', 'Teil zwei bitte!', 'Mein Rekord liegt bei vier.', 'Der ganz links ist mein Lieblingsmensch.', 'Und jetzt mit dem schwachen Fuß.'], schlecht: ['Das Timing dieses Videos ist mutig.', 'Lieber trainieren.', 'Ich scrolle dann mal weiter.'] },
 };
 export const KLAENGE = ['Flutlicht (Beat)', 'Kurvengesang', 'Kabinenbass', 'Ruhige Minuten', 'Schlusspfiff'] as const;
 /** Antwort eines Kontos auf einen Kommentar des Nutzers */

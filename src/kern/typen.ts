@@ -154,8 +154,8 @@ export interface Finanzen {
 export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
   | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Schuss im Elfmeterschießen */ 'elfer';
-export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Schier Sports dazu */ stimme?: { name: string; text: string } }
-/** Wer ein Spiel für Schier Sports begleitet (schier.ts) */
+export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Grashalm Sport dazu */ stimme?: { name: string; text: string } }
+/** Wer ein Spiel für Grashalm Sport begleitet (grashalm.ts) */
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number; /** Gespielte und angekommene Pässe */ paesse?: number; angekommen?: number; graetschen?: number; /** Vom Gegner geblockte Schüsse */ geblockt?: number }
 export interface Spiel {
@@ -223,8 +223,8 @@ export interface Scout { id: number; name: string; land: string; urteil: number;
 export interface Scoutbericht { id: number; datum: string; scout: string; art: Auftrag['art']; ziel?: string; suche?: Suche; funde: string[] }
 export interface Scouting { /** Verein, zu dem die Abteilung gehört */ verein: string; scouts: Scout[]; bewerber: Scout[]; /** Gehälter zu Beginn, im Haushalt schon enthalten */ grundgehalt: number; kenntnis: Record<string, number>; liste: string[]; berichte: Scoutbericht[]; /** Spiel, das der Nutzer selbst besucht */ reise?: string }
 export type Stimme = 'fan' | 'gegner' | 'presse' | 'talk' | 'spieler' | 'vorstand' | 'verein' | 'trainer' | 'ich';
-/** Die drei simulierten Netzwerke. Beiträge ohne Angabe gehören zu geWITTER. */
-export type Netzname = 'gewitter' | 'boom' | 'trak';
+/** Die drei simulierten Netzwerke. Beiträge ohne Angabe gehören zu Meckerecke. */
+export type Netzname = 'meckerecke' | 'linsensalat' | 'zappelfilm';
 /** Nummer der Datei auf dem Gerät und der gezeigte Ausschnitt in Sekunden */
 export interface Eigenvideo { id: string; von: number; dauer: number }
 export type Form = 'text' | 'foto' | 'karussell' | 'story' | 'video';
@@ -244,11 +244,11 @@ export interface Beitrag {
   /** Ausschnitt aus einer Talkshow oder Pressekonferenz: Nummer der Sendung und Platz des Sprechenden */ sendung?: number; platz?: number;
 }
 /** Medienhäuser (medienhaeuser.ts) */
-export type Haus = 'schier' | 'dicker' | 'twofootball' | 'transferramsch' | 'mord1' | 'bambizimo';
+export type Haus = 'grashalm' | 'kreidestrich' | 'stollenfunk' | 'wechselbude' | 'krawall' | 'koffer';
 export type Geruechteart = 'einigung' | 'interesse' | 'wunsch' | 'unruhe' | 'trainer' | 'nutzer';
 /** `verein`: betroffener Verein, `ziel`: angeblicher neuer Verein, `wahr`: stimmte es bei der Veröffentlichung?, `klar`: Tag, an dem es sich spätestens klärt */
-export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; /** Reporter von Schier Sports, der es gemeldet hat */ von?: string; ausgang?: 'wahr' | 'falsch' }
-export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Plorian Bettenberg gegen Mario Bambizimo */ 'transfernews' | /** Jemand widerspricht einer steilen These von Didi Hähnchen */ 'hottake' | /** Zoff nach einer Talkshow */ 'talk';
+export interface Geruecht { id: number; art: Geruechteart; haus: Haus; datum: string; klar: string; wahr: boolean; spieler?: string; verein?: string; ziel?: string; trainer?: string; beitrag: number; /** Reporter von Grashalm Sport, der es gemeldet hat */ von?: string; ausgang?: 'wahr' | 'falsch' }
+export type Fehdenart = 'trainer' | 'spieler' | 'vereine' | 'fans' | 'transfer' | 'geruecht' | 'kritik' | 'medien' | 'nutzer' | /** Theo Türspalt gegen Konrad Koffer */ 'transfernews' | /** Jemand widerspricht einer steilen These von Hubert Hitzkopf */ 'hottake' | /** Zoff nach einer Talkshow */ 'talk';
 /** `wechsel`: Der Spieler zieht gerade zu diesem Verein um */
 export interface Partei { art: Stimme; name: string; verein?: string; spieler?: string; haus?: Haus; wechsel?: boolean }
 /** Öffentlicher Streit. `letzter`: jüngster Beitrag, `gewaehlt`: was der Nutzer dazu getan hat */
@@ -264,26 +264,26 @@ export interface Netz {
   handle: string; bio: string; /** Follower des Nutzers und des eigenen Vereins */ ich: Record<Netzname, number>; verein: Record<Netzname, number>; vereinId: string; /** Zuwachs der letzten Woche */ plus: Record<Netzname, number>;
   /** `netz/konto` */ folgt: string[]; stumm: string[]; mag: number[]; gemerkt: number[]; geteilt: number[]; gesehen: number[]; angeheftet: Partial<Record<Netzname, number>>;
   hinweise: Hinweis[]; chats: Chat[]; koop?: Kooperation; /** Letzter Tag je Ereignisart, unabhängig vom Verein */ zuletzt: Record<string, string>;
-  /** Land, dessen Medienkonten der Nutzer zuletzt bekommen hat */ land?: string; /** Folgt den Reportern von Schier Sports schon einmal */ reporter?: boolean;
+  /** Land, dessen Medienkonten der Nutzer zuletzt bekommen hat */ land?: string; /** Folgt den Reportern von Grashalm Sport schon einmal */ reporter?: boolean;
 }
 export type Fragenart = 'geruecht' | 'forderung' | 'krise' | 'trainer' | 'disziplin' | 'streit' | 'interview' | 'provokation';
 /** Offene Frage der Medien an den Nutzer. `gewaehlt` und `folge` stehen nach der Antwort darin. */
 export interface Medienfrage { id: number; art: Fragenart; datum: string; frist: string; name: string; text: string; spieler?: string; zweiter?: string; antworten: string[]; gewaehlt?: number; folge?: string }
 /** Zusage in der Öffentlichkeit: Ein Spieler oder der Trainer bleibt. */
 export interface Wort { art: 'spieler' | 'trainer'; wer: string; bis: string }
-export type Showname = 'triplepass' | 'atsiski';
+export type Showname = 'graetsche' | 'sofa';
 export type Gastart = 'gastgeber' | 'experte' | 'presse' | 'trainer' | 'spieler' | 'funktionaer' | 'ich';
 export interface Showgast { art: Gastart; name: string; rolle: string; verein?: string; spieler?: string }
 /** `wirkung` je Antwort auf Fans, Vorstand und Mannschaft. Die Antworten stehen in der Reihenfolge sachlich, mit Gefühl, provokant. `richtig` nur bei Quizfragen, `echo`: Erwiderung je Antwort */
 export interface Showfrage { text: string; antworten: string[]; wirkung: [number, number, number][]; richtig?: number; echo?: string[]; gewaehlt?: number }
-/** `wer`: Platz in der Gästeliste. `frage`: An dieser Stelle antwortet der Nutzer, `echo`: hier steht die Erwiderung darauf. `heiss`: dieser Satz macht Schlagzeilen, `quak`: der Phrasenfrosch */
+/** `wer`: Platz in der Gästeliste. `frage`: An dieser Stelle antwortet der Nutzer, `echo`: hier steht die Erwiderung darauf. `heiss`: dieser Satz macht Schlagzeilen, `quak`: der Floskelfrosch */
 export interface Wortmeldung { wer: number; text: string; frage?: number; echo?: number; heiss?: true; quak?: true }
 export interface Kapitel { titel: string; ab: number }
 /** Eine Talkshow oder Pressekonferenz zum Ansehen */
 export interface Sendung { id: number; art: Showname | 'presse'; nr: number; datum: string; titel: string; gaeste: Showgast[]; zeilen: Wortmeldung[]; kapitel: Kapitel[]; zuschauer: number; fragen?: Showfrage[]; /** Fragen warten noch auf den Nutzer */ offen?: true; /** Verein, dessen Farbe der Hintergrund trägt */ verein?: string; spiel?: string; wann?: 'vor' | 'nach' }
 /** `status`: Bei `vertreter` geht ein Mitarbeiter */
 export interface Einladung { show: Showname; datum: string; status: 'offen' | 'ich' | 'vertreter' | 'abgesagt'; vertreter?: string }
-export interface Shows { nr: Record<Showname, number>; sendungen: Sendung[]; presse: Sendung[]; einladung?: Einladung; /** Euro im Phrasenfrosch, je Saison */ frosch: { saison: number; summe: number }; /** Kennungen der zuletzt gesagten Sätze */ gesagt: number[]; /** Wirkung auf Vorstand und Mannschaft in dieser Woche, damit viele Auftritte nicht alles verschieben */ woche: { ab: string; vorstand: number; team: number } }
+export interface Shows { nr: Record<Showname, number>; sendungen: Sendung[]; presse: Sendung[]; einladung?: Einladung; /** Euro im Floskelfrosch, je Saison */ frosch: { saison: number; summe: number }; /** Kennungen der zuletzt gesagten Sätze */ gesagt: number[]; /** Wirkung auf Vorstand und Mannschaft in dieser Woche, damit viele Auftritte nicht alles verschieben */ woche: { ab: string; vorstand: number; team: number } }
 export interface Medien {
   /** Talkshows und Pressekonferenzen (shows.ts, presse.ts) */ shows?: Shows;
   /** Verein, auf den sich die Stimmung bezieht */ verein: string; nr: number; beitraege: Beitrag[]; fragen: Medienfrage[];
@@ -291,7 +291,7 @@ export interface Medien {
   /** Letzter ausgewerteter Wechsel und zuletzt bekannte Trainer */ wechsel: number; trainer: Record<string, string>;
   wort: Wort[]; /** Öffentlich ausgegebenes Ziel */ ansage?: { saison: number; platz: number };
   /** Eigene Beiträge der letzten Zeit */ eigene: { datum: string; thema: string; spieler?: string; netz?: Netzname }[]; /** Letzter Tag je Ereignisart */ zuletzt: Record<string, string>;
-  /** Letzter Siegertipp von Didi Hähnchen, bis das Spiel vorbei ist */ tipp?: { spiel: string; verein: string; beitrag: number };
+  /** Letzter Siegertipp von Hubert Hitzkopf, bis das Spiel vorbei ist */ tipp?: { spiel: string; verein: string; beitrag: number };
   skandale?: Skandal[]; fehden?: Fehde[]; geruechte?: Geruecht[]; /** Geklärte Gerüchte je Haus und je Reporter: richtig und falsch */ quoten?: Partial<Record<string, [number, number]>>;
   /** Konto des Nutzers und seine Aktivität in den Netzwerken (netz.ts) */ netz?: Netz;
 }

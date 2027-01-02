@@ -12,7 +12,7 @@ import { nachVerletzung } from './lebenslauf.ts';
 import { stufe } from './finanzen.ts';
 import { entscheideRueckspiel, siegerVon } from './relegation.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, type Partie } from './spiel.ts';
-import { begleite } from './schier.ts';
+import { begleite } from './grashalm.ts';
 import { staerke } from './staerke.ts';
 import { tabelle } from './tabelle.ts';
 import { einsatzminuten, VERLETZUNGEN } from './tag.ts';

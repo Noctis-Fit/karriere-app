@@ -102,5 +102,5 @@ export const REAKTIONSVIDEO = ['{a} gegen {b}: Auf wessen Seite seid ihr?', 'Ich
 export const EINMISCHUNG = {
   fuer: ['Hier muss ich {x} recht geben.', 'Ich stehe in dieser Sache bei {x}.'], schlichten: ['Leute, es ist Fußball. Setzt euch zusammen und redet miteinander.', 'Ich lade beide Seiten auf einen Kaffee ein. Die Rechnung geht auf mich.'], oel: ['Also ich habe mir dazu Popcorn geholt. Macht bitte weiter.', 'War das schon alles? Da geht doch noch mehr.'],
 } as const;
-/** Abrechnung zwischen Plorian Bettenberg und Mario Bambizimo, sobald sich das Gerücht geklärt hat. `zweifel` spricht, wer es angezweifelt hat, `melder`, wer es gemeldet hat. */
+/** Abrechnung zwischen Theo Türspalt und Konrad Koffer, sobald sich das Gerücht geklärt hat. `zweifel` spricht, wer es angezweifelt hat, `melder`, wer es gemeldet hat. */
 export const FAZIT = { zweifel: ['Punkt für dich, {b}. Bei {e} lagst du richtig, das Eis geht auf mich.', 'Ich muss es zugeben, {b}: Deine Meldung zu {e} hat gestimmt.'], melder: ['Du hattest recht, {a}. Bei {e} lag ich daneben.', 'Bei {e} habe ich mich geirrt. Glückwunsch, {a}, der Punkt geht an dich.'] } as const;
