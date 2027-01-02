@@ -3,6 +3,7 @@
  * ein Foto ist also ein angehaltenes Video. Es gibt keine Fotos echter Personen und keine Wappen.
  * Bilder mit Menschen kommen aus dem 3D-Fotostudio (src/3d/studio.ts). Die gezeichneten Figuren sind der Ersatz dafür und alle gleich.
  */
+import { ue } from '../sprache/index.ts';
 import type { Person } from '../3d/studio.ts';
 import type { Filter, Motiv } from '../kern/typen.ts';
 import { Zufall } from '../kern/zufall.ts';
@@ -19,7 +20,7 @@ const kasten = (c: C, x: number, y: number, b: number, h: number, r: number, f: 
 const linie = (c: C, p: number[], b: number, f: string) => { c.strokeStyle = f; c.lineWidth = b; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
 const verlauf = (c: C, y0: number, y1: number, ...f: string[]) => { const g = c.createLinearGradient(0, y0, 0, y1); f.forEach((x, i) => g.addColorStop(i / (f.length - 1), x)); return g; };
 const schein = (c: C, x: number, y: number, r: number, f: string, a = 1) => { const g = c.createRadialGradient(x, y, 0, x, y, r), [R, G, B] = rgb(f); g.addColorStop(0, `rgba(${R},${G},${B},${a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); };
-const text = (c: C, t: string, x: number, y: number, g: number, f: string, breite = 90) => { c.fillStyle = f; c.font = `700 ${g}px -apple-system, system-ui, 'Segoe UI', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y, breite); };
+const text = (c: C, t: string, x: number, y: number, g: number, f: string, breite = 90) => { c.fillStyle = f; c.font = `700 ${g}px -apple-system, system-ui, 'Segoe UI', sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ue(t), x, y, breite); };
 
 /** Pose in Bogenmaß, 0 zeigt nach unten: [Oberarm, Unterarm] und [Oberschenkel, Unterschenkel] für links und rechts */
 interface Pose { l?: [number, number]; r?: [number, number]; bl?: [number, number]; br?: [number, number]; neig?: number }
