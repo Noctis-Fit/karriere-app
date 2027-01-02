@@ -6,7 +6,7 @@ Gleicher Quelltext wie die private App, aber mit erfundenen Vereinen, Spielern u
 - `node werkzeug/store/pruefe.mjs [echte-startdaten.json]` sucht im Ergebnis nach echten Namen und Glücksspiel.
 - `npx vitest run --mode store` spielt eine Saison und prüft alle Texte, die dabei entstehen.
 - `cd store && npm ci && node bereite.mjs` erzeugt daraus das Xcode-Projekt für iPhone und iPad (Node ab 24, ohne Mac).
-- `.github/workflows/store.yml` übersetzt die App auf einem Mac von GitHub und legt Bilder aus dem Simulator ab. Sie wird weder signiert noch hochgeladen.
+- Übersetzt und im Simulator gestartet wird die App derzeit nicht automatisch. Ein Lauf auf GitHub war eingerichtet und ist auf Wunsch von Lennard entfernt.
 
 Neue Texte mit echten Namen oder zum Glücksspiel gehören in `fassung.ts`, sonst meldet die Prüfung sie.
 
