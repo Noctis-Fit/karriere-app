@@ -3,6 +3,7 @@
  * im Casino einsetzen. Alles ist Spielgeld im Spielstand, es gibt keine Verbindung zu echten Zahlungen oder Anbietern.
  */
 import { zeige } from './datum.ts';
+import { istSpieler, meinSpieler } from './trainerteam.ts';
 import type { Privat, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -11,9 +12,12 @@ const MERKE = 80, BANK = 'Deine Bank';
 export const cent = (x: number) => Math.round(x * 100) / 100;
 /** Geschätzte Abgaben und Lebenshaltung: Ein Spitzengehalt wird höher besteuert, und wer mehr verdient, gibt auch mehr aus. */
 export function monatsgeld(w: Welt) {
-  const jahr = (w.verein ? w.vertrag?.gehalt : w.nationaltrainer?.gehalt) ?? 0, brutto = jahr / 12, netto = brutto * (jahr > 280_000 ? 0.54 : jahr > 70_000 ? 0.58 : 0.66), leben = jahr ? Math.max(Math.min(1600, netto * 0.6), netto * 0.3) : 2200;
+  const s = istSpieler(w) ? null : meinSpieler(w), /** Im gemeinsamen Modus kommt zum Gehalt im Amt das als Spieler */ spieler = s?.verein ? s.gehalt : 0;
+  const jahr = ((w.verein ? w.vertrag?.gehalt : w.nationaltrainer?.gehalt) ?? 0) + spieler, brutto = jahr / 12, netto = brutto * (jahr > 280_000 ? 0.54 : jahr > 70_000 ? 0.58 : 0.66), leben = jahr ? Math.max(Math.min(1600, netto * 0.6), netto * 0.3) : 2200;
   return { brutto: Math.round(brutto), netto: Math.round(netto), leben: Math.round(leben) };
 }
+/** Einmalige Zahlung bei der Unterschrift als Spieler, mit dem höchsten Abgabensatz */
+export const zahleHandgeld = (w: Welt, n: number) => bucheprivat(w, Math.round(n * 0.54), 'Handgeld, netto');
 /** Neue Karrieren und ältere Spielstände beginnen mit den Ersparnissen eines halben Jahres. */
 const anfang = (w: Welt): Privat => {
   const m = monatsgeld(w), konto = Math.max(12_000, Math.round((m.netto - m.leben) * 6 / 500) * 500);

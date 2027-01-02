@@ -17,6 +17,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/stile.ts`: Spielstile, Kürzel für persönliche Stärken und Schwächen
 - `src/kern/taktiken.ts`: Spielideen mit Quelle und ihre Vorgaben für die Mannschaft. `src/kern/rollen.ts`: Rolle je Spieler, `spielweise` verrechnet sie mit dem Spielstil
 - `src/kern/trainerwelt.ts`: Ruf, Verträge, Rücktritte, Nachfolger, Nationaltrainer und Rivalitäten aller Trainer, alles liegt in `w.trainerwelt` und in den Profilen. Der Wochenlauf dazu steht in `karriere.ts`. Alter, Herkunft und echte Nationaltrainer kommen aus dem Feld `trainerdaten` der Kaderdatei. Sichten in `src/traineransichten.ts`, Seite in `src/ui/Trainerwelt.tsx`
+- `src/kern/bibliothek.ts`, `src/ui/Bibliothek.tsx`: gespeicherte Taktiken mit Varianten und eigene Formationen. Sie liegen in der Sammlung `taktiken` neben den Spielständen und gelten für alle Karrieren. Eine eigene Formation steckt vollständig in ihrer Kennung, `FORMATIONEN[kennung]` liefert ihre elf Plätze, `Object.keys(FORMATIONEN)` enthält nur die bekannten. Angezeigt wird immer `formationsname(kennung)`
 - `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Anpassung an Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
 - `src/ui/buehne.ts`: Bewegungsablauf der 2D-Ansicht, ohne Einfluss auf das Ergebnis
 - `src/kern/kalender.ts`, `src/ui/Kalender.tsx`: Termine des Nutzers und Simulation bis zu einem gewählten Tag. Neue Arten von Fristen oder Terminen in `termine` ergänzen
@@ -39,6 +40,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
 - `src/kern/youthleague.ts`: wer aus zweiter und erster Mannschaft in der Youth League aushelfen darf (UEFA-Regeln 2026/27)
 - `src/kern/jugendspiel.ts`: Jugendspiele Aktion für Aktion in einer kleinen Spielwelt, zum Ansehen oder, als Jugendtrainer, zum Coachen
+- `src/kern/spielerkarriere.ts`, `spielerwahl.ts`: Karriere als Fußballer (`w.amt` ist `spieler`, `w.ich` der eigene Spieler) und der gemeinsame Modus (`w.vereint`): Beginn, Vertrauen des Trainers, Training, Gespräche, Angebote, Saisonziele, Karriereende. Oberfläche: `src/ui/MeinSpieler.tsx`, `Spielerformular.tsx`
 - `src/kern/trainerteam.ts`, `trainerarbeit.ts`: Co-Trainer und Jugendtrainer als Ämter: wer aufstellt, Training, Rat an den Cheftrainer, Empfehlungen, Vertretung als Interimstrainer
 - `src/kern/schutz.ts`: Echte Minderjährige kommen nicht in Gerüchten, Kritik oder Streit vor
 - `src/ui/szenen.ts`, `src/ui/klang.ts`: gezeichnete Bilder und Videos, erzeugte Klänge

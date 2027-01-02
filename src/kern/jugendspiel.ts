@@ -65,7 +65,7 @@ export function jugendwelt(w: Welt, a: Jugendalter, s?: Jugendspiel): Welt {
     liste.push({ id: s.id, liga: s.liga, tag: s.paar && s.hin !== undefined && s.hin !== null ? 2 : s.paar ? 1 : s.tag, datum: s.datum, h: s.h, a: s.a, erg: null, runde: s.runde, ...(s.paar && { paar: s.paar }), ...(s.neutral && { neutral: true }), ohneReporter: true, ablauf: { entscheidung: s.ko, verlaengerung: false, elfmeter: s.ko, var: false, tore: TORE } });
     if (s.ko && s.hin) liste.push({ id: `${s.id}/hin`, liga: s.liga, tag: 1, datum: s.datum, h: s.a, a: s.h, erg: s.hin, paar: s.paar });
   }
-  return { ...w, modus: ich ? 'trainer' : 'sportdirektor', amt: ich ? 'trainer' : 'sportdirektor', verein: j.verein, vereine, spieler, spiele: liste, trainer: {}, stab: undefined, scouting: undefined, medien: undefined, interim: undefined, post: [] };
+  return { ...w, modus: ich ? 'trainer' : 'sportdirektor', amt: ich ? 'trainer' : 'sportdirektor', verein: j.verein, vereine, spieler, spiele: liste, trainer: {}, stab: undefined, scouting: undefined, medien: undefined, interim: undefined, ich: undefined, vereint: undefined, post: [] };
 }
 /** Letzte Prüfung vor dem Anpfiff: Ausgefallene ersetzt der nächstbeste Spieler. */
 export function vorJugendspiel(klein: Welt) { for (const v of Object.values(klein.vereine)) bereiteVor(klein, v); }

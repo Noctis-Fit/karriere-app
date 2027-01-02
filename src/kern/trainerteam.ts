@@ -3,14 +3,22 @@
  * `modus` bleibt bei beiden „trainer“, weil sie keine Vereinsführung sind. Ob jemand die Profis aufstellt, sagt `coacht`.
  * Diese Datei hängt von keinem anderen Teil des Spielkerns ab, damit ihn alle benutzen können.
  */
-import type { Amt, Bereich, Schwerpunkt, Trainerarbeit, Welt } from './typen.ts';
+import type { Amt, Bereich, Schwerpunkt, Spieler, Trainerarbeit, Welt } from './typen.ts';
 
 export const amtVonNutzer = (w: Pick<Welt, 'amt' | 'modus'>): Amt => w.amt ?? w.modus;
-export const istCheftrainer = (w: Welt) => amtVonNutzer(w) === 'trainer';
+/** Auch im gemeinsamen Modus ist der Nutzer Cheftrainer, obwohl sein Amt `sportdirektor` heißt. */
+export const istCheftrainer = (w: Welt) => amtVonNutzer(w) === 'trainer' || !!w.vereint;
+/** Reiner Fußballer: Der Trainer stellt auf, der Verein entscheidet. Gilt auch ohne Verein. */
+export const istSpieler = (w: Pick<Welt, 'amt' | 'modus'>) => amtVonNutzer(w) === 'spieler';
+/** Ist das der Spieler, den der Nutzer verkörpert? */
+export const binIch = (w: Pick<Welt, 'ich'>, id: string | null | undefined) => !!w.ich && w.ich.id === id;
+export const meinSpieler = (w: Welt): Spieler | null => (w.ich && w.spieler[w.ich.id]) ?? null;
 export const istCoTrainer = (w: Welt) => !!w.verein && amtVonNutzer(w) === 'cotrainer';
 export const istJugendtrainer = (w: Welt) => !!w.verein && amtVonNutzer(w) === 'jugendtrainer';
-/** Co-Trainer oder Jugendtrainer. Über ihnen steht ein Cheftrainer, den der Computer führt. */
-export const unterChef = (w: Welt) => istCoTrainer(w) || istJugendtrainer(w);
+/** Vorsprung oder Rückstand des eigenen Spielers in den Augen des Trainers, in Stärkepunkten. Eine Zusage zählt extra. */
+export const zuneigung = (w: Welt) => w.ich && istSpieler(w) ? Math.min(3.5, Math.max(-3.5, (w.ich.trainer - 50) * 0.08)) + (w.ich.versprochen && w.ich.versprochen >= w.datum ? 2.5 : 0) : 0;
+/** Co-Trainer, Jugendtrainer oder Spieler. Über ihnen steht ein Cheftrainer, den der Computer führt. */
+export const unterChef = (w: Welt) => istCoTrainer(w) || istJugendtrainer(w) || (!!w.verein && istSpieler(w));
 /** Hat das Sportgericht den Nutzer gesperrt? Dann ruht sein Amt (wettskandal.ts). */
 export const gesperrt = (w: Welt) => !!w.privat?.sperre && w.privat.sperre.bis > w.datum;
 /** Stellt der Nutzer die Mannschaft auf? Das gilt für Cheftrainer und für Co-Trainer, die gerade als Interimstrainer einspringen. */

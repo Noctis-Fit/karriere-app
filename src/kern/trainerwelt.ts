@@ -140,7 +140,7 @@ export function abgang(w: Welt, z: Zufall, l: Lage): Abgang | null {
 }
 /** Im März des letzten Vertragsjahres fragt der Vorstand den Sportdirektor, ob es mit dem Trainer weitergeht. */
 export function trainervertrag(w: Welt, z: Zufall) {
-  if (w.modus !== 'sportdirektor' || !w.verein || w.datum.slice(5, 7) !== '03') return; const name = w.vereine[w.verein].trainer, p = echter(w, name) ? w.trainer?.[name] : undefined; if (!p || p.vertrag !== w.saison || p.gefragt === w.saison) return; p.gefragt = w.saison;
+  if (w.modus !== 'sportdirektor' || w.vereint || !w.verein || w.datum.slice(5, 7) !== '03') return; const name = w.vereine[w.verein].trainer, p = echter(w, name) ? w.trainer?.[name] : undefined; if (!p || p.vertrag !== w.saison || p.gefragt === w.saison) return; p.gefragt = w.saison;
   if (rufVon(w, name) > niveau(w, w.verein) + 4 && z.chance(0.35)) { p.geht = w.saison; nachricht(w, `${name} verlässt uns im Sommer`, 'Mein Vertrag läuft aus, und ich möchte danach etwas Neues beginnen. Bis dahin gebe ich alles für den Verein.', true, `Trainer ${name}`); return; }
   nachricht(w, `Der Vertrag von ${name} läuft aus`, `Der Vertrag endet am 30. Juni. Soll ${name} Trainer bleiben? Ohne deine Antwort verlängert der Vorstand im Mai um ein Jahr.`, true, 'Vorstand');
   w.post[0].antworten = [{ text: 'Wir verlängern um zwei Jahre.', art: 'trainerbleibt' }, { text: 'Wir trennen uns im Sommer.', art: 'trainergeht' }];

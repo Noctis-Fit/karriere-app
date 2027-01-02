@@ -3,12 +3,15 @@ import { ansichten } from '../src/ansichten.ts';
 import { plusTage } from '../src/kern/datum.ts';
 import { bucheprivat, ergaenzePrivat, monatsgeld, setzeEinsatz, setzeLimit, zahleGewinn } from '../src/kern/privat.ts';
 import { beantwortePost } from '../src/kern/post.ts';
-import { coacht } from '../src/kern/trainerteam.ts';
+import { einsatzbereit } from '../src/kern/aufstellung.ts';
+import { nimmAngebotAn, type Spielerwahl } from '../src/kern/spielerkarriere.ts';
+import { coacht, meinSpieler } from '../src/kern/trainerteam.ts';
+import { neueWelt } from '../src/kern/welt.ts';
 import { eigenesSpielHeute, spieleDesTages, weiter } from '../src/kern/tag.ts';
 import type { Welt, Wettmarkt } from '../src/kern/typen.ts';
 import { auszahlungswert, finde, gibAb, hoechstgewinn, MAERKTE, maerkteFuer, quoten, reihen, trifft, vereinsspiele, werteWetten, zahleAus } from '../src/kern/wetten.ts';
-import { enthuelleWetten, merkeVerstoss, schwere, wettaufsicht, wettsperre } from '../src/kern/wettskandal.ts';
-import { testwelt } from './hilfe.ts';
+import { antworteErmittlung, enthuelleWetten, merkeVerstoss, schwere, wettaufsicht, wettsperre } from '../src/kern/wettskandal.ts';
+import { testdaten, testwelt } from './hilfe.ts';
 
 vi.setConfig({ testTimeout: 60000 });
 const bis = (w: Welt, wann: () => boolean, max = 80) => { for (let i = 0; i < max && !wann(); i++) { if (eigenesSpielHeute(w)) spieleDesTages(w); weiter(w, 'tag'); } }, tag = (w: Welt) => { if (eigenesSpielHeute(w)) spieleDesTages(w); weiter(w, 'tag'); };
@@ -60,3 +63,24 @@ test('Ansichten der Wett-App ändern nichts und nennen offene Spiele', () => {
   const w = mitSpielen(); delete w.privat; const vorher = JSON.stringify(w), d = ansichten.wettstart(w); expect(d.gesamt).toBeGreaterThan(5); expect(d.konto).toBeGreaterThanOrEqual(12000); expect(d.verboten).toBe(true); const l = ansichten.wettspiele(w, 'verein', 'de1'); expect(l.spiele.length).toBeGreaterThan(5); expect(ansichten.wettspiel(w, 'verein', 'de1', l.spiele[0].id)!.maerkte.length).toBe(7); ansichten.wettscheine(w); ansichten.privatkonto(w); ansichten.casino(w); expect(JSON.stringify(w)).toBe(vorher);
 });
 test('merkt Verstöße mit begrenzter Auffälligkeit', () => { const w = mitSpielen(), s = w.spiele.find(x => !x.erg && x.h === w.verein)!; for (let i = 0; i < 50; i++) merkeVerstoss(w, { ...tipp(s, '2'), datum: s.datum, h: '', a: '', quote: 2 }, finde(w, 'verein', s.liga, s.id)!, 1e5); expect(w.privat!.verdacht).toBe(250); });
+
+const alsSpieler = (ich: Spielerwahl = { art: 'neu', name: 'Max Muster', pos: 'ST', nat: 'GER', alter: 19, cm: 184, talent: 'gross' }, alles = false) => neueWelt(testdaten(), { id: 't', name: 'T', nutzer: 'Ich', modus: alles ? 'sportdirektor' : 'trainer', ...(alles ? { vereint: true } : { amt: 'spieler' as const }), ich, verein: 'v5', saat: 3 });
+test('Fußballer: Das Gehalt kommt aus dem Spielervertrag, im gemeinsamen Modus zusätzlich zum Amt', () => {
+  const w = alsSpieler(), s = meinSpieler(w)!; expect(monatsgeld(w).brutto).toBe(Math.round(s.gehalt / 12)); const a = alsSpieler(undefined, true); expect(monatsgeld(a).brutto).toBe(Math.round((a.vertrag!.gehalt + meinSpieler(a)!.gehalt) / 12));
+  const p = ergaenzePrivat(w), vorher = p.konto; w.ich!.angebote = [{ id: 900, verein: w.verein, art: 'verlaengerung', abloese: 0, gehalt: s.gehalt, handgeld: 10_000, jahre: 1, frist: plusTage(w.datum, 9), aussicht: 'stamm' }];
+  const heute = w.spiele; w.spiele = []; nimmAngebotAn(w, 900); w.spiele = heute; expect(p.konto).toBe(vorher + 5400);
+});
+test('Fußballer: Wetten gegen die eigene Mannschaft kosten Vertrag und Spiele, nach der Sperre geht es weiter', () => {
+  const w = alsSpieler(), s = meinSpieler(w)!, p = ergaenzePrivat(w), alt = w.verein; p.verstoesse[3] = 1; p.verdacht = 200; enthuelleWetten(w); expect(w.post[0].text).toContain('Spielern'); p.ermittlung!.urteil = w.datum;
+  for (let i = 0; i < 40 && !p.sperre; i++) { p.ermittlung = { seit: w.datum, urteil: w.datum, schwere: 3 }; wettaufsicht(w); }
+  expect(p.sperre).toBeTruthy(); expect(s.verein).toBeNull(); expect(w.verein).toBe(''); expect(w.vereine[alt].taktik.elf).not.toContain(s.id); expect(w.laufbahn!.at(-1)!.grund).toBe('Vertrag aufgelöst'); expect(w.ich!.angebote).toEqual([]); expect(s.sperre).toBeGreaterThan(0);
+  for (let i = 0; i < 20; i++) tag(w); expect(w.ich!.angebote).toEqual([]); p.sperre!.bis = plusTage(w.datum, 1); tag(w); expect(p.sperre).toBeUndefined(); expect(s.sperre).toBe(0); bis(w, () => w.ich!.angebote.length > 0); expect(w.ich!.angebote.length).toBeGreaterThan(0);
+});
+test('Fußballer: Eine Sperre ohne Kündigung hält bis zum letzten Tag', () => {
+  const w = alsSpieler(), s = meinSpieler(w)!; ergaenzePrivat(w).sperre = { seit: w.datum, bis: plusTage(w.datum, 110) }; let spiele = 0; wettaufsicht(w);
+  while (w.privat!.sperre) { expect(einsatzbereit(s)).toBe(false); if (eigenesSpielHeute(w)) spiele++; tag(w); } expect(spiele).toBeGreaterThan(3); expect(s.stat.sp).toBe(0); expect(s.sperre).toBe(0);
+});
+test('Hat der Nutzer einen echten Spieler übernommen, nennt die Presse dessen Namen nicht', () => {
+  const d = testdaten(), name = d.spieler.find(x => x.verein === 'v5' && x.pos === 'ST')!.name, w = alsSpieler({ art: 'echt', name }), p = ergaenzePrivat(w); meinSpieler(w)!.herkunft.staerke = 'geschätzt'; const da = w.medien!.beitraege.length; p.verstoesse[2] = 1; enthuelleWetten(w); antworteErmittlung(w, 'leugnen');
+  const neu = w.medien!.beitraege.slice(0, w.medien!.beitraege.length - da); expect(neu.length).toBeGreaterThan(0); expect(JSON.stringify(w.medien!.beitraege.filter(b => /wett|Wett|WETT/.test(b.text)))).not.toContain(name);
+});
