@@ -26,11 +26,12 @@ import { rohwert, staerke, staerkeAuf } from './kern/staerke.ts';
 import { honorarsatz, klauselwahl, MAX_ANTEIL, nachlass } from './kern/klauseln.ts';
 import { linie, WUNSCHTEXT } from './kern/transferstrategie.ts';
 import { kennwerte, stilId, stilVon } from './kern/stile.ts';
+import { szenenliste } from './kern/szenen.ts';
 import { ligatabelle } from './kern/tabelle.ts';
 import { spieleVonVerein } from './kern/spielbuch.ts';
 import { privatVon } from './kern/privat.ts';
 import { boersenerloes, boersenhindernis, entnahmehindernis, entnehmbar, handelbar, kaufkarte, kaufliste, kursText, LANGZIELE, preisVon, rundenangebote, sanierungslage, verkaeuflich, vereinswert, zielwahl } from './kern/besitz.ts';
-import { type Anweisung, AEMTER, ATTRIBUTE, GRUPPEN, type Rehaplan, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
+import { type Anweisung, AEMTER, ATTRIBUTE, GRUPPEN, type Rehaplan, type Szenen, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
 import { siegerVon } from './kern/relegation.ts';
@@ -314,11 +315,11 @@ export const ansichten = {
   spielplan(w: Welt) { return w.spiele.filter(s => s.h === w.verein || s.a === w.verein).map(s => spielZeile(w, s)); },
   bericht(w: Welt, id: string) {
     const js = id.includes('/') && w.jugend ? eigeneJugendspiele(w).find(x => x.id === id) : undefined, jx = js && w.jugend!.spiele[id], jb = jx?.bericht;
-    if (js && jx) return { ...jugendZeile(w, js), hz: jb?.hz ?? null, reportage: null, ereignisse: jb?.ereignisse ?? [], werte: jb?.werte ?? null, analyse: null, zuschauer: null, stadion: js.neutral ? 'Neutraler Platz' : `Nachwuchsstadion von ${team(w, js.h).name}`, andere: [] };
+    if (js && jx) return { ...jugendZeile(w, js), hz: jb?.hz ?? null, reportage: null, ereignisse: jb?.ereignisse ?? [], werte: jb?.werte ?? null, analyse: null, szenen: [] as Szenenzeile[], zuschauer: null, stadion: js.neutral ? 'Neutraler Platz' : `Nachwuchsstadion von ${team(w, js.h).name}`, andere: [] };
     const l = w.turniere?.flatMap(t => t.spiele).find(x => x.id === id);
-    if (l?.erg) return { ...spielZeile(w, l), pokal: w.turniere!.find(t => t.spiele.includes(l))!.name, runde: l.runde!, hz: l.hz ?? null, reportage: l.reportage ?? null, ereignisse: l.ereignisse ?? [], werte: l.werte ?? null, analyse: l.analyse ? spielanalyse(w, l.analyse, l.h, l.a) : null, zuschauer: null, stadion: l.ort ?? (l.neutral ? 'Neutraler Platz' : `Heimspiel für ${vk(w, l.h).name}`), andere: [] };
+    if (l?.erg) return { ...spielZeile(w, l), pokal: w.turniere!.find(t => t.spiele.includes(l))!.name, runde: l.runde!, hz: l.hz ?? null, reportage: l.reportage ?? null, ereignisse: l.ereignisse ?? [], werte: l.werte ?? null, analyse: l.analyse ? spielanalyse(w, l.analyse, l.h, l.a) : null, szenen: [] as Szenenzeile[], zuschauer: null, stadion: l.ort ?? (l.neutral ? 'Neutraler Platz' : `Heimspiel für ${vk(w, l.h).name}`), andere: [] };
     const s = w.spiele.find(x => x.id === id); if (!s?.erg) throw new Error('Zu diesem Spiel gibt es keinen Bericht.');
-    return { ...spielZeile(w, s), hz: s.hz ?? null, reportage: s.reportage ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, analyse: s.analyse ? spielanalyse(w, s.analyse, s.h, s.a) : null, zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
+    return { ...spielZeile(w, s), hz: s.hz ?? null, reportage: s.reportage ?? null, ereignisse: s.ereignisse ?? [], werte: s.werte ?? null, analyse: s.analyse ? spielanalyse(w, s.analyse, s.h, s.a) : null, szenen: szenenliste(s.szenen?.liste ?? []), zuschauer: s.zuschauer ?? null, stadion: platzName(w, s), andere: w.spiele.filter(x => x.liga === s.liga && (s.paar || !istLigaspiel(w, s) ? x.runde === s.runde : x.tag === s.tag) && x.id !== s.id && x.erg).map(x => spielZeile(w, x)) };
   },
   post(w: Welt) { return w.post.filter(p => !p.chat).map(p => ({ ...p, spieler: p.spieler && w.spieler[p.spieler] ? p.spieler : undefined })); },
   /** Spielersuche auf dem Transfermarkt. */
@@ -472,6 +473,12 @@ function feldkoennen(a: number[], fit: number, anw?: Anweisung) {
   return { pass: w([2, 1]), sicht: w([18, 0.7], [14, 0.3]), technik: w([0, 1]), ruhe: w([6, 0.7], [17, 0.3]), dribbling: w([1, 0.8], [0, 0.2]), entscheidung: w([16, 0.7], [14, 0.3]), antizipation: w([14, 0.6], [15, 0.4]), stellung: w([15, 1]), zweikampf: w([7, 0.8], [20, 0.2]),
     einsatz: Math.min(1, w([20, 0.5], [19, 0.5]) * (anw === 'härter' ? 1.2 : anw === 'schonen' ? 0.7 : 1)), ausdauer: w([10, 1]), kraft: w([11, 1]), wendig: w([12, 1]), kopf: w([5, 0.7], [13, 0.3]), schuss: w([4, 1]), flanke: w([3, 1]), halten: w([23, 0.6], [24, 0.4]) };
 }
+/** Ein Spieler auf dem Feld, für die Ansichten */
+function mannbild(w: Welt, formation: string, m: { id: string; platz: number; fit: number; gelb: boolean; note: number }, mehr: { anw?: Anweisung; rolle?: Parameters<typeof spielweise>[0]['rolle']; laune?: ReturnType<typeof laune> | null }, ersatz?: Spieler) { const q = FORMATIONEN[formation][m.platz], x = (w.spieler[m.id] ?? ersatz!), st = stilVon(x), anw = mehr.anw, rolle = mehr.rolle, art = spielweise({ stil: stilId(x), rolle }); return { id: m.id, rolle: rolle ?? null, rollen: rollenFuer(q.pos).map(r => ({ id: r, passt: Math.round(eignung(x, r, q.pos, stilId(x)) * 100) / 100 })).sort((a, b) => b.passt - a.passt), name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, laune: mehr.laune ?? null, note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name, cm: x.cm, ...(x.aussehen && { aussehen: x.aussehen }),
+        // Für die 2D-Ansicht: Tempo, Antritt und Laufwege des Spielers
+        /* Finten und Zusammenspiel, je 0 bis 1 */ trick: Math.max(0, Math.min(1, (x.attr[1] * 0.6 + x.attr[12] * 0.4 - 48) / 42 * (0.55 + 0.45 * art.neigung.dribbling))), kombi: Math.max(0, Math.min(1, (x.attr[2] * 0.6 + x.attr[18] * 0.4 - 50) / 45 * (0.5 + 0.3 * art.neigung.pass + 0.2 * Math.min(1.5, art.neigung.steil)))),
+        tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: art.x + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: art.innen, tiefe: art.tiefe, box: art.box, hinten: art.hinten },
+        /* Für das Spielfeld in 3D */ koennen: feldkoennen(x.attr, m.fit, anw) }; }
 export function spielbild(w: Welt, p: Partie, ab = 0) {
   const s = w.spiele.find(x => x.id === p.id)!;
   return {
@@ -480,19 +487,29 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
     /** Was nach der Pause kommt */ naechstes: p.elfer ? 'Elfmeterschießen' : p.ende3 ? (p.halb3 && p.schritt >= p.halb3 ? 'Zweite Hälfte der Verlängerung' : 'Verlängerung') : 'Zweite Halbzeit',
     elfer: p.elfer ? { serie: p.elfer.serie.map(x => [...x]), stand: elferstand(p)! } : null,
     /** Hier wurden ruhige Phasen übersprungen: Die Ansicht gleitet zu diesem Stand. */ raffer: false, /** Hier wartet eine eigene Chance darauf, dass man sie selbst spielt */ chance: null as Chancenbild | null,
-    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: kommentiere(w, s, p.ereignisse, ab), reportage: s.ohneReporter ? null : besetzung(w, s), anzahl: p.ereignisse.length,
+    ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: kommentiere(w, s, p.ereignisse, ab), reportage: s.ohneReporter ? null : besetzung(w, s), anzahl: p.ereignisse.length, /** Szenen, die man erneut ansehen kann */ szenen: szenenliste(p.szenen?.liste ?? []),
     /** Kabine vor dem Anpfiff und zur Halbzeit, sonst null */ rede: rede(w, p),
     mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: coacht(w), /** Als Fußballer: wo der eigene Spieler gerade ist */ eigen: eigenerStand(w, p), /** Was gegen die jetzige Taktik des Gegners hilft */ tipp: tippFuer(p, s.h === w.verein ? 0 : 1), /** Als Co-Trainer: so viele Ratschläge nimmt der Cheftrainer noch an */ rat: istCoTrainer(w) && !w.interim ? MAX_RAT - (p.rat ?? 0) : null, formationen: Object.keys(FORMATIONEN),
     teams: p.teams.map(t => ({
       ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: maxWechsel(p) - t.wechsel, anweisungen: { ...t.anweisungen }, stil: t.stil ?? 'ausgewogen', vorgaben: { ...t.vorgaben }, rollen: { ...t.rollen },
-      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id], st = stilVon(x), anw = t.anweisungen[m.id], rolle = t.k?.m?.[m.id]?.rolle, art = spielweise({ stil: stilId(x), rolle }); return { id: m.id, rolle: rolle ?? null, rollen: rollenFuer(q.pos).map(r => ({ id: r, passt: Math.round(eignung(x, r, q.pos, stilId(x)) * 100) / 100 })).sort((a, b) => b.passt - a.passt), name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, laune: p.stumm ? null : laune(w, m), note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name, cm: x.cm, ...(x.aussehen && { aussehen: x.aussehen }),
-        // Für die 2D-Ansicht: Tempo, Antritt und Laufwege des Spielers
-        /* Finten und Zusammenspiel, je 0 bis 1 */ trick: Math.max(0, Math.min(1, (x.attr[1] * 0.6 + x.attr[12] * 0.4 - 48) / 42 * (0.55 + 0.45 * art.neigung.dribbling))), kombi: Math.max(0, Math.min(1, (x.attr[2] * 0.6 + x.attr[18] * 0.4 - 50) / 45 * (0.5 + 0.3 * art.neigung.pass + 0.2 * Math.min(1.5, art.neigung.steil)))),
-        tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: art.x + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: art.innen, tiefe: art.tiefe, box: art.box, hinten: art.hinten },
-        /* Für das Spielfeld in 3D */ koennen: feldkoennen(x.attr, m.fit, anw) }; }),
+      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => mannbild(w, t.formation, m, { anw: t.anweisungen[m.id], rolle: t.k?.m?.[m.id]?.rolle, laune: p.stumm ? null : laune(w, m) })),
       bank: t.bank.map(id => { const x = w.spieler[id]; return { id, name: x.name, nr: x.nr, pos: x.pos, stil: stilVon(x).name, staerke: staerke(x), fit: Math.round(x.fit) }; }),
     })),
   };
 }
 const tippFuer = (p: Partie, i: 0 | 1) => { const werte = (t: Partie['teams'][0]) => ({ ...t.vorgaben, pressing: t.pressing }); return gegenmittel(werte(p.teams[i]), werte(p.teams[1 - i]))?.text ?? null; };
 export type Spielbild = ReturnType<typeof spielbild>;
+/** Was das Feldspiel von einem Stand braucht. Ein ganzes Spielbild passt immer. */
+export type Feldbild = Pick<Spielbild, 'id' | 'schritt' | 'raffer' | 'tore' | 'ball' | 'halter' | 'besitz' | 'pause' | 'ruhe' | 'zug'> & { elfer: Pick<NonNullable<Spielbild['elfer']>, 'serie'> | null; teams: Pick<Spielbild['teams'][0], 'id' | 'name' | 'kurz' | 'farbe' | 'elf' | 'vorgaben' | 'pressing' | 'ausrichtung'>[] };
+/** Eine gemerkte Szene, Spielzug für Spielzug. Wer inzwischen aufgehört hat, trägt Name und Nummer von damals. */
+export function szenenfilm(w: Welt, s: Spiel, l: Szenen, nr: number) {
+  const x = l.liste[nr]; if (!x) throw new Error('Diese Szene gibt es nicht mehr.'); const damals = new Map(s.analyse?.leute.map(m => [m.id, m])), muster = Object.values(w.spieler).find(y => y.attr.length)!;
+  const bilder: Feldbild[] = x.bilder.map((b, i) => ({
+    id: s.id, schritt: b.s, raffer: i === 0, tore: b.tore, ball: { x: b.ort[0], y: b.ort[1] }, halter: b.h, besitz: b.b, pause: !!b.pause, ruhe: b.ruhe ?? null, zug: b.zug, elfer: b.elfer ? { serie: [[true], []] } : null,
+    teams: b.auf.map((n, t) => { const a = l.auf[n], v = vk(w, t ? s.a : s.h); return { id: v.id, name: v.name, kurz: v.kurz, farbe: v.farbe, vorgaben: a.vorgaben, pressing: a.pressing, ausrichtung: a.ausrichtung, elf: [...a.elf].sort((p, q) => p[1] - q[1]).map(([id, platz, fit]) => {
+      const y = damals.get(id), m = mannbild(w, a.formation, { id, platz, fit, gelb: false, note: 6.5 }, {}, { ...muster, id, name: y?.name ?? 'Unbekannt', nr: y?.nr ?? 0, aussehen: undefined } as Spieler); return y ? { ...m, name: y.name, nr: y.nr } : m; }) }; }),
+  }));
+  return { id: s.id, art: x.art, min: x.min, team: x.team, text: x.text, tore: bilder.at(-1)!.tore, teams: bilder[0].teams.map(t => ({ name: t.name, kurz: t.kurz, farbe: t.farbe })), bilder };
+}
+export type Szenenfilm = ReturnType<typeof szenenfilm>;
+export type Szenenzeile = ReturnType<typeof szenenliste>[0];

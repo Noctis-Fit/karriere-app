@@ -1,5 +1,5 @@
 /** Verbindet Spielkern und Speicher. Läuft im Hintergrund-Thread, die Oberfläche ruft nur diese Methoden auf. */
-import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, type Ansichten, type Spielbild } from './ansichten.ts';
+import { ansichten, chancenbild, jugendZeile, kurzlage, liveanalyse, spielbild, spielZeile, szenenfilm, type Szenenfilm, type Ansichten, type Spielbild } from './ansichten.ts';
 import { besteElf, kader, mitKaderspeicher, setzeEin, wechsleFormation } from './kern/aufstellung.ts';
 import { alsEingriff, benenneUm, entferne, ergaenzeAus, findeVariante, gespielt, leereBibliothek, merke, merkeFormation, vergissFormation, wendeAn, wendeLiveAn, type Bibliothek, type Ziel as Merkziel, type Zuwachs } from './kern/bibliothek.ts';
 import { FORMATIONEN } from './kern/formationen.ts';
@@ -437,6 +437,11 @@ export class Sitzung {
   async vorbericht(): Promise<Vorbericht> {
     if (this.jugendspiel) throw new Error('Für Jugendspiele gibt es keine Analyse.');
     const w = this.arena, s = eigenesSpielHeute(w) ?? eigenesLaenderspiel(this.welt) ?? naechstesSpiel(w); if (!s) throw new Error('Zurzeit steht kein Spiel an.'); return vorbericht(w, s, this.p);
+  }
+  /** Eine Szene zum erneuten Ansehen, aus dem laufenden Spiel oder mit Kennung aus einem früheren */
+  async wiederholung(id: string | null, nr: number): Promise<Szenenfilm> {
+    if (id === null) { const w = this.arena, p = this.partie; return szenenfilm(w, w.spiele.find(s => s.id === p.id)!, p.szenen ?? { auf: [], liste: [] }, nr); }
+    const s = this.welt.spiele.find(x => x.id === id); if (!s?.szenen) throw new Error('Diese Szene gibt es nicht mehr.'); return szenenfilm(this.welt, s, s.szenen, nr);
   }
   /** Analyse des laufenden Spiels bis zu diesem Augenblick */
   async liveAnalyse() { return liveanalyse(this.arena, this.partie); }

@@ -4,8 +4,9 @@ import { Charakterkarte } from './Kabine.tsx';
 import { Marktwert } from './Marktwert.tsx';
 import { Vereinsprofil } from './Fussballwelt.tsx';
 import { Trainertaktik } from './Spielidee.tsx';
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { Analyse } from './Analyse.tsx';
+import { Szenenliste, Wiederholungsfenster } from './Szenen.tsx';
 import type { KaderZeile } from '../ansichten.ts';
 import type { Ereignis } from '../kern/typen.ts';
 import { kern } from './kern.ts';
@@ -143,10 +144,10 @@ export function Spielwerte({ w }: { w: { schuesse: number; aufsTor: number; xg: 
   return <table className="werte"><tbody>{z.map(([n, x, y, e = '']) => <tr key={n}><td>{x.toLocaleString('de')}{e}</td><th>{n}<i><b style={{ width: `${(x + y ? x / (x + y) : 0.5) * 100}%` }} /></i></th><td>{y.toLocaleString('de')}{e}</td></tr>)}</tbody></table>;
 }
 export function Bericht({ id }: { id: string }) {
-  const d = useAnsicht('bericht', id), [sicht, setSicht] = useState<'verlauf' | 'analyse'>('verlauf'); if (!d) return null;
+  const d = useAnsicht('bericht', id), [sicht, setSicht] = useState<'verlauf' | 'analyse'>('verlauf'), [szene, setSzene] = useState<number | null>(null), ohne = useCallback(() => setSzene(null), []); if (!d) return null;
   return <><div className="endstand"><span>{d.h.name}</span><b>{d.erg![0]}:{d.erg![1]}</b><span>{d.a.name}</span></div><p className="unter mitte">{d.pokal && `${d.pokal}, `}{d.runde}, {zeigeMitTag(d.datum)}, {d.stadion}{d.zuschauer && `, ${d.zuschauer.toLocaleString('de')} Zuschauer`}{d.hz && `, Halbzeit ${d.hz[0]}:${d.hz[1]}`}{d.verlaengert && ', nach Verlängerung'}{d.elfer && `, Elfmeterschießen ${d.elfer[0]}:${d.elfer[1]}`}</p><Pressehinweis spiel={id} />
     {d.analyse && <div className="mitte"><Wahl name="Bericht" wert={sicht} optionen={[['verlauf', 'Überblick'], ['analyse', 'Analyse']]} onWahl={setSicht} /></div>}
-    {d.analyse && sicht === 'analyse' ? <Analyse d={d.analyse} h={d.h} a={d.a} /> : <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für Spiele, die du angesehen oder geleitet hast.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div>}</>;
+    {d.analyse && sicht === 'analyse' ? <Analyse d={d.analyse} h={d.h} a={d.a} /> : <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.szenen.length > 0 && <Szenenliste l={d.szenen} h={d.h} a={d.a} onWahl={setSzene} />}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für Spiele, die du angesehen oder geleitet hast.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div>}{szene !== null && <Wiederholungsfenster spiel={id} l={d.szenen} nr={szene} onNr={setSzene} zu={ohne} />}</>;
 }
 /** Alles, was nicht in der Leiste unten steht, nach Bereichen. Netzwerke, Mail, Messenger, Wetten und Casino liegen auf dem Handy. */
 export function Mehr({ zu, frei, spieler, ich, besitzer }: { besitzer: boolean; zu: () => void; frei: boolean; spieler: boolean; ich: boolean }) {

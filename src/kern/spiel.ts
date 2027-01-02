@@ -23,7 +23,8 @@ import { wechselspiel, wirkung, type Wirkung } from './taktikwirkung.ts';
 import { rolleAusIdee, eignung, SPIELERROLLEN, spielweise } from './rollen.ts';
 import { NEUTRAL, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
 import { spieleDerLiga } from './spielbuch.ts';
-import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Ansprache, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
+import { beginneSzenen, erfasseSzene, vorSzene } from './szenen.ts';
+import type { Anweisung, Ereignis, EreignisArt, Pos, Schuetzen, Szenenmitschrift, Ansprache, Spiel, Spieler, Taktik, TeamWerte, Verein, Vorgaben, Welt } from './typen.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 export interface Mann { id: string; platz: number; fit: number; seit: number; gelb: boolean; note: number; /** Erwartete Tore und Vorlagen in diesem Spiel */ xg?: number; xa?: number; /** Zuversicht (-1 bis 1) und Ärger (0 bis 1), siehe emotion.ts */ mut?: number; wut?: number }
@@ -69,7 +70,7 @@ export interface Partie {
   /** Ansprachen des Nutzers in diesem Spiel (kabine.ts) */ ansprachen?: Ansprache[];
   /** Kurz berechnet, ohne einzelne Aktionen */ kurz?: true;
   /** Vorgegebener Ausgang der nächsten eigenen Chance, vom Nutzer selbst gespielt (selbst.ts) */ fest?: Chancenergebnis;
-  /** Mitschrift für die Spielanalyse, nur bei Spielen des Nutzers (analyse.ts) */ analyse?: Mitschrift;
+  /** Mitschrift für die Spielanalyse, nur bei Spielen des Nutzers (analyse.ts) */ analyse?: Mitschrift; /** Wichtige Szenen zum erneuten Ansehen, nur bei Spielen des Nutzers (szenen.ts) */ szenen?: Szenenmitschrift;
 }
 export const MAX_WECHSEL = 5;
 /** In der Verlängerung ist ein sechster Wechsel erlaubt. */
@@ -111,7 +112,7 @@ export function neuePartie(w: Welt, s: Spiel): Partie {
     besitz: z.chance(0.5) ? 0 : 1, zone: 0, seite: 1, halter: null, ballX: 0.5, ballY: 0.5, konter: false, frei: 0, vorher: null, zug: [],
     tore: [0, 0], hz: [0, 0], werte: [leer(), leer()], ereignisse: [], zufall: 0,
   };
-  p.zufall = z.s; if (!s.ohneReporter && w.verein && (s.h === w.verein || s.a === w.verein)) p.analyse = beginne();
+  p.zufall = z.s; if (!s.ohneReporter && w.verein && (s.h === w.verein || s.a === w.verein)) p.analyse = beginne(); if (w.verein && (s.h === w.verein || s.a === w.verein)) p.szenen = beginneSzenen();
   const [x, y] = p.teams.map(t => kaderstaerke(w, t.verein, 50)), ausgleich = (x - y) * AUSGLEICH / 2;
   p.teams.forEach((t, i) => { t.bonus = saisonverlauf(w, t.verein) + trainerbonus(w, w.vereine[t.verein]) + chemiebonus(w, t.verein, w.vereine[t.verein].taktik) + (i ? ausgleich : -ausgleich); t.k = kraefte(w, t); if (t.ki) t.coach = neuerCoach(w, t, (i ? y - x : x - y) + (p.neutral ? 0 : i ? -HEIMVORTEIL : HEIMVORTEIL)); });
   melde(p, 'anstoss', null, `Anpfiff im ${w.vereine[s.h].stadion}.${kulisse(w, s)}`);
@@ -226,7 +227,7 @@ const nummer = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 /** Führt einen Schritt aus und schreibt ihn für Noten und Analyse mit. Gibt false zurück, sobald das Spiel beendet ist. */
 export function schritt(w: Welt, p: Partie): boolean {
-  if (p.fertig) return false; const vor = vorSchritt(p), weiter = rechne(w, p); if (p.fest) delete p.fest; if (vor) { bewerte(p, vor); if (p.analyse) erfasse(p, p.analyse, vor); } return weiter;
+  if (p.fertig) return false; const vor = vorSchritt(p), n = p.ereignisse.length; if (p.szenen) vorSzene(p, p.szenen); const weiter = rechne(w, p); if (p.szenen) erfasseSzene(p, p.szenen, n); if (p.fest) delete p.fest; if (vor) { bewerte(p, vor); if (p.analyse) erfasse(p, p.analyse, vor); } return weiter;
 }
 function rechne(w: Welt, p: Partie): boolean {
   p.zug = []; const ruhe = p.ruhe ?? null, hetze = p.hetze ?? 0; p.ruhe = null; if (hetze) p.hetze = 0;

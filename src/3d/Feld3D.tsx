@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Spielbild } from '../ansichten.ts';
+import { merkeAufnahme } from './aufnahme.ts';
 import { Szene3D, type Anzeige, type Blick } from './szene.ts';
 
 const BLICKE: [Blick, string][] = [['tv', 'TV'], ['nah', 'Nah dran'], ['tor', 'Am Tor']], LEER: Anzeige = { name: '', text: '', var: false, karte: null };
@@ -10,7 +11,7 @@ export const szenenname = (b: Spielbild) => `${b.id}/${b.schritt}`;
 export default function Feld3D({ b, tempo, laeuft, sichtbar, onFehler, onFilm }: { b: Spielbild; tempo: number; laeuft: boolean; sichtbar: boolean; onFehler: (e: unknown) => void; onFilm: (f: Filmlaenge) => void }) {
   const ref = useRef<HTMLCanvasElement>(null), szene = useRef<Szene3D | null>(null), jetzt = useRef({ b, tempo, laeuft, sichtbar }), wecke = useRef(() => {}), [blick, setBlick] = useState<Blick>('tv'), [fehlen, setFehlen] = useState<number | null>(22), [an, setAn] = useState(LEER), [versuch, setVersuch] = useState(0), verluste = useRef<number[]>([]);
   const blickJetzt = useRef(blick); jetzt.current = { b, tempo, laeuft, sichtbar };
-  const spiele = useCallback((s: Szene3D, x: Spielbild) => { const a = s.setze(x); if (a) onFilm({ szene: szenenname(x), dauer: a.dauer, sichtbar: a.sichtbar, seit: performance.now() }); }, [onFilm]);
+  const spiele = useCallback((s: Szene3D, x: Spielbild) => { const a = s.setze(x); if (a) merkeAufnahme(x.id, x.schritt, a); if (a) onFilm({ szene: szenenname(x), dauer: a.dauer, sichtbar: a.sichtbar, seit: performance.now() }); }, [onFilm]);
   // Ab dem zweiten Versuch zeichnet die Ansicht sparsamer.
   useEffect(() => {
     const c = ref.current!, sparsam = versuch > 0; let id = 0, zuletzt = 0, nachlauf = 0, s: Szene3D, dichte = sparsam ? 1 : Math.min(2, devicePixelRatio || 1), bilder = 0, seit = 0, weg = false, wartezeit = 0;

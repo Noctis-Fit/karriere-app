@@ -169,9 +169,17 @@ export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; t
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
 export interface TeamWerte { schuesse: number; aufsTor: number; xg: number; besitz: number; ecken: number; fouls: number; abseits?: number; /** Gespielte und angekommene Pässe */ paesse?: number; angekommen?: number; graetschen?: number; /** Vom Gegner geblockte Schüsse */ geblockt?: number }
 export interface Spiel {
-  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage; /** Jugendspiele laufen ohne Kommentatoren, damit niemand über Minderjährige urteilt */ ohneReporter?: boolean;
+  id: string; liga: string; tag: number; datum: string; h: string; a: string; /** Nur bei Spielen des Nutzers */ reportage?: Reportage; /** Szenen der letzten eigenen Spiele */ szenen?: Szenen; /** Jugendspiele laufen ohne Kommentatoren, damit niemand über Minderjährige urteilt */ ohneReporter?: boolean;
   erg: [number, number] | null; hz?: [number, number]; /** Name der Runde außerhalb der Liga, z. B. Relegation */ runde?: string; /** Paarung innerhalb der Entscheidungsspiele */ paar?: string; /** Kommt bei Gleichstand weiter */ vorteil?: string; neutral?: boolean; /** Spielort auf neutralem Platz */ ort?: string; zuschauer?: number; /** Das Ergebnis fiel nach Verlängerung */ verlaengert?: boolean; elfer?: [number, number]; /** Bei Gleichstand direkt ins Elfmeterschießen */ ohneVerlaengerung?: true; /** Abweichende Regeln, sonst gilt ablauf.ts */ ablauf?: { entscheidung?: boolean; verlaengerung?: boolean; elfmeter?: boolean; var?: boolean; tore?: number }; ereignisse?: Ereignis[]; werte?: [TeamWerte, TeamWerte]; /** Nur bei Spielen des Nutzers */ analyse?: Spielanalyse;
 }
+/** Szenen zum erneuten Ansehen (szenen.ts) */
+export type Szenenart = 'tor' | 'var' | 'aberkannt' | 'rot' | 'strafstoss' | 'elfmeter' | 'pfosten' | 'chance' | 'gelb';
+export interface Szenenaufstellung { team: 0 | 1; formation: string; ausrichtung: Stufe; pressing: Stufe; vorgaben: Vorgaben; /** Spieler, Platz in der Formation, Fitness */ elf: [string, number, number][] }
+/** Stand nach einem Spielzug: Schritt, Tore, Ballbesitz, Ballführender, Ort des Balls, Nummern der beiden Aufstellungen */
+export interface Szenenbild { s: number; tore: [number, number]; b: 0 | 1; h: string | null; ort: [number, number]; auf: [number, number]; zug: import('./spiel.ts').Zug[]; ruhe?: import('./spiel.ts').Standard; pause?: true; /** Im Elfmeterschießen */ elfer?: true }
+export interface Szene { art: Szenenart; von: string; team: 0 | 1; min: string; text: string; bilder: Szenenbild[] }
+export interface Szenen { auf: Szenenaufstellung[]; liste: Szene[] }
+export interface Szenenmitschrift extends Szenen { letzte: Szenenbild[] }
 /** Ein Spieler in der Spielanalyse. `w`: Werte in der Reihenfolge von WERTE (analyse.ts), `heat`: je Feld des Rasters ein Zeichen, `mit` und `ohne`: mittlerer Ort bei eigenem und gegnerischem Ballbesitz. */
 export interface Analysemann { id: string; name: string; nr: number; pos: Pos; team: 0 | 1; min: number; /** Eingewechselt */ ein?: true; note: number; fit: number; w: number[]; heat: string; mit: [number, number]; ohne: [number, number] }
 /** Abgelegte Analyse eines Spiels. Spieler stehen als Nummer in `leute`, Orte in Prozent des Felds aus Sicht der angreifenden Mannschaft (100 ist das gegnerische Tor). */
