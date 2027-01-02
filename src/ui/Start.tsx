@@ -10,6 +10,8 @@ import ball from './bilder/ball.webp';
 import pokal from './bilder/pokal.webp';
 import type { Spielart } from '../kern/typen.ts';
 import { Spielerformular, fertig, STARTWAHL } from './Spielerformular.tsx';
+import { Sicherung, SichernKnopf, sicherungsstand } from './Sicherung.tsx';
+import { istGesichert } from '../speicher/abgleich.ts';
 import { Logo, Winkel, Zeichen } from './Symbole.tsx';
 import { Fenster, FLAGGE, LAND, LigaWahl, useApp, Wahl, zeige, type Seite } from './teile.tsx';
 import { Held, TopNews, Uebersicht, Vereinskarte } from './Zuhause.tsx';
@@ -20,15 +22,10 @@ const MODI = { trainer: ['Cheftrainer', 'Du stellst auf, gibst Taktik und Einzel
   spieler: ['Fußballer', 'Du bist selbst Spieler: Du trainierst, erkämpfst dir deinen Platz, spielst deine Szenen im Live-Spiel und wählst deine Vereine.', 'Selbst spielen & Karriere machen'], alles: ['Alles in einem', 'Du bist Cheftrainer, Sportdirektor und Spieler desselben Vereins: Du planst den Kader, stellst auf und spielst selbst mit.', 'Coachen, führen & selbst spielen'] } as const;
 const REIHE = ['sportdirektor', 'trainer', 'spieler', 'alles'] as const, BILD = { trainer: tafel, sportdirektor: direktor, spieler: ball, alles: pokal }, BILDZEICHEN = { trainer: 'trainer', sportdirektor: 'direktor', spieler: 'ball', alles: 'team' } as const;
 
-export async function gibDatei(name: string, inhalt: Uint8Array) {
-  const datei = new File([inhalt as BlobPart], name, { type: 'application/octet-stream' });
-  if (navigator.canShare?.({ files: [datei] })) { try { await navigator.share({ files: [datei] }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
-}
 export const DateiKnopf = ({ text, onDatei, haupt }: { text: string; onDatei: (f: File) => void; haupt?: boolean }) => <label className={haupt ? 'knopf haupt' : 'knopf'}>{text}<input type="file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onDatei(f); }} /></label>;
 
 export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, ziel?: Seite) => void }) {
-  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, setEinst] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
+  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, setEinst] = useState(false), [abgleich, setAbgleich] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
   const hole = useCallback(async () => {
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
@@ -40,6 +37,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
   useEffect(() => { hole(); }, [hole, ansicht]);
   if (!l && kaputt) return <p className="leer">Auf diesem Gerät lässt sich nichts speichern. Öffne die App in einem normalen, nicht privaten Browserfenster.</p>;
   if (!l) return <p className="leer">Lädt …</p>;
+  const staende = l.plaetze.flatMap(p => p.stand ?? []), offen = staende.filter(m => !istGesichert(m.abgleich)).length;
   const fehler = einst ? abstuerze() : [];
   const frisch = () => setAnsicht(n => n + 1);
   const lade = async (p: string, ziel?: Seite, fassung?: number) => { if (beschaeftigt.current) return; beschaeftigt.current = true; setLaedt('Karriere wird geladen …'); const r = await tu(kern.lade(p, fassung)); beschaeftigt.current = false; setLaedt(''); if (r) auf(r.live, r.hinweis, ziel); };
@@ -52,6 +50,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
       {z && <Vereinskarte name={z.vereinName} v={{ kurz: lage?.kurz ?? '–', farbe: z.farbe }} l={lage} unter={zeige(z.datum)} onClick={() => lade(z.platz)} />}
       <div className="modi">{REIHE.map(m => { const n = l.plaetze.filter(p => p.modus === m && p.stand).length; return <button key={m} className="modus" style={{ backgroundImage: `linear-gradient(90deg, #111215 15%, #111215b8 60%, #11121566), url("${BILD[m]}")` }} onClick={() => setModus(m)}>
         <Zeichen n={BILDZEICHEN[m]} /><b>{MODI[m][0]}</b><span>{MODI[m][2]}</span><small>{n ? `${n} von 3 Karrieren` : 'Neue Karriere'}</small><i><Winkel /></i></button>; })}</div>
+      <button className="sicherband" onClick={() => setAbgleich(true)}><Zeichen n="wolke" /><span><b>Sichern und übertragen</b><small>{!staende.length ? 'Karriere aus iCloud Drive holen' : !offen ? 'Alles in Dateien gesichert' : offen === 1 ? '1 Karriere mit neuem Stand' : `${offen} Karrieren mit neuem Stand`}</small></span><Winkel /></button>
       {z && lage && <><Uebersicht l={lage} spiel alle={() => lade(z.platz, { art: 'liga' })} /><TopNews l={lage} alle={() => lade(z.platz, { art: 'medien' })} /></>}
     </div>
     {modus && <Fenster titel={MODI[modus][0]} zu={() => setModus(null)}><p className="unter">{MODI[modus][1]}</p>
@@ -59,11 +58,12 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
         ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[modus][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => { setModus(null); setWeg(p.platz); }}>Verwalten</button></div>
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
     {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
-      <h3>Karrieren sichern</h3><p className="unter">Öffne einen Modus und tippe bei einer Karriere auf Verwalten. Dort kannst du sie als Datei sichern oder löschen.</p>
+      <h3>Karrieren sichern</h3><p className="unter">Lege deine Karrieren in iCloud Drive ab und hole sie auf dem anderen Gerät. Löschen kannst du eine Karriere im jeweiligen Modus mit Verwalten.</p><button onClick={() => { setEinst(false); setAbgleich(true); }}>Sichern und übertragen</button>
       {fehler.length > 0 && <><h3>Fehlerprotokoll</h3><p className="unter">Beendet sich die App unerwartet oder scheitert eine Berechnung, steht es hier. Die Liste bleibt auf diesem Gerät. Kopiere sie, wenn du einen Fehler meldest.</p>
         <ul className="abstuerze">{fehler.slice(0, 8).map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt.split(' | ')[0].slice(0, 200)}{a.mal ? ` (${a.mal} Mal)` : ''}</li>)}</ul>{fehler.length > 8 && <p className="unter">Dazu {fehler.length - 8} ältere Einträge.</p>}
         <div className="fuss"><button onClick={() => { void navigator.clipboard.writeText(protokollText()).then(() => melde('Fehlerprotokoll kopiert.'), () => melde('Kopieren ist hier nicht erlaubt.')); }}>Protokoll kopieren</button><button onClick={() => { leereProtokoll(); setEinst(false); }}>Protokoll leeren</button></div></>}
       <p className="unter">App-Stand {APPSTAND}</p></Fenster>}
+    {abgleich && <Sicherung staende={staende} zu={() => setAbgleich(false)} frisch={frisch} />}
     {laedt && <div className="laedt" role="status">{laedt}</div>}
     {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}
     {weg && <Verwalten platz={weg} stand={l.plaetze.find(p => p.platz === weg)!.stand!} hole={nr => { const p = weg; setWeg(null); void lade(p, undefined, nr); }} zu={() => { setWeg(null); frisch(); }} />}
@@ -98,9 +98,9 @@ function Neu({ l, platz, zu, auf, frisch }: { l: Lage; platz: string; zu: () => 
   </Fenster>;
 }
 function Verwalten({ platz, stand, hole, zu }: { platz: string; stand: NonNullable<Lage['plaetze'][number]['stand']>; hole: (nr: number) => void; zu: () => void }) {
-  const { tu, melde } = useApp(), [sicher, setSicher] = useState(false), [wahl, setWahl] = useState<number>(), alt = [...stand.sicherungen ?? []].filter(x => x.nr !== stand.fassungen.at(-1)).reverse();
-  return <Fenster titel={stand.vereinName} zu={zu}><p>Sichere die Karriere als Datei, zum Beispiel in der Dateien-App. Damit kannst du sie auch auf ein anderes Gerät übertragen.</p>
-    <div className="fuss"><button className="haupt" onClick={async () => { if ((globalThis as any).VORSCHAU) return melde('In der Vorschau sind keine Dateien möglich. Das geht erst in der installierten App.'); const d = await tu(kern.exportiere(platz)); if (d) await gibDatei(d.name, d.inhalt); }}>Als Datei sichern</button>
+  const { tu } = useApp(), [sicher, setSicher] = useState(false), [wahl, setWahl] = useState<number>(), alt = [...stand.sicherungen ?? []].filter(x => x.nr !== stand.fassungen.at(-1)).reverse();
+  return <Fenster titel={stand.vereinName} zu={zu}><p>Sichere die Karriere als Datei, zum Beispiel in der Dateien-App. Damit kannst du sie auch auf ein anderes Gerät übertragen. {sicherungsstand(stand)}.</p>
+    <div className="fuss"><SichernKnopf plaetze={[platz]} fertig={zu} />
       {sicher ? <button className="gefahr" onClick={async () => { await tu(kern.loesche(platz).then(() => loescheVideos(platz).catch(() => {}))); zu(); }}>Endgültig löschen</button> : <button onClick={() => setSicher(true)}>Karriere löschen</button>}</div>
     <h3>Ältere Sicherungen</h3><p className="unter">Etwa alle vier Monate der Spielzeit bleibt ein Stand liegen, höchstens drei.{alt.length ? ' Holst du einen zurück, bleibt dein jetziger Stand als Sicherung erhalten.' : ' Noch gibt es keine ältere.'}</p>
     {alt.map(x => <div key={x.nr} className="platz voll"><button onClick={() => setWahl(wahl === x.nr ? undefined : x.nr)}><b>{zeige(x.datum)}</b><span>Gespeichert am {new Date(x.gespeichert).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span></button>{wahl === x.nr && <button className="haupt" onClick={() => hole(x.nr)}>Zurückholen</button>}</div>)}</Fenster>;
