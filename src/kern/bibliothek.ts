@@ -3,7 +3,7 @@
  * Rollen und Anweisungen hängen deshalb am Platz in der Formation und nicht am Spieler. Nur wer die Startelf mitspeichert, merkt sich auch Namen.
  */
 import { bereiteVor, einsatzbereit, wechsleFormation } from './aufstellung.ts';
-import { FORMATIONEN, formationsname, saubererName } from './formationen.ts';
+import { FORMATIONEN, formationsKennung, formationsname, NAMENSLAENGE, saubererName } from './formationen.ts';
 import { SPIELERROLLEN } from './rollen.ts';
 import { aendereTaktik, type Eingriff, type Partie, type Team } from './spiel.ts';
 import { ideenname, setzeIdee, setzeVorgaben, TAKTIKEN, vorgabenVon } from './taktiken.ts';
@@ -102,3 +102,29 @@ export function merkeFormation(b: Bibliothek, f: string, statt?: string) {
   if (i >= 0) b.formationen[i] = f; else { if (b.formationen.length >= MAX_FORMATIONEN) throw new Error(`Mehr als ${MAX_FORMATIONEN} eigene Formationen sind nicht möglich.`); b.formationen.push(f); }
 }
 export function vergissFormation(b: Bibliothek, f: string) { b.formationen = b.formationen.filter(x => x !== f); }
+
+/* ---------- Abgleich mit dem anderen Gerät ---------- */
+/** Inhalt ohne Rücksicht auf die Reihenfolge der Felder */
+const inhalt = (x: unknown): string => JSON.stringify(x, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+const plaetze = (f: string) => inhalt(FORMATIONEN[f]), lesbar = (v: Variante) => !!FORMATIONEN[v.formation] && !!TAKTIKEN[v.stil] && Array.isArray(v.rollen) && Array.isArray(v.anweisungen);
+/** `voll`: So viele passten wegen der Obergrenzen nicht mehr hinein. */
+export interface Zuwachs { taktiken: number; formationen: number; voll: number }
+/**
+ * Nimmt auf, was `andere` zusätzlich enthält. Vorhandenes wird nie geändert oder gelöscht. Gleicher Inhalt kommt nicht doppelt hinein,
+ * auch wenn er hier anders heißt. Trägt etwas anderes denselben Namen, bekommt das Neue den Zusatz `von`.
+ */
+export function ergaenzeAus(b: Bibliothek, andere: Bibliothek, von: string): Zuwachs {
+  const r: Zuwachs = { taktiken: 0, formationen: 0, voll: 0 }; if (andere?.fassung !== 1) return r;
+  const frei = (name: string, belegt: string[]) => { let n = name; for (let i = 1; belegt.includes(n); i++) { const zusatz = ` (${von}${i > 1 ? ` ${i}` : ''})`; n = saubererName(name.slice(0, Math.max(1, NAMENSLAENGE - zusatz.length)) + zusatz, name); } return n; };
+  for (const f of andere.formationen ?? []) {
+    if (!FORMATIONEN[f] || Object.hasOwn(FORMATIONEN, f) || b.formationen.some(x => plaetze(x) === plaetze(f))) continue;
+    if (b.formationen.length >= MAX_FORMATIONEN) { r.voll++; continue; }
+    const name = formationsname(f), neu = frei(name, [...Object.keys(FORMATIONEN), ...b.formationen.map(formationsname)]); b.formationen.push(neu === name ? f : formationsKennung(neu, FORMATIONEN[f])); r.formationen++;
+  }
+  for (const e of andere.eintraege ?? []) {
+    const varianten = e.varianten.filter(lesbar).slice(0, MAX_VARIANTEN); if (!varianten.length || b.eintraege.some(x => inhalt(x.varianten) === inhalt(varianten))) continue;
+    if (b.eintraege.length >= MAX_EINTRAEGE) { r.voll++; continue; }
+    b.eintraege.push({ id: Math.max(0, ...b.eintraege.map(x => x.id)) + 1, name: frei(e.name, b.eintraege.map(x => x.name)), varianten: structuredClone(varianten) }); r.taktiken++;
+  }
+  return r;
+}
