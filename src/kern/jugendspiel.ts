@@ -10,7 +10,7 @@ import { FORMATIONEN } from './formationen.ts';
 import { alsSpieler, jugendverein, kaderFuer, mannschaft, meldeErgebnis, type Jugendalter, type Talent } from './jugend.ts';
 import { eigeneJugendspiele, stand, teamName, YL, type Jugendspiel } from './jugendliga.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, gespielteMinuten, type Mann, type Partie } from './spiel.ts';
-import { VERLETZUNGEN } from './tag.ts';
+import { wuerfleVerletzung } from './medizin.ts';
 import { leereStatistik } from './welt.ts';
 import { verstaerkung } from './youthleague.ts';
 import { nachJugendspiel } from './trainerarbeit.ts';
@@ -88,7 +88,7 @@ export function werteJugendspiel(w: Welt, s: Jugendspiel, p: Partie) {
     const x = e.spieler ? mein.get(e.spieler) : undefined; if (!x) continue;
     if (e.art === 'tor') { x.stat.tore++; const v = e.vorlage ? mein.get(e.vorlage) : undefined; if (v) v.stat.vor++; tore.push(v ? [minuten(e.min), x.name, v.name] : [minuten(e.min), x.name]); }
     if (e.art === 'rot') { x.stat.rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(1, 3); }
-    if (e.art === 'verletzung') { const [art, a, b] = e.kopf ? ['Gehirnerschütterung', 7, 14] as const : z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, j.verein, 'medizin') * 0.05)))) }; }
+    if (e.art === 'verletzung') { const v = wuerfleVerletzung(z, { kopf: !!e.kopf }); x.verletzt = { art: v.art, teil: v.teil, seit: w.datum, bis: plusTage(w.datum, Math.max(3, Math.round(v.tage * (1.15 - stufe(w, j.verein, 'medizin') * 0.05)))) }; }
   }
   for (const x of gaeste) if (x.stat.sp) { w.spieler[x.id].fit = x.fit; w.spieler[x.id].verletzt = x.verletzt; }
   j.spiele[s.id] = { e: erg, ...(elfer && { elfer }), tore, bericht: { datum: s.datum, tag: s.tag, runde: s.runde, wettbewerb: s.wettbewerb, alter: s.alter, h: s.h, a: s.a, hz: p.hz, ereignisse: p.ereignisse.map(e => ({ ...e, ...(e.spieler && !mein.has(e.spieler) && { spieler: undefined }), ...(e.vorlage && !mein.has(e.vorlage) && { vorlage: undefined }) })), werte: p.werte } };
