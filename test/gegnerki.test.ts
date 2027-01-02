@@ -3,7 +3,7 @@ import { bereiteVor } from '../src/kern/aufstellung.ts';
 import { beruhige, laune, nachTreffer, stimmungsbild } from '../src/kern/emotion.ts';
 import { FORMATIONEN } from '../src/kern/formationen.ts';
 import { gangart, schalte } from '../src/kern/gegnerki.ts';
-import { berechneKomplett, frische, neuePartie, passePartieAn, schritt, type Partie } from '../src/kern/spiel.ts';
+import { aendereTaktik, berechneKomplett, frische, neuePartie, passePartieAn, schritt, type Partie } from '../src/kern/spiel.ts';
 import { gegenmittel, vorteil, wechselspiel } from '../src/kern/taktikwirkung.ts';
 import { NEUTRAL } from '../src/kern/taktiken.ts';
 import { beobachtet, matchplan } from '../src/kern/trainertaktik.ts';
@@ -82,4 +82,11 @@ test('ein laufendes Spiel aus einer älteren Fassung geht weiter, Speichern änd
   const w = welt(), a = neuePartie(w, paar(5)); for (let i = 0; i < 180; i++) schritt(w, a); const b: Partie = JSON.parse(JSON.stringify(a)); zuEnde(w, a); zuEnde(w, passePartieAn(w, b)!); const roh = (x: Partie) => JSON.parse(JSON.stringify(x)); expect(roh(b)).toEqual(roh(a));
   const alt = neuePartie(w, paar(6)); for (let i = 0; i < 180; i++) schritt(w, alt); for (const t of alt.teams) { delete t.coach; for (const m of t.elf) { delete m.mut; delete m.wut; } } delete alt.bild; delete alt.launen; delete alt.hitze;
   passePartieAn(w, alt); for (const t of alt.teams) expect(t.coach).toBeDefined(); zuEnde(w, alt); expect(alt.fertig).toBe(true); expect(berechneKomplett(w, paar(7)).tore).toEqual(berechneKomplett(w, paar(7)).tore);
+});
+
+test('als Fußballer: Wem der Trainer vertraut, der bleibt länger auf dem Platz, und eigene Anweisungen stören den Trainer nicht', () => {
+  const w = testwelt('trainer'); w.amt = 'spieler'; for (const v of ['v0', 'v9']) bereiteVor(w, w.vereine[v]); w.verein = 'v0';
+  const id = w.vereine.v0.taktik.elf[1]!, minuten = (trainer: number) => { w.ich = { id, trainer } as Welt['ich']; let n = 0; for (let i = 0; i < 250; i++) { const p = neuePartie(w, paar(i, 'v0', 'v9')); while (schritt(w, p)) if (p.teams[0].elf.some(m => m.id === id)) n++; } return n / 750; };
+  const wenig = minuten(5), viel = minuten(95); console.log('Minuten bei wenig und viel Vertrauen', wenig, viel); expect(viel).toBeGreaterThan(wenig + 4);
+  const p = neuePartie(w, paar(1, 'v0', 'v9')); expect(p.teams[0].coach).toBeDefined(); p.teams[0].coach!.gang = 2; aendereTaktik(w, p, 0, { anweisungen: { [id]: 'offensiver' } }); expect(p.teams[0].coach!.gang).toBe(2); aendereTaktik(w, p, 0, { pressing: 1 }); expect(p.teams[0].coach!.gang).toBe(0);
 });

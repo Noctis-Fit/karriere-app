@@ -7,9 +7,9 @@ import { besteElf } from './aufstellung.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { kraefte, maxWechsel, meldeTaktik, wechsle, wirksam, type Partie, type Team } from './spiel.ts';
 import { staerkeAuf } from './staerke.ts';
-import { binIch, zuneigung } from './trainerteam.ts';
 import { gegenmittel, type Taktikwerte } from './taktikwirkung.ts';
 import { vorgabenVon } from './taktiken.ts';
+import { binIch, zuneigung } from './trainerteam.ts';
 import type { Pos, Spieler, Stufe, Vorgaben, Welt } from './typen.ts';
 import type { Zufall } from './zufall.ts';
 
@@ -21,6 +21,8 @@ export type Grundlage = Pick<Team, 'formation' | 'stil' | 'vorgaben' | 'ausricht
 /** Fähigkeit des Trainers, ein Spiel zu lesen, und was er heute schon getan hat */
 export interface Coach { /** Anteil der Gelegenheiten, bei denen er handelt */ blick: number; /** Kaderstärke gegenüber dem Gegner, mit Heimvorteil */ abstand: number; /** Nächster Blick aufs Spiel */ naechster: number; gang: Gang; basis: Grundlage; antworten: number; fenster: number }
 
+/** Als Fußballer: Vertraut der Trainer dem Nutzer, bleibt dieser länger auf dem Platz und kommt früher hinein. */
+const lust = (w: Welt, id: string) => binIch(w, id) ? zuneigung(w) : 0;
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export function neuerCoach(w: Welt, t: Team, abstand: number): Coach {
   const x = w.trainer?.[w.vereine[t.verein].trainer]; const blick = klemme(0.3 + (x?.flexibel ?? 0.4) * 0.35 + ((x?.koennen ?? 60) - 60) * 0.008, 0.15, 0.95); return { blick, abstand, naechster: Math.round((92 - blick * 40) / 3) * 3, gang: 0, basis: grundlage(t), antworten: 0, fenster: 0 };
@@ -43,8 +45,8 @@ export function gangart(min: number, stand: number, abstand: number, ko = false)
 }
 
 /** Verteilt Spieler auf Plätze, sodass sie zusammen möglichst stark sind. Wer übrig ist, bleibt draußen. */
-export function verteile(l: { s: Spieler; fit: number }[], plaetze: Pos[]): number[] {
-  const g = plaetze.map(pos => l.map(x => staerkeAuf(x.s, pos) * (0.6 + 0.4 * Math.min(1, x.fit / 90)))), wer = plaetze.map(() => -1), frei = new Set(l.keys());
+export function verteile(l: { s: Spieler; fit: number; lust?: number }[], plaetze: Pos[]): number[] {
+  const g = plaetze.map(pos => l.map(x => staerkeAuf(x.s, pos) * (0.6 + 0.4 * Math.min(1, x.fit / 90)) + (x.lust ?? 0))), wer = plaetze.map(() => -1), frei = new Set(l.keys());
   for (const { i, j } of plaetze.flatMap((_, i) => l.map((_, j) => ({ i, j }))).sort((a, b) => g[b.i][b.j] - g[a.i][a.j])) if (wer[i] < 0 && frei.has(j)) { wer[i] = j; frei.delete(j); }
   for (let runde = 0; runde < 3; runde++) for (let i = 0; i < wer.length; i++) {
     for (let k = i + 1; k < wer.length; k++) if (wer[i] >= 0 && wer[k] >= 0 && g[i][wer[k]] + g[k][wer[i]] > g[i][wer[i]] + g[k][wer[k]] + 0.01) [wer[i], wer[k]] = [wer[k], wer[i]];
@@ -60,12 +62,12 @@ function besetzteplaetze(formation: string, n: number): number[] {
 }
 /** Neue Formation, dabei kommen bis zu `neue` passende Spieler von der Bank. Gibt zurück, wie viele eingewechselt wurden. */
 function ordne(w: Welt, p: Partie, i: 0 | 1, formation: string, neue: number): number {
-  const t = p.teams[i], frei = besetzteplaetze(formation, t.elf.length), pos = frei.map(x => FORMATIONEN[formation][x].pos), feld = t.elf.map(m => ({ s: w.spieler[m.id], fit: m.fit }));
-  const bank = t.bank.map(id => w.spieler[id]).filter(s => s.pos !== 'TW').map(s => ({ s, fit: s.fit })), n = Math.min(neue, maxWechsel(p) - t.wechsel);
+  const t = p.teams[i], frei = besetzteplaetze(formation, t.elf.length), pos = frei.map(x => FORMATIONEN[formation][x].pos), feld = t.elf.map(m => ({ s: w.spieler[m.id], fit: m.fit, lust: lust(w, m.id) }));
+  const bank = t.bank.map(id => w.spieler[id]).filter(s => s.pos !== 'TW').map(s => ({ s, fit: s.fit, lust: lust(w, s.id) })), n = Math.min(neue, maxWechsel(p) - t.wechsel);
   let pool = feld; for (let k = 0; k < n; k++) {
     // Erst sehen, welchem Platz am meisten geholfen wäre, dann den Besten dafür dazunehmen.
     const wer = verteile(pool, pos); let hilf: (typeof bank)[0] | null = null, plus = 3;
-    for (const b of bank) if (!pool.includes(b)) pos.forEach((q, j) => { const jetzt = pool[wer[j]], d = wirksam(b.s, q, b.fit) - wirksam(jetzt.s, q, jetzt.fit); if (q !== 'TW' && d > plus) { plus = d; hilf = b; } });
+    for (const b of bank) if (!pool.includes(b)) pos.forEach((q, j) => { const jetzt = pool[wer[j]], d = wirksam(b.s, q, b.fit) + b.lust - wirksam(jetzt.s, q, jetzt.fit) - jetzt.lust; if (q !== 'TW' && d > plus) { plus = d; hilf = b; } });
     if (!hilf) break; pool = [...pool, hilf];
   }
   const wer = verteile(pool, pos).map(j => pool[j].s.id), raus = t.elf.filter(m => !wer.includes(m.id)).map(m => m.id), rein = wer.filter(id => !t.elf.some(m => m.id === id));
@@ -105,7 +107,7 @@ function antworte(w: Welt, p: Partie, i: 0 | 1): boolean {
     const alle = b[0] + b[1] + b[2];
     if (b[3] > 0.4 && b[3] > alle * 0.35 && t.vorgaben.linie > -1 && c.gang < 2) return mache('Die Abwehr steht tiefer, weil der Gegner zu oft dahinter kam', { linie: (t.vorgaben.linie - 1) as Stufe });
     // Die rechte Angriffsseite des Gegners trifft auf unseren Linksverteidiger.
-    const seite = b[2] > b[0] ? 2 : 0, av = t.elf.find(m => FORMATIONEN[t.formation][m.platz].pos === (seite ? 'LV' : 'RV')); if (av && b[seite] > 0.45 && b[seite] > alle * 0.5 && !t.anweisungen[av.id]) { t.anweisungen = { ...t.anweisungen, [av.id]: 'defensiver' }; return mache(`${w.spieler[av.id].name} bleibt hinten, über ${seite ? 'links' : 'rechts'} kam zu viel durch`, {}); }
+    const seite = b[2] > b[0] ? 2 : 0, av = t.elf.find(m => FORMATIONEN[t.formation][m.platz].pos === (seite ? 'LV' : 'RV')); if (av && b[seite] > 0.45 && b[seite] > alle * 0.5 && !t.anweisungen[av.id] && !binIch(w, av.id)) { t.anweisungen = { ...t.anweisungen, [av.id]: 'defensiver' }; return mache(`${w.spieler[av.id].name} bleibt hinten, über ${seite ? 'links' : 'rechts'} kam zu viel durch`, {}); }
   }
   const g = c.gang < 3 && c.gang > -2 ? gegenmittel(werte(t), werte(er)) : null; return !!g && mache(g.text, g.neu);
 }
@@ -114,15 +116,13 @@ function antworte(w: Welt, p: Partie, i: 0 | 1): boolean {
 function wechselAus(w: Welt, p: Partie, i: 0 | 1, z: Zufall, min: number, stand: number, pause: boolean) {
   const t = p.teams[i], c = t.coach!; if (t.wechsel >= maxWechsel(p) || !t.bank.length || (!pause && c.fenster >= (min > 90 ? 4 : 3))) return;
   const grenze = pause ? 2.5 : min < 55 ? 3 : min < 66 ? -3.5 : min < 80 ? -6.5 : -9, hoechstens = pause ? 1 : min < 55 ? 1 : 2, entschieden = Math.abs(stand) >= 3; let n = 0;
-  // Spielt der Nutzer selbst Fußball, zählt, wie sehr der Trainer ihm vertraut.
-  const lust = (id: string) => binIch(w, id) ? zuneigung(w) : 0;
   for (; n < hoechstens && t.wechsel < maxWechsel(p); n++) {
     const pl = FORMATIONEN[t.formation], feld = t.bank.map(id => w.spieler[id]).filter(s => s.pos !== 'TW'); let best: { raus: string; rein: string; plus: number } | null = null;
     for (const m of t.elf) {
-      const pos = pl[m.platz].pos; if (pos === 'TW' || m.seit) continue; const jetzt = wirksam(w.spieler[m.id], pos, m.fit, undefined, m.mut);
+      const pos = pl[m.platz].pos; if (pos === 'TW' || m.seit) continue; const jetzt = wirksam(w.spieler[m.id], pos, m.fit, undefined, m.mut) + lust(w, m.id);
       // Verwarnte und Gereizte sind ein Risiko. Ist das Spiel entschieden, werden die Müden geschont.
       const extra = (m.gelb ? 1.5 + (m.wut ?? 0) * 6 : 0) + Math.max(0, 70 - m.fit) * (entschieden ? 0.3 : 0.08);
-      for (const s of feld) { const plus = wirksam(s, pos, s.fit) - jetzt + extra + lust(s.id) - lust(m.id); if (!best || plus > best.plus) best = { raus: m.id, rein: s.id, plus }; }
+      for (const s of feld) { const plus = wirksam(s, pos, s.fit) + lust(w, s.id) - jetzt + extra; if (!best || plus > best.plus) best = { raus: m.id, rein: s.id, plus }; }
     }
     // Der letzte Wechsel bleibt für die Schlussphase, wenn er nicht wirklich hilft.
     if (!best || best.plus < (maxWechsel(p) - t.wechsel === 1 && min < 78 ? 2 : grenze) || !z.chance(0.88)) break; wechsle(w, p, i, best.raus, best.rein);

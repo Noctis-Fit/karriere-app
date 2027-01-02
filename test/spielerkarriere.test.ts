@@ -22,7 +22,7 @@ const wahl = (o: Partial<Extract<Spielerwahl, { art: 'neu' }>> = {}): Spielerwah
 const spieler = (ich: Spielerwahl = wahl(), verein = 'v5', saat = 3, d: Startdaten = testdaten()) => neueWelt(d, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', amt: 'spieler', ich, verein, saat });
 const vereint = (ich: Spielerwahl = wahl(), verein = 'v5', saat = 3) => neueWelt(testdaten(), { id: 't', name: 'T', nutzer: 'Ich', modus: 'sportdirektor', vereint: true, ich, verein, saat });
 function tag(w: Welt) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); } weiter(w, 'tag'); }
-function bis(w: Welt, datum: string, jeden?: (w: Welt) => void) { while (w.datum < datum) { mitKaderspeicher(() => tag(w)); jeden?.(w); } }
+function bis(w: Welt, datum: string, jeden?: (w: Welt) => void) { while (w.datum < datum) { mitKaderspeicher(() => tag(w)); if (w.verein && w.vorstand) w.vorstand.vertrauen = Math.max(w.vorstand.vertrauen, 60); /* sonst entscheidet der Zufallsverlauf über eine Entlassung */ jeden?.(w); } }
 
 const ALLE = ['kopf', 'zentrale', 'kader', 'taktik', 'liga', 'kalender', 'spielplan', 'post', 'transfers', 'finanzen', 'fans', 'scouting', 'personal', 'karriere', 'medien', 'archiv', 'datenlage', 'meinspieler'] as const;
 const zeigeAlle = (w: Welt, nur: readonly (typeof ALLE)[number][] = ALLE) => { for (const n of nur) expect(() => JSON.stringify((ansichten[n] as (w: Welt) => unknown)(w)), n).not.toThrow(); if (w.ich) expect(() => ansichten.spieler(w, w.ich!.id)).not.toThrow(); };
