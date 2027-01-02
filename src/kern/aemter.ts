@@ -8,7 +8,7 @@ import { plusTage, tageZwischen, zeige } from './datum.ts';
 import { geplanterLohn, hindernis, preis, abloesefrei, vereinbare, zeigeGeld } from './markt.ts';
 import { neueKlausel, provision } from './klauseln.ts';
 import { amtRang, hatPraesident } from './stab.ts';
-import { istCoTrainer, istJugendtrainer, istSpieler } from './trainerteam.ts';
+import { istCoTrainer, istJugendtrainer, istSpieler, pruefeMitglieder } from './trainerteam.ts';
 import { AEMTER, type Amt, type Freigabe, type Fuehrung, type Spieler, type Strategie, type Verein, type Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
 import { unterAuflagen } from './wirtschaft.ts';
@@ -27,10 +27,10 @@ export const AUFGABEN: Record<Amt, string> = {
 };
 export const aktuell = (w: Welt): Amt => w.amt ?? w.modus;
 /** Amt zu Beginn, für Stationen aus alten Spielständen ohne eigene Angabe */
-export const anfangsamt = (w: Welt): Amt => !w.start || w.start === 'alles' ? w.modus : w.start;
+export const anfangsamt = (w: Welt): Amt => w.start === 'besitzer' ? 'praesident' : !w.start || w.start === 'alles' ? w.modus : w.start;
 /** Bezeichnung des Nutzers, im gemeinsamen Modus mit allen Aufgaben */
-export const amtsname = (w: Welt) => w.vereint ? w.ich ? 'Spielertrainer und Sportdirektor' : 'Cheftrainer und Sportdirektor' : AMTSNAME[aktuell(w)];
-export const gremium = (w: Welt) => aktuell(w) === 'praesident' ? 'Mitgliederversammlung' : aktuell(w) === 'geschaeftsfuehrer' ? 'Aufsichtsrat' : istJugendtrainer(w) ? 'Jugendleiter' : istCoTrainer(w) && !w.interim || istSpieler(w) ? 'Cheftrainer' : 'Vorstand';
+export const amtsname = (w: Welt) => w.besitz ? 'Klubbesitzer' : w.vereint ? w.ich ? 'Spielertrainer und Sportdirektor' : 'Cheftrainer und Sportdirektor' : AMTSNAME[aktuell(w)];
+export const gremium = (w: Welt) => w.besitz ? w.besitz.mitglieder ? 'Mitgliederversammlung' : w.besitz.anteil < 50 ? 'Gesellschafter' : 'Geschäftsführung' : aktuell(w) === 'praesident' ? 'Mitgliederversammlung' : aktuell(w) === 'geschaeftsfuehrer' ? 'Aufsichtsrat' : istJugendtrainer(w) ? 'Jugendleiter' : istCoTrainer(w) && !w.interim || istSpieler(w) ? 'Cheftrainer' : 'Vorstand';
 export function setzeAmt(w: Welt, a: Amt) { w.amt = a; w.modus = amtRang(a) <= 0 ? 'trainer' : 'sportdirektor'; delete w.interim; delete w.arbeit; if (w.jugend) delete w.jugend.taktik; if (w.fuehrung) { w.fuehrung.delegiert = amtRang(a) >= 3; w.fuehrung.freigaben = []; } }
 /** Tage, die der Nutzer schon gearbeitet hat, auf Wunsch nur in einem Amt. */
 const dienst = (w: Welt, a?: Amt) => w.laufbahn!.filter(l => !a || (l.amt ?? anfangsamt(w)) === a).reduce((n, l) => n + tageZwischen(l.von, l.bis ?? w.datum), 0);
@@ -68,15 +68,15 @@ export const STRATEGIEN: Record<Strategie, { name: string; text: string }> = {
   titel: { name: 'Erfolg sofort', text: 'Der Sportdirektor kauft häufiger ein. Das Saisonziel wird schwerer.' },
   sparen: { name: 'Sparen', text: 'Jeden Monat gehen 5 % der festen Einnahmen in die Rücklage, der Sportdirektor kauft seltener. Das Saisonziel wird leichter.' },
 };
-export function setzeStrategie(w: Welt, s: Strategie) { const f = fuehrung(w, 'sportvorstand'); if (!STRATEGIEN[s]) throw new Error('Diese Strategie gibt es nicht.'); f.strategie = s; }
+export function setzeStrategie(w: Welt, s: Strategie) { const f = fuehrung(w, 'sportvorstand'); pruefeMitglieder(w); if (!STRATEGIEN[s]) throw new Error('Diese Strategie gibt es nicht.'); f.strategie = s; }
 export function delegiere(w: Welt, an: boolean) { const f = fuehrung(w, 'sportvorstand'); f.delegiert = an; if (!an) f.freigaben = []; else w.angebote = []; }
 /** Gehaltsrahmen einmal je Saison um 10 % verändern. */
 export function aendereRahmen(w: Welt, hoch: boolean) {
-  const f = fuehrung(w, 'sportvorstand'), v = w.vereine[w.verein]; if (f.rahmen === w.saison) throw new Error('Den Gehaltsrahmen kannst du nur einmal je Saison ändern.');
+  const f = fuehrung(w, 'sportvorstand'), v = w.vereine[w.verein]; pruefeMitglieder(w); if (f.rahmen === w.saison) throw new Error('Den Gehaltsrahmen kannst du nur einmal je Saison ändern.');
   if (hoch && unterAuflagen(v)) throw new Error('Die Lizenzauflagen erlauben keinen höheren Gehaltsrahmen.');
   const neu = Math.round(v.lohnrahmen * (hoch ? 1.1 : 0.9)); if (!hoch && neu < geplanterLohn(w, v.id)) throw new Error('Die Verträge der Spieler kosten schon mehr.'); if (hoch && neu > v.einnahmen * 0.85) throw new Error('Mehr als 85 % der Einnahmen dürfen nicht in Gehälter fließen.'); v.lohnrahmen = neu; f.rahmen = w.saison;
 }
-export function setzeAnspruch(w: Welt, a: -1 | 0 | 1) { const f = fuehrung(w, 'praesident'); if (![-1, 0, 1].includes(a)) throw new Error('Unbekannter Anspruch.'); f.anspruch = a; }
+export function setzeAnspruch(w: Welt, a: -1 | 0 | 1) { const f = fuehrung(w, 'praesident'); pruefeMitglieder(w); if (![-1, 0, 1].includes(a)) throw new Error('Unbekannter Anspruch.'); f.anspruch = a; }
 export interface Sponsorangebot { name: string; faktor: number; bonus: number; jahre: number; unmut: number }
 /** Drei Angebote je Saison: verlässlich, erfolgsabhängig oder umstritten. Die Firmen sind erfunden. */
 export function sponsoren(w: Welt): Sponsorangebot[] {
@@ -90,7 +90,7 @@ export function unterschreibeSponsor(w: Welt, nr: number) {
 export const investition = (v: Verein) => Math.round(v.einnahmen * 0.25 / 1e5) * 1e5;
 export const investorAb = (w: Welt) => w.fuehrung?.investor ? plusTage(w.fuehrung.investor, 1095) : null;
 export function holeInvestor(w: Welt) {
-  const f = fuehrung(w, 'praesident'), ab = investorAb(w), v = w.vereine[w.verein]; if (ab && ab > w.datum) throw new Error(`Der nächste Investor ist erst ab ${zeige(ab)} möglich.`);
+  if (w.besitz) throw new Error('Als Klubbesitzer vergibst du dafür Anteile.'); const f = fuehrung(w, 'praesident'), ab = investorAb(w), v = w.vereine[w.verein]; if (ab && ab > w.datum) throw new Error(`Der nächste Investor ist erst ab ${zeige(ab)} möglich.`);
   f.investor = w.datum; buche(v, 'sponsoren', investition(v), 'ruecklage'); w.vorstand!.vertrauen = Math.max(0, w.vorstand!.vertrauen - 15); nachricht(w, 'Ein Investor steigt ein', `${zeigeGeld(investition(v))} fließen in die Rücklage. Viele Mitglieder sehen das kritisch.`, false, 'Geschäftsführung'); medienthema(w, 'investor');
 }
 /** Zu- oder Abschlag auf das Saisonziel */

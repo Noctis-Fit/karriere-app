@@ -6,7 +6,7 @@ export const AEMTER = ['jugendtrainer', 'cotrainer', 'trainer', 'sportdirektor',
 /** `spieler` steht außerhalb der Leiter: Der Nutzer spielt selbst und führt niemanden (spielerkarriere.ts). */
 export type Amt = (typeof AEMTER)[number] | 'spieler';
 /** Womit eine Karriere beginnt: die drei Aufgaben einzeln oder alle zusammen */
-export type Spielart = Modus | 'spieler' | 'alles';
+export type Spielart = Modus | 'spieler' | 'alles' | 'besitzer';
 export type Rolle = Exclude<Amt, 'trainer' | 'spieler'> | 'torwarttrainer' | 'athletiktrainer' | 'analyst' | 'jugendleiter' | 'arzt' | 'physio';
 export interface Person { name: string; koennen: number; gehalt: number; /** Hinweis auf die Zeit als Spieler */ frueher?: string }
 /** `norm`: übliches Können in diesem Verein, `grundgehalt`: schon im Haushalt enthalten */
@@ -147,7 +147,7 @@ export interface Trainerwelt { wechsel: Trainerwechsel[]; rivalen: Trainerrivale
 /** Eintrag der Chronik. Alle Systeme dürfen eintragen und lesen. `gewicht`: 1 nur für Kenner bis 3 weltweit beachtet */
 export interface Weltereignis { id: number; datum: string; saison: number; art: Weltereignisart; /** Leer bei Nationalteams, dann steht `land` */ verein: string; land?: string; text: string; gewicht: 1 | 2 | 3 }
 export type Anlage = 'training' | 'jugend' | 'medizin' | 'logen' | 'fanshop';
-export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'provision' | 'betrieb' | 'zinsen' | 'bau' | /** Verkauf von Trikots */ 'trikots' | /** Geldbußen der Verbände */ 'strafen';
+export type Posten = 'tv' | 'sponsoren' | 'spieltag' | 'praemien' | 'verkaeufe' | 'gehaelter' | 'kaeufe' | 'handgeld' | 'provision' | 'betrieb' | 'zinsen' | 'bau' | /** Verkauf von Trikots */ 'trikots' | /** Geldbußen der Verbände */ 'strafen' | /** Geld der Eigentümer, zählt bei den Kaderkosten nicht als Einnahme */ 'einlagen' | /** Gewinn, den der Klubbesitzer entnimmt */ 'entnahmen';
 export type Buch = Record<Posten, number>;
 export interface Projekt { art: 'stadion' | Anlage; fertig: string; kosten: number; plaetze?: number; /** Während des Baus gesperrte Plätze */ gesperrt?: number }
 export interface Finanzen {
@@ -382,6 +382,25 @@ export type Wettschwere = 0 | 1 | 2 | 3;
 export interface Ermittlung { seit: string; urteil: string; schwere: Wettschwere; antwort?: 'gestehen' | 'leugnen' | 'schweigen' }
 export interface Lottoschein { datum: string; zahlen: number[][]; superzahl: number; einsatz: number }
 export interface Lottoziehung { datum: string; zahlen: number[]; superzahl: number; jackpot: number; /** Einsatz und Gewinn des Nutzers und seine beste Reihe */ einsatz: number; gewinn: number; klasse?: string }
+/* ---------- Eigener Verein (besitz.ts) ---------- */
+export type Anteilsart = 'alt' | 'verein' | 'investor' | 'aufkaeufer';
+/** Anteile in Prozent des Kapitals, mit einer Nachkommastelle */
+export interface Anteilseigner { name: string; art: Anteilsart; anteil: number; seit: string }
+/** `streu`: frei gehandelte Anteile in Prozent, `verlauf`: Wochenkurse, `handel`: im Monat gehandelte Punkte, `pflicht`: Pflichtangebot ist ergangen */
+export interface Boerse { seit: string; stueck: number; ausgabe: number; kurs: number; streu: number; verlauf: number[]; handel?: [monat: string, punkte: number]; pflicht?: true }
+export type Langziel = 'aufstieg' | 'europa' | 'titel' | 'stadion' | 'jugend' | 'finanzen';
+/** `start`: Ausgangswert, `soll`: geforderter Wert. Die Frist endet mit der Saison `bis`. */
+export interface Besitzziel { art: Langziel; seit: number; bis: number; start: number; soll: number }
+/** `ganz`: Jemand will alle Anteile des Nutzers. `rueck`: Ein Mitgesellschafter will aussteigen und bietet dem Nutzer seine Anteile an. */
+export interface Anteilsangebot { id: number; art: 'ganz' | 'rueck'; von: string; anteil: number; preis: number; frist: string }
+export interface Besitzstation { verein: string; name: string; von: string; bis?: string; gezahlt: number; erloes?: number; grund?: string }
+export interface Besitz {
+  /** Eigener Anteil in Prozent, 0 ohne Verein */ anteil: number; /** 50+1: Die Mitglieder behalten die Mehrheit der Stimmen */ mitglieder: boolean;
+  /** Bezahlt für Anteile, in den Verein gesteckt, entnommen */ gezahlt: number; eingelegt: number; entnommen: number;
+  andere: Anteilseigner[]; boerse?: Boerse; ziel?: Besitzziel; angebote: Anteilsangebot[]; /** Seit wann ein Käufer gesucht wird */ sucht?: string;
+  /** Nach einer Insolvenz: So viel muss der Besitzer bis zum Stichtag einlegen */ rettung?: { betrag: number; bis: string };
+  /** Saison der letzten Entnahme und der letzten Anteilsvergabe */ entnahme?: number; runde?: number; stationen: Besitzstation[];
+}
 export interface Privat {
   /** Vermögen in Euro */ konto: number; /** Tag, Betrag, Zweck, das Neueste zuerst */ buch: [string, number, string][];
   /** Eigene Zufallsfolge, damit Wetten und Casino den Lauf der Spielwelt nicht ändern */ zufall: number; nr: number;
@@ -428,6 +447,7 @@ export interface Welt {
   /** Genaues Amt des Nutzers und Modus zu Beginn der Karriere */ amt?: Amt; start?: Spielart; fuehrung?: Fuehrung; /** Laufende Bewerbung im eigenen Verein */ anfrage?: { amt: Amt; am: string }; sperre?: string;
   /** Arbeit als Co-Trainer oder Jugendtrainer */ arbeit?: Trainerarbeit; /** Der Co-Trainer vertritt den entlassenen Cheftrainer */ interim?: { seit: string; gefragt?: boolean };
   /** Der Spieler, den der Nutzer verkörpert (spielerkarriere.ts). Fehlt in allen anderen Karrieren. */ ich?: Spielerich;
+  /** Karriere als Klubbesitzer. `amt` ist dann `praesident`. Fehlt in allen anderen Karrieren. */ besitz?: Besitz;
   /** Gemeinsamer Modus: Der Nutzer ist Sportdirektor, Cheftrainer und Spieler zugleich. `amt` ist dann `sportdirektor`. */ vereint?: boolean;
   spiele: Spiel[]; post: Nachricht[]; archiv: SaisonArchiv[]; zaehler: number;
   /** Amt als Nationaltrainer. Nur ohne Verein möglich. */ nationaltrainer?: Nationaltrainer; verband?: { stellen: Verbandsstelle[]; angebote: Verbandsangebot[] };
