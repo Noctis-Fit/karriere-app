@@ -32,6 +32,7 @@ import { ergaenzeFans, fanschritt, type Fanschritt } from './kern/fans.ts';
 import { ergaenzeVereinswelt } from './kern/vereinswelt.ts';
 import { beantworteFrage, ergaenzeMedien, medienthema, veroeffentliche } from './kern/medien.ts';
 import { handle, type Aktion } from './kern/netz.ts';
+import { ergaenzeMessenger, messenger, type Messengeraktion } from './kern/messenger.ts';
 import { antwortePresse, haltePresse } from './kern/presse.ts';
 import { antworteShow, beantworteEinladung, frageAn } from './kern/shows.ts';
 import { verschiebe, verschiebeGrund } from './kern/zweite.ts';
@@ -116,7 +117,7 @@ export class Sitzung {
     try { if (was === 'spiel' && this.p) await this.ablage.speichereSpiel(this.platz, JSON.stringify(this.p)); else { this.neues = false; await this.ablage.speichere(this.meta(this.platz, this.w), schreibeZeilen({ welt: this.w, partie: this.p }), { geaendert: neues }); } }
     catch (e) { this.offen = was; this.neues ||= neues; throw e; } this.dauer = Date.now() - t;
   }
-  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); if (roh.version < 4) benennePartieUm(roh, partie); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeKlauseln(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); ergaenzePrivat(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
+  private async lies(b: Uint8Array, beiUmstellung?: () => void): Promise<Inhalt> { const { welt: roh, partie } = await liesZeilen(entpackeZeilen(b)); if (roh.version < VERSION) beiUmstellung?.(); if (roh.version < 4) benennePartieUm(roh, partie); const welt = stelleUm(roh); pruefeWelt(welt); entferneDoppelte(welt); mitKaderspeicher(() => { ergaenzeWerte(welt); ergaenzeKlauseln(welt); ergaenzeFinanzen(welt); ergaenzeKarriere(welt); ergaenzeScouting(welt); ergaenzeStab(welt); ergaenzeMedien(welt); ergaenzeMessenger(welt); ergaenzeVereinswelt(welt); ergaenzeFans(welt); ergaenzeGeschichte(welt); ergaenzePrivat(welt); }); return { welt, partie: passePartieAn(welt, partie) }; }
   private async datenKurz(): Promise<Datenkurz | null> {
     const k = await this.ablage.datenKurz<Datenkurz>(); if (k?.fassung === KURZFASSUNG) return k;
     const d = await this.ablage.daten<Startdaten>(); if (!d) return null; const n = fasseKurz(d); await this.ablage.setzeDaten(null, n); return n;
@@ -338,6 +339,8 @@ export class Sitzung {
   async veroeffentliche(o: Parameters<typeof veroeffentliche>[1]) { const t = veroeffentliche(this.ohneSpiel(), o); await this.sichere(); return t; }
   /** Alles, was der Nutzer in den drei Netzwerken tut */
   async netz(a: Aktion) { const t = handle(this.ohneSpiel(), a); await this.sichere(); return t; }
+  /** Schreiben und antworten im Messenger Flüsterpost */
+  async messenger(a: Messengeraktion) { mitKaderspeicher(() => messenger(this.ohneSpiel(), a)); await this.sichere(); }
   /** Wett-App: Schein abgeben oder vorzeitig auszahlen lassen */
   async wette(a: Abgabe) { const w = this.ohneSpiel(), id = mitKaderspeicher(() => gibAb(w, a)); await this.sichere(); return id; }
   async wetteAuszahlen(id: number) { const w = this.ohneSpiel(), n = mitKaderspeicher(() => zahleAus(w, id)); await this.sichere(); return n; }

@@ -15,6 +15,7 @@ import { eigenerVertrag, karrierewoche, nachSpiel, saisonurteil } from './karrie
 import { monatspost, spielerwoche, vorbericht, vorstandsziel } from './post.ts';
 import { medienspiel, medientag, medienwoche } from './medien.ts';
 import { netztag, netzwoche } from './netz.ts';
+import { messengertag, messengerwoche } from './messenger.ts';
 import { geruechtetag } from './geruechte.ts';
 import { fehdentag } from './fehden.ts';
 import { lebenstag, skandaltag } from './leben.ts';
@@ -174,8 +175,8 @@ function naechsterTag(w: Welt) {
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); lizenztag(w); fuehrungsmonat(w); beraterAngebot(w, z); kaderplanung(w); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); spielermonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); folgeVerein(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); karrierewoche(w, z); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
-    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w); privattag(w); lottotag(w); wettaufsicht(w);
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); karrierewoche(w, z); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
+    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); messengertag(w); geschichtstag(w); privattag(w); lottotag(w); wettaufsicht(w);
   });
   w.zufall = z.s;
 }
