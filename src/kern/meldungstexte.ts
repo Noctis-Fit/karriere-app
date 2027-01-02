@@ -12,17 +12,17 @@ export const GERUECHTE: Record<Geruechteart, readonly string[]> = {
 };
 /** Eigener Ton einzelner Häuser. Fehlt ein Eintrag, gelten die Texte oben. */
 export const HAUSTON: Partial<Record<Haus, Partial<Record<Geruechteart, readonly string[]>>>> = {
-  bambizimo: {
-    einigung: ['Andiamo! {s} geht zu {z}. Die Vereine sind sich einig, die Papiere sind in Arbeit.', '{s} zu {z}, andiamo! Mündliche Einigung mit {v}, bald wird es offiziell.'],
+  koffer: {
+    einigung: ['Koffer gepackt! {s} geht zu {z}. Die Vereine sind sich einig, die Papiere sind in Arbeit.', '{s} zu {z}, Koffer zu! Mündliche Einigung mit {v}, bald wird es offiziell.'],
     interesse: ['{z} arbeitet an einem Transfer von {s}. Die Gespräche mit {v} laufen.', '{z} macht bei {s} ernst. {v} ist informiert.'], wunsch: ['{z} hat {s} von {v} auf der Liste. Die Gespräche stehen am Anfang.'],
     unruhe: ['Situation von {s} bei {v}: offen. Der Spieler ist nicht glücklich, die nächsten Wochen entscheiden.'], nutzer: ['{z} beschäftigt sich mit {n}. Mehr in Kürze.'],
   },
-  mord1: {
+  krawall: {
     einigung: ['WECHSEL-HAMMER! {s} soll bei {z} unterschreiben!'], interesse: ['TRANSFER-BEBEN? {z} will {s}!', 'Schnappt sich {z} jetzt {s} von {v}?'], wunsch: ['PAUKENSCHLAG? {z} heiß auf {s}!'],
     unruhe: ['ZOFF bei {v}? {s} soll die Nase voll haben!'], trainer: ['TRAINER-KNALL? {t} soll bei {v} vor dem Aus stehen!'], nutzer: ['HAMMER! {n} vor Wechsel zu {z}?'],
   },
-  transferramsch: { interesse: ['Neu in der Gerüchteküche: {s} zu {z}. Wie wahrscheinlich ist das?'], einigung: ['Neu in der Gerüchteküche: {s} wechselt wohl von {v} zu {z}.'], wunsch: ['Neu in der Gerüchteküche: {s} zu {z}. Aktueller Verein: {v}.'] },
-  twofootball: { interesse: ['{s} im Trikot von {z}: Könnt ihr euch das vorstellen? Interesse soll es geben.'], einigung: ['Laut mehreren Berichten ist sich {s} mit {z} einig. Was sagt ihr dazu?'] },
+  wechselbude: { interesse: ['Neu in der Gerüchteküche: {s} zu {z}. Wie wahrscheinlich ist das?'], einigung: ['Neu in der Gerüchteküche: {s} wechselt wohl von {v} zu {z}.'], wunsch: ['Neu in der Gerüchteküche: {s} zu {z}. Aktueller Verein: {v}.'] },
+  stollenfunk: { interesse: ['{s} im Trikot von {z}: Könnt ihr euch das vorstellen? Interesse soll es geben.'], einigung: ['Laut mehreren Berichten ist sich {s} mit {z} einig. Was sagt ihr dazu?'] },
 };
 /** Was nach einem Gerücht folgt. Schlüssel: Art und Ausgang */
 export const AUSGANG: Record<`${Geruechteart}.${'wahr' | 'falsch'}`, readonly string[]> = {
@@ -35,7 +35,7 @@ export const AUSGANG: Record<`${Geruechteart}.${'wahr' | 'falsch'}`, readonly st
 };
 /** Typische Reaktion auf den Absender eines Gerüchts */
 export const HAUSECHO: Partial<Record<Haus, readonly string[]>> = {
-  bambizimo: ['Wenn Mario das sagt, stimmt es.', 'ANDIAMO!', 'Der Mann schläft nie.'], mord1: ['Steht bei Mord1. Ich warte lieber ab.', 'Morgen steht dort wieder das Gegenteil.'], transferramsch: ['Die Gerüchteküche brodelt wieder.', 'Wahrscheinlichkeit: zwölf Prozent.'], dicker: ['Wenn es im Dicker steht, ist etwas dran.'],
+  koffer: ['Wenn Konrad das sagt, stimmt es.', 'KOFFER GEPACKT!', 'Der Mann schläft nie.'], krawall: ['Kam im Krawallkanal. Ich warte lieber ab.', 'Morgen läuft dort wieder das Gegenteil.'], wechselbude: ['Die Gerüchteküche brodelt wieder.', 'Wahrscheinlichkeit: zwölf Prozent.'], kreidestrich: ['Wenn es im Kreidestrich steht, ist etwas dran.'],
 };
 export const NUTZERECHO = ['Bitte bleib!', 'Wäre ein großer Schritt.', 'Jedes Jahr dasselbe Theater.', 'Reisende soll man nicht aufhalten.'] as const;
 

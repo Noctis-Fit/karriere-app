@@ -1,4 +1,4 @@
-/** Texte der Mitarbeiter von Schier Sports. Alles ist erfunden und bleibt beim Sport. */
+/** Texte der Mitarbeiter von Grashalm Sport. Alles ist erfunden und bleibt beim Sport. */
 import type { Geruechteart } from './typen.ts';
 type L = readonly string[];
 
@@ -9,7 +9,7 @@ export const REPORTERTON: Record<Geruechteart, L> = {
   wunsch: ['Nach meinen Informationen beschäftigt sich {z} mit {s} von {v}.', '{s} soll bei {z} auf der Liste stehen. Ob {v} gesprächsbereit ist, bleibt offen.'],
   unruhe: ['Bei {v} höre ich, dass {s} mit seiner Situation nicht glücklich ist.'], trainer: ['Nach meinen Informationen wird bei {v} über die Arbeit von {t} gesprochen.'], nutzer: ['Nach meinen Informationen beschäftigt sich {z} mit {n}.'],
 };
-export const REPORTERECHO = ['Danke für das Update!', 'Wartet erst mal ab, was Bambizimo sagt.', 'Der steht bestimmt schon wieder vor dem Trainingsgelände.'] as const;
+export const REPORTERECHO = ['Danke für das Update!', 'Wartet erst mal ab, was Konrad Koffer sagt.', 'Der steht bestimmt schon wieder vor dem Trainingsgelände.'] as const;
 
 /** Vereinsnachrichten der Reporter. {v} Verein, {g} Gegner, {s} Spieler, {x} freier Text, {n} Zahl */
 export const VEREINSNEWS = {
@@ -52,24 +52,24 @@ export const TICKER = {
 export type Tickerlage = keyof typeof TICKER;
 /** Eigener Ton einzelner Stimmen. `tor` passt zu jedem Treffer, `pause` zu jedem Halbzeitstand. */
 export const STIMMEN: Record<string, { tor?: L; pause?: L; chance?: L; anstoss?: L; analyse?: L; rot?: L; elfmeter?: L }> = {
-  'Ene Schwalbe': { tor: ['{s}! Was für ein Moment, und das Stadion bebt!', 'Plorian, hast du das gesehen? {s} macht das {e}!'], anstoss: ['{h} gegen {a}! Neben mir sitzt Plorian, vor uns liegen 90 Minuten Tempo.'], analyse: ['Nächste Woche sitzen Plorian und ich wieder am Mikrofon.'] },
-  'Plorian Mist-Winterfeld': { tor: ['Ich habe es gesehen, Ene, und ich möchte es gleich noch einmal sehen!'], pause: ['Ene holt Tee, ich hole Statistiken. Mein Eindruck: Hier kommt noch etwas.'], analyse: ['Ene hat das Spiel schon beschrieben. Ich liefere die Fußnoten.'] },
-  'Wolf Fuß': { tor: ['{s} nimmt sich den Ball, das Herz und das Tor. {e}!', 'Tor wie ein Paukenschlag im Treppenhaus! {s}, {e}!'], chance: ['Der Ball küsst beinahe das Netz und überlegt es sich dann anders.'], anstoss: ['{h} gegen {a}. Flutlicht an, Popcorn weg, jetzt wird Fußball gespielt!'] },
-  'Frank Wurstmann': { tor: ['Tor! Und ich hatte gerade in mein Brötchen gebissen. {e}!', '{s} trifft. So viel Unterhaltung bekommt man sonst nur zur besten Sendezeit!'], chance: ['Knapp daneben. Meine Wurst hätte er getroffen.'], anstoss: ['Guten Abend! {h} gegen {a}. Wer noch Senf holen will, muss sich beeilen.'] },
-  'Florian Schnitt-Sommerfeld': { tor: ['Sauber herausgespielt, sauber abgeschlossen. {s} zum {e}!', '{s}! Diesen Treffer schneiden wir für die Wochenschau heraus.'] },
-  'Kai Dickmann': { tor: ['Ganz trocken gemacht von {s}. {e}.', '{s} trifft, und auf der Bank springen alle auf. {e}!'] },
-  'Hansi Klüpper': { tor: ['Holla, {s}! Den habe ich so nicht kommen sehen. {e}!', 'Der ist drin, der zählt, der tut weh. {e}!'] },
-  'Corni Krümel': { tor: ['Tor! Da bleibt kein Krümel übrig. {e}!', '{s} macht das {e}. Ich brauche einen neuen Stift.'] },
-  'Lothar Matjes': { pause: ['Ich sage immer: Ein Spiel hat zwei Hälften. Die zweite entscheidet.', 'Das ist mir auf beiden Seiten noch zu wenig Bewegung ohne Ball.'], analyse: ['Mit etwas mehr Ruhe am Ball wäre noch mehr möglich gewesen.', 'So klar muss man das ansprechen dürfen.'] },
-  'Didi Hähnchen': {
+  'Jonte Querlatte': { tor: ['{s}! Was für ein Moment, und das Stadion bebt!', 'Piet, hast du das gesehen? {s} macht das {e}!'], anstoss: ['{h} gegen {a}! Neben mir sitzt Piet, vor uns liegen 90 Minuten Tempo.'], analyse: ['Nächste Woche sitzen Piet und ich wieder am Mikrofon.'] },
+  'Piet Pudelmütze': { tor: ['Ich habe es gesehen, Jonte, und ich möchte es gleich noch einmal sehen!'], pause: ['Jonte holt Tee, ich hole Statistiken. Mein Eindruck: Hier kommt noch etwas.'], analyse: ['Jonte hat das Spiel schon beschrieben. Ich liefere die Fußnoten.'] },
+  'Bruno Paukenschlag': { tor: ['{s} nimmt sich den Ball, das Herz und das Tor. {e}!', 'Tor wie ein Paukenschlag im Treppenhaus! {s}, {e}!'], chance: ['Der Ball küsst beinahe das Netz und überlegt es sich dann anders.'], anstoss: ['{h} gegen {a}. Flutlicht an, Popcorn weg, jetzt wird Fußball gespielt!'] },
+  'Egon Senfglas': { tor: ['Tor! Und ich hatte gerade in mein Brötchen gebissen. {e}!', '{s} trifft. So viel Unterhaltung bekommt man sonst nur zur besten Sendezeit!'], chance: ['Knapp daneben. Meine Wurst hätte er getroffen.'], anstoss: ['Guten Abend! {h} gegen {a}. Wer noch Senf holen will, muss sich beeilen.'] },
+  'Sören Scherenschnitt': { tor: ['Sauber herausgespielt, sauber abgeschlossen. {s} zum {e}!', '{s}! Diesen Treffer schneiden wir für die Wochenschau heraus.'] },
+  'Nils Nieselregen': { tor: ['Ganz trocken gemacht von {s}. {e}.', '{s} trifft, und auf der Bank springen alle auf. {e}!'] },
+  'Holger Hoppla': { tor: ['Holla, {s}! Den habe ich so nicht kommen sehen. {e}!', 'Der ist drin, der zählt, der tut weh. {e}!'] },
+  'Kuno Keksdose': { tor: ['Tor! Da bleibt kein Krümel übrig. {e}!', '{s} macht das {e}. Ich brauche einen neuen Stift.'] },
+  'Gustav Gugelhupf': { pause: ['Ich sage immer: Ein Spiel hat zwei Hälften. Die zweite entscheidet.', 'Das ist mir auf beiden Seiten noch zu wenig Bewegung ohne Ball.'], analyse: ['Mit etwas mehr Ruhe am Ball wäre noch mehr möglich gewesen.', 'So klar muss man das ansprechen dürfen.'] },
+  'Hubert Hitzkopf': {
     pause: ['Unpopuläre Meinung: Beide Trainer könnten jetzt komplett auf Dreierkette umstellen, und es würde besser.', 'Ich sage es, wie es ist: Der Spielstand lügt. Nach dem Seitenwechsel sehen wir ein völlig anderes Spiel.', 'Steile These: Der beste Mann auf dem Platz sitzt noch auf der Bank.', 'Alle reden über die Stürmer. Für mich entscheidet heute der Einwurf.'],
     rot: ['Unpopulär, aber wahr: Zu zehnt spielt {v} jetzt besser. Wartet es ab!', 'Alle schreiben {v} ab. Ich nicht. Zehn Mann laufen für zwölf.'], elfmeter: ['Heiße These: Elfmeter gehören abgeschafft. Lasst sie einwerfen!', 'Darüber streiten wir morgen noch. Ich fange schon mal an.'],
     analyse: ['Und jetzt kommt meine steile These: In zwei Monaten redet niemand mehr über dieses Spiel.', 'Unpopuläre Meinung: Das Ergebnis war heute das Unwichtigste am ganzen Spiel.', 'Ich weiß, dafür bekomme ich wieder Post. Aber taktisch war das von beiden zu brav.', 'Alle reden über die Trainer. Mein Mann des Spiels ist der Platzwart.'],
   },
-  'Erik Eier': { pause: ['Ich habe mir zwölf Szenen notiert. Drei davon entscheiden vielleicht dieses Spiel.'], analyse: ['Die Zahlen erzählen hier fast die ganze Geschichte.', 'Im Detail schaue ich mir das morgen noch einmal an.'] },
-  'Tabea Klemme': { pause: ['In der Kabine wird jetzt über die Laufwege gesprochen, da bin ich mir sicher.'], analyse: ['Italienische Trainer würden sagen: Erst die Ordnung, dann die Kür.', 'Am Ende entscheidet oft, wer die einfachen Dinge richtig macht.'] },
-  'Fredi Bobitz': { pause: ['Als Stürmer hättest du heute deine Räume. Du musst nur loslaufen.'], analyse: ['Als Stürmer sage ich: Vor dem Tor zählt nur der nächste Ball.', 'Beide Vereine haben jetzt Hausaufgaben.'] },
-  'Lodda mathemäus': { tor: ['{s}! Das ist ganz großes Kino, {e}!', 'Da kannst du als Torwart auch beten. {s} zum {e}!'], pause: ['Ich habe schon viele Halbzeiten gesehen. Diese hier macht Lust auf die nächste.'], anstoss: ['{h} gegen {a}! Ich kommentiere, ich analysiere, und in der Pause rede ich mit mir selbst.'], analyse: ['Das sage ich als Kommentator, und als Experte gebe ich mir recht.'] },
+  'Anton Abakus': { pause: ['Ich habe mir zwölf Szenen notiert. Drei davon entscheiden vielleicht dieses Spiel.'], analyse: ['Die Zahlen erzählen hier fast die ganze Geschichte.', 'Im Detail schaue ich mir das morgen noch einmal an.'] },
+  'Frieda Fernrohr': { pause: ['In der Kabine wird jetzt über die Laufwege gesprochen, da bin ich mir sicher.'], analyse: ['Italienische Trainer würden sagen: Erst die Ordnung, dann die Kür.', 'Am Ende entscheidet oft, wer die einfachen Dinge richtig macht.'] },
+  'Veit Vesperbrot': { pause: ['Als Stürmer hättest du heute deine Räume. Du musst nur loslaufen.'], analyse: ['Als früherer Kreisligastürmer sage ich: Vor dem Tor zählt nur der nächste Ball.', 'Beide Vereine haben jetzt Hausaufgaben.'] },
+  'Kasimir Konfetti': { tor: ['{s}! Das ist ganz großes Kino, {e}!', 'Da kannst du als Torwart auch beten. {s} zum {e}!'], pause: ['Ich habe schon viele Halbzeiten gesehen. Diese hier macht Lust auf die nächste.'], anstoss: ['{h} gegen {a}! Ich kommentiere, ich analysiere, und in der Pause rede ich mit mir selbst.'], analyse: ['Das sage ich als Kommentator, und als Experte gebe ich mir recht.'] },
 };
 
 /** Nach dem Spiel. {v} Sieger, {g} Verlierer, {e} Ergebnis */
@@ -88,7 +88,7 @@ export const EXPERTEN = {
   alltag: ['Stimme geölt, Spickzettel geschrieben. Das nächste Spiel kann kommen.', 'Ich übe gerade die Aussprache aller Spielernamen. Meine Familie ist begeistert. Fast.', 'Aufstellungen lernen, Tee trinken, Aufstellungen noch einmal lernen. So sieht meine Vorbereitung aus.'],
 } as const;
 
-/** Steile Thesen von Didi Hähnchen. {v} Verein, {g} Gegner, {s} Spieler, {t} anderer Spieler, {x} freier Text, {n} Zahl */
+/** Steile Thesen von Hubert Hitzkopf. {v} Verein, {g} Gegner, {s} Spieler, {t} anderer Spieler, {x} freier Text, {n} Zahl */
 export const HOTTAKES = {
   spitze: ['Ich lege mich fest: {v} wird nicht Meister. Speichert euch das ab!', '{v} steht oben, und alle klatschen. Ich sage: Der Einbruch kommt noch.', 'Unpopuläre Meinung: Platz eins ist für {v} zurzeit das größte Problem.', '{v} ist die am meisten überschätzte Mannschaft der Liga. So, jetzt ist es raus.', 'Tabellenführer {v}? Ich nenne das eine Momentaufnahme mit gutem Marketing.'],
   keller: ['Heiße These: {v} steigt nicht ab. Im Gegenteil, die werden noch richtig unangenehm.', 'Alle schreiben {v} ab. Ich sage: Am Ende stehen die im Mittelfeld der Tabelle!', '{v} spielt besseren Fußball als die halbe Liga. Die Tabelle hat nur keine Augen.'],
@@ -102,5 +102,5 @@ export const HOTTAKES = {
   recht: ['Habe ich es nicht gesagt? {v}! Ich nehme Entschuldigungen ab sofort entgegen.', '{v} gewinnt, wie angekündigt. Und wer hat gelacht? Alle. Und wer lacht jetzt? Ich.'],
   falsch: ['Mein Tipp war richtig. Das Ergebnis war falsch.', '{v} hat nicht gewonnen. Moralisch schon. Ich bleibe dabei.', 'Gut, {v} hat nicht auf mich gehört. Das ist nicht mein Fehler.'],
 } as const;
-export const HITZIG = ['Didi, bitte leg das Handy weg.', 'Endlich sagt es mal einer!', 'Ich habe das zweimal gelesen. Es wird nicht besser.', 'Screenshot ist gemacht.', 'Wetten, dass er das in zwei Wochen anders sieht?', 'Der Mann hat keine Bremse. Großartig.', 'Unpopuläre Meinung: Er hat recht.', 'Wer hat ihm das Mikrofon gegeben?'] as const;
-export const HOTFRAGE = ['Endlich sagt es einer', 'Auf keinen Fall', 'Didi eben'] as const;
+export const HITZIG = ['Hubert, bitte leg das Handy weg.', 'Endlich sagt es mal einer!', 'Ich habe das zweimal gelesen. Es wird nicht besser.', 'Screenshot ist gemacht.', 'Wetten, dass er das in zwei Wochen anders sieht?', 'Der Mann hat keine Bremse. Großartig.', 'Unpopuläre Meinung: Er hat recht.', 'Wer hat ihm das Mikrofon gegeben?'] as const;
+export const HOTFRAGE = ['Endlich sagt es einer', 'Auf keinen Fall', 'Hubert eben'] as const;

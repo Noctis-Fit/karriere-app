@@ -37,9 +37,9 @@ function echo(w: Welt, z: Zufall, b: Beitrag, texte: readonly string[], n: numbe
 export function privatpost(w: Welt, z: Zufall, s: Spieler, zeit: Zeitraum): Beitrag {
   const L = LEBEN[zeit], id = `s/${s.id}`, monat = +w.datum.slice(5, 7), grillen = monat >= 4 && monat <= 9, wahl = (Object.entries(L.gewicht) as [Motiv, number][]).filter(([m]) => (m !== 'grill' || grillen) && (!s.verletzt || !['fitness', 'lager', 'golf', 'berge'].includes(m)));
   if (z.chance(0.13)) { const b = poste(w, z, { thema: 'privat', art: 'spieler', s, verein: s.verein!, text: neuer(w, z, L.worte), mix: [], wucht: 0.8 }); return echo(w, z, b, PRIVATECHO, z.zahl(2, 3)); }
-  const motiv = z.gewichtet(wahl, x => x[1])[0], x = L.szenen[motiv]!, q = z.next(), netz: Netzname = q < 0.24 ? 'trak' : 'boom', form = netz === 'trak' ? undefined : q < 0.46 ? 'story' as const : undefined, motive: Motiv[] = [motiv];
+  const motiv = z.gewichtet(wahl, x => x[1])[0], x = L.szenen[motiv]!, q = z.next(), netz: Netzname = q < 0.24 ? 'zappelfilm' : 'linsensalat', form = netz === 'zappelfilm' ? undefined : q < 0.46 ? 'story' as const : undefined, motive: Motiv[] = [motiv];
   // Manche Beiträge haben mehrere Bilder zum Wischen.
-  if (netz === 'boom' && !form && z.chance(0.35)) { const rest = wahl.map(y => y[0]).filter(m => m !== motiv && m !== 'flug'); motive.push(z.aus(rest)); }
+  if (netz === 'linsensalat' && !form && z.chance(0.35)) { const rest = wahl.map(y => y[0]).filter(m => m !== motiv && m !== 'flug'); motive.push(z.aus(rest)); }
   const b = lege(w, z, { netz, name: s.name, art: 'spieler', spieler: s.id, verein: s.verein!, text: neuer(w, z, x.texte), motive, ...(form && { form }), ...(x.ort && { ort: x.ort }), laune: 'gut', likes: ueblich(w, id, netz) * 1.25 }); if (form) return b;
   echo(w, z, b, PRIVATECHO, z.zahl(1, 3)); const k = kader(w, s.verein!).filter(m => m !== s && privat(w, m)); if (k.length && z.chance(0.75)) b.kommentare.unshift({ name: z.aus(k).name, art: 'spieler', text: z.aus(z.chance(0.8) ? MITSPIELER[motiv] ?? MITSPIELER.sonst : MITSPIELER.sonst) }); return b;
 }
@@ -48,8 +48,8 @@ export function lebenstag(w: Welt) {
   for (let n = pause ? z.zahl(1, 3) : mal === 'lager' ? z.zahl(1, 2) : z.chance(0.6) ? 1 : 0; n--;) {
     const s = wer(w, z, 0.45, s => { const l = w.medien!.zuletzt[`leben/${s.id}`]; return !l || tageZwischen(l, w.datum) >= 9; }), zeit = s && zeitraum(w, s.verein!); if (!s || !zeit) continue; faellig(w, `leben/${s.id}`, 9); privatpost(w, z, s, zeit);
   }
-  if (w.verein && mal && mal !== 'alltag' && faellig(w, `leben/verein/${mal}`, 12)) lege(w, z, { netz: 'boom', name: vereinsName(w, w.verein), art: 'verein', verein: w.verein, text: neuer(w, z, VEREINSURLAUB[mal]), motive: [mal === 'lager' ? 'lager' : mal === 'winter' ? 'kabine' : 'stadion'], laune: 'gut', likes: ueblich(w, `v/${w.verein}`, 'boom') });
-  if (w.verein && z.chance(0.05)) { const x = z.aus(FANLEBEN); if (faellig(w, `leben/fan/${x.motiv}`, 60)) { const name = fanname(z); lege(w, z, { netz: z.aus(['boom', 'trak'] as const), name, art: 'fan', verein: w.verein, text: x.text, motive: [x.motiv], laune: 'gut', likes: ueblich(w, `f/${name}`, 'boom') }); } }
+  if (w.verein && mal && mal !== 'alltag' && faellig(w, `leben/verein/${mal}`, 12)) lege(w, z, { netz: 'linsensalat', name: vereinsName(w, w.verein), art: 'verein', verein: w.verein, text: neuer(w, z, VEREINSURLAUB[mal]), motive: [mal === 'lager' ? 'lager' : mal === 'winter' ? 'kabine' : 'stadion'], laune: 'gut', likes: ueblich(w, `v/${w.verein}`, 'linsensalat') });
+  if (w.verein && z.chance(0.05)) { const x = z.aus(FANLEBEN); if (faellig(w, `leben/fan/${x.motiv}`, 60)) { const name = fanname(z); lege(w, z, { netz: z.aus(['linsensalat', 'zappelfilm'] as const), name, art: 'fan', verein: w.verein, text: x.text, motive: [x.motiv], laune: 'gut', likes: ueblich(w, `f/${name}`, 'linsensalat') }); } }
   for (const k in w.medien!.zuletzt) if (/^leben\/(?!verein|fan)/.test(k) && tageZwischen(w.medien!.zuletzt[k], w.datum) > 9) delete w.medien!.zuletzt[k];
 }
 
@@ -60,9 +60,9 @@ function passt(w: Welt, s: Spieler, art: Skandalart) {
   switch (art) { case 'nachtleben': return nach <= 3 && nach >= 1 && !s.verletzt; case 'bus': case 'friseur': return nach <= 2 || vor <= 1; case 'kabine': return vor <= 1 && !s.verletzt && s.stat.sp > 0; case 'golf': return !!s.verletzt; case 'lieferdienst': return zeit === 'lager' || nach > 2; case 'gerangel': case 'streik': return !s.verletzt; default: return true; }
 }
 export function enthuelle(w: Welt, z: Zufall, s: Spieler, art: Skandalart, wahr = z.chance(0.75)): Skandal {
-  const m = w.medien!, x = SKANDALE[art], haus = z.aus(['mord1', 'mord1', 'mord1', 'twofootball', 'dicker'] as const), verein = s.verein!, eigen = verein === w.verein;
+  const m = w.medien!, x = SKANDALE[art], haus = z.aus(['krawall', 'krawall', 'krawall', 'stollenfunk', 'kreidestrich'] as const), verein = s.verein!, eigen = verein === w.verein;
   const b = poste(w, z, { thema: 'skandal', art: 'presse', haus, s, verein, text: setze(neuer(w, z, x.enthuellung), w, s), mix: [], wucht: 2.2, extra: { form: 'foto', motive: [x.motiv] } }); echo(w, z, b, SKANDALECHO, z.zahl(3, 5));
-  if (z.chance(0.7)) lege(w, z, { netz: 'boom', name: b.name, art: 'presse', spieler: s.id, verein, text: b.text, motive: [x.motiv], laune: 'schlecht', likes: b.likes * 2 });
+  if (z.chance(0.7)) lege(w, z, { netz: 'linsensalat', name: b.name, art: 'presse', spieler: s.id, verein, text: b.text, motive: [x.motiv], laune: 'schlecht', likes: b.likes * 2 });
   const k: Skandal = { id: m.nr++, art, spieler: s.id, verein, haus, datum: w.datum, naechste: plusTage(w.datum, 1), stufe: 0, wahr, beitrag: b.id }; (m.skandale ??= []).unshift(k); if (m.skandale.length > 12) m.skandale.length = 12;
   if (eigen) { fans(m, -0.8); vertrauen(w, -0.3); frage(w, z, 'disziplin', setze(x.frage, w, s), { spieler: s.id }); } else if (wahr) { s.form = Math.max(-10, s.form - 0.6); laune(s, -2); } return k;
 }
@@ -70,7 +70,7 @@ function weiter(w: Welt, z: Zufall, k: Skandal) {
   const s = w.spieler[k.spieler], x = SKANDALE[k.art as Skandalart], m = w.medien!; if (!s || s.verein !== k.verein || !x) { k.stufe = 3; return; }
   const alt = m.beitraege.find(b => b.id === k.beitrag), zitat = alt && { zitat: { id: alt.id, name: alt.name, text: alt.text } }; k.stufe++; k.naechste = plusTage(w.datum, z.zahl(1, 2));
   if (k.stufe === 1) {
-    const name = fanname(z); if (z.chance(0.75)) echo(w, z, lege(w, z, { netz: 'trak', name, art: 'fan', verein: k.verein, spieler: s.id, text: setze(z.aus(SKANDALCLIP), w, s), motive: [x.motiv], laune: 'neutral', likes: (alt?.likes ?? 500) * 2 }), SKANDALECHO, 3);
+    const name = fanname(z); if (z.chance(0.75)) echo(w, z, lege(w, z, { netz: 'zappelfilm', name, art: 'fan', verein: k.verein, spieler: s.id, text: setze(z.aus(SKANDALCLIP), w, s), motive: [x.motiv], laune: 'neutral', likes: (alt?.likes ?? 500) * 2 }), SKANDALECHO, 3);
     // Für den eigenen Verein spricht der Nutzer, wenn er die Frage der Medien beantwortet.
     if (k.verein !== w.verein) { const t = sprecher(w, k.verein), tr = t !== null && z.chance(0.5); poste(w, z, { thema: 'skandal', art: tr ? 'trainer' : 'verein', ...(tr && { name: `${t}, Trainer ${vereinsName(w, k.verein)}` }), verein: k.verein, text: setze(z.aus(SKANDALVEREIN[tr && k.wahr ? 'trainer' : 'verein']), w, s), mixThema: 'gut', mix: ['fan', 'fan'], extra: zitat }); } return;
   }

@@ -12,7 +12,7 @@ import { lege, ueblich } from './netzbasis.ts';
 import { GAST } from './pokal.ts';
 import { FRAGEBOGEN, PK_BEGINN, PK_ENDE, PK_ERSATZ, PK_GEGNER, PK_NACHBAR, PK_ZEILE, type Fragevorlage, type Lage } from './pressetexte.ts';
 import { coacht } from './trainerteam.ts';
-import { mitarbeiter } from './schierteam.ts';
+import { mitarbeiter } from './grashalmteam.ts';
 import { geschuetzt } from './schutz.ts';
 import { alsFrage, ergaenzeShows, frageIch, fuelle, ichGast, kurzzitat, offeneFrage, satz, wirke, type Bau, type Felder } from './shows.ts';
 import { ligatabelle } from './tabelle.ts';
@@ -62,7 +62,7 @@ export function haltePresse(w: Welt): number {
   // Zuerst die Fragen zur Lage, der Rest sind allgemeine. Keine Vorlage kommt doppelt vor.
   const passt = (v: Fragevorlage) => (!v.nur || v.nur === w.modus) && (eigen || !v.frage.includes('{c}')), faelle = wann === 'vor' ? vorher(w, z, spiel) : nachher(w, spiel), wahl: [Fragevorlage, Felder][] = []; if (wann === 'vor') faelle.sort(() => z.next() - 0.5);
   const dazu = (l: readonly Fragevorlage[], x: Felder = {}) => { const frei = l.filter(v => passt(v) && !wahl.some(y => y[0] === v)); if (frei.length) wahl.push([satz(sh, z, frei, v => v.frage), x]); }; for (const [lage, x] of faelle.slice(0, wann === 'vor' ? 2 : JE_RUNDE)) dazu(FRAGEBOGEN[lage], x); while (wahl.length < JE_RUNDE) dazu(FRAGEBOGEN[wann === 'vor' ? 'allgemein' : 'danach']);
-  for (const [v, x] of wahl) { const [n, h] = reporter(w, z).split(', '); let wer = gaeste.findIndex((y, i) => i >= podium && y.name === n); if (wer < 0) wer = gaeste.push({ art: 'presse', name: n, rolle: h ?? (mitarbeiter(n) ? 'Schier Sports' : 'Presse') }) - 1; frageIch(b, alsFrage(v, { ...f, ...x }), wer); }
+  for (const [v, x] of wahl) { const [n, h] = reporter(w, z).split(', '); let wer = gaeste.findIndex((y, i) => i >= podium && y.name === n); if (wer < 0) wer = gaeste.push({ art: 'presse', name: n, rolle: h ?? (mitarbeiter(n) ? 'Grashalm Sport' : 'Presse') }) - 1; frageIch(b, alsFrage(v, { ...f, ...x }), wer); }
   s.zeilen.push({ wer: 0, text: satz(sh, z, PK_ENDE) }); sh.presse.unshift(s); if (sh.presse.length > MERKE) sh.presse.length = MERKE; return s.id;
 }
 export function antwortePresse(w: Welt, id: number, nr: number) {
@@ -72,14 +72,14 @@ export function antwortePresse(w: Welt, id: number, nr: number) {
 /** Die schärfste Antwort wird zur Schlagzeile und zum Ausschnitt in den Netzwerken. */
 function schliesse(w: Welt, s: Sendung) {
   delete s.offen; const q = [...s.fragen!].filter(x => (x.gewaehlt ?? -1) >= 0).sort((a, b) => b.gewaehlt! - a.gewaehlt!)[0]; if (!q || !w.verein || s.verein !== w.verein) return;
-  const z = wuerfel(w, `pkecho/${s.id}`), f: Felder = { a: w.nutzer, v: vereinsName(w, w.verein), q: kurzzitat(q.antworten[q.gewaehlt!]) }, extra = { sendung: s.id, platz: 1 }, haus = z.aus(['schier', 'dicker', 'mord1'] as const), summe = q.wirkung[q.gewaehlt!][0];
+  const z = wuerfel(w, `pkecho/${s.id}`), f: Felder = { a: w.nutzer, v: vereinsName(w, w.verein), q: kurzzitat(q.antworten[q.gewaehlt!]) }, extra = { sendung: s.id, platz: 1 }, haus = z.aus(['grashalm', 'kreidestrich', 'krawall'] as const), summe = q.wirkung[q.gewaehlt!][0];
   poste(w, z, { thema: 'presse', art: 'presse', haus, text: fuelle(z.aus(PK_ZEILE[q.gewaehlt!]), f), mixThema: summe >= 0.3 ? 'gut' : 'meldung', mix: ['fan', 'fan'], extra });
-  const netz = z.aus(['trak', 'boom'] as const); lege(w, z, { netz, name: kontoname(w, 'schier'), art: 'presse', verein: w.verein, text: fuelle('{a} auf der Pressekonferenz: „{q}“', f), motive: ['presse'], laune: summe >= 0.3 ? 'gut' : 'neutral', likes: ueblich(w, `v/${w.verein}`, netz) * 0.6, ...extra });
+  const netz = z.aus(['zappelfilm', 'linsensalat'] as const); lege(w, z, { netz, name: kontoname(w, 'grashalm'), art: 'presse', verein: w.verein, text: fuelle('{a} auf der Pressekonferenz: „{q}“', f), motive: ['presse'], laune: summe >= 0.3 ? 'gut' : 'neutral', likes: ueblich(w, `v/${w.verein}`, netz) * 0.6, ...extra });
 }
 /** Täglich: Offene Runden enden, der nächste Gegner spricht, und wer nicht kommt, wird vertreten. */
 export function pressetag(w: Welt) {
   const sh = ergaenzeShows(w); for (const s of sh.presse) if (s.offen && s.datum < w.datum) { for (const q of s.fragen!) q.gewaehlt ??= -1; schliesse(w, s); } if (!w.verein) return;
-  const morgen = plusTage(w.datum, 1), gestern = plusTage(w.datum, -1), z = wuerfel(w, 'pressetag'), clip = (name: string, verein: string, text: string) => { const netz = z.aus(['trak', 'boom'] as const); lege(w, z, { netz, name, art: 'trainer', verein, text, motive: ['presse'], laune: 'neutral', likes: ueblich(w, `v/${verein}`, netz) * 0.4 }); };
+  const morgen = plusTage(w.datum, 1), gestern = plusTage(w.datum, -1), z = wuerfel(w, 'pressetag'), clip = (name: string, verein: string, text: string) => { const netz = z.aus(['zappelfilm', 'linsensalat'] as const); lege(w, z, { netz, name, art: 'trainer', verein, text, motive: ['presse'], laune: 'neutral', likes: ueblich(w, `v/${verein}`, netz) * 0.4 }); };
   const vor = w.spiele.find(s => !s.erg && s.datum === morgen && (s.h === w.verein || s.a === w.verein)), g = vor && gegnerVon(w, vor), t = g && sprecher(w, g); if (t && z.chance(0.45)) clip(`${t}, Trainer ${vereinsName(w, g)}`, g, fuelle(satz(sh, z, PK_GEGNER), { v: vereinsName(w, w.verein) }));
   const nach = w.spiele.find(s => s.erg && s.datum === gestern && (s.h === w.verein || s.a === w.verein)), co = w.stab?.verein === w.verein ? w.stab.personen.cotrainer : undefined; if (nach && coacht(w) && co && !sh.presse.some(p => p.spiel === nach.id && p.wann === 'nach') && z.chance(0.2)) clip(`${co.name}, Co-Trainer ${vereinsName(w, w.verein)}`, w.verein, satz(sh, z, PK_ERSATZ));
 }
