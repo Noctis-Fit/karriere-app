@@ -18,7 +18,7 @@ import { netztag, netzwoche } from './netz.ts';
 import { geruechtetag } from './geruechte.ts';
 import { fehdentag } from './fehden.ts';
 import { lebenstag, skandaltag } from './leben.ts';
-import { analysebeitrag, begleite, schiertag } from './schier.ts';
+import { analysebeitrag, begleite, grashalmtag } from './grashalm.ts';
 import { meldungstag } from './meldungen.ts';
 import { pressetag } from './presse.ts';
 import { showtag } from './shows.ts';
@@ -159,7 +159,7 @@ function naechsterTag(w: Welt) {
     if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
     marktwertUpdate(w);
     if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
-    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); schiertag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w);
+    vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w);
   });
   w.zufall = z.s;
 }

@@ -1,27 +1,27 @@
 /**
- * Grundlage der drei simulierten Netzwerke geWITTER, SinsterBoom und Tik Trak: Konten, Reichweite und Beiträge aus der Spielwelt.
+ * Grundlage der drei simulierten Netzwerke Meckerecke, Linsensalat und Zappelfilm: Konten, Reichweite und Beiträge aus der Spielwelt.
  * Alles bleibt auf dem Gerät. Es gibt keine Verbindung zu echten Netzwerken.
  */
 import { kader } from './aufstellung.ts';
 import { tageZwischen } from './datum.ts';
 import { marktwert } from './markt.ts';
 import { HAEUSER, haushandle, hausVon, startkonten } from './medienhaeuser.ts';
-import { BETTENBERG, mitarbeiter, vereinsreporter } from './schierteam.ts';
+import { TUERSPALT, mitarbeiter, vereinsreporter } from './grashalmteam.ts';
 import { FANS } from './medientexte.ts';
-import { ALLTAG, BOOM, KLAENGE, KOMMENTARE, TRAK, type Laune } from './netztexte.ts';
+import { ALLTAG, FOTOTEXTE, KLAENGE, KOMMENTARE, FILMTEXTE, type Laune } from './netztexte.ts';
 import { gastgeberVon, SHOWS, showVon } from './showdaten.ts';
 import { ROLLEN } from './stab.ts';
 import type { Beitrag, Form, Kommentar, Motiv, Netz, Netzname, Rolle, Spieler, Welt } from './typen.ts';
 import { meineLiga, vereinsName } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
-/** `anteil`: Reichweite im Vergleich zu SinsterBoom, `merke`: so viele Beiträge bleiben gespeichert */
+/** `anteil`: Reichweite im Vergleich zu Linsensalat, `merke`: so viele Beiträge bleiben gespeichert */
 export const NETZE: Record<Netzname, { name: string; zeichen: number; anteil: number; merke: number }> = {
-  gewitter: { name: 'geWITTER', zeichen: 280, anteil: 0.35, merke: 120 }, boom: { name: 'SinsterBoom', zeichen: 500, anteil: 1, merke: 90 }, trak: { name: 'Tik Trak', zeichen: 300, anteil: 0.6, merke: 50 },
+  meckerecke: { name: 'Meckerecke', zeichen: 280, anteil: 0.35, merke: 120 }, linsensalat: { name: 'Linsensalat', zeichen: 500, anteil: 1, merke: 90 }, zappelfilm: { name: 'Zappelfilm', zeichen: 300, anteil: 0.6, merke: 50 },
 };
 export const NETZNAMEN = Object.keys(NETZE) as Netzname[];
 export const MAX_FOTOS = 10;
-export const netzVon = (b: Beitrag): Netzname => b.netz ?? 'gewitter';
+export const netzVon = (b: Beitrag): Netzname => b.netz ?? 'meckerecke';
 const schlicht = (t: string) => t.normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '');
 export const tag = (name: string) => `#${schlicht(name.replace(/^\d+\. /, '').replace(/\b(FC|SV|VfL|VfB|TSG|1899|SC|FSV|04|05|09|07)\b/g, '')) || schlicht(name)}`;
 export const handleVon = (name: string) => schlicht(name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '')).slice(0, 22) || 'konto';
@@ -41,7 +41,7 @@ export function konto(w: Welt, id: string): Konto | null {
   if (art === 'p') { const p = medienkonto(id, wer) ?? person(w, id, wer); if (p) return p; }
   return { id, name: wer, handle: art === 'f' && !wer.includes(' ') ? wer : handleVon(wer), art: art === 'f' ? 'fan' : 'presse', bio: wer.startsWith('Fanlager ') ? 'Laut, treu und immer im Block.' : art === 'f' ? 'Fußball, mehr brauche ich nicht.' : 'Berichte und Meinungen aus der Fußballwelt.', verifiziert: art === 'p', farbe: FARBEN[Math.abs(streuwert(wer)) % FARBEN.length], kurz: zeichen(wer), verein: null };
 }
-function medienkonto(id: string, name: string): Konto | null { const sh = showVon(name), gg = gastgeberVon(name), y = SHOWS[(sh ?? gg)!]; if (y) return { id, name, handle: handleVon(name), art: 'presse', bio: sh ? y.bio : `Gastgeber von ${y.name}.`, verifiziert: true, farbe: y.farbe, kurz: sh ? y.kurz : zeichen(name), verein: null }; const m = mitarbeiter(name); if (m) return { id, name, handle: handleVon(name), art: 'presse', bio: `Schier Sports. ${m.thema}.`, verifiziert: true, farbe: HAEUSER.schier.farbe, kurz: zeichen(name), verein: null }; const h = hausVon(name), x = h && HAEUSER[h]; return x ? { id, name, handle: haushandle(name), art: 'presse', bio: x.bio, verifiziert: true, farbe: x.farbe, kurz: x.kurz, verein: null } : null; }
+function medienkonto(id: string, name: string): Konto | null { const sh = showVon(name), gg = gastgeberVon(name), y = SHOWS[(sh ?? gg)!]; if (y) return { id, name, handle: handleVon(name), art: 'presse', bio: sh ? y.bio : `Gastgeber von ${y.name}.`, verifiziert: true, farbe: y.farbe, kurz: sh ? y.kurz : zeichen(name), verein: null }; const m = mitarbeiter(name); if (m) return { id, name, handle: handleVon(name), art: 'presse', bio: `Grashalm Sport. ${m.thema}.`, verifiziert: true, farbe: HAEUSER.grashalm.farbe, kurz: zeichen(name), verein: null }; const h = hausVon(name), x = h && HAEUSER[h]; return x ? { id, name, handle: haushandle(name), art: 'presse', bio: x.bio, verifiziert: true, farbe: x.farbe, kurz: x.kurz, verein: null } : null; }
 /** Trainer, Mitarbeiter und Scouts. Wer den Verein verlässt, behält sein Konto. */
 function person(w: Welt, id: string, name: string): Konto | null {
   const als = (was: string, verein: string | null): Konto => ({ id, name, handle: handleVon(name), art: 'person', bio: `${was}. Simuliertes Konto.`, verifiziert: true, farbe: w.vereine[verein ?? '']?.farbe ?? '#5b6470', kurz: zeichen(name), verein });
@@ -68,13 +68,13 @@ export function ergaenzeNetz(w: Welt) {
   if (!m.netz) { const start = 2500 * Math.exp(((w.ruf ?? 60) - 50) * 0.13); m.netz = { handle: handleVon(w.nutzer), bio: 'Fußball ist mein Beruf und mein Leben.', ich: je(n => start * NETZE[n].anteil), verein: je(() => 0), vereinId: '', plus: je(() => 0), folgt: [], stumm: [], mag: [], gemerkt: [], geteilt: [], gesehen: [], angeheftet: {}, hinweise: [], chats: [], zuletzt: {} }; }
   const n = m.netz, land = meineLiga(w).land;
   // Mit dem Land wechseln die Konten mit Kürzel. Ältere Spielstände lösen dabei die früheren Redaktionen ab.
-  if (n.land !== land) { n.folgt = n.folgt.filter(x => !/\/p\/(Rasenreport|Ballkurier|Flutlichtblatt|Schier Sports [A-Z]{2}|Transferramsch\.[a-z]{2})$/.test(x)); for (const x of NETZNAMEN) for (const p of startkonten(w)) if (!n.land || /[ .][A-Za-z]{2}$/.test(p)) folge(n, `${x}/p/${p}`); n.land = land; }
+  if (n.land !== land) { n.folgt = n.folgt.filter(x => !/\/p\/(Rasenreport|Ballkurier|Flutlichtblatt|Grashalm Sport [A-Z]{2}|Wechselbude [A-Z]{2})$/.test(x)); for (const x of NETZNAMEN) for (const p of startkonten(w)) if (!n.land || /[ .][A-Za-z]{2}$/.test(p)) folge(n, `${x}/p/${p}`); n.land = land; }
   if (n.vereinId !== w.verein) { n.vereinId = w.verein; delete n.koop; if (w.verein) { n.verein = je(x => vereinsfans(w.vereine[w.verein].niveau) * NETZE[x].anteil); for (const x of NETZNAMEN) folge(n, `${x}/v/${w.verein}`); } if (n.reporter) folgeReportern(w, n); }
-  if (!n.reporter) { n.reporter = true; folge(n, `gewitter/p/${BETTENBERG}`); folgeReportern(w, n); }
-  if (neu && w.verein) { const z = new Zufall(streuwert(`${w.saat}/netz/${w.verein}`)); for (const [netz, wer] of [['boom', 'verein'], ['boom', 'spieler'], ['boom', 'fan'], ['trak', 'verein'], ['trak', 'spieler'], ['trak', 'fan'], ['trak', 'fan']] as const) alltag(w, z, netz, wer); }
+  if (!n.reporter) { n.reporter = true; folge(n, `meckerecke/p/${TUERSPALT}`); folgeReportern(w, n); }
+  if (neu && w.verein) { const z = new Zufall(streuwert(`${w.saat}/netz/${w.verein}`)); for (const [netz, wer] of [['linsensalat', 'verein'], ['linsensalat', 'spieler'], ['linsensalat', 'fan'], ['zappelfilm', 'verein'], ['zappelfilm', 'spieler'], ['zappelfilm', 'fan'], ['zappelfilm', 'fan']] as const) alltag(w, z, netz, wer); }
 }
 /** Wer einen Verein übernimmt, folgt dort auch den Reportern, die über ihn berichten. */
-const folgeReportern = (w: Welt, n: Netz) => { for (const m of vereinsreporter(w.verein)) folge(n, `gewitter/p/${m.name}`); };
+const folgeReportern = (w: Welt, n: Netz) => { for (const m of vereinsreporter(w.verein)) folge(n, `meckerecke/p/${m.name}`); };
 const folge = (n: Netz, x: string) => { if (!n.folgt.includes(x)) n.folgt.push(x); };
 export const folgt = (w: Welt, netz: Netzname, id: string) => w.medien!.netz!.folgt.includes(`${netz}/${id}`);
 export function melde(w: Welt, netz: Netzname, text: string, beitrag?: number) { const l = w.medien!.netz!.hinweise; l.unshift({ datum: w.datum, netz, text, ...(beitrag && { beitrag }), neu: true }); if (l.length > 60) l.length = 60; }
@@ -82,7 +82,7 @@ export function melde(w: Welt, netz: Netzname, text: string, beitrag?: number) {
 /* ---------- Beiträge ---------- */
 /** Entfernt alte Beiträge, je Netzwerk getrennt. Angeheftetes, Highlights und Gemerktes bleiben. */
 export function kuerze(w: Welt) {
-  const m = w.medien!, n = m.netz, zahl: Record<Netzname, number> = { gewitter: 0, boom: 0, trak: 0 }, fest = new Set([...Object.values(n?.angeheftet ?? {}), ...(n?.gemerkt ?? [])]); let fotos = 0;
+  const m = w.medien!, n = m.netz, zahl: Record<Netzname, number> = { meckerecke: 0, linsensalat: 0, zappelfilm: 0 }, fest = new Set([...Object.values(n?.angeheftet ?? {}), ...(n?.gemerkt ?? [])]); let fotos = 0;
   m.beitraege = m.beitraege.filter(b => { const x = netzVon(b); if (b.foto && ++fotos > MAX_FOTOS) { delete b.foto; b.motive ??= ['stadion']; } if (b.highlight) return true; if (b.form === 'story' && tageZwischen(b.datum, w.datum) > (b.art === 'ich' ? 14 : 1)) return false; return fest.has(b.id) || ++zahl[x] <= NETZE[x].merke; });
   if (n) { const da = new Set(m.beitraege.map(b => b.id)); for (const k of ['mag', 'gemerkt', 'geteilt', 'gesehen'] as const) if (n[k].length > 40) n[k] = n[k].filter(i => da.has(i)); }
 }
@@ -92,32 +92,32 @@ export function kommentare(z: Zufall, netz: Netzname, laune: Laune, n: number): 
   for (let i = 0; i < n * 3 && l.length < n; i++) { const text = z.aus(pool[z.chance(0.65) ? laune : 'neutral']); if (da.has(text)) continue; da.add(text); l.push({ name: fanname(z), art: 'fan', text }); }
   return l;
 }
-interface Bild { netz: 'boom' | 'trak'; motive: Motiv[]; form?: Form; chance?: number; laune?: Laune; fan?: true }
-/** Welche Ereignisse auf SinsterBoom und Tik Trak landen, und mit welchen Bildern. Schlüssel: Thema und Absender. */
+interface Bild { netz: 'linsensalat' | 'zappelfilm'; motive: Motiv[]; form?: Form; chance?: number; laune?: Laune; fan?: true }
+/** Welche Ereignisse auf Linsensalat und Zappelfilm landen, und mit welchen Bildern. Schlüssel: Thema und Absender. */
 const SPIEGEL: Record<string, Bild[]> = {
-  'sieg.verein': [{ netz: 'boom', motive: ['tafel', 'jubel', 'kurve'] }, { netz: 'trak', motive: ['tor'], chance: 0.6 }], 'sieg.spieler': [{ netz: 'boom', motive: ['jubel'], chance: 0.7 }], 'tore.spieler': [{ netz: 'boom', motive: ['jubel'] }, { netz: 'trak', motive: ['tor'] }],
-  'derbysieg.verein': [{ netz: 'boom', motive: ['tafel', 'kurve', 'jubel'] }, { netz: 'trak', motive: ['kurve'] }], 'derbysieg.spieler': [{ netz: 'boom', motive: ['kurve'] }],
-  'remis.verein': [{ netz: 'boom', motive: ['tafel'], laune: 'neutral' }], 'niederlage.verein': [{ netz: 'boom', motive: ['tafel'], laune: 'schlecht' }],
-  'zugang.verein': [{ netz: 'boom', motive: ['trikot', 'stadion'] }, { netz: 'trak', motive: ['trikot'] }], 'zugang.spieler': [{ netz: 'boom', motive: ['portrait'] }], 'abgang.verein': [{ netz: 'boom', motive: ['portrait'], laune: 'neutral' }],
-  'vertrag.spieler': [{ netz: 'boom', motive: ['trikot'] }], 'geburtstag.spieler': [{ netz: 'boom', motive: ['torte'], form: 'story' }], 'jubilaeum.spieler': [{ netz: 'boom', motive: ['portrait', 'jubel'] }], 'comeback.spieler': [{ netz: 'boom', motive: ['training'] }, { netz: 'trak', motive: ['training'] }], 'ausfall.spieler': [{ netz: 'boom', motive: ['reha'], form: 'story' }],
-  'ausbau.verein': [{ netz: 'boom', motive: ['bau'] }], 'neutrainer.verein': [{ netz: 'boom', motive: ['taktik'], laune: 'neutral' }], 'titel.verein': [{ netz: 'boom', motive: ['pokal', 'jubel', 'kurve'] }, { netz: 'trak', motive: ['pokal'] }],
-  'form.spieler': [{ netz: 'boom', motive: ['jubel'], chance: 0.5 }, { netz: 'trak', motive: ['tor'], chance: 0.5 }], 'lobspieler.presse': [{ netz: 'trak', motive: ['tor'], fan: true }], 'geruecht.presse': [{ netz: 'boom', motive: ['portrait'], chance: 0.4, laune: 'neutral' }, { netz: 'trak', motive: ['portrait'], chance: 0.25, laune: 'neutral' }], 'grosstransfer.presse': [{ netz: 'boom', motive: ['trikot'] }, { netz: 'trak', motive: ['trikot'], chance: 0.5 }], 'sensation.presse': [{ netz: 'boom', motive: ['tafel'] }], 'titel.presse': [{ netz: 'boom', motive: ['pokal'] }], 'provokation.trainer': [{ netz: 'trak', motive: ['portrait'], fan: true, laune: 'neutral' }],
+  'sieg.verein': [{ netz: 'linsensalat', motive: ['tafel', 'jubel', 'kurve'] }, { netz: 'zappelfilm', motive: ['tor'], chance: 0.6 }], 'sieg.spieler': [{ netz: 'linsensalat', motive: ['jubel'], chance: 0.7 }], 'tore.spieler': [{ netz: 'linsensalat', motive: ['jubel'] }, { netz: 'zappelfilm', motive: ['tor'] }],
+  'derbysieg.verein': [{ netz: 'linsensalat', motive: ['tafel', 'kurve', 'jubel'] }, { netz: 'zappelfilm', motive: ['kurve'] }], 'derbysieg.spieler': [{ netz: 'linsensalat', motive: ['kurve'] }],
+  'remis.verein': [{ netz: 'linsensalat', motive: ['tafel'], laune: 'neutral' }], 'niederlage.verein': [{ netz: 'linsensalat', motive: ['tafel'], laune: 'schlecht' }],
+  'zugang.verein': [{ netz: 'linsensalat', motive: ['trikot', 'stadion'] }, { netz: 'zappelfilm', motive: ['trikot'] }], 'zugang.spieler': [{ netz: 'linsensalat', motive: ['portrait'] }], 'abgang.verein': [{ netz: 'linsensalat', motive: ['portrait'], laune: 'neutral' }],
+  'vertrag.spieler': [{ netz: 'linsensalat', motive: ['trikot'] }], 'geburtstag.spieler': [{ netz: 'linsensalat', motive: ['torte'], form: 'story' }], 'jubilaeum.spieler': [{ netz: 'linsensalat', motive: ['portrait', 'jubel'] }], 'comeback.spieler': [{ netz: 'linsensalat', motive: ['training'] }, { netz: 'zappelfilm', motive: ['training'] }], 'ausfall.spieler': [{ netz: 'linsensalat', motive: ['reha'], form: 'story' }],
+  'ausbau.verein': [{ netz: 'linsensalat', motive: ['bau'] }], 'neutrainer.verein': [{ netz: 'linsensalat', motive: ['taktik'], laune: 'neutral' }], 'titel.verein': [{ netz: 'linsensalat', motive: ['pokal', 'jubel', 'kurve'] }, { netz: 'zappelfilm', motive: ['pokal'] }],
+  'form.spieler': [{ netz: 'linsensalat', motive: ['jubel'], chance: 0.5 }, { netz: 'zappelfilm', motive: ['tor'], chance: 0.5 }], 'lobspieler.presse': [{ netz: 'zappelfilm', motive: ['tor'], fan: true }], 'geruecht.presse': [{ netz: 'linsensalat', motive: ['portrait'], chance: 0.4, laune: 'neutral' }, { netz: 'zappelfilm', motive: ['portrait'], chance: 0.25, laune: 'neutral' }], 'grosstransfer.presse': [{ netz: 'linsensalat', motive: ['trikot'] }, { netz: 'zappelfilm', motive: ['trikot'], chance: 0.5 }], 'sensation.presse': [{ netz: 'linsensalat', motive: ['tafel'] }], 'titel.presse': [{ netz: 'linsensalat', motive: ['pokal'] }], 'provokation.trainer': [{ netz: 'zappelfilm', motive: ['portrait'], fan: true, laune: 'neutral' }],
 };
 /** Eigener Zufallsschritt je Klang, passend zur Stimmung des Videos */
 export const klangFuer = (z: Zufall, m: Motiv) => m === 'kurve' || m === 'pokal' ? 1 : m === 'tanz' || m === 'kabine' ? 2 : m === 'portrait' || m === 'reha' ? 3 : z.zahl(0, KLAENGE.length - 1);
-/** Trägt ein Ereignis, das auf geWITTER erschien, mit eigenem Text und Bild in die anderen Netzwerke. */
+/** Trägt ein Ereignis, das auf Meckerecke erschien, mit eigenem Text und Bild in die anderen Netzwerke. */
 export function spiegle(w: Welt, z: Zufall, b: Beitrag, thema: string) {
   const s = b.spieler ? w.spieler[b.spieler] : undefined;
   for (const x of SPIEGEL[`${thema}.${b.art}`] ?? []) {
-    if (x.chance !== undefined && !z.chance(x.chance)) continue; const pool = (x.netz === 'boom' ? BOOM : TRAK)[`${thema}.${b.art}`], fan = x.fan && fanname(z);
+    if (x.chance !== undefined && !z.chance(x.chance)) continue; const pool = (x.netz === 'linsensalat' ? FOTOTEXTE : FILMTEXTE)[`${thema}.${b.art}`], fan = x.fan && fanname(z);
     const erg = b.text.match(/\d+:\d+/)?.[0], text = pool ? z.aus(pool).replace(/\{s\}/g, s?.name ?? '').replace(/\{v\}/g, b.verein ? vereinsName(w, b.verein) : '').replace(/\{t\}/g, b.verein ? w.vereine[b.verein]?.trainer ?? '' : '') : b.text;
-    lege(w, z, { netz: x.netz, name: fan || b.name, art: fan ? 'fan' : b.art, ...(b.verein && { verein: b.verein }), ...(s && { spieler: s.id }), ...(b.geruecht && { geruecht: b.geruecht }), text: erg && pool && x.motive[0] === 'tafel' ? `${erg}. ${text}` : text, motive: x.motive, form: x.form, laune: x.laune ?? 'gut', likes: b.likes * (x.netz === 'boom' ? 3 : 4.5) });
+    lege(w, z, { netz: x.netz, name: fan || b.name, art: fan ? 'fan' : b.art, ...(b.verein && { verein: b.verein }), ...(s && { spieler: s.id }), ...(b.geruecht && { geruecht: b.geruecht }), text: erg && pool && x.motive[0] === 'tafel' ? `${erg}. ${text}` : text, motive: x.motive, form: x.form, laune: x.laune ?? 'gut', likes: b.likes * (x.netz === 'linsensalat' ? 3 : 4.5) });
   }
 }
 type Neu = Omit<Beitrag, 'id' | 'datum' | 'kommentare'> & { netz: Netzname; laune: Laune };
 export function lege(w: Welt, z: Zufall, { laune, ...n }: Neu): Beitrag {
-  const m = w.medien!, trak = n.netz === 'trak', viral = trak && z.chance(0.06), form: Form | undefined = n.form ?? (trak ? 'video' : n.motive ? n.motive.length > 1 ? 'karussell' : 'foto' : 'text'), tags = [...new Set([...(n.verein && w.vereine[n.verein] ? [tag(w.vereine[n.verein].name)] : []), ...(n.text.match(/#[\p{L}\p{N}]+/gu) ?? [])])];
-  const b: Beitrag = { ...n, id: m.nr++, datum: w.datum, form, tags, likes: Math.max(12, Math.round(n.likes * (viral ? 8 : 1) * (0.7 + z.next() * 0.6))), kommentare: form === 'story' ? [] : kommentare(z, n.netz, laune, z.zahl(2, 4)), ...(trak && { klang: n.klang ?? klangFuer(z, n.motive![0]) }), ...(viral && { viral }) };
+  const m = w.medien!, zappelfilm = n.netz === 'zappelfilm', viral = zappelfilm && z.chance(0.06), form: Form | undefined = n.form ?? (zappelfilm ? 'video' : n.motive ? n.motive.length > 1 ? 'karussell' : 'foto' : 'text'), tags = [...new Set([...(n.verein && w.vereine[n.verein] ? [tag(w.vereine[n.verein].name)] : []), ...(n.text.match(/#[\p{L}\p{N}]+/gu) ?? [])])];
+  const b: Beitrag = { ...n, id: m.nr++, datum: w.datum, form, tags, likes: Math.max(12, Math.round(n.likes * (viral ? 8 : 1) * (0.7 + z.next() * 0.6))), kommentare: form === 'story' ? [] : kommentare(z, n.netz, laune, z.zahl(2, 4)), ...(zappelfilm && { klang: n.klang ?? klangFuer(z, n.motive![0]) }), ...(viral && { viral }) };
   m.beitraege.unshift(b); return b;
 }
 /** Reichweite eines Vereins oder Spielers als übliche Zahl der Reaktionen */
