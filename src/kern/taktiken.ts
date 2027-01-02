@@ -82,5 +82,3 @@ export function setzeVorgaben(t: Pick<Taktik, 'stil' | 'vorgaben'>, neu: Partial
 export function leereTaktik(t: Taktik) { t.anweisungen = {}; t.ausrichtung = 0; for (const k of ['stil', 'vorgaben', 'rollen', 'schuetzen', 'plan', 'serie', 'spiele', 'umstellung'] as const) delete t[k]; }
 /** Ein Spieler verlässt die Mannschaft: Anweisung, Rolle und Standards fallen weg. */
 export function vergiss(t: Taktik, id: string) { delete t.anweisungen[id]; delete t.rollen?.[id]; for (const k of ['ecke', 'freistoss', 'elfmeter'] as const) if (t.schuetzen?.[k] === id) delete t.schuetzen[k]; }
-/** So reagieren KI-Trainer in der Schlussphase auf den Spielstand. */
-export const kiPlan = (stil?: string): NonNullable<Taktik['plan']> => ({ rueckstand: 'brechstange', ...(['Defensive', 'Direkt', 'Umschalten'].includes(TAKTIKEN[stil ?? '']?.gruppe) && { fuehrung: 'ergebnis' }) });

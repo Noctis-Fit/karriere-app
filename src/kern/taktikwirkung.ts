@@ -75,3 +75,31 @@ export function wirkung(elf: Besetzung[], t: Taktikwerte): Wirkung {
     kraft: 1 + t.pressing * 0.16 + ja('gegenpressing') * 0.09 + ja('tempo') * 0.05 + ja('deckung') * 0.05 - ja('tempo', -1) * 0.03, netto,
   };
 }
+
+/**
+ * Wie zwei Taktiken aufeinandertreffen, aus Sicht der Mannschaft am Ball. Lange Bälle überspielen hohes Pressing, kurze Pässe laufen hinein.
+ * Schnelles Umschalten lebt vom Raum hinter einer hohen Linie und findet gegen einen tiefen Block keinen. Den knackt man über die Außen, eine breite Abwehr durch die Mitte.
+ * Ohne Vorgaben auf beiden Seiten ist alles null. Werte vor der Umrechnung in eine Wahrscheinlichkeit, gewählt.
+ */
+export interface Wechselspiel { aufbau: number; tief: number; aussen: number; mitte: number }
+export function wechselspiel(i: Vorgaben, e: Taktikwerte): Wechselspiel {
+  const eng = (e.linie < 0 ? 0.6 : 0) + (e.breite < 0 ? 0.6 : 0), weit = (e.breite > 0 ? 0.6 : 0) + (e.linie > 0 ? 0.3 : 0);
+  return {
+    aufbau: e.pressing > 0 ? (i.passweg > 0 ? 0.6 : i.passweg < 0 ? -0.2 : 0) - Math.max(0, -i.tempo) * 0.05 : i.passweg > 0 ? -0.12 : 0,
+    tief: e.linie * (Math.max(0, i.umschalten) * 0.4 + Math.max(0, i.tempo) * 0.2), aussen: eng * (i.breite * 0.28 + i.fokus * 0.22), mitte: weit * i.fokus * -0.2 - Math.max(0, -i.fokus) * eng * 0.14,
+  };
+}
+/** Alles zusammen als eine Zahl, für die Taktikwahl und die Kurzberechnung */
+export const vorteil = (i: Vorgaben, e: Taktikwerte) => { const x = wechselspiel(i, e); return x.aufbau * 0.5 + x.tief * 0.8 + x.aussen * 0.7 + x.mitte * 0.5; };
+/** Eine Antwort auf die Spielweise des Gegners: was geändert wird, warum, und wie viel es gegenüber der jetzigen Taktik bringt */
+export interface Gegenmittel { neu: Partial<Vorgaben>; text: string; wert: number }
+const ANTWORTEN: { neu: Partial<Vorgaben>; text: string }[] = [
+  { neu: { passweg: 1 }, text: 'lange Bälle gegen das Pressing' }, { neu: { passweg: 0 }, text: 'weniger Kurzpässe gegen das Pressing' }, { neu: { umschalten: 1 }, text: 'schnelle Gegenstöße hinter die hohe Abwehrlinie' },
+  { neu: { breite: 1, fokus: 1 }, text: 'Angriffe über die Flügel gegen die enge Abwehr' }, { neu: { fokus: -1 }, text: 'Angriffe durch die Mitte gegen die breite Abwehr' }, { neu: { linie: 0 }, text: 'eine tiefere Linie gegen die schnellen Gegenstöße' }, { neu: { breite: 0 }, text: 'eine engere Abwehr gegen die Angriffe durch die Mitte' },
+];
+/** Beste Antwort auf den Gegner oder null, wenn die eigene Taktik schon passt. Zählt auch, was der Gegner gegen die neue Taktik gewinnt. */
+export function gegenmittel(ich: Taktikwerte, er: Taktikwerte): Gegenmittel | null {
+  const jetzt = vorteil(ich, er) - vorteil(er, ich); let best: Gegenmittel | null = null;
+  for (const a of ANTWORTEN) { const k = Object.keys(a.neu) as (keyof Vorgaben)[]; if (k.every(x => ich[x] === a.neu[x])) continue; const t = { ...ich, ...a.neu }, wert = vorteil(t, er) - vorteil(er, t) - jetzt; if (wert > (best?.wert ?? 0.12)) best = { ...a, wert }; }
+  return best;
+}

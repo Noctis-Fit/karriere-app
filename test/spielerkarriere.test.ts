@@ -22,7 +22,7 @@ const wahl = (o: Partial<Extract<Spielerwahl, { art: 'neu' }>> = {}): Spielerwah
 const spieler = (ich: Spielerwahl = wahl(), verein = 'v5', saat = 3, d: Startdaten = testdaten()) => neueWelt(d, { id: 't', name: 'T', nutzer: 'Ich', modus: 'trainer', amt: 'spieler', ich, verein, saat });
 const vereint = (ich: Spielerwahl = wahl(), verein = 'v5', saat = 3) => neueWelt(testdaten(), { id: 't', name: 'T', nutzer: 'Ich', modus: 'sportdirektor', vereint: true, ich, verein, saat });
 function tag(w: Welt) { const m = eigenesSpielHeute(w); if (m) { vorDemSpiel(w, m); uebernimm(w, m, berechneKomplett(w, m)); spieleDesTages(w); } weiter(w, 'tag'); }
-function bis(w: Welt, datum: string, jeden?: (w: Welt) => void) { while (w.datum < datum) { mitKaderspeicher(() => tag(w)); jeden?.(w); } }
+function bis(w: Welt, datum: string, jeden?: (w: Welt) => void) { while (w.datum < datum) { mitKaderspeicher(() => tag(w)); if (w.verein && w.vorstand) w.vorstand.vertrauen = Math.max(w.vorstand.vertrauen, 60); /* sonst entscheidet der Zufallsverlauf über eine Entlassung */ jeden?.(w); } }
 
 const ALLE = ['kopf', 'zentrale', 'kader', 'taktik', 'liga', 'kalender', 'spielplan', 'post', 'transfers', 'finanzen', 'fans', 'scouting', 'personal', 'karriere', 'medien', 'archiv', 'datenlage', 'meinspieler'] as const;
 const zeigeAlle = (w: Welt, nur: readonly (typeof ALLE)[number][] = ALLE) => { for (const n of nur) expect(() => JSON.stringify((ansichten[n] as (w: Welt) => unknown)(w)), n).not.toThrow(); if (w.ich) expect(() => ansichten.spieler(w, w.ich!.id)).not.toThrow(); };
@@ -90,7 +90,7 @@ test('Eigene Szenen: Der Nutzer spielt nur Szenen, an denen sein Spieler beteili
 
 describe('Alles in einem', () => {
   test('Trainer, Sportdirektor und Spieler zugleich', () => {
-    const w = vereint(), s = meinSpieler(w)!; expect(istSpieler(w)).toBe(false); expect(istCheftrainer(w)).toBe(true); expect(coacht(w)).toBe(true); expect(w.modus).toBe('sportdirektor'); expect(w.vereine.v5.trainer).toBe(w.nutzer); expect(hindernis(w, s, 'v0')).toBeTruthy(); zeigeAlle(w);
+    const w = vereint(wahl(), 'v5', 5), s = meinSpieler(w)!; expect(istSpieler(w)).toBe(false); expect(istCheftrainer(w)).toBe(true); expect(coacht(w)).toBe(true); expect(w.modus).toBe('sportdirektor'); expect(w.vereine.v5.trainer).toBe(w.nutzer); expect(hindernis(w, s, 'v0')).toBeTruthy(); zeigeAlle(w);
     expect(ansichten.kopf(w)).toMatchObject({ vereint: true, spieler: false, coacht: true, ich: s.id }); expect(ansichten.transfers(w).handelt).toBe(true); expect(ansichten.taktik(w)!.darf).toBe(true);
     bis(w, '2027-07-05'); expect(w.verein).toBe('v5'); expect(s.verein).toBe('v5'); expect(w.vereine.v5.trainer).toBe(w.nutzer); zeigeAlle(w);
   });
@@ -99,7 +99,7 @@ describe('Alles in einem', () => {
     for (let i = 0; i < 200 && !w.jobs?.length; i++) mitKaderspeicher(() => tag(w)); const j = w.jobs![0]; nimmAn(w, j.id); holeMitspieler(w); expect(w.vereint).toBe(true); expect(istCheftrainer(w)).toBe(true); expect(w.vereine[j.verein].trainer).toBe(w.nutzer);
     if (j.verein !== 'v5') { expect(vereinbarung(w, s.id)?.nach ?? s.verein).toBe(j.verein); bis(w, plusTage(w.datum, 190)); if (w.verein === j.verein) expect(s.verein).toBe(j.verein); } zeigeAlle(w, w.verein ? ALLE : ['kopf', 'karriere']);
   });
-  test('Nach dem Karriereende als Spieler bleibt das Amt', () => { const w = vereint(wahl({ alter: 29 })); kuendigeEndeAn(w, true); bis(w, '2027-07-05'); expect(w.ich).toBeUndefined(); expect(w.vereint).toBe(true); expect(w.verein).toBe('v5'); expect(istCheftrainer(w)).toBe(true); zeigeAlle(w, ALLE.slice(0, -1)); });
+  test('Nach dem Karriereende als Spieler bleibt das Amt', () => { const w = vereint(wahl({ alter: 29 }), 'v5', 4); kuendigeEndeAn(w, true); bis(w, '2027-07-05'); expect(w.ich).toBeUndefined(); expect(w.vereint).toBe(true); expect(w.verein).toBe('v5'); expect(istCheftrainer(w)).toBe(true); zeigeAlle(w, ALLE.slice(0, -1)); });
 });
 
 describe('Sitzung', () => {

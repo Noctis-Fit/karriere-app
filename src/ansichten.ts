@@ -15,6 +15,10 @@ import { mitarbeiter } from './kern/grashalmteam.ts';
 import type { Auftrag } from './kern/selbst.ts';
 import { trikots } from './ui/farben.ts';
 import { besetzung, kommentiere } from './kern/grashalm.ts';
+import { charakter, charaktertyp, TYPEN } from './kern/charakter.ts';
+import { eingewoehnung, gesamtwert, paare } from './kern/chemie.ts';
+import { EINZELN, kabinenlage, kapitaen, redezeit, vertrauen } from './kern/kabine.ts';
+import { geschuetzt } from './kern/schutz.ts';
 import { rohwert, staerke, staerkeAuf } from './kern/staerke.ts';
 import { honorarsatz, klauselwahl, MAX_ANTEIL, nachlass } from './kern/klauseln.ts';
 import { linie, WUNSCHTEXT } from './kern/transferstrategie.ts';
@@ -54,7 +58,8 @@ import { sendungZu, showansichten } from './showansichten.ts';
 import { wettansichten } from './wettansichten.ts';
 import { eignung, rolleAusIdee, rollenFuer, spielweise } from './kern/rollen.ts';
 import { ideenname, TAKTIKEN, vorgabenVon } from './kern/taktiken.ts';
-import { passung } from './kern/taktikwirkung.ts';
+import { gegenmittel, passung } from './kern/taktikwirkung.ts';
+import { laune } from './kern/emotion.ts';
 import { vorliebeVon, vorliebe } from './kern/trainertaktik.ts';
 /** Spielidee des Trainers für Vereins- und Personalseite, mit Herkunft der Angabe */
 const trainerinfo = (w: Welt, name: string) => { const p = name === w.nutzer ? undefined : w.trainer?.[name]; return { alter: p ? traineralter(w, name) : null, ruf: p ? Math.round(rufVon(w, name)) : null, vertrag: vertragsende(p) }; };
@@ -210,6 +215,7 @@ export const ansichten = {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
     const v = vereinbarung(w, s.id), andere = s.verein && partner(w, s.verein), unsere = !!andere && (s.verein === w.verein || andere === w.verein), k = kenntnis(w, s), ca = (x: number, name: string) => { const e = schaetze(w, s, x, name, k, 12); return { name, wert: e.wert, u: e.u }; };
     return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, ausbildung: s.ausbildung ? w.vereine[s.ausbildung]?.name ?? null : null, jugendvereine: namen(w, s.jugendvereine), frueher: namen(w, s.frueher), karriereende: s.karriereende ?? null, absturz: s.absturz?.gemeldet ? { seit: s.absturz.seit, vorher: s.absturz.vorher, vorbei: !!s.absturz.ende } : null, gehalt: s.gehalt, ich: binIch(w, s.id), eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, bestimmt: !unterChef(w) || !!w.interim, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), wechselwunsch: s.wunsch ? WUNSCHTEXT[s.wunsch] : null, ...vertragsdetails(w, s), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
+      /** Bei anderen Vereinen erst nach gründlicher Beobachtung bekannt */ charakter: s.verein === w.verein || k >= 60 ? { ...TYPEN[charaktertyp(w, s)], jung: geschuetzt(w, s), werte: charakter(w, s), vertrauen: s.verein === w.verein && coacht(w) ? Math.round(vertrauen(w, s.id)) : null, neu: eingewoehnung(w, s) < 1 ? Math.round(eingewoehnung(w, s) * 100) : null } : null,
       werte: s.werte ?? [], einfluesse: einfluesse(w, s, k),
       kenntnis: Math.round(k), pot: schaetzePotenzial(w, s, k), gutachten: gutachten(w, s), beobachtet: w.scouting?.liste.includes(s.id) ?? false, scout: w.scouting?.scouts.find(c => c.auftrag?.art === 'spieler' && c.auftrag.ziel === s.id)?.name ?? null,
       gruppen: GRUPPEN.filter(g => (g.name === 'Torhüter') === (s.pos === 'TW') || (g.name !== 'Torhüter' && g.name !== 'Technik') || s.pos !== 'TW').filter(g => g.name !== 'Torhüter' || s.pos === 'TW').map(g => ({ name: g.name, werte: ATTRIBUTE.slice(g.von, g.bis).map((n, i) => ca(s.attr[g.von + i], n)) })),
@@ -222,6 +228,13 @@ export const ansichten = {
     const rolle = (s: Spieler, pos: Pos) => { const stil = stilId(s); return { rolle: t.rollen?.[s.id] ?? null, auto: rolleAusIdee(s, t.stil, pos, stil) ?? null, rollen: rollenFuer(pos).map(id => ({ id, passt: Math.round(eignung(s, id, pos, stil) * 100) / 100 })).sort((a, b) => b.passt - a.passt) }; };
     return { stil: t.stil ?? 'ausgewogen', vorgaben: vorgabenVon(t), passt: passung(pl.flatMap((p, i) => { const s = w.spieler[t.elf[i] ?? '']; return s && s.verein === w.verein && !s.leiheAn ? [{ s, pos: p.pos, fit: s.fit }] : []; }), { ...vorgabenVon(t), pressing: t.pressing }), angepasst: !!t.vorgaben, plan: t.plan ?? {}, schuetzen: t.schuetzen ?? {}, werte: Object.fromEntries(kader(w, w.verein).filter(s => !s.leiheAn).map(s => [s.id, { name: s.name, ecke: Math.round(s.attr[3]), freistoss: Math.round((s.attr[4] + s.attr[3]) / 2), elfmeter: Math.round((s.attr[4] * 2 + s.attr[22]) / 3) }])),  formation: t.formation, formationen: Object.keys(FORMATIONEN), ausrichtung: t.ausrichtung, pressing: t.pressing, auto: t.auto, darf: coacht(w), trainer: w.vereine[w.verein].trainer,
       plaetze: pl.map((p, i) => ({ ...p, spieler: m(t.elf[i], p.pos) })), bank: t.bank.map(id => m(id)!).filter(x => !!x), rest: sortiert(kader(w, w.verein).filter(s => !drin.has(s.id))).map(s => m(s.id)!), maengel: aufstellungsMaengel(w) };
+  },
+  /** Die Kabine des eigenen Vereins: Charaktere, Vertrauen, Zusammenspiel der Elf und die letzten Ansprachen */
+  kabine(w: Welt) {
+    if (!w.verein) return null; const t = w.vereine[w.verein].taktik, l = paare(w, t), kap = kapitaen(w, t.elf), k = w.kabine?.verein === w.verein ? w.kabine : null, da = sortiert(kader(w, w.verein).filter(s => !s.leiheAn));
+    return { darf: coacht(w), formation: t.formation, chemie: Math.round(gesamtwert(l)), paare: l, plaetze: FORMATIONEN[t.formation].map((p, i) => { const s = t.elf[i] ? w.spieler[t.elf[i]!] : null; return { ...p, spieler: s ? { id: s.id, name: s.name } : null }; }), kapitaen: kap ? w.spieler[kap].name : null, stimmung: da.length ? Math.round(da.reduce((n, s) => n + s.zufrieden, 0) / da.length) : 0, vertrauen: da.length ? Math.round(da.reduce((n, s) => n + vertrauen(w, s.id), 0) / da.length) : 50,
+      spieler: da.map(s => ({ id: s.id, name: s.name, pos: s.pos, typ: charaktertyp(w, s), typname: TYPEN[charaktertyp(w, s)].name, zufrieden: Math.round(s.zufrieden), vertrauen: Math.round(vertrauen(w, s.id)), neu: eingewoehnung(w, s) < 1 ? Math.round(eingewoehnung(w, s) * 100) : null, kapitaen: s.id === kap, gewaehlt: s.id === k?.kapitaen, elf: t.elf.includes(s.id), jung: geschuetzt(w, s) })),
+      reden: (k?.reden ?? []).slice(0, 15).map(r => ({ ...r, name: r.wer ? w.spieler[r.wer]?.name ?? 'früherer Spieler' : null })) };
   },
   liga(w: Welt, p: { liga?: string; tag?: number } = {}) {
     const id = p.liga ?? meineLiga(w).id, l = w.ligen.find(x => x.id === id)!, alle = w.spiele.filter(s => s.liga === id), tage = Math.max(...alle.map(s => s.tag));
@@ -403,6 +416,11 @@ function eigenerStand(w: Welt, p: Partie) {
   return { id: s.id, wo: m ? 'feld' as const : t.bank.includes(s.id) ? 'bank' as const : t.raus.includes(s.id) ? 'raus' as const : 'nicht' as const, note: m ? Math.max(3, Math.min(10, m.note)) : null, fit: Math.round(m?.fit ?? s.fit), verhalten: w.ich!.verhalten ?? null };
 }
 /** Momentaufnahme des laufenden Spiels für Live-Ticker und 2D-Ansicht. */
+/** Was der Trainer jetzt in der Kabine sagen kann und wie die Spieler reagiert haben */
+function rede(w: Welt, p: Partie) {
+  const wann = redezeit(w, p); if (!wann) return null; const t = p.teams.find(t => t.verein === w.verein)!, da = (p.ansprachen ?? []).filter(a => a.wann === wann), alle = da.find(a => !a.wer) ?? null, einzeln = da.filter(a => a.wer), k = kapitaen(w, t.elf.map(m => m.id));
+  return { wann, hinweis: kabinenlage(w, p).text, ton: alle?.ton ?? null, frei: EINZELN - einzeln.length, elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const s = w.spieler[m.id], ich = einzeln.find(a => a.wer === m.id); return { id: m.id, name: s.name, pos: FORMATIONEN[t.formation][m.platz].pos, typ: TYPEN[charaktertyp(w, s)].name, jung: geschuetzt(w, s), kapitaen: k === m.id, note: wann === 'pause' ? Math.max(3, Math.min(10, m.note)) : null, form: s.form, vertrauen: Math.round(vertrauen(w, m.id)), reaktion: alle?.reaktion[m.id] ?? null, einzeln: ich ? { ton: ich.ton, reaktion: ich.reaktion[m.id] } : null }; }) };
+}
 export function spielbild(w: Welt, p: Partie, ab = 0) {
   const s = w.spiele.find(x => x.id === p.id)!;
   return {
@@ -412,10 +430,11 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
     elfer: p.elfer ? { serie: p.elfer.serie.map(x => [...x]), stand: elferstand(p)! } : null,
     /** Hier wurden ruhige Phasen übersprungen: Die Ansicht gleitet zu diesem Stand. */ raffer: false, /** Hier wartet eine eigene Chance darauf, dass man sie selbst spielt */ chance: null as Chancenbild | null,
     ball: { x: p.ballX, y: p.ballY }, besitz: p.besitz, halter: p.halter, zug: p.zug, ereignisse: kommentiere(w, s, p.ereignisse, ab), reportage: s.ohneReporter ? null : besetzung(w, s), anzahl: p.ereignisse.length,
-    mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: coacht(w), /** Als Fußballer: wo der eigene Spieler gerade ist */ eigen: eigenerStand(w, p), /** Als Co-Trainer: so viele Ratschläge nimmt der Cheftrainer noch an */ rat: istCoTrainer(w) && !w.interim ? MAX_RAT - (p.rat ?? 0) : null, formationen: Object.keys(FORMATIONEN),
+    /** Kabine vor dem Anpfiff und zur Halbzeit, sonst null */ rede: rede(w, p),
+    mein: (s.h === w.verein ? 0 : 1) as 0 | 1, darf: coacht(w), /** Als Fußballer: wo der eigene Spieler gerade ist */ eigen: eigenerStand(w, p), /** Was gegen die jetzige Taktik des Gegners hilft */ tipp: tippFuer(p, s.h === w.verein ? 0 : 1), /** Als Co-Trainer: so viele Ratschläge nimmt der Cheftrainer noch an */ rat: istCoTrainer(w) && !w.interim ? MAX_RAT - (p.rat ?? 0) : null, formationen: Object.keys(FORMATIONEN),
     teams: p.teams.map(t => ({
       ...vk(w, t.verein), formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, wechselFrei: maxWechsel(p) - t.wechsel, anweisungen: { ...t.anweisungen }, stil: t.stil ?? 'ausgewogen', vorgaben: { ...t.vorgaben }, rollen: { ...t.rollen },
-      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id], st = stilVon(x), anw = t.anweisungen[m.id], rolle = t.k?.m?.[m.id]?.rolle, art = spielweise({ stil: stilId(x), rolle }); return { id: m.id, rolle: rolle ?? null, rollen: rollenFuer(q.pos).map(r => ({ id: r, passt: Math.round(eignung(x, r, q.pos, stilId(x)) * 100) / 100 })).sort((a, b) => b.passt - a.passt), name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name, cm: x.cm, ...(x.aussehen && { aussehen: x.aussehen }),
+      elf: [...t.elf].sort((a, b) => a.platz - b.platz).map(m => { const q = FORMATIONEN[t.formation][m.platz], x = w.spieler[m.id], st = stilVon(x), anw = t.anweisungen[m.id], rolle = t.k?.m?.[m.id]?.rolle, art = spielweise({ stil: stilId(x), rolle }); return { id: m.id, rolle: rolle ?? null, rollen: rollenFuer(q.pos).map(r => ({ id: r, passt: Math.round(eignung(x, r, q.pos, stilId(x)) * 100) / 100 })).sort((a, b) => b.passt - a.passt), name: x.name, nr: x.nr, pos: q.pos, x: q.x, y: q.y, fit: Math.round(m.fit), gelb: m.gelb, laune: p.stumm ? null : laune(w, m), note: Math.max(3, Math.min(10, m.note)), hier: Math.round(staerkeAuf(x, q.pos)), stil: st.name, cm: x.cm, ...(x.aussehen && { aussehen: x.aussehen }),
         // Für die 2D-Ansicht: Tempo, Antritt und Laufwege des Spielers
         /* Finten und Zusammenspiel, je 0 bis 1 */ trick: Math.max(0, Math.min(1, (x.attr[1] * 0.6 + x.attr[12] * 0.4 - 48) / 42 * (0.55 + 0.45 * art.neigung.dribbling))), kombi: Math.max(0, Math.min(1, (x.attr[2] * 0.6 + x.attr[18] * 0.4 - 50) / 45 * (0.5 + 0.3 * art.neigung.pass + 0.2 * Math.min(1.5, art.neigung.steil)))),
         tempo: x.attr[8] * (0.8 + 0.2 * Math.min(1, m.fit / 85)), antritt: x.attr[9], lauf: { x: art.x + (anw === 'offensiver' ? 0.06 : anw === 'defensiver' ? -0.06 : 0), innen: art.innen, tiefe: art.tiefe } }; }),
@@ -423,4 +442,5 @@ export function spielbild(w: Welt, p: Partie, ab = 0) {
     })),
   };
 }
+const tippFuer = (p: Partie, i: 0 | 1) => { const werte = (t: Partie['teams'][0]) => ({ ...t.vorgaben, pressing: t.pressing }); return gegenmittel(werte(p.teams[i]), werte(p.teams[1 - i]))?.text ?? null; };
 export type Spielbild = ReturnType<typeof spielbild>;

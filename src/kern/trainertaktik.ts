@@ -5,7 +5,9 @@
  */
 import { besteElf, kader } from './aufstellung.ts';
 import { FORMATIONEN } from './formationen.ts';
-import { setzeIdee, TAKTIKEN } from './taktiken.ts';
+import { setzeIdee, TAKTIKEN, vorgabenVon } from './taktiken.ts';
+import { gegenmittel, type Gegenmittel, type Taktikwerte } from './taktikwirkung.ts';
+import { spieleVonVerein } from './spielbuch.ts';
 import type { Spiel, Startdaten, Stufe, Trainerprofil, Trainertaktik, Verein, Vorgaben, Welt } from './typen.ts';
 import { nachricht } from './welt.ts';
 import { streuwert, Zufall } from './zufall.ts';
@@ -36,12 +38,29 @@ function setze(v: Verein, g: { formation: string; stil: string; pressing: Stufe;
 /** Ein Trainer fängt an. Er lässt seine übliche Taktik spielen, was vorher war, zählt nicht mehr. */
 export function grundtaktik(w: Welt, v: Verein) { const x = vorliebeVon(w, v), t = v.taktik; if (!x || !t.auto) return; delete t.umstellung; delete t.serie; delete t.spiele; delete t.plan; setze(v, x); }
 
+/**
+ * Was ein Trainer vor dem Spiel über den Gegner weiß. Bei Mannschaften des Computers ist es deren übliche Taktik, bei deiner nur, was du zuletzt gezeigt hast.
+ * `klar`: Wer immer gleich spielt, ist leicht auszurechnen (0 bis 1).
+ */
+export function beobachtet(w: Welt, id: string): (Taktikwerte & { klar: number }) | null {
+  const v = w.vereine[id], x = v && vorliebeVon(w, v); if (!v) return null;
+  if (x && v.taktik.auto) { const g = grund(v, x); return { ...vorgabenVon(g), pressing: g.pressing, klar: 1 - x.flexibel * 0.6 }; }
+  const l = spieleVonVerein(w, id).flatMap(s => s.erg && s.analyse ? [s.analyse.anfang?.[s.h === id ? 0 : 1] ?? s.analyse.taktik[s.h === id ? 0 : 1]] : []).slice(-5), letzte = l.at(-1); if (!letzte) return null;
+  const gleich = (a: typeof letzte) => a.pressing === letzte.pressing && a.vorgaben.linie === letzte.vorgaben.linie && a.vorgaben.passweg === letzte.vorgaben.passweg && a.vorgaben.fokus === letzte.vorgaben.fokus && a.vorgaben.umschalten === letzte.vorgaben.umschalten;
+  return { ...letzte.vorgaben, pressing: letzte.pressing, klar: l.filter(gleich).length / 5 };
+}
+/** Der Matchplan: eine Abweichung von der eigenen Taktik, mit der der Trainer auf diesen Gegner antwortet. Gleiche Spiele ergeben immer denselben Plan. */
+export function matchplan(w: Welt, v: Verein, s: Spiel): Gegenmittel | null {
+  const x = vorliebeVon(w, v), t = v.taktik; if (!x || !t.auto || (t.spiele ?? 0) < EINGEWOEHNUNG) return null; const er = beobachtet(w, s.h === v.id ? s.a : s.h); if (!er) return null;
+  const g = grund(v, x), z = new Zufall(streuwert(`${w.saat}/${w.saison}/${s.id}/${v.id}/plan`)); return z.chance(0.2 + x.flexibel * 0.4 + er.klar * 0.3) ? gegenmittel({ ...vorgabenVon(g), pressing: g.pressing }, er) : null;
+}
 /** Taktik für das nächste Spiel. Nur für Vereine, deren Trainer der Computer führt. Die Aufstellung folgt danach. */
 export function waehleTaktik(w: Welt, v: Verein, s: Spiel) {
   const x = vorliebeVon(w, v), t = v.taktik; if (!x || !t.auto) return; const g = grund(v, x); setze(v, g);
   if ((t.spiele ?? 0) < EINGEWOEHNUNG) return;
   const z = new Zufall(streuwert(`${w.saat}/${w.saison}/${s.id}/${v.id}`)), gegner = w.vereine[s.h === v.id ? s.a : s.h];
   if (x.andere.length && z.chance(x.flexibel * 0.4)) t.formation = z.aus(x.andere);
+  const plan = matchplan(w, v, s); if (plan) t.vorgaben = { ...t.vorgaben, ...plan.neu };
   if (gegner && gegner.niveau - v.niveau > UEBERLEGEN && z.chance(0.25 + x.flexibel * 0.6)) { t.vorgaben = { ...t.vorgaben, linie: -1, umschalten: 1 }; t.pressing = Math.max(-1, t.pressing - 1) as Stufe; }
 }
 const PUNKTE: Record<string, number> = { S: 3, U: 1, N: 0 };
