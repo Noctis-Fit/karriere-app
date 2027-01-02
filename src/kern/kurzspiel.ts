@@ -5,6 +5,7 @@
  * Wie gut die Taktik zu den Spielern passt, steckt schon in den Mannschaftsteilen.
  */
 import { FORMATIONEN } from './formationen.ts';
+import { DICHTE, trifft } from './belastung.ts';
 import { formwert } from './form.ts';
 import { fertigeMaenner, LAUFARBEIT, neuePartie, PAUSE, type Mann, type Partie, type Team } from './spiel.ts';
 import { vorteil } from './taktikwirkung.ts';
@@ -41,8 +42,9 @@ export function berechneKurz(w: Welt, s: Spiel): Partie {
       }
       for (let n = zahlAus(z, 1.75 * laenge); n > 0; n--) { const m = z.gewichtet(t.elf, x => FOUL[pos(t, x)]); if (!m.gelb) { m.gelb = true; m.note -= 0.2; } }
       if (z.chance(0.07 * laenge) && t.elf.length > 8) { const m = z.gewichtet(t.elf, x => FOUL[pos(t, x)]), min = z.zahl(von + 1, bis); m.note -= 1.5; melde(min, 'rot', i, `Rote Karte für ${w.spieler[m.id].name}.`, m.id); raus(t, m); erwartet[i] *= 0.7; erwartet[1 - i] *= 1.3; }
-      if (z.chance(0.21 * laenge) && t.elf.length > 8) {
-        const m = z.gewichtet(t.elf, x => 1.6 - x.fit / 100), min = z.zahl(von + 1, bis); melde(min, 'verletzung', i, `${w.spieler[m.id].name} verletzt sich.`, m.id);
+      const opfer = z.chance(0.21 * DICHTE * laenge) && t.elf.length > 8 ? z.aus(t.elf) : null;
+      if (opfer && trifft(z, w.spieler[opfer.id], w.datum, opfer.fit)) {
+        const m = opfer, min = z.zahl(von + 1, bis); melde(min, 'verletzung', i, `${w.spieler[m.id].name} verletzt sich.`, m.id);
         const neu = t.wechsel < 5 ? ersatz(t, m) : null; if (neu) tausche(i, m, neu, min); else raus(t, m);
       }
     }

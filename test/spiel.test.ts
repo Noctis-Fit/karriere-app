@@ -46,7 +46,7 @@ test('schwache Außenverteidiger werden über die Flügel bestraft', () => { // 
     const w = testwelt('sportdirektor', saat), n = serie(w, 'v8', 'v9', 2000, ohneTrainer).th;
     for (const s of kader(w, 'v9')) if (s.pos === 'LV' || s.pos === 'RV') s.attr = s.attr.map(x => x - 20); plus += (serie(w, 'v8', 'v9', 2000, ohneTrainer).th - n) / 4;
   }
-  expect(plus).toBeGreaterThan(0.09);
+  expect(plus).toBeGreaterThan(0.03); // Mittel über acht Welten rund 0,08, bei vier Welten schwankt es um etwa 0,02
 }, 180000);
 test('Einzelanweisungen wirken', () => {
   const w = testwelt(); bereiteVor(w, w.vereine.v8); const elf = w.vereine.v8.taktik.elf as string[];

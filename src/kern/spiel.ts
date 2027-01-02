@@ -13,6 +13,7 @@ import { FORMATIONEN, formationsname } from './formationen.ts';
 import { abzug, staerkeAuf } from './staerke.ts';
 import { besteElf, kaderstaerke } from './aufstellung.ts';
 import { formwert } from './form.ts';
+import { DICHTE, trifft } from './belastung.ts';
 import { chemiebonus } from './chemie.ts';
 import { trainerbonus } from './stab.ts';
 import { coacht } from './trainerteam.ts';
@@ -642,8 +643,9 @@ function minuteVorbei(w: Welt, p: Partie, z: Zufall): boolean {
       m.fit = Math.max(20, m.fit - (0.52 - s.attr[10] / 330) * t.k.w.kraft * LAUFARBEIT[FORMATIONEN[t.formation][m.platz].pos] * (p.besitz === i ? 0.94 : 1.06) * (t.anweisungen[m.id] === 'schonen' ? 0.6 : 1));
     }
     if (p.schritt % 15 === 0) { t.k = kraefte(w, t); const l = stimmungsbild(w, p, i); if (l) melde(p, 'emotion', i, l.text, l.spieler); }
-    if (z.chance(0.0021 * (1 + t.pressing * 0.1))) {
-      const m = z.gewichtet(t.elf, x => 1.6 - x.fit / 100), s = w.spieler[m.id];
+    const opfer = z.chance(0.0021 * DICHTE * (1 + t.pressing * 0.1)) ? z.aus(t.elf) : null;
+    if (opfer && trifft(z, w.spieler[opfer.id], w.datum, opfer.fit)) {
+      const m = opfer, s = w.spieler[m.id];
       p.zug.push({ art: 'behandlung', team: i, von: s.id, ok: true, x: p.ballX, y: p.ballY, text: 'Verletzung' }); unterbrochen = true;
       scheideAus(w, p, i, m.id, `${s.name} (${w.vereine[t.verein].name}) verletzt sich und kann nicht weiterspielen.`);
     }
