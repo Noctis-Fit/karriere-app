@@ -15,6 +15,7 @@ import { dauerhaft } from './form.ts';
 import { abloesefrei, forderung, geplanterLohn, hindernis, niveau, preis, raeumePlatz, selbst, vereinbare, vereinbarung } from './markt.ts';
 import { poste, wuerfel } from './medien.ts';
 import { GAST } from './pokal.ts';
+import { neueKlausel, provision } from './klauseln.ts';
 import { saisonEnde } from './regeln.ts';
 import { staerke } from './staerke.ts';
 import type { Antwort, Spieler, Verbindung, Welt } from './typen.ts';
@@ -53,12 +54,12 @@ export function absage(w: Welt, s: Spieler, nach: string): string | null {
   if (st < TOP) return null;
   if (vertraut && ziel >= st - (vertraut === 'heimat' ? 15 : 20)) return null;
   // Mit den Jahren, auf der Transferliste und ohne Verein sinken die Ansprüche. Wenige Spieler gehen auch in der besten Zeit einen ungewöhnlichen Weg.
-  const nachlass = Math.max(0, spaet + 1) * 1.5 + (s.liste ? 2 : 0) + (s.verein ? 0 : Math.max(0, tageZwischen(s.vertragBis, w.datum) / 30 - 1) * 1.5) + (wurf(w, s, `eigenwillig/${w.saison}`) < 0.03 ? 6 : 0);
+  const nachlass = Math.max(0, spaet + 1) * 1.5 + (s.liste || s.wunsch === 'spielzeit' ? 2 : 0) + (s.verein ? 0 : Math.max(0, tageZwischen(s.vertragBis, w.datum) / 30 - 1) * 1.5) + (wurf(w, s, `eigenwillig/${w.saison}`) < 0.03 ? 6 : 0);
   if (ziel < anspruch(st) - nachlass) return `${s.name} wechselt nur zu einem Topverein.`;
-  if (!s.verein || s.liste || spaet >= 0 || s.zufrieden < 45) return null;
+  if (!s.verein || s.liste || s.wunsch === 'spielzeit' || spaet >= 0 || s.zufrieden < 45) return null;
   if (!abloesefrei(w, s) && w.wechsel.some(x => x.spieler === s.id && x.nach === s.verein && x.termin <= w.datum && x.termin > plusTage(w.datum, -500))) return `${s.name} ist erst seit Kurzem bei ${vereinsName(w, s.verein)} und will sich dort durchsetzen.`;
   if (wichtig && jetzt - ziel > 3) return `${s.name} möchte auf dem bisherigen Niveau weiterspielen.`;
-  if (wichtig && ziel < jetzt + 2 && !abloesefrei(w, s) && wurf(w, s, `treu/${w.saison}`) < 0.6) return `${s.name} fühlt sich bei ${vereinsName(w, s.verein)} wohl und will bleiben.`;
+  if (wichtig && !s.wunsch && ziel < jetzt + 2 && !abloesefrei(w, s) && wurf(w, s, `treu/${w.saison}`) < 0.6) return `${s.name} fühlt sich bei ${vereinsName(w, s.verein)} wohl und will bleiben.`;
   return null;
 }
 
@@ -86,7 +87,7 @@ export function vereinssuche(w: Welt) {
 }
 /** Führt den Wechsel aus, wenn beide Vereine und der Spieler zustimmen. Vereinen des Nutzers wird der Spieler nur angeboten. */
 function versuche(w: Welt, s: Spieler, nach: string, frei: boolean): boolean {
-  const v = w.vereine[nach]; if (hindernis(w, s, nach)) return false; const f = forderung(w, s, nach), abloese = frei ? 0 : preis(w, s); if (f.absage || abloese === null || abloese + f.handgeld > v.konto) return false;
+  const v = w.vereine[nach]; if (hindernis(w, s, nach)) return false; const f = forderung(w, s, nach), abloese = frei ? 0 : preis(w, s, nach); if (f.absage || abloese === null || abloese + f.handgeld + provision(abloese, f.gehalt) > v.konto) return false;
   const grund = spaeteJahre(w, s) >= 0 ? verbindung(w, s, nach) : null;
   if (selbst(w, nach)) {
     const k = `rueckkehr/${s.id}`; if (w.gespraeche[k]) return false; w.gespraeche[k] = { n: 1, bis: plusTage(w.datum, 150) };
@@ -94,7 +95,7 @@ function versuche(w: Welt, s: Spieler, nach: string, frei: boolean): boolean {
   }
   if (geplanterLohn(w, nach) + f.gehalt > v.lohnrahmen * (staerke(s) >= TOP ? 1.12 : 1.06)) return false;
   const jahre = spaeteJahre(w, s) >= 2 ? 1 : spaeteJahre(w, s) >= -2 ? 2 : 3; if (brauchtFreigabe(w, s, nach, abloese)) { legeVor(w, s, { nach, abloese: abloese, gehalt: f.gehalt, handgeld: f.handgeld, jahre }); return true; }
-  const x = vereinbare(w, s, nach, { abloese: abloese, gehalt: f.gehalt, handgeld: f.handgeld, jahre, ...(grund && { grund }) });
+  const x = vereinbare(w, s, nach, { abloese: abloese, gehalt: f.gehalt, handgeld: f.handgeld, jahre, klausel: neueKlausel(w, s, nach, new Zufall(streuwert(`${w.saat}/${w.datum}/${s.id}/klausel`))), ...(grund && { grund }) });
   if (grund && grund !== 'heimat' && staerke(s) >= 76 && w.medien && nach !== w.verein && s.verein !== w.verein) poste(w, wuerfel(w, `heimkehr/${s.id}`), { thema: 'grosstransfer', art: 'presse', verein: nach, s, text: `${s.name} ${WARUM[grund]}: Ab dem ${zeige(x.termin)} trägt der Routinier das Trikot von ${v.name}.`, mixThema: 'gut', mix: ['fan', 'fan', 'fan'] });
   return true;
 }
@@ -135,7 +136,7 @@ export function nachVerletzung(w: Welt, s: Spieler, tage: number) {
 }
 /** Ein vereinbarter Wechsel platzt. Ablöse und Handgeld fließen zurück. */
 function storniere(w: Welt, id: number) {
-  const x = w.wechsel.find(y => y.id === id)!; buche(w.vereine[x.nach], 'kaeufe', x.abloese); buche(w.vereine[x.nach], 'handgeld', x.handgeld); if (x.von) buche(w.vereine[x.von], 'verkaeufe', -x.abloese); w.wechsel = w.wechsel.filter(y => y !== x);
+  const x = w.wechsel.find(y => y.id === id)!; buche(w.vereine[x.nach], 'kaeufe', x.abloese); buche(w.vereine[x.nach], 'handgeld', x.handgeld); buche(w.vereine[x.nach], 'provision', x.provision ?? 0); if (x.von) buche(w.vereine[x.von], 'verkaeufe', -x.abloese + (x.beteiligt?.summe ?? 0)); if (x.beteiligt && w.vereine[x.beteiligt.an]) buche(w.vereine[x.beteiligt.an], 'verkaeufe', -x.beteiligt.summe); w.wechsel = w.wechsel.filter(y => y !== x);
   if (x.nach === w.verein || x.von === w.verein) nachricht(w, `Der Wechsel von ${x.name} platzt`, 'Nach der schweren Verletzung kommt der Transfer nicht zustande. Das Geld fließt zurück.', true, 'Geschäftsstelle');
 }
 /** Am 1. Juli: Wer aufgehört hat, verlässt die Spielwelt als Spieler. Gibt true zurück, wenn der Spieler nicht mehr da ist. */
