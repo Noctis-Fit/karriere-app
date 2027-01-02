@@ -1,6 +1,6 @@
 /** Lesende Sichten auf das Handy: Messenger Flüsterpost und die Zahlen auf dem Startbildschirm */
 import { tageZwischen } from './kern/datum.ts';
-import { ergaenzeMessenger, fragenAn, kontakte, kurzantworten, NAH, nahe, personen, type Kontakt } from './kern/messenger.ts';
+import { ergaenzeMessenger, fragenAn, fragetext, kontakte, kurzantworten, NAH, nahe, personen, type Kontakt } from './kern/messenger.ts';
 import { FRAGEN } from './kern/messengertexte.ts';
 import type { Messengerchat, Welt } from './kern/typen.ts';
 import { streuwert } from './kern/zufall.ts';
@@ -23,6 +23,6 @@ export const handyansichten = {
     const letzte = c?.zeilen.at(-1), post = letzte?.post === undefined ? undefined : w.post.find(p => p.id === letzte.post), offen = post?.antworten && post.beantwortet === undefined ? post : undefined;
     return { id, name, was: alle?.was ?? c!.was, ...bild(w, id, name), naehe: alle ? Math.round(alle.naehe) : null, erreichbar: !!k, neu: !!c?.neu, wartet: !!c?.frage, hinweis: c?.hinweis && letzte?.ich ? c.hinweis : null, spieler: id.startsWith('s/') && w.spieler[id.slice(2)] ? id.slice(2) : null,
       zeilen: (c?.zeilen ?? []).map((z, i, l) => ({ ich: z.ich, text: z.text, tag: l[i - 1]?.datum === z.datum ? null : wann(w, z.datum), gelesen: z.ich && !(c!.frage && i === l.length - 1), spieler: z.spieler && w.spieler[z.spieler] ? { id: z.spieler, name: w.spieler[z.spieler].name } : null })),
-      post: offen ? { id: offen.id, antworten: offen.antworten!.map(a => a.text) } : null, schnell: k && c && !offen ? kurzantworten(c).map(a => a.text) : [], fragen: k && !offen ? fragenAn(w, k).map(f => ({ id: f, name: FRAGEN[f].name as string, text: FRAGEN[f].text as string })) : [] };
+      post: offen ? { id: offen.id, antworten: offen.antworten!.map(a => a.text) } : null, schnell: k && c && !offen ? kurzantworten(c).map(a => a.text) : [], fragen: k && !offen ? fragenAn(w, k).map(f => ({ id: f, name: FRAGEN[f].name as string, text: fragetext(w, f) })) : [] };
   },
 };

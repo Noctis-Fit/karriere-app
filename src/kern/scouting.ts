@@ -25,7 +25,7 @@ function bekannt(w: Welt, s: Spieler): number {
   const k = !s.verein ? 40 : !l ? 20 : l.id === eigene.id ? 45 : l.land === eigene.land ? 36 : l.stufe === 1 ? 28 : 22;
   return Math.max(k, (staerke(s) - 70) * 4) + Math.min(15, (s.stat.min + (s.pokal?.min ?? 0)) / 180);
 }
-export function kenntnis(w: Welt, s: Spieler): number {
+export function kenntnis(w: Welt, s: Spieler): number { if (w.ich?.id === s.id) return 100;
   if (w.verein && s.verein && (s.verein === w.verein || partner(w, w.verein) === s.verein)) return 100;
   return Math.min(100, Math.max(bekannt(w, s), w.scouting?.kenntnis[s.id] ?? 0));
 }
