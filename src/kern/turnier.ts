@@ -7,15 +7,14 @@
  * Die Qualifikation wird aus der Weltrangliste mit etwas Zufall abgeleitet und nicht ausgespielt.
  */
 import { bereiteVor, besteElf } from './aufstellung.ts';
-import { alter, plusTage, zeige, tageZwischen } from './datum.ts';
-import { nachVerletzung } from './lebenslauf.ts';
-import { stufe } from './finanzen.ts';
+import { alter, plusTage, zeige } from './datum.ts';
+import { verletze } from './medizin.ts';
 import { entscheideRueckspiel, siegerVon } from './relegation.ts';
 import { berechneKomplett, elferstand, fertigeMaenner, type Partie } from './spiel.ts';
 import { begleite } from './grashalm.ts';
 import { staerke } from './staerke.ts';
 import { tabelle } from './tabelle.ts';
-import { einsatzminuten, VERLETZUNGEN } from './tag.ts';
+import { einsatzminuten } from './tag.ts';
 import { analysiereSpiel } from './analyse.ts';
 import { nachLaenderspiel, nachTurnier, trainerNominierung, verpasst } from './nationaltrainer.ts';
 import { ausgaben, gesperrt, WETTKAMPF, WM26, WM_PLAETZE, type Ausgabe } from './turnierdaten.ts';
@@ -287,9 +286,7 @@ export function werte(w: Welt, t: Turnier, s: Laenderspiel, klein: Welt, p: Part
     if (e.art === 'rot') n.sperre = e.text.startsWith('Gelb-Rot') ? 1 : 2;
     if (e.art === 'verletzung' && !x) n.sperre = Math.max(n.sperre, z.zahl(1, 4));
     if (e.art === 'verletzung' && x) {
-      const [art, a, b] = z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05)))) };
-      if (x.verein === w.verein && !x.leiheAn) nachricht(w, `${x.name} verletzt sich beim Nationalteam`, `Im Spiel ${landname(w, s.h)} gegen ${landname(w, s.a)} hat sich ${x.name} verletzt. Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
-      nachVerletzung(w, x, tageZwischen(w.datum, x.verletzt.bis));
+      verletze(w, x, { kopf: !!e.kopf, wo: `Im Länderspiel ${landname(w, s.h)} gegen ${landname(w, s.a)} verletzt.` });
     }
   }
   nationalbilanz(w, s); if (klein.verein) nachLaenderspiel(w, s); punkte(w, t, s); if (s.runde === 'Viertelfinale') for (const l of [s.h, s.a]) for (const n of t.kader[l]) n.gelb = 0;

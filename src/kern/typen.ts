@@ -75,7 +75,8 @@ export interface Spieler {
   fit: number; form: number; /** Formhoch (kraft über 0) oder Formtief (unter 0), wirkt wie ebenso viele Stärkepunkte. Ein Tief bis 9999 endet nie. */ phase?: { kraft: number; seit: string; bis: string };
   /** Schwere Verletzungen bisher */ schwere?: number; /** Letzter Tag der Karriere, sobald das Ende feststeht */ karriereende?: { am: string; grund: 'alter' | 'verletzung' };
   /** Absturz: verliert von `seit` bis `bis` jeden Monat `tempo` Punkte. `vorher`: Stärke zu Beginn, `ende`: vorbei, `comeback`: findet zurück */ absturz?: { seit: string; bis: string; vorher: number; tempo: number; grund: 'form' | 'verletzung'; gemeldet?: boolean; ende?: boolean; comeback?: boolean };
-  verletzt: { art: string; bis: string } | null;
+  verletzt: Verletzung | null; /** Belastung durch Spiele und der Tag dazu (belastung.ts) */ last?: [number, number];
+  /** Letzte Verletzung, solange sie nachwirkt. `k`: Wahrscheinlichkeit eines Rückfalls */ anfaellig?: { art: string; teil: Koerperteil; k: number; bis: string };
   sperre: number; gelb: number;
   stat: Statistik; /** Pokal, Europapokal und Entscheidungsspiele */ pokal?: Statistik; /** Stand der laufenden Saison bei jedem Vereinswechsel, damit Tore und Spiele beim richtigen Verein stehen (saisonwerte.ts) */ teile?: { verein: string; stat: Statistik; pokal?: Statistik }[]; hist: (Statistik & { saison: number; verein: string; pokal?: Statistik })[];
   herkunft: { geb: Herkunft; pos: Herkunft; staerke: Herkunft; vertrag: Herkunft };
@@ -193,6 +194,12 @@ export type Reaktion = 'zuendet' | 'gut' | 'nichts' | 'verunsichert' | 'sauer';
 /** Gehaltene Ansprache in einem laufenden Spiel. `wer` fehlt, wenn sie der ganzen Mannschaft galt. `wirkung`: Stärkepunkte je Spieler */
 export interface Ansprache { wann: 'vor' | 'pause'; ton: Ton; wer?: string; stand: [number, number]; wirkung: Record<string, number>; reaktion: Record<string, Reaktion> }
 /** Kabine beim Verein des Nutzers. `vertrauen`: in den Nutzer als Trainer, 0 bis 100, ohne Eintrag 50. `paare`: gemeinsame Spiele zweier Spieler. `reden`: die letzten Ansprachen */
+export type Koerperteil = 'oberschenkel' | 'wade' | 'leiste' | 'knie' | 'sprunggelenk' | 'fuss' | 'ferse' | 'ruecken' | 'kopf';
+export type Rehaplan = 'vorsichtig' | 'normal' | 'zuegig';
+/** Ältere Spielstände kennen nur `art` und `bis`. `echt`: genaue Diagnose, solange erst ein Verdacht feststeht */
+export interface Verletzung { art: string; bis: string; teil?: Koerperteil; seit?: string; echt?: { art: string; bis: string; klar: string }; plan?: Rehaplan; gewechselt?: true; spezialist?: true; rueckfall?: true }
+/** Medizinische Abteilung des eigenen Vereins (medizin.ts) */
+export interface Medizin { verein: string; geschont: string[]; akte: { id: string; art: string; teil: Koerperteil; von: string; bis: string; tage: number; rueckfall?: true }[]; /** Letzter Hinweis auf gefährdete Spieler */ gewarnt?: string }
 export interface Kabine { verein: string; seit: string; vertrauen: Record<string, number>; paare: Record<string, number>; kapitaen?: string; reden: { datum: string; gegner: string; wann: 'vor' | 'pause'; ton: Ton; wer?: string; gut: number; schlecht: number; erg: [number, number] }[]; /** Letzter Konflikt */ streit?: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
 export interface Antwort { text: string; art: 'gestehen' | 'leugnen' | 'schweigen' | 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' | 'schlichten' | 'ermahnen' | 'laufenlassen' }
@@ -430,7 +437,7 @@ export interface Spielerich {
 }
 export interface Welt {
   /** Punkte der letzten fünf Jahre im Europapokal und Wirkung auf das Fernsehgeld, je Land */ wirtschaft?: { laender: Record<string, { punkte: number[]; faktor: number }> };
-  kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
+  medizin?: Medizin; kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
   /** Fehlt in älteren Spielständen, bis Zeit vergeht (privat.ts) */ privat?: Privat;
   geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;

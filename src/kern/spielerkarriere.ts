@@ -156,7 +156,7 @@ export function spielermonat(w: Welt) {
 /** Montags: Vertrauen, Verletzungsrisiko im harten Training, neuer Trainer, Angebote */
 export function spielerkarrierewoche(w: Welt) {
   const s = meinSpieler(w), i = w.ich; if (!s || !i) return; const z = wuerfel(w, 'spielerwoche');
-  if (s.verein && !s.verletzt && !s.abgestellt && z.chance(BELASTUNG[i.training.last].risiko)) { const tage = z.zahl(7, 24); s.verletzt = { art: 'Muskelverletzung', bis: plusTage(w.datum, tage) }; nachricht(w, 'Verletzung im Training', `Du hast dich im harten Training am Muskel verletzt und fällst bis etwa ${zeige(s.verletzt.bis)} aus.`, true, 'Mannschaftsarzt'); }
+  if (s.verein && !s.verletzt && !s.abgestellt && z.chance(BELASTUNG[i.training.last].risiko)) { const tage = z.zahl(7, 24); s.verletzt = { art: 'Muskelfaserriss', teil: 'oberschenkel', seit: w.datum, bis: plusTage(w.datum, tage) }; nachricht(w, 'Verletzung im Training', `Du hast dich im harten Training am Muskel verletzt und fällst bis etwa ${zeige(s.verletzt.bis)} aus.`, true, 'Mannschaftsarzt'); }
   meldeNominierung(w, s, i); if (!istSpieler(w)) return;
   if (s.verein) {
     const chef = w.vereine[s.verein].trainer;

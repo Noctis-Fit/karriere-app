@@ -1,10 +1,10 @@
 /** Zeitfortschritt: Spieltage, Erholung, Entwicklung und Saisonwechsel. */
 import { baueKaderspeicher, bereiteVor, besteElf, kader, maengel, mitKaderspeicher, verwirfKaderspeicher, wechsleImSpeicher } from './aufstellung.ts';
-import { alter, plusTage, tageZwischen, wochentag, zeige } from './datum.ts';
+import { alter, plusTage, wochentag } from './datum.ts';
 import { entwickle, spaetstarter } from './entwicklung.ts';
 import { formwoche, nachEinsatz } from './form.ts';
 import { nachkarriere } from './ehemalige.ts';
-import { absturzwoche, beendeKarriere, karriereentscheidung, nachVerletzung, vereinssuche, verfalle } from './lebenslauf.ts';
+import { absturzwoche, beendeKarriere, karriereentscheidung, vereinssuche, verfalle } from './lebenslauf.ts';
 import { FORMATIONEN } from './formationen.ts';
 import { analysiereSpiel } from './analyse.ts';
 import { aufUndAbstieg, saisonEnde, saisonName, saisonStart } from './regeln.ts';
@@ -52,6 +52,8 @@ import { attributeFuer, kurzeZahl, leereStatistik, meineLiga, nachricht, neuerSp
 import { trainersaison } from './trainerwelt.ts';
 import { sommertaktik, waehleTaktik, werteTaktik } from './trainertaktik.ts';
 import { binIch, istCoTrainer, istJugendtrainer, meinSpieler } from './trainerteam.ts';
+import { belaste } from './belastung.ts';
+import { heiltag, medizinwoche, schonentwicklung, schonerholung, verletze } from './medizin.ts';
 import { folgeVerein, meinSpielVorbei, neueSpielersaison, setzeMich, spielererholung, spielerkarrierewoche, spielermonat, spielersaison } from './spielerkarriere.ts';
 import { haltJugendsaisonFest, setzeWunschspieler, setzeWunschsystem, trainingserholung, trainingsmonat } from './trainerarbeit.ts';
 import { betreutesSpielHeute, jugendspieleHeute } from './jugendspiel.ts';
@@ -94,9 +96,6 @@ export function spieleDesTages(w: Welt, ausser?: string) {
   mitKaderspeicher(() => { for (const s of heute) { vorDemSpiel(w, s); uebernimm(w, s, genau(s) ? berechneKomplett(w, s) : berechneKurz(w, s)); } });
 }
 
-export const VERLETZUNGEN: [string, number, number, number][] = [
-  ['Prellung', 3, 8, 30], ['Muskelverhärtung', 5, 12, 26], ['Muskelfaserriss', 14, 32, 18], ['Bänderdehnung', 12, 28, 14], ['Bänderriss im Sprunggelenk', 35, 70, 6], ['Mittelfußbruch', 60, 100, 3], ['Kreuzbandriss', 180, 270, 2],
-];
 /** Schreibt Ergebnis, Statistik, Karten und Verletzungen eines beendeten Spiels in die Spielwelt. */
 export function uebernimm(w: Welt, s: Spiel, p: Partie) {
   if (s.erg) throw new Error('Dieses Spiel wurde bereits gewertet.');
@@ -115,7 +114,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     for (const x of kader(w, t.verein)) if (x.sperre > 0) x.sperre--;
     for (const [m, bis] of einsaetze(w, p, i)) {
       const x = w.spieler[m.id], note = Math.max(3, Math.min(10, m.note + sieg * 0.35 + (p.tore[1 - i] === 0 && FORMATIONEN[t.formation][m.platz].x < 0.3 ? 0.5 : 0) + z.normal() * streuung)), min = gespielteMinuten(p, m, bis); noten.set(m.id, note);
-      const st = stat(x); st.sp++; st.min += min; if (!p.kurz) { st.xg = kurzeZahl((st.xg ?? 0) + (m.xg ?? 0)); st.xa = kurzeZahl((st.xa ?? 0) + (m.xa ?? 0)); } st.note = kurzeZahl(st.note + note); x.fit = Math.round(m.fit); if (europa) x.europa = (x.europa ?? 0) + 1;
+      const st = stat(x); st.sp++; st.min += min; if (!p.kurz) { st.xg = kurzeZahl((st.xg ?? 0) + (m.xg ?? 0)); st.xa = kurzeZahl((st.xa ?? 0) + (m.xa ?? 0)); } st.note = kurzeZahl(st.note + note); x.fit = Math.round(m.fit); belaste(x, min, w.datum); if (europa) x.europa = (x.europa ?? 0) + 1;
       x.form = kurzeZahl(Math.max(-10, Math.min(10, x.form * 0.75 + (note - 6.5) * 1.6))); nachEinsatz(x, note, w.datum);
       if (m.gelb) { st.gelb++; if (liga && ++x.gelb % 5 === 0) { x.sperre += 1; if (t.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `Nach der ${x.gelb}. Gelben Karte fehlt ${x.name} im nächsten Ligaspiel.`, false, 'Co-Trainer'); } }
     }
@@ -128,9 +127,7 @@ export function uebernimm(w: Welt, s: Spiel, p: Partie) {
     if (e.art === 'tor') { stat(x).tore++; if (e.vorlage) stat(w.spieler[e.vorlage]).vor++; }
     if (e.art === 'rot') { stat(x).rot++; x.sperre += e.text.startsWith('Gelb-Rot') ? 1 : z.zahl(2, 4); if (x.verein === w.verein) nachricht(w, `${x.name} ist gesperrt`, `${e.text} Die Sperre gilt für ${x.sperre} ${x.sperre === 1 ? 'Spiel' : 'Spiele'}.`, false, 'Co-Trainer'); }
     if (e.art === 'verletzung') {
-      const [art, a, b] = e.kopf ? ['Gehirnerschütterung', 7, 14] as const : z.gewichtet(VERLETZUNGEN, v => v[3]); x.verletzt = { art, bis: plusTage(w.datum, Math.max(3, Math.round(z.zahl(a, b) * (1.15 - stufe(w, x.verein, 'medizin') * 0.05 - einfluss(w, x.verein, 'arzt') * 0.08)))) };
-      if (x.verein === w.verein) nachricht(w, `${x.name} fällt aus`, `Diagnose: ${art}. Voraussichtliche Rückkehr am ${zeige(x.verletzt.bis)}.`, false, 'Mannschaftsarzt');
-      nachVerletzung(w, x, tageZwischen(w.datum, x.verletzt.bis));
+      verletze(w, x, { kopf: !!e.kopf });
     }
   }
   mitKaderspeicher(() => fanspiel(w, s, p.ereignisse.filter(e => e.art === 'rot').length));
@@ -169,14 +166,14 @@ function naechsterTag(w: Welt) {
     merke(s);
     if (s.fit >= 99 && !s.verletzt && !monat) continue;
     let e = erholung.get(s.verein); if (e === undefined) erholung.set(s.verein, e = 4.4 + stufe(w, s.verein, 'medizin') * 0.2 + einfluss(w, s.verein, 'athletiktrainer') * 0.3 + (s.verein === w.verein && istCoTrainer(w) ? trainingserholung(w) : 0));
-    if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40 + spielererholung(w, s.id)) * 10) / 10);
-    if (s.verletzt && s.verletzt.bis <= w.datum) { if (s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${s.verletzt.art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); s.verletzt = null; s.fit = 72 + einfluss(w, s.verein, 'physio') * 6; }
-    if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
+    if (s.fit < 99) s.fit = Math.min(99, Math.round((s.fit + e + s.attr[10] / 40 + spielererholung(w, s.id) + schonerholung(w, s)) * 10) / 10);
+    if (s.verletzt) { const art = s.verletzt.art; if (heiltag(w, s) && s.verein === w.verein && !s.leiheAn) nachricht(w, `${s.name} ist zurück`, `${s.name} hat die Verletzung (${art}) auskuriert und steht wieder zur Verfügung.`, false, 'Mannschaftsarzt'); }
+    if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, schonentwicklung(w, s) * (0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0)));
   }
   mitKaderspeicher(() => {
     if (monat) { betreueZweite(w); monatsabschluss(w); lizenztag(w); fuehrungsmonat(w); besitzmonat(w); beraterAngebot(w, z); kaderplanung(w); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); spielermonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); folgeVerein(w); }
     marktwertUpdate(w);
-    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); karrierewoche(w, z); besitzwoche(w); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
+    if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); kabinenwoche(w); medizinwoche(w); karrierewoche(w, z); besitzwoche(w); spielerkarrierewoche(w); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); messengerwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); messengertag(w); geschichtstag(w); privattag(w); besitztag(w); lottotag(w); wettaufsicht(w);
   });
   w.zufall = z.s;

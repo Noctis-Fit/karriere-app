@@ -241,3 +241,4 @@ select.gruppe { min-height: 44px; margin: 10px 0 14px; padding: 8px 12px; border
 .farbwahl { display: flex; flex-wrap: wrap; gap: 8px; } .farbwahl button { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--linie); } .farbwahl button[aria-pressed='true'] { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .hakenfeld { display: flex; gap: 10px; align-items: center; min-height: 44px; } .hakenfeld input { width: 22px; height: 22px; flex: none; accent-color: var(--akzent); } .innen.suche { padding-top: 4px; }
 .abstand { margin-top: 10px; } @media (max-width: 999px) { .modi > .modus:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.fenster h3 + p:has(+ button) { margin-bottom: 10px; } .fenster h3 ~ button + .unter, .karte > button + .unter { margin-top: 10px; }

@@ -18,6 +18,8 @@ import { trikots } from './ui/farben.ts';
 import { besetzung, kommentiere } from './kern/grashalm.ts';
 import { charakter, charaktertyp, TYPEN } from './kern/charakter.ts';
 import { eingewoehnung, gesamtwert, paare } from './kern/chemie.ts';
+import { anfaellig, belastung, risiko } from './kern/belastung.ts';
+import { darfBehandeln, geschont, HOECHSTENS_SCHONEN, lastname, phase, PHASEN, PLAENE, rehahindernis, rehastand, risikostufe, rueckkehrhindernis, spezialisthindernis, spezialistKosten, TEILE } from './kern/medizin.ts';
 import { EINZELN, kabinenlage, kapitaen, redezeit, vertrauen } from './kern/kabine.ts';
 import { geschuetzt } from './kern/schutz.ts';
 import { rohwert, staerke, staerkeAuf } from './kern/staerke.ts';
@@ -28,7 +30,7 @@ import { ligatabelle } from './kern/tabelle.ts';
 import { spieleVonVerein } from './kern/spielbuch.ts';
 import { privatVon } from './kern/privat.ts';
 import { boersenerloes, boersenhindernis, entnahmehindernis, entnehmbar, handelbar, kaufkarte, kaufliste, kursText, LANGZIELE, preisVon, rundenangebote, sanierungslage, verkaeuflich, vereinswert, zielwahl } from './kern/besitz.ts';
-import { type Anweisung, AEMTER, ATTRIBUTE, GRUPPEN, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
+import { type Anweisung, AEMTER, ATTRIBUTE, GRUPPEN, type Rehaplan, type Amt, type Bereich, type Schwerpunkt, type Ehemaliger, type Laenderspiel, type Nominierter, type Pokal, type Pos, type Rolle, type Spiel, type Spielanalyse, type Spieler, type TabellenZeile, type Welt } from './kern/typen.ts';
 import { meineLiga } from './kern/welt.ts';
 import { GAST, istLigaspiel, ligaphase, pokalLiga } from './kern/pokal.ts';
 import { siegerVon } from './kern/relegation.ts';
@@ -38,7 +40,7 @@ import { ausgaben, WETTKAMPF } from './kern/turnierdaten.ts';
 import { EINFLUESSE, runde, schaetzung, vertragsaufschlag, type Einfluss } from './kern/marktwert.ts';
 import { abfindung, abloesefrei, einigung, forderung, geplanterLohn, hindernis, marktwert, niveau, offen, selbst, trainerwuensche, vereinbarung, zeigeGeld } from './kern/markt.ts';
 
-import { ANLAGEN, ARTEN, bauhindernis, jahresgehalt, jeBesucher, kosten, kreditrahmen, MAX_STUFE, plaetze, unterhalt, type Plan } from './kern/finanzen.ts';
+import { stufe, ANLAGEN, ARTEN, bauhindernis, jahresgehalt, jeBesucher, kosten, kreditrahmen, MAX_STUFE, plaetze, unterhalt, type Plan } from './kern/finanzen.ts';
 import { aktuell, amtshindernis, AMTSNAME, anfangsamt, AUFGABEN, gesucht, gremium, investition, investorAb, sponsoren, STRATEGIEN, suchbar } from './kern/aemter.ts';
 import { abfindungPerson, amtRang, bewerber, darfBesetzen, ROLLEN, ROLLENLISTE, trainerabfindung, trainerkandidaten } from './kern/stab.ts';
 import { amt, INTERIM, chance, waehlbareLaender } from './kern/karriere.ts';
@@ -154,6 +156,15 @@ export function kurzlage(w: Welt) {
 export type Kurzlage = NonNullable<ReturnType<typeof kurzlage>>;
 
 const weltrang = (w: Welt, land: string) => 1 + Object.values(w.nationen!).filter(n => n.punkte > w.nationen![land].punkte).length;
+/** Stand der Reha eines verletzten Spielers */
+function rehalage(w: Welt, s: Spieler) {
+  const v = s.verletzt; if (!v) return null; const g = rehahindernis(w, s), sg = spezialisthindernis(w, s), rg = rueckkehrhindernis(w, s), rest = tageZwischen(w.datum, v.bis), plan = v.plan ?? 'normal';
+  return { id: s.id, name: s.name, pos: s.pos, art: v.art, teil: v.teil ? TEILE[v.teil].name : null, seit: v.seit ?? null, bis: v.bis, tage: rest, klar: v.echt?.klar ?? null, rueckfall: !!v.rueckfall && !v.echt, stand: Math.round(rehastand(w, v) * 100), phase: PHASEN[phase(w, v)], plan, grund: g ?? (v.gewechselt ? 'Der Plan lässt sich nur einmal ändern.' : null), darf: darfBehandeln(w, s.id),
+    plaene: (Object.keys(PLAENE) as Rehaplan[]).map(id => ({ id, name: PLAENE[id].name, text: PLAENE[id].text, bis: plusTage(w.datum, Math.max(3, Math.round(rest * PLAENE[id].zeit / PLAENE[plan].zeit))) })), spezialist: { da: !!v.spezialist, kosten: spezialistKosten(s), grund: sg }, rueckkehr: !rg };
+}
+function risikolage(w: Welt, s: Spieler) {
+  const wert = risiko(s, w.datum), a = anfaellig(s, w.datum); return { id: s.id, name: s.name, pos: s.pos, fit: Math.round(s.fit), last: lastname(belastung(s, w.datum)), risiko: risikostufe(wert), wert, alt: a ? { art: a.art, bis: a.bis } : null, geschont: geschont(w, s.id), darf: darfBehandeln(w, s.id) };
+}
 const nationalamt = (w: Welt) => { const n = w.nationaltrainer; return n ? { land: n.land, name: vk(w, n.land).name, rang: weltrang(w, n.land), vertrauen: Math.round(n.vertrauen), bis: n.bis, gehalt: n.gehalt, s: n.s, u: n.u, n: n.n, naechstes: naechstes(w), ziel: turnierziel(w) } : null; };
 /** Was den Marktwert spürbar hebt oder senkt, das Stärkste zuerst. Das Potenzial fremder Spieler bleibt verborgen, bis wir sie gut kennen. */
 function einfluesse(w: Welt, s: Spieler, k: number) {
@@ -229,6 +240,7 @@ export const ansichten = {
     const s = w.spieler[id]; if (!s) throw new Error('Dieser Spieler ist nicht mehr aktiv.');
     const v = vereinbarung(w, s.id), andere = s.verein && partner(w, s.verein), unsere = !!andere && (s.verein === w.verein || andere === w.verein), k = kenntnis(w, s), ca = (x: number, name: string) => { const e = schaetze(w, s, x, name, k, 12); return { name, wert: e.wert, u: e.u }; };
     return { ...zeile(w, s), nation: w.nationen?.[s.nat]?.name ?? null, laenderspiele: s.laenderspiele ?? null, laendertore: s.laendertore ?? 0, geb: s.geb, ausbildung: s.ausbildung ? w.vereine[s.ausbildung]?.name ?? null : null, jugendvereine: namen(w, s.jugendvereine), frueher: namen(w, s.frueher), karriereende: s.karriereende ?? null, absturz: s.absturz?.gemeldet ? { seit: s.absturz.seit, vorher: s.absturz.vorher, vorbei: !!s.absturz.ende } : null, gehalt: s.gehalt, ich: binIch(w, s.id), eigener: s.verein === w.verein, wechselIntern: unsere ? { nach: vk(w, andere), zweite: !!w.vereine[andere].hauptverein, grund: verschiebeGrund(w, s) } : null, jugend: ((t, meiner) => t && meiner ? { team: t, grund: runterGrund(w, s) } : null)(w.jugend ? teamFuer(w.saison, +s.geb.slice(0, 4)) : null, !!w.verein && (s.verein === w.verein || unsere)), modus: w.modus, bestimmt: !unterChef(w) || !!w.interim, wuenscht: istCheftrainer(w), handelt: selbst(w, w.verein), wunsch: w.wuensche.includes(s.id), wechselwunsch: s.wunsch ? WUNSCHTEXT[s.wunsch] : null, ...vertragsdetails(w, s), vereinbart: v && { nach: w.vereine[v.nach].name, termin: v.termin }, cm: s.cm, verein: s.verein ? vk(w, s.verein) : null, herkunft: s.herkunft, stat: s.stat, pokal: s.pokal ?? null, stilText: stilVon(s).text, stilHerkunft: s.stil ? 'eingeschätzt' : 'aus den Attributen abgeleitet', kennwerte: s.pos === 'TW' ? [] : kennwerte(s).map(x => ca(x.wert, x.name)),
+      medizin: w.verein && s.verein === w.verein && !s.leiheAn ? { reha: rehalage(w, s), risiko: s.verletzt ? null : risikolage(w, s), akte: geschuetzt(w, s) ? [] : (w.medizin?.verein === w.verein ? w.medizin.akte : []).filter(a => a.id === s.id).slice(0, 8).map(a => ({ ...a, teil: TEILE[a.teil].name })) } : null,
       /** Bei anderen Vereinen erst nach gründlicher Beobachtung bekannt */ charakter: s.verein === w.verein || k >= 60 ? { ...TYPEN[charaktertyp(w, s)], jung: geschuetzt(w, s), werte: charakter(w, s), vertrauen: s.verein === w.verein && coacht(w) ? Math.round(vertrauen(w, s.id)) : null, neu: eingewoehnung(w, s) < 1 ? Math.round(eingewoehnung(w, s) * 100) : null } : null,
       werte: s.werte ?? [], einfluesse: einfluesse(w, s, k),
       kenntnis: Math.round(k), pot: schaetzePotenzial(w, s, k), gutachten: gutachten(w, s), beobachtet: w.scouting?.liste.includes(s.id) ?? false, scout: w.scouting?.scouts.find(c => c.auftrag?.art === 'spieler' && c.auftrag.ziel === s.id)?.name ?? null,
@@ -242,6 +254,12 @@ export const ansichten = {
     const rolle = (s: Spieler, pos: Pos) => { const stil = stilId(s); return { rolle: t.rollen?.[s.id] ?? null, auto: rolleAusIdee(s, t.stil, pos, stil) ?? null, rollen: rollenFuer(pos).map(id => ({ id, passt: Math.round(eignung(s, id, pos, stil) * 100) / 100 })).sort((a, b) => b.passt - a.passt) }; };
     return { stil: t.stil ?? 'ausgewogen', vorgaben: vorgabenVon(t), passt: passung(pl.flatMap((p, i) => { const s = w.spieler[t.elf[i] ?? '']; return s && s.verein === w.verein && !s.leiheAn ? [{ s, pos: p.pos, fit: s.fit }] : []; }), { ...vorgabenVon(t), pressing: t.pressing }), angepasst: !!t.vorgaben, plan: t.plan ?? {}, schuetzen: t.schuetzen ?? {}, werte: Object.fromEntries(kader(w, w.verein).filter(s => !s.leiheAn).map(s => [s.id, { name: s.name, ecke: Math.round(s.attr[3]), freistoss: Math.round((s.attr[4] + s.attr[3]) / 2), elfmeter: Math.round((s.attr[4] * 2 + s.attr[22]) / 3) }])),  formation: t.formation, formationen: Object.keys(FORMATIONEN), ausrichtung: t.ausrichtung, pressing: t.pressing, auto: t.auto, darf: coacht(w), trainer: w.vereine[w.verein].trainer,
       plaetze: pl.map((p, i) => ({ ...p, spieler: m(t.elf[i], p.pos) })), bank: t.bank.map(id => m(id)!).filter(x => !!x), rest: sortiert(kader(w, w.verein).filter(s => !drin.has(s.id))).map(s => m(s.id)!), maengel: aufstellungsMaengel(w) };
+  },
+  /** Medizinische Abteilung: Verletzte, Reha, Belastung und Risiko des eigenen Kaders */
+  medizin(w: Welt) {
+    if (!w.verein) return null; const da = sortiert(kader(w, w.verein).filter(s => !s.leiheAn)), p = w.stab?.verein === w.verein ? w.stab.personen : {}, m = w.medizin?.verein === w.verein ? w.medizin : null, ab = saisonStart(w.saison), akte = (m?.akte ?? []).filter(a => a.bis >= ab), krank = da.filter(s => s.verletzt && s.karriereende?.grund !== 'verletzung');
+    return { stab: ([['Mannschaftsarzt', p.arzt], ['Physiotherapeut', p.physio], ['Athletiktrainer', p.athletiktrainer]] as const).map(([rolle, x]) => ({ rolle, name: x?.name ?? null, koennen: x?.koennen ?? null })), stufe: stufe(w, w.verein, 'medizin'), faelle: akte.length + krank.length, tage: akte.reduce((n, a) => n + a.tage, 0) + krank.reduce((n, s) => n + (s.verletzt!.seit ? tageZwischen(s.verletzt!.seit, w.datum) : 0), 0), rueckfaelle: akte.filter(a => a.rueckfall).length + krank.filter(s => s.verletzt!.rueckfall).length, frei: HOECHSTENS_SCHONEN - (m?.geschont.filter(id => w.spieler[id]?.verein === w.verein).length ?? 0), verein: !istSpieler(w),
+      verletzte: krank.map(s => rehalage(w, s)!).sort((a, b) => a.bis.localeCompare(b.bis)), kader: da.filter(s => !s.verletzt).map(s => risikolage(w, s)).sort((a, b) => b.wert - a.wert) };
   },
   /** Die Kabine des eigenen Vereins: Charaktere, Vertrauen, Zusammenspiel der Elf und die letzten Ansprachen */
   kabine(w: Welt) {
