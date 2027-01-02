@@ -1,6 +1,7 @@
 import type { Kurzlage } from '../ansichten.ts';
 import { tageZwischen } from '../kern/datum.ts';
 import { ZuNeu } from '../kern/version.ts';
+import { neueMarke, type Abgleich } from './abgleich.ts';
 /**
  * Spielstände auf dem Gerät (IndexedDB). Ein Stand besteht aus komprimiertem JSON mit Prüfsumme.
  * Je Speicherplatz bleiben die letzten drei Fassungen erhalten. Ist die neueste beschädigt, wird die vorige geladen.
@@ -8,15 +9,17 @@ import { ZuNeu } from '../kern/version.ts';
  * nur nicht gelöscht werden, kosten beim Speichern also nichts.
  */
 export interface Sicherung { nr: number; datum: string; gespeichert: string }
-export interface Meta { /** Fehlt bei Ständen aus älteren Fassungen der App */ lage?: Kurzlage | null; platz: string; name: string; verein: string; vereinName: string; farbe: string; modus: string; amt?: string; datum: string; saison: number; gespeichert: string; fassungen: number[]; /** Fehlt bei Ständen aus älteren Fassungen der App */ sicherungen?: Sicherung[]; groesse: number }
+export interface Meta { /** Fehlt bei Ständen aus älteren Fassungen der App */ abgleich?: Abgleich; /** Fehlt bei Ständen aus älteren Fassungen der App */ lage?: Kurzlage | null; platz: string; name: string; verein: string; vereinName: string; farbe: string; modus: string; amt?: string; datum: string; saison: number; gespeichert: string; fassungen: number[]; /** Fehlt bei Ständen aus älteren Fassungen der App */ sicherungen?: Sicherung[]; groesse: number }
 export interface Geladen<T> { inhalt: T; fassung: number; beschaedigt: number }
 export type Text = string | Iterable<string>;
 const FASSUNGEN = 3, SICHERUNGEN = 3, /** Tage der Spielzeit zwischen zwei Sicherungen */ ABSTAND = 120;
-type Kopf = Omit<Meta, 'fassungen' | 'sicherungen' | 'groesse' | 'gespeichert'>;
+type Kopf = Omit<Meta, 'fassungen' | 'sicherungen' | 'groesse' | 'gespeichert' | 'abgleich'> & { /** Kennung der Karriere, solange der Platz noch keine hat */ karriere?: string };
+/** `geaendert`: Es kam etwas Neues hinzu. Beim bloßen Öffnen und Schließen bleibt der Stand derselbe. `abgleich` ersetzt den bisherigen, etwa beim Laden einer Datei. */
+interface Wie { geaendert?: boolean; abgleich?: Abgleich }
 /** Meldung, wenn keine Karriere geöffnet ist. Die Oberfläche kehrt dann zum Startbildschirm zurück. */
 export const KEIN_STAND = 'Kein Spielstand geladen.';
 
-function pruefsumme(b: Uint8Array) { let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619); return h >>> 0; }
+export function pruefsumme(b: Uint8Array) { let h = 2166136261; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619); return h >>> 0; }
 /** Komprimiert Zeile für Zeile. Im Speicher liegt immer nur ein kleines Stück Text, nie der ganze Spielstand. */
 async function presse(text: Text): Promise<Uint8Array[]> {
   const s = new CompressionStream('gzip'), w = s.writable.getWriter(), e = new TextEncoder(), teile: Uint8Array[] = [], leser = s.readable.getReader();
@@ -32,7 +35,7 @@ export async function verpacke(text: Text): Promise<Uint8Array> {
   r.set(new TextEncoder().encode(KENNUNG)); new DataView(r.buffer).setUint32(9, pruefsumme(r.subarray(13))); return r;
 }
 /** Prüft Kennung und Prüfsumme und liefert den gepackten Teil. */
-function geprueft(b: Uint8Array): Uint8Array {
+export function geprueft(b: Uint8Array): Uint8Array {
   if (b.length < 14 || new TextDecoder().decode(b.subarray(0, 9)) !== KENNUNG) throw new Error('Das ist keine Spielstand-Datei.');
   const z = b.subarray(13); if (new DataView(b.buffer, b.byteOffset).getUint32(9) !== pruefsumme(z)) throw new Error('Der Spielstand ist beschädigt.'); return z;
 }
@@ -60,9 +63,9 @@ export class Ablage {
   }
   async uebersicht(): Promise<Meta[]> { return fertig(this.db.transaction('meta').objectStore('meta').getAll()); }
 
-  async speichere(meta: Kopf, text: Text) { await this.lege(meta, await verpacke(text)); }
+  async speichere(meta: Kopf, text: Text, wie?: Wie) { await this.lege(meta, await verpacke(text), wie); }
   /** Legt einen fertig gepackten Stand als neueste Fassung ab. Ein getrennt gesichertes laufendes Spiel ist damit überholt. */
-  async lege(meta: Kopf, b: Uint8Array) {
+  async lege({ karriere, ...meta }: Kopf, b: Uint8Array, wie: Wie = {}) {
     const t = this.db.transaction(['staende', 'meta'], 'readwrite'), ende = beendet(t);
     const alt: Meta | undefined = await fertig(t.objectStore('meta').get(meta.platz)), f = alt?.fassungen ?? [], gespeichert = new Date().toISOString();
     let sicherungen = alt?.sicherungen ?? []; const neu = Math.max(0, ...f, ...sicherungen.map(x => x.nr)) + 1, fassungen = [...f, neu].slice(-FASSUNGEN);
@@ -71,7 +74,8 @@ export class Ablage {
     // Nach dem Zurückholen eines älteren Stands zählen nur Sicherungen, die in der Spielzeit davor liegen.
     if (!sicherungen.some(x => x.datum <= meta.datum && tageZwischen(x.datum, meta.datum) < ABSTAND)) sicherungen = [...sicherungen, { nr: neu, datum: meta.datum, gespeichert }].slice(-SICHERUNGEN);
     this.raeume(t, alt, fassungen, sicherungen);
-    t.objectStore('meta').put({ ...meta, fassungen, sicherungen, groesse: b.length, gespeichert } satisfies Meta, meta.platz);
+    const a = alt?.abgleich, abgleich = wie.abgleich ?? (a ? { ...a, offen: a.offen || wie.geaendert !== false } : karriere ? { id: karriere, marken: [], offen: true } : undefined);
+    t.objectStore('meta').put({ ...meta, ...(abgleich && { abgleich }), fassungen, sicherungen, groesse: b.length, gespeichert } satisfies Meta, meta.platz);
     await ende;
   }
   /** Löscht, was weder Fassung noch Sicherung bleibt. */
@@ -92,10 +96,19 @@ export class Ablage {
     await ende;
   }
   /** Sichert nur das laufende Spiel. Es gehört zur neuesten Fassung des Spielstands, die sich währenddessen nicht ändert. */
-  async speichereSpiel(platz: string, partie: string) {
+  async speichereSpiel(platz: string, partie: string, geaendert = true) {
     const t = this.db.transaction(['staende', 'meta'], 'readwrite'), ende = beendet(t), m: Meta | undefined = await fertig(t.objectStore('meta').get(platz));
-    if (m) t.objectStore('staende').put({ fassung: m.fassungen.at(-1), partie }, `${platz}/spiel`); await ende;
+    if (m) t.objectStore('staende').put({ fassung: m.fassungen.at(-1), partie }, `${platz}/spiel`);
+    if (geaendert && m?.abgleich && !m.abgleich.offen) t.objectStore('meta').put({ ...m, abgleich: { ...m.abgleich, offen: true } }, platz); await ende;
   }
+  async meta(platz: string): Promise<Meta | undefined> { return fertig(this.db.transaction('meta').objectStore('meta').get(platz)); }
+  /** Ändert nur die Angaben zum Abgleich, der Spielstand bleibt unberührt. */
+  async setzeAbgleich(platz: string, f: (a: Abgleich | undefined) => Abgleich | undefined): Promise<Meta | undefined> {
+    const t = this.db.transaction('meta', 'readwrite'), ende = beendet(t), m: Meta | undefined = await fertig(t.objectStore('meta').get(platz)), abgleich = m && f(m.abgleich), n = m && abgleich ? { ...m, abgleich } : m;
+    if (n) t.objectStore('meta').put(n, platz); await ende; return n;
+  }
+  /** Gibt dem jetzigen Stand eine Marke, wenn er sich seit der letzten geändert hat. */
+  async markiere(platz: string) { return this.setzeAbgleich(platz, a => a && (a.offen || !a.marken.length ? { ...a, marken: [...a.marken, neueMarke()].slice(-500), offen: false } : a)); }
   async spiel(platz: string, fassung: number): Promise<string | null> { const x = await fertig(this.db.transaction('staende').objectStore('staende').get(`${platz}/spiel`)); return x?.fassung === fassung ? x.partie : null; }
   /** Neueste unbeschädigte Fassung, unverändert gepackt */
   async gepackt(platz: string): Promise<Geladen<Uint8Array>> { return this.erste(platz, async b => b); }

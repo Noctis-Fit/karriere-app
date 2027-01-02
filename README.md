@@ -9,6 +9,8 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/casino/`, `src/ui/Casino*.tsx`, `src/ui/Spielsymbole.tsx`, `src/ui/Spiellogos.tsx`, `src/ui/spielgeld.css`: Casino mit Automaten, Tischen, Poker und Losen, alles selbst gezeichnet. `casino/index.ts` ist die einzige Stelle, die Geld bewegt. Die App-Namen stehen in `src/kern/marken.ts`.
 - `src/kern/form.ts`: Tagesform, Formhochs und Formtiefs
 - `src/kern/lebenslauf.ts`: Ansprüche von Topspielern, Rückkehr zu vertrauten Vereinen, Karriereende, Absturz
+- `src/kern/transferstrategie.ts`: Transferlinien der Vereine, Preisgrenzen der KI-Vereine, Wechselwünsche und Kaderplanung
+- `src/kern/klauseln.ts`: Ausstiegsklauseln, Beteiligung am Weiterverkauf, Provision der Berater
 - `src/kern/ehemalige.ts`: Aufgaben früherer Spieler als Trainer, Sportdirektor, Scout und mehr
 - `src/kern/geschichte.ts`, `ehrungen.ts`: Fußballgeschichte der Karriere mit ewigen Tabellen, Rekorden, Derbys, Laufbahnen, Auszeichnungen, Wahlen und Hall of Fame. Geschrieben wird einmal im Jahr in `saisonwechsel`, alles liegt in `w.geschichte`. Sichten in `src/geschichtsansichten.ts`, Seiten in `src/ui/Geschichte.tsx`
 - `src/kern/saisonwerte.ts`: Spiele und Tore einer Saison je Verein. Wer den Verein eines Spielers ändert, muss `wechsleImSpeicher` benutzen, sonst zählt die ganze Saison beim neuen Verein
@@ -32,6 +34,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/aufstellung.ts` (`mitKaderspeicher`): Kader und Stärken je Verein, gültig während einer Berechnung. Vereinswechsel laufen darin nur über `wechsleImSpeicher`
 - `src/kern/pruefung.ts`: Prüfung geladener Spielstände und Entfernen doppelter Einträge
 - `src/speicher/ablage.ts`: Spielstände auf dem Gerät, je Karriere drei Fassungen und bis zu drei ältere Sicherungen
+- `src/speicher/abgleich.ts`, `src/ui/Sicherung.tsx`: Sichern in iCloud Drive und Holen auf dem anderen Gerät, auf Tipp und ohne Konto. Jede Sicherung hängt eine Marke an, daran erkennt das Spiel, ob eine Datei neuer oder älter ist oder ob auf beiden Geräten weitergespielt wurde. Wer Änderungen am Spielstand speichert, benutzt `sichere()`, sonst gilt der Stand als unverändert
 - `src/ui/absturz.ts`: Fehlerprotokoll, bleibt auf dem Gerät
 - `src/kern/jugend.ts`, `jugendliga.ts`, `jugendformen.ts`: U19, U17, Jugendligen je Land und Youth League. Voll gespeichert wird nur der Nachwuchs des eigenen Vereins, alles andere entsteht beim Ansehen aus der Saat
 - `src/kern/youthleague.ts`: wer aus zweiter und erster Mannschaft in der Youth League aushelfen darf (UEFA-Regeln 2026/27)

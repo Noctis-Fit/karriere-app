@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, test } from 'vitest';
 import { kader } from '../src/kern/aufstellung.ts';
 import { beantworte, bieteSpieler, bieteVerein, forderung, gehaltssumme, hindernis, marktwert, MAX_KADER, MIN_KADER, preis, vereinbare, vereinbarung } from '../src/kern/markt.ts';
+import { provision } from '../src/kern/klauseln.ts';
 import { beantwortePost, spielerwoche } from '../src/kern/post.ts';
 import { berechneKomplett } from '../src/kern/spiel.ts';
 import { eigenesSpielHeute, uebernimm, vorDemSpiel, weiter } from '../src/kern/tag.ts';
@@ -15,7 +16,7 @@ function bis(w: Welt, datum: string, taeglich?: () => void) { while (w.datum < d
 const reich = (w: Welt) => { const v = w.vereine[w.verein]; v.konto = 5e8; v.lohnrahmen = 5e8; return v; };
 /** Ersatzspieler eines schwächeren Vereins, den der eigene Verein bekommen kann. */
 const ziel = (w: Welt, v = 'v5') => kader(w, v).filter(s => s.pos !== 'TW' && s.vertragBis > '2027-07-01').sort((a, b) => marktwert(w, a) - marktwert(w, b))[8];
-const kaufe = (w: Welt, id: string, leihe = false) => { const p = preis(w, w.spieler[id])!; expect(bieteVerein(w, id, leihe ? p * 0.07 : p, leihe).ok).toBe(true); const f = forderung(w, w.spieler[id], w.verein, leihe); return bieteSpieler(w, id, { ...f, jahre: 3 }); };
+const kaufe = (w: Welt, id: string, leihe = false) => { const p = preis(w, w.spieler[id], w.verein)!; expect(bieteVerein(w, id, leihe ? p * 0.07 : p, leihe).ok).toBe(true); const f = forderung(w, w.spieler[id], w.verein, leihe); return bieteSpieler(w, id, { ...f, jahre: 3 }); };
 
 describe('Kaufen', () => {
   test('am 1. Juli sofort, danach erst zum 1. Januar', () => {
@@ -25,8 +26,8 @@ describe('Kaufen', () => {
     bis(w, '2026-12-31'); expect(b.verein).toBe('v6'); bis(w, '2027-01-01'); expect(b.verein).toBe('v0'); expect(w.vereine.v6.taktik.elf).not.toContain(b.id);
   });
   test('Geld wird genau einmal gebucht, Rückennummer ist eindeutig', () => {
-    const w = testwelt(), v = reich(w), s = ziel(w), p = preis(w, s)!, f = forderung(w, s, 'v0'), dort = w.vereine.v5.konto; bieteVerein(w, s.id, p); bieteSpieler(w, s.id, { ...f, jahre: 2 });
-    expect(v.konto).toBe(5e8 - p - f.handgeld); expect(w.vereine.v5.konto).toBe(dort + p); expect(s.gehalt).toBe(f.gehalt); expect(s.vertragBis).toBe('2028-06-30');
+    const w = testwelt(), v = reich(w), s = ziel(w), p = preis(w, s, 'v0')!, f = forderung(w, s, 'v0'), dort = w.vereine.v5.konto; bieteVerein(w, s.id, p); bieteSpieler(w, s.id, { ...f, jahre: 2 });
+    expect(v.konto).toBe(5e8 - p - f.handgeld - provision(p, f.gehalt)); expect(w.vereine.v5.konto).toBe(dort + p); expect(s.gehalt).toBe(f.gehalt); expect(s.vertragBis).toBe('2028-06-30');
     const n = kader(w, 'v0').map(x => x.nr); expect(new Set(n).size).toBe(n.length);
   });
   test('zu niedrige Angebote, leeres Budget und Gehaltsrahmen verhindern den Wechsel', () => {

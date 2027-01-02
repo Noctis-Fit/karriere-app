@@ -34,6 +34,7 @@ import { staerke } from './staerke.ts';
 import { ergaenzeGeschichte, geschichtstag, schreibeSaison, trainerbilanz } from './geschichte.ts';
 import { saisoneintraege } from './saisonwerte.ts';
 import { beraterAngebot, ligawechsel, marktwertUpdate, marktwoche, monatsabschluss, saisonpraemie, selbst, ueblichesGehalt, verstaerkeAufsteiger, vertragsende, wechseltag } from './markt.ts';
+import { kaderplanung } from './transferstrategie.ts';
 import { GAST, istLigaspiel, neuePokale, planePokale, pokalLiga } from './pokal.ts';
 import { alleTabellen, entscheideRueckspiel, planeGruppen, planeRelegation, relegationssieger } from './relegation.ts';
 import { eigenesLaenderspiel } from './nationaltrainer.ts';
@@ -160,7 +161,7 @@ function naechsterTag(w: Welt) {
     if (monat && !verfalle(w, s)) entwickle(s, w.datum, z, 0.82 + stufe(w, s.verein, 'training') * 0.06 + einfluss(w, s.verein, 'cotrainer') * 0.06 + (s.pos === 'TW' ? einfluss(w, s.verein, 'torwarttrainer') * 0.12 : 0));
   }
   mitKaderspeicher(() => {
-    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
+    if (monat) { betreueZweite(w); monatsabschluss(w); fuehrungsmonat(w); beraterAngebot(w, z); kaderplanung(w); monatspost(w, z); jugendmonat(w, z); trainingsmonat(w); eigenerVertrag(w); karriereentscheidung(w); nachkarriere(w); }
     marktwertUpdate(w);
     if (wochentag(w.datum) === 1) { formwoche(w); absturzwoche(w); marktwoche(w, z); vereinssuche(w); spielerwoche(w, z); karrierewoche(w, z); scoutwoche(w); fanwoche(w); fuehrungswoche(w); medienwoche(w); netzwoche(w); }
     vorbericht(w); jugendtag(w); medientag(w); geruechtetag(w); meldungstag(w); grashalmtag(w); lebenstag(w); skandaltag(w); fehdentag(w); showtag(w); pressetag(w); netztag(w); geschichtstag(w); privattag(w); lottotag(w); wettaufsicht(w);
@@ -242,6 +243,6 @@ function verkleinere(w: Welt, verein: string) {
   let rest = zuviel;
   for (const s of k.filter(s => !s.leiheVon).sort((a, b) => wert(a) - wert(b))) {
     if (!rest) break; if (s.pos === 'TW' && tw-- <= 3) continue; rest--; // mindestens drei Torhüter bleiben
-    wechsleImSpeicher(s, null); if (staerke(s) < grenze) delete w.spieler[s.id]; else { s.nr = 0; s.liste = false; s.vertragBis = plusTage(w.datum, -1); }
+    wechsleImSpeicher(s, null); if (staerke(s) < grenze) delete w.spieler[s.id]; else { s.nr = 0; s.liste = false; delete s.klausel; delete s.weiter; delete s.wunsch; s.vertragBis = plusTage(w.datum, -1); }
   }
 }
