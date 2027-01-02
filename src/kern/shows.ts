@@ -1,5 +1,5 @@
 /**
- * Die Talkshows Triplepass und atsiski by gamersis. Worüber geredet wird, folgt aus der Spielwelt: Ergebnisse, Tabelle, Wechsel, Gerüchte.
+ * Die Talkshows Sonntagsgrätsche und Sofakonferenz. Worüber geredet wird, folgt aus der Spielwelt: Ergebnisse, Tabelle, Wechsel, Gerüchte.
  * Am Tisch sitzen Trainer, Experten, Reporter, Spieler und Mitarbeiter des eigenen Vereins. Eingeladen, kommt auch der Nutzer.
  * Eigener Zufall wie in medien.ts. Zugespitztes sagen nur erfundene Personen, echte Minderjährige kommen nicht vor.
  */
@@ -12,7 +12,7 @@ import { ergaenzeMedien, faellig, fanname, fans, klemme, poste, ruhe, serie, tea
 import { sprecher } from './medienhaeuser.ts';
 import { lege, melde, ueblich } from './netzbasis.ts';
 import { CHATFRAGEN, FRAGEBOGEN, type Fragevorlage, type Lage } from './pressetexte.ts';
-import { DIDI, REPORTER, SCHIERTEAM } from './schierteam.ts';
+import { HUBERT, REPORTER, GRASHALMTEAM } from './grashalmteam.ts';
 import { coacht, istSpieler } from './trainerteam.ts';
 import { geschuetzt } from './schutz.ts';
 import { SHOWS, SHOWNAMEN } from './showdaten.ts';
@@ -30,7 +30,7 @@ export type Felder = Partial<Record<'v' | 'g' | 't' | 'c' | 's' | 'n' | 'e' | 'l
 export const fuelle = (t: string, f: Felder) => t.replace(/\{(\w)\}/g, (_, k: keyof Felder) => String(f[k] ?? ''));
 
 export function ergaenzeShows(w: Welt): Shows {
-  ergaenzeMedien(w); return w.medien!.shows ??= { nr: { triplepass: 0, atsiski: 0 }, sendungen: [], presse: [], frosch: { saison: w.saison, summe: 0 }, gesagt: [], woche: { ab: w.datum, vorstand: 0, team: 0 } };
+  ergaenzeMedien(w); return w.medien!.shows ??= { nr: { graetsche: 0, sofa: 0 }, sendungen: [], presse: [], frosch: { saison: w.saison, summe: 0 }, gesagt: [], woche: { ab: w.datum, vorstand: 0, team: 0 } };
 }
 /** Wählt einen Satz, der lange nicht gefallen ist. */
 export function satz<X>(sh: Shows, z: Zufall, l: readonly X[], text: (x: X) => string = String): X {
@@ -41,7 +41,7 @@ export function satz<X>(sh: Shows, z: Zufall, l: readonly X[], text: (x: X) => s
 export function kurzzitat(t: string, laenge = 130) { let r = ''; for (const x of t.match(/[^.!?]+[.!?]+/g) ?? [t]) { if (r && (r + x).length > laenge) break; r += x; } return r.trim(); }
 
 /* ---------- Gäste ---------- */
-const experte = (name: string): Showgast => ({ art: 'experte', name, rolle: 'Schier Sports' });
+const experte = (name: string): Showgast => ({ art: 'experte', name, rolle: 'Grashalm Sport' });
 const trainergast = (w: Welt, v: string): Showgast => ({ art: 'trainer', name: w.vereine[v].trainer, rolle: `Trainer ${vereinsName(w, v)}`, verein: v });
 /** Alle Mitarbeiter des eigenen Vereins, die auftreten können, samt Scouts */
 export function mitarbeiterliste(w: Welt): Showgast[] {
@@ -94,7 +94,7 @@ export const alsFrage = (v: Fragevorlage, f: Felder, echo?: string[]): Showfrage
 export function frageIch(b: Bau, q: Showfrage, wer = 0) { const ich = b.s.gaeste.findIndex(g => g.art === 'ich'), l = b.s.fragen ??= []; l.push(q); sag(b, wer, q.text); sag(b, ich, '', { frage: l.length - 1 }); if (q.echo) sag(b, wer, '', { echo: l.length - 1 }); }
 const showecho = (b: Bau, show: Showname) => T.REAKTION[show].map(l => satz(b.sh, b.z, l));
 function bespreche(w: Welt, b: Bau, t: Thema, wechsel: number) {
-  const { sh, z } = b, x = T.THEMENTEXTE[t.art], ex = plaetze(b, ['experte', 'presse']); if (t.art === 'these') ex.sort((p, q) => +(q.g.name === DIDI) - +(p.g.name === DIDI)); else for (let i = wechsel; i--;) ex.push(ex.shift()!);
+  const { sh, z } = b, x = T.THEMENTEXTE[t.art], ex = plaetze(b, ['experte', 'presse']); if (t.art === 'these') ex.sort((p, q) => +(q.g.name === HUBERT) - +(p.g.name === HUBERT)); else for (let i = wechsel; i--;) ex.push(ex.shift()!);
   const [p, q] = ex, eigen = t.art.startsWith('eigen'), s = (l: readonly string[], a = '') => fuelle(satz(sh, z, l), { ...t.f, a }); kapitel(b, s([x.titel]));
   // These, Widerspruch und Erwiderung stehen in den Texten an derselben Stelle und gehören zusammen.
   const these = satz(sh, z, x.pro), nr = x.pro.indexOf(these), je = (l: readonly string[]) => t.art === 'these' ? s(l) : fuelle(l[nr], t.f);
@@ -105,13 +105,13 @@ function bespreche(w: Welt, b: Bau, t: Thema, wechsel: number) {
 }
 /** Eine Frage an den Nutzer, passend zur Lage seines Vereins */
 function eigeneFrage(w: Welt, b: Bau, show: Showname, schon: number) {
-  const s = serie(w), lage: Lage = !schon && s.sieglos >= 4 ? 'showkrise' : !schon && s.siege >= 3 ? 'showlauf' : 'show', gegner = z0(b, meineLiga(w).vereine.filter(v => v !== w.verein)), v = satz(b.sh, b.z, show === 'atsiski' && schon ? CHATFRAGEN : FRAGEBOGEN[lage], y => y.frage);
+  const s = serie(w), lage: Lage = !schon && s.sieglos >= 4 ? 'showkrise' : !schon && s.siege >= 3 ? 'showlauf' : 'show', gegner = z0(b, meineLiga(w).vereine.filter(v => v !== w.verein)), v = satz(b.sh, b.z, show === 'sofa' && schon ? CHATFRAGEN : FRAGEBOGEN[lage], y => y.frage);
   frageIch(b, alsFrage(v, { v: vereinsName(w, w.verein), g: vereinsName(w, gegner), n: lage === 'showkrise' ? s.sieglos : s.siege }, showecho(b, show)));
 }
 const z0 = <X>(b: Bau, l: X[]) => b.z.aus(l);
 
 function neueSendung(w: Welt, sh: Shows, show: Showname, titel: string, gaeste: Showgast[], z: Zufall): Sendung {
-  return { id: w.medien!.nr++, art: show, nr: ++sh.nr[show], datum: w.datum, titel, gaeste, zeilen: [], kapitel: [], zuschauer: Math.round((show === 'triplepass' ? 1_050_000 : 640_000) * (0.8 + z.next() * 0.5) / 1000) * 1000 };
+  return { id: w.medien!.nr++, art: show, nr: ++sh.nr[show], datum: w.datum, titel, gaeste, zeilen: [], kapitel: [], zuschauer: Math.round((show === 'graetsche' ? 1_050_000 : 640_000) * (0.8 + z.next() * 0.5) / 1000) * 1000 };
 }
 const namen = (l: Showgast[]) => { const n = l.map(g => g.name); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} und ${n.at(-1)}`; };
 /** Der Gast aus dem eigenen Verein: der Nutzer selbst, seine Vertretung oder ab und zu ein Mitarbeiter */
@@ -119,16 +119,16 @@ function vomVerein(w: Welt, z: Zufall, e: Einladung | undefined, sonst: number, 
   if (e?.status === 'ich') return ichGast(w); const l = mitarbeiterliste(w); if (e?.status === 'vertreter') return l.find(g => g.name === e.vertreter) ?? null;
   const frei = l.filter(g => !ausser.has(g.name)); return frei.length && z.chance(sonst) ? z.aus(frei) : null;
 }
-function triplepass(w: Welt, sh: Shows, e?: Einladung): Sendung {
-  const z = wuerfel(w, 'triplepass'), da = zuletztDa(sh, 'triplepass', 3), klub = vomVerein(w, z, e, 0.4, da); if (sh.frosch.saison !== w.saison) sh.frosch = { saison: w.saison, summe: 0 };
-  const fach = SCHIERTEAM.filter(m => m.rolle === 'experte').map(m => m.name), erster = z.chance(0.5) ? DIDI : z.aus(fach), zweiter = z.aus(fach.filter(n => n !== erster)), schreiber: Showgast = z.chance(0.5) ? { art: 'presse', name: 'Jannis Rehbein', rolle: 'Mord1' } : { art: 'presse', name: z.aus(REPORTER).name, rolle: 'Schier Sports' };
-  const gaeste: Showgast[] = [{ art: 'gastgeber', name: SHOWS.triplepass.gastgeber, rolle: 'Gastgeber' }, experte(erster), experte(zweiter), schreiber]; if (klub) gaeste.push(klub); while (gaeste.length < 6) { const t = trainerauswahl(w, z, new Set([...da, ...gaeste.map(g => g.name)])); if (!t) break; gaeste.push(t); }
+function graetsche(w: Welt, sh: Shows, e?: Einladung): Sendung {
+  const z = wuerfel(w, 'graetsche'), da = zuletztDa(sh, 'graetsche', 3), klub = vomVerein(w, z, e, 0.4, da); if (sh.frosch.saison !== w.saison) sh.frosch = { saison: w.saison, summe: 0 };
+  const fach = GRASHALMTEAM.filter(m => m.rolle === 'experte').map(m => m.name), erster = z.chance(0.5) ? HUBERT : z.aus(fach), zweiter = z.aus(fach.filter(n => n !== erster)), schreiber: Showgast = z.chance(0.5) ? { art: 'presse', name: 'Jannis Rehbein', rolle: 'Krawallkanal' } : { art: 'presse', name: z.aus(REPORTER).name, rolle: 'Grashalm Sport' };
+  const gaeste: Showgast[] = [{ art: 'gastgeber', name: SHOWS.graetsche.gastgeber, rolle: 'Gastgeber' }, experte(erster), experte(zweiter), schreiber]; if (klub) gaeste.push(klub); while (gaeste.length < 6) { const t = trainerauswahl(w, z, new Set([...da, ...gaeste.map(g => g.name)])); if (!t) break; gaeste.push(t); }
   const alle = themen(w, z), wahl: Thema[] = [], ich = klub?.art === 'ich', dabei = new Set(gaeste.map(g => g.name)); while (wahl.length < 4 && alle.length) { const t = z.gewichtet(alle, x => x.g ** 1.5 * (x.um.includes(w.verein) && klub ? 2 : 1)); alle.splice(alle.indexOf(t), 1); if (t.f.t && dabei.has(String(t.f.t)) || (t.art === 'spiel' || t.art === 'ueberraschung') && wahl.some(y => y.um.some(v => t.um.includes(v)))) continue; wahl.push(t); }
   // Die steile These kommt zum Schluss, alles andere nach Dringlichkeit.
   wahl.sort((a, b) => +(a.art === 'these') - +(b.art === 'these') || b.g - a.g);
-  const s = neueSendung(w, sh, 'triplepass', '', gaeste, z), b: Bau = { sh, z, s }; kapitel(b, 'Begrüßung'); sag(b, 0, satz(sh, z, T.TP_BEGINN)); sag(b, 0, fuelle(satz(sh, z, T.TP_RUNDE), { x: namen(gaeste.slice(1)) }));
-  wahl.forEach((t, i) => { bespreche(w, b, t, i); if (z.chance(0.6)) { const x = z.aus(plaetze(b, ['experte', 'presse'])); sag(b, x.i, satz(sh, z, T.PHRASEN)); sag(b, 0, satz(sh, z, T.FROSCH), { quak: true }); sh.frosch.summe += 3; } if (ich && i < FRAGEN) eigeneFrage(w, b, 'triplepass', i); });
-  kapitel(b, 'Kassensturz'); sag(b, 0, fuelle(satz(sh, z, T.TP_ENDE), { n: sh.frosch.summe })); s.titel = s.kapitel[1]?.titel ?? 'Der Talk am Sonntag'; return s;
+  const s = neueSendung(w, sh, 'graetsche', '', gaeste, z), b: Bau = { sh, z, s }; kapitel(b, 'Begrüßung'); sag(b, 0, satz(sh, z, T.SG_BEGINN)); sag(b, 0, fuelle(satz(sh, z, T.SG_RUNDE), { x: namen(gaeste.slice(1)) }));
+  wahl.forEach((t, i) => { bespreche(w, b, t, i); if (z.chance(0.6)) { const x = z.aus(plaetze(b, ['experte', 'presse'])); sag(b, x.i, satz(sh, z, T.PHRASEN)); sag(b, 0, satz(sh, z, T.FROSCH), { quak: true }); sh.frosch.summe += 2; } if (ich && i < FRAGEN) eigeneFrage(w, b, 'graetsche', i); });
+  kapitel(b, 'Kassensturz'); sag(b, 0, fuelle(satz(sh, z, T.SG_ENDE), { n: sh.frosch.summe })); s.titel = s.kapitel[1]?.titel ?? 'Der Talk am Sonntag'; return s;
 }
 /** Quizfrage, deren Lösung in der Spielwelt steht */
 function quiz(w: Welt, z: Zufall): { text: string; optionen: string[]; richtig: number } | null {
@@ -142,11 +142,11 @@ function quiz(w: Welt, z: Zufall): { text: string; optionen: string[]; richtig: 
   ];
   while (wahl.length) { const q = wahl.splice(z.zahl(0, wahl.length - 1), 1)[0](); if (q) return q; } return null;
 }
-function atsiski(w: Welt, sh: Shows, e?: Einladung): Sendung {
-  const z = wuerfel(w, 'atsiski'), da = zuletztDa(sh, 'atsiski', 5), gaeste: Showgast[] = [{ art: 'gastgeber', name: SHOWS.atsiski.gastgeber, rolle: 'Gastgeber' }], dazu = (g: Showgast | null) => { if (g && !gaeste.some(x => x.name === g.name)) gaeste.push(g); }, schon = () => new Set([...da, ...gaeste.map(g => g.name)]);
-  dazu(vomVerein(w, z, e, 0.35, da)); dazu(spielergast(w, z, schon())); if (gaeste.length < 3) dazu(z.chance(0.55) ? trainerauswahl(w, z, schon()) : spielergast(w, z, schon())); dazu(experte(z.aus(SCHIERTEAM.filter(m => m.rolle !== 'reporter')).name));
-  const s = neueSendung(w, sh, 'atsiski', '', gaeste, z), b: Bau = { sh, z, s }, ich = gaeste.some(g => g.art === 'ich'), prof = plaetze(b, ['experte'])[0], andere = plaetze(b, ['trainer', 'spieler', 'funktionaer']);
-  kapitel(b, 'Ankommen'); sag(b, 0, satz(sh, z, T.AT_BEGINN)); gaeste.slice(1).forEach((g, i) => { sag(b, 0, fuelle(satz(sh, z, T.AT_GAST[g.art as keyof typeof T.AT_GAST]), { a: g.name, x: g.rolle })); if (g.art !== 'ich') sag(b, i + 1, satz(sh, z, T.AT_DANKE)); }); if (ich) eigeneFrage(w, b, 'atsiski', 0);
+function sofa(w: Welt, sh: Shows, e?: Einladung): Sendung {
+  const z = wuerfel(w, 'sofa'), da = zuletztDa(sh, 'sofa', 5), gaeste: Showgast[] = [{ art: 'gastgeber', name: SHOWS.sofa.gastgeber, rolle: 'Gastgeber' }], dazu = (g: Showgast | null) => { if (g && !gaeste.some(x => x.name === g.name)) gaeste.push(g); }, schon = () => new Set([...da, ...gaeste.map(g => g.name)]);
+  dazu(vomVerein(w, z, e, 0.35, da)); dazu(spielergast(w, z, schon())); if (gaeste.length < 3) dazu(z.chance(0.55) ? trainerauswahl(w, z, schon()) : spielergast(w, z, schon())); dazu(experte(z.aus(GRASHALMTEAM.filter(m => m.rolle !== 'reporter')).name));
+  const s = neueSendung(w, sh, 'sofa', '', gaeste, z), b: Bau = { sh, z, s }, ich = gaeste.some(g => g.art === 'ich'), prof = plaetze(b, ['experte'])[0], andere = plaetze(b, ['trainer', 'spieler', 'funktionaer']);
+  kapitel(b, 'Ankommen'); sag(b, 0, satz(sh, z, T.SK_BEGINN)); gaeste.slice(1).forEach((g, i) => { sag(b, 0, fuelle(satz(sh, z, T.SK_GAST[g.art as keyof typeof T.SK_GAST]), { a: g.name, x: g.rolle })); if (g.art !== 'ich') sag(b, i + 1, satz(sh, z, T.SK_DANKE)); }); if (ich) eigeneFrage(w, b, 'sofa', 0);
   kapitel(b, 'Blitzrunde'); for (const x of andere) for (let i = 0; i < (andere.length > 1 ? 2 : 3); i++) { const [q, a] = satz(sh, z, T.BLITZ, y => y[0]); sag(b, 0, i ? q : `${x.g.name}, schnell: ${q}`); sag(b, x.i, z.aus(a)); }
   const t = themen(w, z).filter(x => x.art !== 'these' && !(x.f.t && gaeste.some(g => g.name === x.f.t))); if (t.length) { const x = z.gewichtet(t, y => y.g), tx = T.THEMENTEXTE[x.art], f = (l: readonly string[], a: string) => fuelle(satz(sh, z, l), { ...x.f, a }); kapitel(b, f([tx.titel], '')); sag(b, 0, f(tx.frage, prof.g.name)); sag(b, prof.i, f(tx.pro, prof.g.name), { heiss: true }); const c = andere.find(y => y.g.art === 'trainer' && !(y.g.verein && x.um.includes(y.g.verein))); if (c) { sag(b, 0, f(tx.nach, c.g.name)); sag(b, c.i, f(tx.gast, prof.g.name)); } }
   kapitel(b, 'Quiz'); sag(b, 0, satz(sh, z, T.QUIZ_AUF)); for (const x of ich ? [null, ...andere.slice(0, 1)] : andere.slice(0, 2)) {
@@ -155,25 +155,25 @@ function atsiski(w: Welt, sh: Shows, e?: Einladung): Sendung {
     const recht = z.chance(0.55), a = recht ? loesung : z.aus(q.optionen.filter((_, i) => i !== q.richtig)); sag(b, 0, `${x.g.name}: ${q.text}`); sag(b, x.i, `Ich sage: ${a}.`); sag(b, 0, recht ? satz(sh, z, T.QUIZ_RICHTIG) : fuelle(satz(sh, z, T.QUIZ_FALSCH), { x: loesung }));
   }
   kapitel(b, 'Rangliste'); const rang = [...meineLiga(w).vereine].sort((x, y) => niveau(w, y) - niveau(w, x)), drei = [rang[0], ...(rang.length > 7 ? [z.aus(rang.slice(1, 4)), z.aus(rang.slice(4, 8))] : rang.slice(1, 3))].sort(() => z.next() - 0.5).map(v => vereinsName(w, v)); sag(b, 0, fuelle(satz(sh, z, T.TOPFRAGE), { a: prof.g.name, l: meineLiga(w).name })); sag(b, prof.i, fuelle(satz(sh, z, T.TOPANTWORT), { x: `Eins: ${drei[0]}. Zwei: ${drei[1]}. Drei: ${drei[2]}` })); sag(b, 0, satz(sh, z, T.TOPPROTEST));
-  if (ich) { kapitel(b, 'Der Chat fragt'); eigeneFrage(w, b, 'atsiski', 1); }
-  kapitel(b, 'Take des Abends'); sag(b, 0, fuelle(satz(sh, z, T.TAKEFRAGE), { a: prof.g.name })); sag(b, prof.i, satz(sh, z, T.TAKES), { heiss: true }); sag(b, 0, satz(sh, z, T.TAKEECHO)); sag(b, 0, satz(sh, z, T.AT_ENDE));
+  if (ich) { kapitel(b, 'Der Chat fragt'); eigeneFrage(w, b, 'sofa', 1); }
+  kapitel(b, 'Take des Abends'); sag(b, 0, fuelle(satz(sh, z, T.TAKEFRAGE), { a: prof.g.name })); sag(b, prof.i, satz(sh, z, T.TAKES), { heiss: true }); sag(b, 0, satz(sh, z, T.TAKEECHO)); sag(b, 0, satz(sh, z, T.SK_ENDE));
   s.titel = `Mit ${namen(gaeste.slice(1))}`; return s;
 }
 
 /* ---------- Aufruhr in den Medien ---------- */
 const showfans = (z: Zufall, n: number) => { const l = [...T.SHOWFAN]; return Array.from({ length: n }, () => ({ name: fanname(z), art: 'fan' as const, text: l.splice(z.zahl(0, l.length - 1), 1)[0] })); };
-const haus = (s: Sendung): Haus => s.art === 'triplepass' ? 'mord1' : 'twofootball';
-/** Schlagzeile auf geWITTER und Ausschnitte auf Tik Trak und SinsterBoom. `platz`: wer im Bild spricht */
+const haus = (s: Sendung): Haus => s.art === 'graetsche' ? 'krawall' : 'stollenfunk';
+/** Schlagzeile auf Meckerecke und Ausschnitte auf Zappelfilm und Linsensalat. `platz`: wer im Bild spricht */
 function aufruhr(w: Welt, z: Zufall, s: Sendung, platz: number, zitat: string, wucht: number, verein?: string) {
   const show = SHOWS[s.art as Showname], q = kurzzitat(zitat), a = s.gaeste[platz].name, f = { a, q, w: show.name }, konto = `p/${show.name}`, extra = { sendung: s.id, platz };
   poste(w, z, { thema: 'talkshow', art: 'presse', haus: haus(s), verein, text: fuelle(z.aus(T.SCHLAGZEILE), f), mix: [], wucht, extra }).kommentare.push(...showfans(z, 3));
-  for (const netz of ['trak', 'boom'] as const) { const b = lege(w, z, { netz, name: show.name, art: 'presse', ...(verein && { verein }), text: fuelle(z.aus(T.CLIP), f), motive: [s.art === 'triplepass' ? 'talk' : 'show'], laune: 'neutral', likes: ueblich(w, konto, netz) * wucht, ...(netz === 'trak' && { klang: 0 }), ...extra }); b.kommentare = showfans(z, z.zahl(2, 3)); }
+  for (const netz of ['zappelfilm', 'linsensalat'] as const) { const b = lege(w, z, { netz, name: show.name, art: 'presse', ...(verein && { verein }), text: fuelle(z.aus(T.CLIP), f), motive: [s.art === 'graetsche' ? 'talk' : 'show'], laune: 'neutral', likes: ueblich(w, konto, netz) * wucht, ...(netz === 'zappelfilm' && { klang: 0 }), ...extra }); b.kommentare = showfans(z, z.zahl(2, 3)); }
 }
 function sende(w: Welt, sh: Shows, s: Sendung) {
   const z = wuerfel(w, `echo/${s.id}`), show = SHOWS[s.art as Showname]; if (s.fragen?.length) s.offen = true; sh.sendungen.unshift(s); if (sh.sendungen.length > MERKE) sh.sendungen.length = MERKE;
   const heiss = s.zeilen.map((x, i) => ({ x, i })).filter(y => y.x.heiss), { x, i } = z.aus(heiss), k = s.kapitel.filter(y => y.ab <= i).at(-1)!, eigen = !!w.verein && k.titel.includes(vereinsName(w, w.verein)); aufruhr(w, z, s, x.wer, x.text, 1.6, eigen ? w.verein : undefined);
-  const boom = lege(w, z, { netz: 'boom', name: show.name, art: 'presse', text: fuelle(z.aus(T.SHOWPOST), { n: s.nr, x: namen(s.gaeste.slice(1)) }), motive: [s.art === 'triplepass' ? 'talk' : 'show'], laune: 'gut', likes: ueblich(w, `p/${show.name}`, 'boom'), sendung: s.id }); boom.kommentare = showfans(z, 2);
-  if (z.chance(0.5)) lege(w, z, { netz: 'trak', name: fanname(z), art: 'fan', text: `Meine Reaktion auf ${x.wer === 0 ? 'diese Sendung' : s.gaeste[x.wer].name} im ${show.name}. Haltet mich fest.`, motive: ['portrait'], laune: 'neutral', likes: 900 });
+  const linsensalat = lege(w, z, { netz: 'linsensalat', name: show.name, art: 'presse', text: fuelle(z.aus(T.SHOWPOST), { n: s.nr, x: namen(s.gaeste.slice(1)) }), motive: [s.art === 'graetsche' ? 'talk' : 'show'], laune: 'gut', likes: ueblich(w, `p/${show.name}`, 'linsensalat'), sendung: s.id }); linsensalat.kommentare = showfans(z, 2);
+  if (z.chance(0.5)) lege(w, z, { netz: 'zappelfilm', name: fanname(z), art: 'fan', text: `Meine Reaktion auf ${x.wer === 0 ? 'diese Sendung' : s.gaeste[x.wer].name} in der ${show.name}. Haltet mich fest.`, motive: ['portrait'], laune: 'neutral', likes: 900 });
   if (eigen) fans(w.medien!, k.titel.startsWith('Was ist los') ? -0.6 : 0.4);
   // Selten geht es danach in den Netzwerken weiter. Das betrifft nur die erfundenen Experten.
   const ex = s.gaeste.filter(g => g.art === 'experte'); if (ex.length > 1 && !laufend(w).length && !(w.medien!.fehden ?? []).some(f => f.art === 'talk' && tageZwischen(f.datum, w.datum) < 60) && z.chance(0.12)) { const partei = (g: Showgast): Partei => ({ art: 'presse', name: g.name }); beginne(w, z, 'talk', partei(ex[1]), partei(ex[0]), show.name); }
@@ -194,16 +194,16 @@ export function antworteShow(w: Welt, id: number, nr: number) {
 function schliesseShow(w: Welt, s: Sendung) {
   delete s.offen; const l = s.fragen!.map((q, i) => ({ q, i })).filter(x => x.q.gewaehlt !== undefined && x.q.gewaehlt >= 0 && x.q.richtig === undefined).sort((a, b) => b.q.gewaehlt! - a.q.gewaehlt!); if (!l.length || !w.verein) return;
   const z = wuerfel(w, `ich/${s.id}`), { q } = l[0], show = SHOWS[s.art as Showname], n = w.medien!.netz!; aufruhr(w, z, s, s.gaeste.findIndex(g => g.art === 'ich'), q.antworten[q.gewaehlt!], 1.2 + q.gewaehlt! * 0.6, w.verein);
-  for (const x of ['gewitter', 'boom', 'trak'] as const) { const plus = Math.round(n.ich[x] * (0.01 + 0.008 * q.gewaehlt!)) + 40; n.ich[x] += plus; n.plus[x] += plus; } melde(w, s.art === 'atsiski' ? 'trak' : 'gewitter', `Dein Auftritt bei ${show.name} macht die Runde.`, w.medien!.beitraege.find(b => b.sendung === s.id && (b.netz ?? 'gewitter') === (s.art === 'atsiski' ? 'trak' : 'gewitter'))?.id);
+  for (const x of ['meckerecke', 'linsensalat', 'zappelfilm'] as const) { const plus = Math.round(n.ich[x] * (0.01 + 0.008 * q.gewaehlt!)) + 40; n.ich[x] += plus; n.plus[x] += plus; } melde(w, s.art === 'sofa' ? 'zappelfilm' : 'meckerecke', `Dein Auftritt in der ${show.name} macht die Runde.`, w.medien!.beitraege.find(b => b.sendung === s.id && (b.netz ?? 'meckerecke') === (s.art === 'sofa' ? 'zappelfilm' : 'meckerecke'))?.id);
 }
 
 /* ---------- Einladungen und Kalender ---------- */
 const donnerstag = (d: string) => wochentag(d) === 4 && +d.slice(8) <= 7;
 /** Nächster möglicher Sendetag ab `ab` */
-export function naechsterTermin(show: Showname, ab: string) { let d = ab; while (show === 'triplepass' ? wochentag(d) !== 0 : !donnerstag(d)) d = plusTage(d, 1); return d; }
+export function naechsterTermin(show: Showname, ab: string) { let d = ab; while (show === 'graetsche' ? wochentag(d) !== 0 : !donnerstag(d)) d = plusTage(d, 1); return d; }
 const SPIELPAUSE = 'In der Spielpause wird nicht gesendet.';
-/** Gibt es an diesem Tag etwas zu besprechen? Der Triplepass braucht Spiele aus der Woche davor. */
-function sendet(w: Welt, show: Showname, d: string) { if (['06', '07'].includes(d.slice(5, 7))) return false; const l = meineLiga(w).id, ab = plusTage(d, show === 'triplepass' ? -8 : -35); return w.spiele.some(s => s.liga === l && s.datum >= ab && s.datum < d); }
+/** Gibt es an diesem Tag etwas zu besprechen? Die Sonntagsgrätsche braucht Spiele aus der Woche davor. */
+function sendet(w: Welt, show: Showname, d: string) { if (['06', '07'].includes(d.slice(5, 7))) return false; const l = meineLiga(w).id, ab = plusTage(d, show === 'graetsche' ? -8 : -35); return w.spiele.some(s => s.liga === l && s.datum >= ab && s.datum < d); }
 const einladbar = (w: Welt) => meineLiga(w).stufe;
 function ladeEin(w: Welt, sh: Shows, show: Showname, datum: string, status: Einladung['status']) { sh.einladung = { show, datum, status }; }
 export function frageAn(w: Welt, show: Showname): string {
@@ -217,7 +217,7 @@ export function beantworteEinladung(w: Welt, was: 'ich' | 'abgesagt' | string) {
   if (was === 'ich' || was === 'abgesagt') e.status = was; else { if (!mitarbeiterliste(w).some(g => g.name === was)) throw new Error('Diese Person arbeitet nicht mehr im Verein.'); e.status = 'vertreter'; e.vertreter = was; }
 }
 function einladungen(w: Welt, sh: Shows) {
-  if (!w.verein || sh.einladung) return; const show: Showname | null = wochentag(w.datum) === 2 ? 'triplepass' : donnerstag(plusTage(w.datum, 7)) ? 'atsiski' : null; if (!show) return;
+  if (!w.verein || sh.einladung) return; const show: Showname | null = wochentag(w.datum) === 2 ? 'graetsche' : donnerstag(plusTage(w.datum, 7)) ? 'sofa' : null; if (!show) return;
   const d = naechsterTermin(show, plusTage(w.datum, 1)), z = wuerfel(w, `einladung/${show}`), s = serie(w), p = ([0.2, 0.12][einladbar(w) - 1] ?? 0.03) + (s.siege >= 3 || s.sieglos >= 4 ? 0.12 : 0) + ((w.ruf ?? 60) - 60) * 0.004; if (!sendet(w, show, d) || !z.chance(p) || !faellig(w, 'einladung', 35)) return;
   ladeEin(w, sh, show, d, 'offen'); const x = SHOWS[show]; nachricht(w, `Einladung zu ${x.name}`, `${x.gastgeber} hätte dich gern am ${zeige(d)} in der Sendung (${x.wann}). Du kannst selbst gehen, jemanden aus dem Verein schicken oder absagen. Antworten kannst du unter „Medien“.`, false, 'Medienabteilung');
 }
@@ -227,10 +227,10 @@ export function showtag(w: Welt) {
   for (const s of sh.sendungen) if (s.offen && s.datum < w.datum) { for (const q of s.fragen!) q.gewaehlt ??= -1; schliesseShow(w, s); }
   if (e && !(w.verein && mitgliedVon(w, e))) delete sh.einladung;
   for (const show of SHOWNAMEN) {
-    if (show === 'triplepass' ? wochentag(w.datum) !== 0 : !donnerstag(w.datum)) continue; const da = sh.einladung?.show === show && sh.einladung.datum === w.datum ? sh.einladung : undefined; if (da) delete sh.einladung;
+    if (show === 'graetsche' ? wochentag(w.datum) !== 0 : !donnerstag(w.datum)) continue; const da = sh.einladung?.show === show && sh.einladung.datum === w.datum ? sh.einladung : undefined; if (da) delete sh.einladung;
     if (ruhe(w) || !sendet(w, show, w.datum) || ligatabelle(meineLiga(w), w.spiele)[0].sp < 1) { if (da && da.status !== 'abgesagt') nachricht(w, `${SHOWS[show].name} fällt aus`, 'Die Sendung wurde kurzfristig aus dem Programm genommen.', false, 'Medienabteilung'); continue; }
-    const s = (show === 'triplepass' ? triplepass : atsiski)(w, sh, da); sende(w, sh, s);
-    if (s.offen) nachricht(w, `Du bist heute bei ${SHOWS[show].name}`, `Die Sendung läuft. Unter „Medien“ kannst du sie ansehen und auf die Fragen von ${SHOWS[show].gastgeber} antworten. Bis morgen ist dafür Zeit.`, true, 'Medienabteilung');
+    const s = (show === 'graetsche' ? graetsche : sofa)(w, sh, da); sende(w, sh, s);
+    if (s.offen) nachricht(w, `Du bist heute in der ${SHOWS[show].name}`, `Die Sendung läuft. Unter „Medien“ kannst du sie ansehen und auf die Fragen von ${SHOWS[show].gastgeber} antworten. Bis morgen ist dafür Zeit.`, true, 'Medienabteilung');
   }
   einladungen(w, sh);
 }

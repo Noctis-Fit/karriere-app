@@ -351,7 +351,7 @@ export function monatsabschluss(w: Welt) {
 export function marktwertUpdate(w: Welt) {
   if (!istWerttag(w.datum)) return; const l = werttag(w); if (!w.verein || !l.length) return;
   const nenne = (b: typeof l) => b.slice(0, 3).map(x => `${x.s.name} (${geld(x.vorher)} auf ${geld(x.jetzt)})`).join(', '), hoch = l.filter(x => x.jetzt > x.vorher), tief = l.filter(x => x.jetzt < x.vorher);
-  nachricht(w, 'Neue Marktwerte', [`Der Kader ist jetzt ${geld(runde(kaderwert(w, w.verein)))} wert.`, hoch.length && `Im Wert gestiegen: ${nenne(hoch)}.`, tief.length && `Im Wert gefallen: ${nenne(tief)}.`].filter(Boolean).join(' '), false, 'Transferramsch'); w.post[0].spieler = l[0].s.id;
+  nachricht(w, 'Neue Marktwerte', [`Der Kader ist jetzt ${geld(runde(kaderwert(w, w.verein)))} wert.`, hoch.length && `Im Wert gestiegen: ${nenne(hoch)}.`, tief.length && `Im Wert gefallen: ${nenne(tief)}.`].filter(Boolean).join(' '), false, 'Wechselbude'); w.post[0].spieler = l[0].s.id;
 }
 /** Prämien nach Tabellenplatz. Der Haushalt passt sich dem sportlichen Erfolg an. */
 export function saisonpraemie(w: Welt, tabellen: Record<string, { verein: string }[]>) {

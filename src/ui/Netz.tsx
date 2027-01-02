@@ -1,4 +1,4 @@
-/** Die drei Netzwerke geWITTER, SinsterBoom und Tik Trak: Feed, Suche, Mitteilungen, Nachrichten und Profile. */
+/** Die drei Netzwerke Meckerecke, Linsensalat und Zappelfilm: Feed, Suche, Mitteilungen, Nachrichten und Profile. */
 import { useEffect, useRef, useState } from 'react';
 import type { Ansichten } from '../ansichten.ts';
 import type { Netzbeitrag } from '../netzansichten.ts';
@@ -8,7 +8,7 @@ import { Avatar, Beitragsbild, Beitragskarte, Haken, Icon, Netzlogo, useMache, z
 import { raeumeVideos } from '../speicher/videos.ts';
 import { kern } from './kern.ts';
 import { Fenster, geld, useAnsicht, useApp, Wahl, zeige } from './teile.tsx';
-import { Live, Trakfeed } from './Trak.tsx';
+import { Live, Filmfeed } from './Zappelfilm.tsx';
 
 type Ort = { art: 'feed' } | { art: 'suche'; q: string } | { art: 'post'; chat?: string } | { art: 'profil'; id: string };
 type D = NonNullable<ReturnType<Ansichten['netz']>>;
@@ -46,10 +46,10 @@ function Feed({ d, wege, live }: { d: D; wege: Wege; live: () => void }) {
   const ids = l.map(b => b.id), menge = [...ids].sort((a, b) => a - b).join(), alt = useRef(''); useEffect(() => { if (alt.current !== was + menge) { alt.current = was + menge; setOrdnung(ids); } });
   const fest = (ordnung.length === ids.length && ordnung.every(i => ids.includes(i)) ? ordnung : ids).map(i => l.find(b => b.id === i)!);
   const reiter = <Wahl name="Feed" wert={was} optionen={[['fuer', 'Für dich'], ['folge', 'Folge ich']]} onWahl={setWas} />;
-  if (d.netz === 'trak') return <><div className="leiste mitte">{reiter}{d.live && <button onClick={live}><Icon n="live" />Livestream</button>}</div><Werbung d={d} wege={wege} />{fest.length ? <Trakfeed key={was} l={fest} wege={wege} /> : <p className="leer">Hier ist noch nichts. Folge ein paar Konten.</p>}</>;
+  if (d.netz === 'zappelfilm') return <><div className="leiste mitte">{reiter}{d.live && <button onClick={live}><Icon n="live" />Livestream</button>}</div><Werbung d={d} wege={wege} />{fest.length ? <Filmfeed key={was} l={fest} wege={wege} /> : <p className="leer">Hier ist noch nichts. Folge ein paar Konten.</p>}</>;
   return <div className="netzraster"><div className="strom">
     {d.storys.length > 0 && <div className="storyleiste">{d.storys.map((s, i) => <button key={s.konto.id} className="link" onClick={() => setStory(i)}><Avatar k={s.konto} gross ring={s.neu ? 'neu' : 'alt'} /><small>{s.konto.id === 'ich' ? 'Deine Story' : s.konto.name}</small></button>)}</div>}
-    {d.netz === 'gewitter' && <Beef d={d} wege={wege} />}<div className="leiste">{reiter}</div>{fest.map(b => <Beitragskarte key={b.id} b={b} wege={wege} />)}{!fest.length && <p className="leer">Hier ist noch nichts. Folge ein paar Konten oder lass die Zeit weiterlaufen.</p>}</div>
+    {d.netz === 'meckerecke' && <Beef d={d} wege={wege} />}<div className="leiste">{reiter}</div>{fest.map(b => <Beitragskarte key={b.id} b={b} wege={wege} />)}{!fest.length && <p className="leer">Hier ist noch nichts. Folge ein paar Konten oder lass die Zeit weiterlaufen.</p>}</div>
     <aside><Werbung d={d} wege={wege} /><Trends d={d} wege={wege} /><Vorschlaege l={d.vorschlaege} wege={wege} /></aside>
     {story !== null && <Storys gruppen={d.storys} ab={story} wege={wege} zu={() => setStory(null)} />}</div>;
 }
@@ -64,13 +64,13 @@ function Suche({ d, q, wege }: { d: D; q: string; wege: Wege }) {
   return <><input className="suchfeld" type="search" aria-label="Konten, Wörter oder Schlagwörter suchen" placeholder="Spieler, Verein oder #Schlagwort" value={t} onChange={e => setT(e.target.value)} />
     {leer ? <div className="raster"><Trends d={d} wege={wege} /><Vorschlaege l={d.vorschlaege} wege={wege} /></div> : r && <>{r.konten.length > 0 && <section className="karte"><ul className="konten">{r.konten.map(k => <Kontozeile key={k.id} k={k} wege={wege} />)}</ul></section>}<Liste l={r.beitraege} netz={d.netz} wege={wege} />{!r.konten.length && !r.beitraege.length && <p className="leer">Nichts gefunden.</p>}</>}</>;
 }
-/** geWITTER zeigt Beiträge untereinander, die Bildnetzwerke als Raster. Ein Tipp öffnet den ganzen Beitrag. */
+/** Meckerecke zeigt Beiträge untereinander, die Bildnetzwerke als Raster. Ein Tipp öffnet den ganzen Beitrag. */
 function Liste({ l, netz, wege }: { l: Netzbeitrag[]; netz: Netzname; wege: Wege }) {
   const [auf, setAuf] = useState<number | null>(null), b = l.find(x => x.id === auf); if (!l.length) return null;
-  if (netz === 'gewitter') return <div className="strom">{l.map(x => <Beitragskarte key={x.id} b={x} wege={wege} />)}</div>;
+  if (netz === 'meckerecke') return <div className="strom">{l.map(x => <Beitragskarte key={x.id} b={x} wege={wege} />)}</div>;
   const weiter: Wege = { ...wege, profil: id => { setAuf(null); wege.profil(id); }, tag: t => { setAuf(null); wege.tag(t); }, zitiere: (x, d) => { setAuf(null); wege.zitiere(x, d); } };
-  return <><div className={`kachelraster ${netz}`}>{l.map(x => <button key={x.id} aria-label={x.text} onClick={() => setAuf(x.id)}><Beitragsbild b={x} art={netz === 'trak' ? 'voll' : 'quadrat'} />{x.angeheftet && <small className="fest">Angeheftet</small>}<span><Icon n={netz === 'trak' ? 'spiel' : 'boom'} voll />{zahl(netz === 'trak' ? x.aufrufe : x.likes)}</span></button>)}</div>
-    {b && <Fenster titel={b.konto.name} zu={() => setAuf(null)}>{netz === 'trak' ? <Trakfeed l={[b]} wege={weiter} klein /> : <Beitragskarte b={b} wege={weiter} offen />}</Fenster>}</>;
+  return <><div className={`kachelraster ${netz}`}>{l.map(x => <button key={x.id} aria-label={x.text} onClick={() => setAuf(x.id)}><Beitragsbild b={x} art={netz === 'zappelfilm' ? 'voll' : 'quadrat'} />{x.angeheftet && <small className="fest">Angeheftet</small>}<span><Icon n={netz === 'zappelfilm' ? 'spiel' : 'stern'} voll />{zahl(netz === 'zappelfilm' ? x.aufrufe : x.likes)}</span></button>)}</div>
+    {b && <Fenster titel={b.konto.name} zu={() => setAuf(null)}>{netz === 'zappelfilm' ? <Filmfeed l={[b]} wege={weiter} klein /> : <Beitragskarte b={b} wege={weiter} offen />}</Fenster>}</>;
 }
 
 function Profil({ netz, id, wege, schreibe }: { netz: Netzname; id: string; wege: Wege; schreibe: (id: string) => void }) {
@@ -80,9 +80,9 @@ function Profil({ netz, id, wege, schreibe }: { netz: Netzname; id: string; wege
     <div className="wer"><h2>{p.name}{p.verifiziert && <Haken />}</h2><small>@{p.handle}</small><p>{p.bio}</p>{p.quote && <small>{p.quote[0] + p.quote[1] ? `Gerüchte in deiner Karriere: ${p.quote[0]} richtig, ${p.quote[1]} falsch` : 'Noch kein Gerücht hat sich geklärt.'}</small>}{p.plus !== null && <small>{p.plus >= 0 ? '+' : '−'}{zahl(Math.abs(p.plus))} Follower in dieser Woche, {zahl(p.likes)} Mal „Gefällt mir“</small>}</div>
     <div className="leiste">{p.ich ? <button onClick={() => setAendert(true)}>Profil bearbeiten</button> : <><Folgen k={p} wege={wege} /><button onClick={() => schreibe(p.id)}>Nachricht</button><button onClick={() => wege.mache({ art: 'stumm', konto: p.id })}>{p.stumm ? 'Nicht mehr stumm' : 'Stumm'}</button></>}{p.spieler && <button onClick={() => gehe({ art: 'spieler', id: p.spieler! })}>Spielerdaten</button>}{p.verein && <button onClick={() => gehe({ art: 'verein', id: p.verein! })}>Zum Verein</button>}</div></section>
     {p.highlights.length > 0 && <div className="storyleiste">{p.highlights.map((b, i) => <button key={b.id} className="link" onClick={() => setStory(i)}><span className="rund"><Beitragsbild b={b} /></span><small>{b.text}</small></button>)}</div>}
-    {p.ich && <div className="leiste"><Wahl name="Bereich" wert={was} optionen={[['beitraege', 'Beiträge'], ['geteilt', 'Geteilt'], ['gemerkt', 'Gemerkt'], ...(netz === 'boom' ? [['archiv', 'Storys'] as ['archiv', string]] : []), ['konten', 'Gefolgt']]} onWahl={setWas} /></div>}
+    {p.ich && <div className="leiste"><Wahl name="Bereich" wert={was} optionen={[['beitraege', 'Beiträge'], ['geteilt', 'Geteilt'], ['gemerkt', 'Gemerkt'], ...(netz === 'linsensalat' ? [['archiv', 'Storys'] as ['archiv', string]] : []), ['konten', 'Gefolgt']]} onWahl={setWas} /></div>}
     {was === 'konten' ? <><section className="karte"><ul className="konten">{p.gefolgt.map(k => <li key={k!.id}><button className="link konto" onClick={() => wege.profil(k!.id)}><Avatar k={k!} /><span><b>{k!.name}{k!.verifiziert && <Haken />}</b><small>@{k!.handle}</small></span></button><Folgen k={{ ...k!, folge: true }} wege={wege} /></li>)}</ul>{!p.gefolgt.length && <p className="unter">Du folgst noch niemandem.</p>}</section>{p.stumme.length > 0 && <section className="karte"><header><h2>Stummgeschaltet</h2></header><ul className="konten">{p.stumme.map(k => <li key={k!.id}><span className="konto"><Avatar k={k!} /><b>{k!.name}</b></span><button onClick={() => wege.mache({ art: 'stumm', konto: k!.id })}>Aufheben</button></li>)}</ul></section>}</>
-      : storys ? <div className="kachelraster trak">{liste.map(b => <button key={b.id} aria-label={`${b.text}, als Highlight speichern`} onClick={() => wege.mache({ art: 'highlight', id: b.id })}><Beitragsbild b={b} art="voll" /><span>Als Highlight</span></button>)}</div> : <Liste l={liste} netz={netz} wege={wege} />}
+      : storys ? <div className="kachelraster zappelfilm">{liste.map(b => <button key={b.id} aria-label={`${b.text}, als Highlight speichern`} onClick={() => wege.mache({ art: 'highlight', id: b.id })}><Beitragsbild b={b} art="voll" /><span>Als Highlight</span></button>)}</div> : <Liste l={liste} netz={netz} wege={wege} />}
     {!liste.length && was !== 'konten' && <p className="leer">{{ beitraege: p.ich ? 'Du hast hier noch nichts veröffentlicht.' : 'In dieser Karriere noch keine Beiträge.', geteilt: 'Du hast noch nichts geteilt.', gemerkt: 'Du hast dir noch nichts gemerkt.', archiv: 'Zurzeit gibt es keine alten Storys. Sie bleiben zwei Wochen im Archiv.' }[was]}</p>}
     {aendert && <Profilform p={p} zu={() => setAendert(false)} wege={wege} />}{story !== null && <Storys gruppen={[{ konto: p, neu: false, teile: p.highlights }]} ab={0} teil={story} wege={wege} zu={() => setStory(null)} />}</>;
 }
@@ -117,5 +117,5 @@ function Storys({ gruppen, ab, teil = 0, wege, zu }: { gruppen: { konto: Netzbei
   return <div className="storyschau" role="dialog" aria-modal="true" aria-label={`Story von ${l[g].konto.name}`}><div className="buehnenbild" onPointerDown={() => setHalt(true)} onPointerUp={() => setHalt(false)} onPointerCancel={() => setHalt(false)}><Beitragsbild key={b.id} b={b} art="voll" laeuft={!halt} ton={!!b.video} />
     <div className="balken">{l[g].teile.map((x, k) => <i key={x.id}><b key={`${b.id}/${k}`} className={k < i ? 'voll' : k === i ? 'laeuft' : ''} style={{ animationPlayState: halt ? 'paused' : 'running', ...(x.video && { animationDuration: `${x.video.dauer}s` }) }} onAnimationEnd={vor} /></i>)}</div>
     <button className="feld-links" aria-label="Zurück" onClick={zurueck} /><button className="feld-rechts" aria-label="Weiter" onClick={vor} /><div className="storykopf"><Avatar k={l[g].konto} /><b>{l[g].konto.name}</b><small>{b.wann}</small><button className="akt" onClick={ende}>Schließen</button></div>
-    <div className="storyfuss"><p>{b.text}</p>{b.ich ? <><small>{zahl(aktuell.aufrufe)} Aufrufe</small><button onClick={() => wege.mache({ art: 'highlight', id: b.id })}>{aktuell.highlight ? 'Kein Highlight mehr' : 'Als Highlight speichern'}</button></> : <button aria-pressed={aktuell.mag} onClick={() => wege.mache({ art: 'mag', id: b.id })}><Icon n="boom" voll={aktuell.mag} />Gefällt mir</button>}</div></div></div>;
+    <div className="storyfuss"><p>{b.text}</p>{b.ich ? <><small>{zahl(aktuell.aufrufe)} Aufrufe</small><button onClick={() => wege.mache({ art: 'highlight', id: b.id })}>{aktuell.highlight ? 'Kein Highlight mehr' : 'Als Highlight speichern'}</button></> : <button aria-pressed={aktuell.mag} onClick={() => wege.mache({ art: 'mag', id: b.id })}><Icon n="stern" voll={aktuell.mag} />Gefällt mir</button>}</div></div></div>;
 }

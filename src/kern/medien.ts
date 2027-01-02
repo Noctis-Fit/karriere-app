@@ -300,12 +300,12 @@ export function themen(w: Welt): { id: Thema; spieler: Spieler[] }[] {
   l.push({ id: 'fans', spieler: [] }, { id: 'frei', spieler: [] }); return l;
 }
 /** Je Netzwerk ist ein eigener Beitrag am Tag möglich. */
-export const postsperre = (w: Welt, netz: Netzname = 'gewitter') => w.medien!.eigene.some(x => x.datum === w.datum && (x.netz ?? 'gewitter') === netz) ? 'Heute hast du schon etwas veröffentlicht. Morgen geht es weiter.' : null;
+export const postsperre = (w: Welt, netz: Netzname = 'meckerecke') => w.medien!.eigene.some(x => x.datum === w.datum && (x.netz ?? 'meckerecke') === netz) ? 'Heute hast du schon etwas veröffentlicht. Morgen geht es weiter.' : null;
 export const vorlage = (w: Welt, t: Thema, ton: Ton, s?: Spieler) => fuelle(THEMEN[t].text[ton], { s: s?.name, n: ansageplatz(w) });
 
 /** Veröffentlicht einen Beitrag des Nutzers. Wirkung und Reaktionen folgen aus Thema, Ton, Lage und Glaubwürdigkeit, nicht aus frei geändertem Text. */
 export function veroeffentliche(w: Welt, o: { thema: Thema; ton: Ton; spieler?: string; text?: string; netz?: Netzname }): string {
-  ergaenzeMedien(w); const m = w.medien!, wahl = themen(w).find(x => x.id === o.thema), T = THEMEN[o.thema]; if (!wahl || !TOENE[o.ton]) throw new Error('Dieses Thema passt gerade nicht.'); const netz = o.netz ?? 'gewitter', zu = postsperre(w, netz); if (zu) throw new Error(zu);
+  ergaenzeMedien(w); const m = w.medien!, wahl = themen(w).find(x => x.id === o.thema), T = THEMEN[o.thema]; if (!wahl || !TOENE[o.ton]) throw new Error('Dieses Thema passt gerade nicht.'); const netz = o.netz ?? 'meckerecke', zu = postsperre(w, netz); if (zu) throw new Error(zu);
   const s = T.spieler ? wahl.spieler.find(x => x.id === o.spieler) : undefined; if (T.spieler && !s) throw new Error('Wähle zuerst einen Spieler.');
   const text = (o.text ?? '').trim() || vorlage(w, o.thema, o.ton, s); if (text.length > NETZE[netz].zeichen) throw new Error(`Ein Beitrag darf höchstens ${NETZE[netz].zeichen} Zeichen haben.`);
   const z = wuerfel(w, 'eigener'), woche = m.eigene.filter(x => tageZwischen(x.datum, w.datum) < 7).length, gleiche = m.eigene.filter(x => x.thema === o.thema && x.spieler === s?.id && tageZwischen(x.datum, w.datum) < 30).length;
