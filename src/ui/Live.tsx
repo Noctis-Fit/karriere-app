@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Analyseansicht, Spielbild } from '../ansichten.ts';
 import '../3d/chance.css';
 import { formationsname } from '../kern/formationen.ts';
+import type { Filmlaenge } from '../3d/Feld3D.tsx';
 import type { Chancenergebnis } from '../kern/selbst.ts';
 import type { Ereignis } from '../kern/typen.ts';
 import { merkeFehler } from './absturz.ts';
@@ -29,7 +30,11 @@ const gemerkt = (): Sicht => { try { const s = localStorage.getItem(MERK) as Sic
 /** Ab dieser Wichtigkeit zeigt „2D + 3D“ eine Szene in 3D, mit bis zu zwei Spielzügen Anlauf. */
 const WICHTIG = 3, ANLAUF = 2;
 /** Dauer eines Spielzugs in Sekunden. In 3D laufen alle in echtem Tempo, übersprungene Phasen sind ein kurzer Schnitt. */
-const dauer = (b: Spielbild, drei: boolean, lauf: number) => { const z = zeiten(b), k = drei ? DEHNUNG / lauf : 1 / lauf; return drei && b.raffer ? { dauer: 0.5, sichtbar: 0.2 } : { dauer: z.dauer * k, sichtbar: z.sichtbar * k }; };
+const dauer = (b: Spielbild, drei: boolean, lauf: number, film: Filmlaenge | null) => {
+  if (drei && b.raffer) return { dauer: 0.5, sichtbar: 0.2 }; const z = zeiten(b), k = drei ? DEHNUNG / lauf : 1 / lauf; if (!drei || film?.szene !== `${b.id}/${b.schritt}`) return { dauer: z.dauer * k, sichtbar: z.sichtbar * k };
+  // In 3D entscheidet die Szene selbst, wie lange sie dauert. Läuft sie schon, zählt nur der Rest.
+  const um = (performance.now() - film.seit) / 1000; return { dauer: Math.max(0, film.dauer / lauf - um), sichtbar: Math.max(0, film.sichtbar / lauf - um) };
+};
 /** Verletzung oder Platzverweis beim eigenen Verein: Das Spiel hält an, damit man reagieren kann. */
 const eigenes = (x: Spielbild) => x.ereignisse.find(e => (e.art === 'verletzung' || e.art === 'rot') && e.team === x.mein);
 const TEMPO: [number, string][] = [[1, '1×'], [2, '2×'], [4, '4×'], [10, '10×']];
@@ -48,7 +53,7 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
   const drei = sicht === '3d' || (sicht === 'mix' && szene3d), dreiJetzt = useRef(drei); dreiJetzt.current = drei;
   const waehle = useCallback((s: Sicht) => { setGrund(''); setSicht(s); try { localStorage.setItem(MERK, s); } catch { /* Ohne Speicher gilt die Wahl nur für dieses Spiel. */ } }, []);
   // Der 3D-Teil wird erst bei Bedarf geladen. Fehlt er oder startet er nicht, geht das Spiel in 2D weiter und der Grund bleibt stehen, bis jemand neu wählt.
-  const [Feld3D, setFeld3D] = useState<Ansicht3D | null>(null), [grund, setGrund] = useState(''), will3d = sicht === '3d' || sicht === 'mix';
+  const [Feld3D, setFeld3D] = useState<Ansicht3D | null>(null), [grund, setGrund] = useState(''), [film, setFilm] = useState<Filmlaenge | null>(null), will3d = sicht === '3d' || sicht === 'mix';
   const ohne3d = useCallback((e: unknown) => { merkeFehler(e); setSicht('feld'); setGrund(`3D startet gerade nicht, das Spiel läuft in 2D weiter. Grund: ${e instanceof Error ? e.message : String(e)}`.slice(0, 220)); }, []);
   // Eigene Chancen selbst spielen. Die Szene braucht viel Grafikspeicher, deshalb ist die andere 3D-Ansicht so lange weg.
   const [selbst, setSelbst] = useState(selbstGemerkt), [Chance3D, setChance3D] = useState<Selbst3D | null>(null), [spielt, setSpielt] = useState(false);
@@ -61,7 +66,7 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
   useEffect(() => { let da = true; tu(kern.liveStart(spiel)).then(x => { if (!da) return; if (x) nimm(x, true); else ende.current(null); }); return () => { da = false; }; }, [tu, nimm, spiel]);
   useEffect(() => {
     if (!laeuft || !b || b.fertig || spielt) return;
-    const warte = b.schritt ? dauer(b, drei, lauf).dauer * 1000 : 0;
+    const warte = b.schritt ? dauer(b, drei, lauf, film).dauer * 1000 : 0;
     const u = setTimeout(async () => {
       if (beschaeftigt.current) return; if (b.chance) { if (selbst && Chance3D) return setSpielt(true); beschaeftigt.current = true; await nachChance(null); beschaeftigt.current = false; return; } beschaeftigt.current = true;
       const holen = async () => { const l = folge.current; l.push(...await tu(kern.liveSzene(stufe.ab, l.at(-1)?.anzahl ?? anzahl.current, selbst && !!Chance3D)) ?? []); };
@@ -74,18 +79,18 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
       const eig = eigenes(x); if (eig && (x.darf || x.rat)) { setLaeuft(false); melde(eig.text); }
     }, warte);
     return () => clearTimeout(u);
-  }, [laeuft, b, lauf, stufe.ab, tu, nimm, melde, halt, sicht, will, selbst, Chance3D, spielt, nachChance]);
+  }, [laeuft, b, lauf, film, drei, stufe.ab, tu, nimm, melde, halt, sicht, will, selbst, Chance3D, spielt, nachChance]);
   // Eingreifen geht, sobald die angefangene Szene zu Ende ist.
   useEffect(() => { if (will && !folge.current.length && b && !b.raffer) { setWill(false); setLaeuft(false); setBank(true); } }, [will, b]);
   // Als Fußballer: melden, wenn der eigene Spieler kommt oder geht.
   const wo = useRef<string | null>(null), jetzt = b?.eigen?.wo ?? null;
   useEffect(() => { const war = wo.current; wo.current = jetzt; if (war === 'bank' && jetzt === 'feld') melde('Du wirst eingewechselt.'); else if (war === 'feld' && jetzt === 'raus') melde('Dein Spiel ist vorbei, du bist vom Platz.'); }, [jetzt, melde]);
   // Spielstand, Ticker und Werte folgen dem Ball: Ein Tor steht erst da, wenn der Ball im Netz ist.
-  const letzter = useRef(-1);
+  const letzter = useRef<{ b: Spielbild | null; folgt: boolean }>({ b: null, folgt: false });
   useEffect(() => {
-    if (!b) return; const naechster = b.schritt === letzter.current + 1; letzter.current = b.schritt;
-    const t = setTimeout(() => setStand(b), naechster || b.raffer ? dauer(b, dreiJetzt.current, lauf).sichtbar * 1000 : 0); return () => clearTimeout(t);
-  }, [b]);
+    if (!b) return; const l = letzter.current; if (l.b !== b) letzter.current = { b, folgt: b.schritt === (l.b?.schritt ?? -1) + 1 }; const naechster = letzter.current.folgt;
+    const t = setTimeout(() => setStand(b), naechster || b.raffer ? dauer(b, dreiJetzt.current, lauf, film).sichtbar * 1000 : 0); return () => clearTimeout(t);
+  }, [b, film]);
   if (!b) return <p className="leer">Die Mannschaften laufen ein …</p>;
   const j = stand ?? b, sichtbar = ev.slice(0, j.anzahl), [h, a] = b.teams, ich = b.teams[b.mein];
   const spring = async () => { setLaeuft(false); if (beschaeftigt.current) return; beschaeftigt.current = true; while (folge.current.length) nimm(folge.current.shift()); const l = await tu(kern.liveSchritt(1000, anzahl.current)); nimm(l && { ...l, raffer: true }); beschaeftigt.current = false; };
@@ -102,7 +107,7 @@ export function Live({ fertig, spiel }: { fertig: (id: string | null) => void; s
       {!j.fertig && <p className="stufe">{stufe.text}{b.var ? '. Mit Videobeweis' : '. Ohne Videobeweis'}</p>}
     </div>
     <div className={`buehne zeigt-${sicht === 'ticker' ? 'ticker' : 'feld'}`}><div className="links"><div hidden={drei}><Feld b={b} tempo={lauf} laeuft={laeuft} /></div>
-      {will3d && !spielt && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker">{b.reportage && <Mikrofon r={b.reportage} />}<Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
+      {will3d && !spielt && <div hidden={!drei}>{Feld3D ? <Feld3D b={b} tempo={lauf} laeuft={laeuft} sichtbar={drei} onFehler={ohne3d} onFilm={setFilm} /> : <p className="leer">3D wird geladen …</p>}</div>}<Karte titel="Spielwerte"><Spielwerte w={j.werte} /></Karte></div><div className="rechts"><Karte titel="Live-Ticker">{b.reportage && <Mikrofon r={b.reportage} />}<Ticker e={sichtbar} h={h} a={a} /></Karte></div></div>
     {spielt && b.chance && Chance3D && <div className="chancenbuehne" role="dialog" aria-modal="true" aria-label="Deine Chance"><Chance3D teams={b.chance.teams} live={{ b: b.chance, fertig: nachChance, fehler: e => { ohneSelbst(e); nachChance(null); } }} /></div>}
     {vorher && <Vorberichtfenster zu={() => setVorher(false)} live={b.darf ? { anweisungen: ich.anweisungen, setze: x => eingriff(kern.liveTaktik(x, b.anzahl)) } : undefined} />}
     {analyse && <Fenster titel="Analyse bis hierher" zu={() => setAnalyse(null)}><Analyse d={analyse} h={h} a={a} live /></Fenster>}

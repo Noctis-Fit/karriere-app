@@ -77,3 +77,20 @@ const AMBODEN = haltung({ rumpf: [16, 0, 0], kopf: [-4, 0, 0], al: [44, 16, 0, 6
 /** Verletzter Spieler, der behandelt wird. `rest` sind die Sekunden bis zum Aufstehen */
 export const verletzt = (basis: Haltung, t: number, rest: number) => gemischt(basis, gemischt(HOCKE, AMBODEN, weich(0.1, 0.5, t) * weich(0.1, 0.6, rest)), weich(0, 0.3, t) * weich(-0.4, 0.1, rest));
 export const jubelt = (basis: Haltung, art: number, t: number) => { const w = Math.sin(t * 9) * 6; return gemischt(basis, (() => { const h = new Float32Array(basis); if (art) { h[9] = h[14] = 6; h[10] = h[15] = 88 + w; h[12] = h[17] = 12; h[6] = -14; } else { h[9] = 150 + w; h[14] = 158 - w; h[10] = h[15] = 22; h[12] = h[17] = 26; h[6] = -10; } return h; })(), weich(0.1, 0.6, t)); };
+
+/**
+ * Körper passend zur Bewegung: Die Beine drehen in Laufrichtung, während der Oberkörper zum Ball zeigt, beim Antritt lehnt sich der Spieler nach vorn,
+ * beim Bremsen zurück, in der Kurve nach innen. `quer` im Bogenmaß, `vor` und `seite` in m/s², `tief` von 0 bis 1 für den Verteidiger, der seinen Gegner stellt.
+ */
+export function angepasst(basis: Haltung, quer: number, vor: number, seite: number, tief: number): Haltung {
+  const h = new Float32Array(basis), q = Math.max(-80, Math.min(80, quer * 57.2958)), gegen = Math.max(-62, Math.min(62, q));
+  h[1] += q * 0.9; h[4] -= gegen * 0.72; h[7] -= (q * 0.9 - gegen * 0.72) * 0.8; h[29] += Math.max(-11, Math.min(13, vor * 1.7)); h[28] += Math.max(-17, Math.min(17, seite * 2));
+  if (vor < -2) { const b = Math.min(1, (-vor - 2) / 5); h[0] += 8 * b; h[21] += 16 * b; h[25] += 16 * b; h[19] += 9 * b; h[23] += 9 * b; h[10] += 12 * b; h[15] += 12 * b; }
+  if (tief > 0.01) { h[0] += 13 * tief; h[3] += 9 * tief; h[6] -= 20 * tief; h[19] += 19 * tief; h[23] += 19 * tief; h[21] += 30 * tief; h[25] += 30 * tief; h[20] += 8 * tief; h[24] += 8 * tief; h[10] += 24 * tief; h[15] += 24 * tief; h[12] += 14 * tief; h[17] += 14 * tief; }
+  return h;
+}
+const FUSS = haltung({ huefte: [2, -10, 0], rumpf: [12, 8, 0], kopf: [18, 0, 0], al: [8, 40, 0, 30, 0], ar: [-10, 30, 0, 34, 0], bl: [10, 7, 28, -4], br: [30, 20, 22, -14] }), SCHENKEL = haltung({ rumpf: [2, 0, 0], kopf: [20, 0, 0], al: [14, 52, 0, 30, 0], ar: [-14, 48, 0, 30, 0], bl: [6, 6, 20, 0], br: [68, 8, 76, 20] }), BRUST = haltung({ huefte: [-8, 0, 0], rumpf: [-20, 0, 0], kopf: [22, 0, 0], al: [-24, 62, 0, 44, 0], ar: [-24, 62, 0, 44, 0], bl: [16, 8, 34, 0], br: [6, 8, 30, 8] });
+/** Erster Kontakt mit Fuß, Oberschenkel oder Brust, je nach Höhe des Balls */
+export const nimmtAn = (basis: Haltung, t: number, hoch: number) => gemischt(basis, hoch > 1 ? BRUST : hoch > 0.5 ? SCHENKEL : FUSS, weich(-0.24, -0.03, t) * (1 - weich(0.08, 0.34, t)) * 0.85);
+/** Stoß Schulter gegen Schulter: `seite` 1, wenn er von rechts kommt, `t` ab dem Stoß, `k` die Wucht */
+export function gerempelt(basis: Haltung, t: number, seite: number, k: number): Haltung { const e = weich(-0.04, 0.08, t) * (1 - weich(0.14, 0.55, t)) * k, h = new Float32Array(basis); h[28] += seite * 17 * e; h[5] += seite * 13 * e; h[4] += seite * 14 * e; h[8] -= seite * 14 * e; h[10] += (seite > 0 ? 50 : 24) * e; h[15] += (seite > 0 ? 24 : 50) * e; h[29] += 6 * e; return h; }
