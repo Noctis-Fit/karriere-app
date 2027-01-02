@@ -82,7 +82,7 @@ export function Spieler({ id }: { id: string }) {
       : s.wuenscht && !s.eigener && !s.vereinbart && <p className="aktion"><button className={s.wunsch ? '' : 'haupt'} onClick={async () => { await tu(kern.wunsch(s.id, !s.wunsch)); neu(); }}>{s.wunsch ? 'Nicht mehr als Wunschspieler führen' : 'Als Wunschspieler nennen'}</button></p>}
     {s.bestimmt && s.wechselIntern && <p className="aktion"><button disabled={!!s.wechselIntern.grund} onClick={async () => { await tu(kern.verschiebe(s.id)); neu(); }}>In die {s.wechselIntern.zweite ? 'zweite' : 'erste'} Mannschaft</button>{s.wechselIntern.grund && <small className="grund">{s.wechselIntern.grund}</small>}</p>}
     {s.bestimmt && s.jugend && <p className="aktion"><button disabled={!!s.jugend.grund} onClick={async () => { if (await tu(kern.jugendRunter(s.id).then(() => true))) { melde(`${s.name} spielt jetzt in der ${s.jugend!.team}.`); gehe({ art: 'jugend' }); } neu(); }}>In die {s.jugend.team} schicken</button>{s.jugend.grund && <small className="grund">{s.jugend.grund}</small>}</p>}
-    <p className="aktion"><button onClick={() => gehe({ art: 'netz', id: 'boom', konto: `s/${s.id}` })}>Konto auf SinsterBoom</button></p>
+    <p className="aktion"><button onClick={() => gehe({ art: 'netz', id: 'linsensalat', konto: `s/${s.id}` })}>Konto auf Linsensalat</button></p>
     {offen && <Verhandlung id={id} zu={() => setOffen(false)} />}
     {schicke && <Losschicken art="spieler" ziel={id} name={s.name} zu={() => setSchicke(false)} />}
     {s.karriereende && <p className="hinweis">{s.karriereende.grund === 'verletzung' ? 'Muss die Karriere nach einer schweren Verletzung beenden.' : `Beendet am ${zeige(s.karriereende.am)} die Karriere.`}</p>}
@@ -125,8 +125,8 @@ function LigaSeite({ liga, onWahl }: { liga?: string; onWahl: (id: string) => vo
 }
 export function Spielplan() { const d = useAnsicht('spielplan'); return d && <><h1>Spielplan</h1><Karte eng>{d.map(s => <Spielzeile key={s.id} s={s} tag />)}</Karte></>; }
 export function Vereine() { const [p, setP] = useState<{ liga?: string }>({}), d = useAnsicht('liga', p), { gehe } = useApp(); return d && <><h1>Vereine</h1><LigaWahl ligen={d.ligen.filter(l => !/^(pokal|turnier)-/.test(l.id))} wert={d.id} onWahl={liga => setP({ liga })} /><Karte eng><ul className="liste">{[...d.tabelle].sort((a, b) => a.v.name.localeCompare(b.v.name, 'de')).map(z => <li key={z.verein}><button onClick={() => gehe({ art: 'verein', id: z.verein })}><span><Wappen v={z.v} /> {z.v.name}</span><small>Platz {z.platz}</small></button></li>)}</ul></Karte></>; }
-/** Wer das Spiel für Schier Sports begleitet */
-export const Mikrofon = ({ r }: { r: { kommentar: string; experte: string } }) => <p className="mikrofon"><b>Schier Sports</b> Kommentar: {r.kommentar}{r.experte !== r.kommentar && <>, {r.kommentar === 'Ene Schwalbe' ? 'gemeinsam mit' : 'im Studio:'} {r.experte}</>}</p>;
+/** Wer das Spiel für Grashalm Sport begleitet */
+export const Mikrofon = ({ r }: { r: { kommentar: string; experte: string } }) => <p className="mikrofon"><b>Grashalm Sport</b> Kommentar: {r.kommentar}{r.experte !== r.kommentar && <>, {r.kommentar === 'Jonte Querlatte' ? 'gemeinsam mit' : 'im Studio:'} {r.experte}</>}</p>;
 export function Ticker({ e, h, a }: { e: Ereignis[]; h: { kurz: string; farbe: string }; a: { kurz: string; farbe: string } }) {
   return <ol className="ticker">{[...e].reverse().map((x, i) => <li key={e.length - i} className={x.art}><b>{x.min}′</b><span>{x.team !== null && <Wappen v={x.team ? a : h} />}{x.text}{x.stimme && <q className="stimme"><b>{x.stimme.name}</b>{x.stimme.text}</q>}</span></li>)}</ol>;
 }

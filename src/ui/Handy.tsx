@@ -11,11 +11,11 @@ export interface App { id: string; name: string; Logo: () => ReactNode; seite: S
 
 const MailLogo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#d3ab60" /><rect x="12" y="18" width="40" height="28" rx="4" fill="#171206" /><path d="m14 21 18 14 18-14" fill="none" stroke="#f4dfb0" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 export const FluesterpostLogo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#a84f30" /><path d="M17 38c2 20 28 20 30-6" fill="none" stroke="#ffd9a0" strokeWidth="2.600" strokeLinecap="round" /><g transform="translate(17 24) rotate(-14)"><path d="M-8-10v20c0 2.500 3.600 4 8 4s8-1.500 8-4v-20" fill="#f3e3d8" /><path d="M-8-3c0 2.500 3.600 4 8 4s8-1.500 8-4M-8 4c0 2.500 3.600 4 8 4s8-1.500 8-4" fill="none" stroke="#a84f30" strokeWidth="2" /><ellipse cy="-10" rx="8" ry="3.600" fill="#5a2513" /></g><g transform="translate(47 20) rotate(14)"><path d="M-8-10v20c0 2.500 3.600 4 8 4s8-1.500 8-4v-20" fill="#f3e3d8" /><path d="M-8-3c0 2.500 3.600 4 8 4s8-1.500 8-4M-8 4c0 2.500 3.600 4 8 4s8-1.500 8-4" fill="none" stroke="#a84f30" strokeWidth="2" /><ellipse cy="-10" rx="8" ry="3.600" fill="#5a2513" /></g></svg>;
-const netz = (id: 'gewitter' | 'boom' | 'trak', name: string): App => ({ id, name, Logo: () => <Netzlogo n={id} />, seite: { art: 'netz', id }, neu: (_, n) => n.find(x => x.id === id)?.neu ?? 0 });
+const netz = (id: 'meckerecke' | 'linsensalat' | 'zappelfilm', name: string): App => ({ id, name, Logo: () => <Netzlogo n={id} />, seite: { art: 'netz', id }, neu: (_, n) => n.find(x => x.id === id)?.neu ?? 0 });
 export const APPS: App[] = [
   { id: 'mail', name: 'Mail', Logo: MailLogo, seite: { art: 'post' }, neu: k => k.ungelesen, unten: true },
   { id: 'fluesterpost', name: 'Flüsterpost', Logo: FluesterpostLogo, seite: { art: 'messenger' }, neu: k => k.chats, unten: true },
-  netz('gewitter', 'geWITTER'), netz('boom', 'SinsterBoom'), netz('trak', 'Tik Trak'),
+  netz('meckerecke', 'Meckerecke'), netz('linsensalat', 'Linsensalat'), netz('zappelfilm', 'Zappelfilm'),
 ];
 function Symbol({ a, k, n }: { a: App; k: Kopf; n: Netze }) {
   const { gehe } = useApp(), neu = a.neu?.(k, n) ?? 0;

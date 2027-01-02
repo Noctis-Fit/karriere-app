@@ -13,7 +13,7 @@ const monatName = (m: string) => `${MONATE[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}
 const versetzt = (m: string, n: number) => { const x = +m.slice(0, 4) * 12 + +m.slice(5, 7) - 1 + n; return `${Math.floor(x / 12)}-${String(x % 12 + 1).padStart(2, '0')}`; };
 const tageIm = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
 const abstand = (von: string, bis: string) => { const n = tageZwischen(von, bis); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n === -1 ? 'Gestern' : n > 0 ? `In ${n} Tagen` : `Vor ${-n} Tagen`; };
-const seite = (t: Termin): Seite | null => t.spiel?.erg ? { art: 'bericht', id: t.spiel.id } : t.spiel ? t.spiel.gegner.id ? { art: 'verein', id: t.spiel.gegner.id } : null : t.spieler ? { art: 'spieler', id: t.spieler } : t.ziel === 'netz' ? { art: 'netz', id: 'gewitter' } : t.ziel && t.ziel !== 'spieler' ? { art: t.ziel } : null;
+const seite = (t: Termin): Seite | null => t.spiel?.erg ? { art: 'bericht', id: t.spiel.id } : t.spiel ? t.spiel.gegner.id ? { art: 'verein', id: t.spiel.gegner.id } : null : t.spieler ? { art: 'spieler', id: t.spieler } : t.ziel === 'netz' ? { art: 'netz', id: 'meckerecke' } : t.ziel && t.ziel !== 'spieler' ? { art: t.ziel } : null;
 
 type Tempo = 'schnell' | 'woche' | 'tag';
 /** Tage je Schritt und Pause danach in Millisekunden. Ohne Tage rechnet die App so schnell, wie das Gerät kann. */
