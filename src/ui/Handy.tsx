@@ -1,5 +1,6 @@
 /** Das Handy: Startbildschirm mit allen Apps. Eine neue App braucht nur eine Zeile in `APPS` und ihre Seite in App.tsx. */
 import { CASINO, WETTAPP } from '../kern/marken.ts';
+import { STORE } from './fassung.ts';
 import { CasinoLogo, WettLogo } from './Spiellogos.tsx';
 import type { ReactNode } from 'react';
 import type { Ansichten } from '../ansichten.ts';
@@ -18,7 +19,7 @@ export const APPS: App[] = [
   { id: 'mail', name: 'Mail', Logo: MailLogo, seite: { art: 'post' }, neu: k => k.ungelesen, unten: true },
   { id: 'fluesterpost', name: 'Flüsterpost', Logo: FluesterpostLogo, seite: { art: 'messenger' }, neu: k => k.chats, unten: true },
   netz('meckerecke', 'Meckerecke'), netz('linsensalat', 'Linsensalat'), netz('zappelfilm', 'Zappelfilm'),
-  { id: 'wetten', name: WETTAPP, Logo: WettLogo, seite: { art: 'wetten' } }, { id: 'casino', name: CASINO, Logo: CasinoLogo, seite: { art: 'casino' } },
+  ...(STORE ? [] : [{ id: 'wetten', name: WETTAPP, Logo: WettLogo, seite: { art: 'wetten' } }, { id: 'casino', name: CASINO, Logo: CasinoLogo, seite: { art: 'casino' } }] as App[]),
 ];
 function Symbol({ a, k, n }: { a: App; k: Kopf; n: Netze }) {
   const { gehe } = useApp(), neu = a.neu?.(k, n) ?? 0;

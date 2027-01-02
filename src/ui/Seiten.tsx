@@ -1,3 +1,4 @@
+import { STORE } from './fassung.ts';
 import { Fankarte } from './Fans.tsx';
 import { Charakterkarte } from './Kabine.tsx';
 import { Marktwert } from './Marktwert.tsx';
@@ -152,7 +153,7 @@ export function Mehr({ zu, frei, spieler, ich, besitzer }: { besitzer: boolean; 
     ...(frei ? [] : [['Verein', [[{ art: 'personal' }, spieler ? 'Trainer und Mitarbeiter' : 'Personal und Ämter'], spieler ? [{ art: 'transfers' }, 'Transfers des Vereins'] : [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'kabine' }, 'Kabine'], [{ art: 'fans' }, 'Fans']]] as [string, [Seite, string][]]]),
     ['Meine Karriere', [...(ich && !(frei && spieler) ? [[{ art: 'ich' }, 'Mein Spieler']] as [Seite, string][] : []), ...(frei ? [] : [...(spieler ? [] : [[{ art: 'karriere' }, besitzer ? 'Mein Verein und Anteile' : 'Meine Karriere']]), [{ art: 'spielplan' }, 'Spielplan']] as [Seite, string][]), [{ art: 'kalender' }, 'Kalender'], [{ art: 'archiv' }, 'Frühere Saisons']]],
     ['Fußballwelt', [[{ art: 'medien' }, 'Medien'], [{ art: 'fussballwelt' }, 'Fußballwelt'], [{ art: 'trainerwelt' }, 'Trainerwelt'], [{ art: 'geschichte' }, 'Fußballgeschichte'], [{ art: 'vereine' }, 'Vereine der Liga'], [{ art: 'jugendliga', id: '' }, 'Jugendligen und Youth League'], [{ art: 'ehemalige' }, 'Ehemalige Spieler']]],
-    ['App', [[{ art: 'einstellungen' }, 'Einstellungen'], [{ art: 'daten' }, 'Datenstand und Quellen']]],
+    ['App', [[{ art: 'einstellungen' }, 'Einstellungen'], ...(STORE ? [] : [[{ art: 'daten' }, 'Datenstand und Quellen']] as [Seite, string][])]],
   ];
   return <><h1>Mehr</h1><div className="raster mehr">{gruppen.map(([n, l]) => <Karte key={n} titel={n} eng><ul className="liste">{l.map(([s, t]) => <li key={t}><button onClick={() => gehe(s)}><span>{t}</span><small>›</small></button></li>)}</ul></Karte>)}</div><button onClick={zu}>Speichern und zur Karriereauswahl</button><p className="hinweis">Das Spiel speichert nach jedem Schritt von selbst.</p></>;
 }
