@@ -7,7 +7,7 @@ import { auftragAus, moeglich, type Auftrag, type Chancenergebnis } from './kern
 import { aendereTaktik, berechneKomplett, neuePartie, passePartieAn, schritt, wechsle, type Partie } from './kern/spiel.ts';
 import { vorbericht, type Vorbericht } from './kern/vorbericht.ts';
 import { eigenesSpielHeute, naechstesSpiel, spieleDesTages, uebernimm, vorDemSpiel, weiter, type Ziel } from './kern/tag.ts';
-import type { Amt, Anweisung, Belastung, Bereich, Gespraechsthema, Modus, Rolle, Schwerpunkt, Spielart, Startdaten, Strategie, Taktik, Trainingsziel, Vorschlag, Welt } from './kern/typen.ts';
+import type { Amt, Anweisung, Belastung, Bereich, Gespraechsthema, Modus, Rolle, Schwerpunkt, Spielart, Startdaten, Strategie, Taktik, Ton, Trainingsziel, Vorschlag, Welt } from './kern/typen.ts';
 import { MODUSNAME } from './kern/spielerwahl.ts';
 import { benennePartieUm } from './kern/umbenennung.ts';
 import { stelleUm, VERSION } from './kern/version.ts';
@@ -41,6 +41,7 @@ import { eigeneJugendspiele, YL, type Jugendspiel } from './kern/jugendliga.ts';
 import { berechneJugendspiel, betreutesSpielHeute, jugendspieleHeute, jugendwelt, vorJugendspiel, werteJugendspiel } from './kern/jugendspiel.ts';
 import { betreue, empfehle, foerdere, rate, schlageVor, setzeSchwerpunkt } from './kern/trainerarbeit.ts';
 import { arbeitVon, binIch, coacht, gesperrt, istCheftrainer, istCoTrainer, istJugendtrainer, istSpieler, unterChef } from './kern/trainerteam.ts';
+import { halteAnsprache, setzeKapitaen } from './kern/kabine.ts';
 import { beantwortePost } from './kern/post.ts';
 import { holeMitspieler, kuendigeEndeAn, lehneAngebotAb, nimmAngebotAn, setzeTraining, setzeVerhalten, sprich, verhandle, type Spielerwahl } from './kern/spielerkarriere.ts';
 import { saisonStart } from './kern/regeln.ts';
@@ -432,6 +433,9 @@ export class Sitzung {
     if (n.formation && !FORMATIONEN[n.formation]) throw new Error('Unbekannte Formation.'); await this.frage(n);
     aendereTaktik(this.arena, this.partie, this.meins(), n); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab);
   }
+  /** Ansprache an die Mannschaft oder an einen Spieler, vor dem Anpfiff oder in der Halbzeitpause */
+  async liveAnsprache(ton: Ton, wer: string | null, ab = 0) { halteAnsprache(this.arena, this.partie, ton, wer ?? undefined); await this.sichere('spiel'); return spielbild(this.arena, this.partie, ab); }
+  async kapitaen(id: string) { setzeKapitaen(this.ohneSpiel(), id); await this.sichere(); }
   /** Wechselt im laufenden Spiel auf eine gespeicherte Taktik. Als Co-Trainer zählt das als ein Rat. */
   async liveGespeichert(eintrag: number, nr: number, ab = 0) {
     const x = findeVariante(await this.liesBibliothek(), eintrag, nr), i = this.meins(); await this.frage(alsEingriff(this.partie.teams[i], x));

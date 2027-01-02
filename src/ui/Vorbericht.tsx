@@ -29,7 +29,7 @@ export function Vorberichtfenster({ zu, live }: { zu: () => void; live?: Live })
     <h3>Vorschläge</h3>{d.vorschlaege.length ? <ol className="befunde">{d.vorschlaege.map(v => <li key={v.titel}><h3>{v.titel}</h3><p>{v.text}</p>
       {darf ? <button disabled={rechnet} onClick={() => setze(v)}>{v.hebel ? hebeltext(v.hebel) : 'Anweisung „defensiver“'} übernehmen</button> : <small>Darüber entscheidet der Trainer.</small>}</li>)}</ol> : <p>Die Taktik passt zu diesem Gegner.</p>}
     {d.muede.length > 0 && <p className="warnung">Nicht frisch: {d.muede.map(m => `${m.name} (${m.fit} %)`).join(', ')}. Eine Pause oder ein früher Wechsel hilft.</p>}
-    <h3>So spielt der Gegner</h3><p>Voraussichtlich {d.gegner.formation} mit der Idee „{d.gegner.idee}“{d.gegner.trainer && `, Trainer ${d.gegner.trainer}`}.</p>
+    <h3>So spielt der Gegner</h3><p>Voraussichtlich {d.gegner.formation} mit der Idee „{d.gegner.idee}“{d.gegner.trainer && `, Trainer ${d.gegner.trainer}`}.{d.gegner.plan && ` Auf unsere Spielweise hat er sich eingestellt: ${d.gegner.plan}.`}</p>
     <Seiten titel="Chancen des Gegners über" s={d.angriffGegner} /><p>Dazu kommen {komma(d.gefahr.standards)} erwartete Tore nach Standards. Konter und Steilpässe bringen {komma(d.gefahr.tiefe)}, Flanken {komma(d.gefahr.flanken)}.</p>
     <h3>Auf diese Spieler achten</h3><ul className="liste">{d.gefaehrlich.map(s => <li key={s.id}><span><i className="pos">{s.pos}</i> {s.name}</span><small>{s.tore} {s.tore === 1 ? 'Tor' : 'Tore'}, {s.vor} {s.vor === 1 ? 'Vorlage' : 'Vorlagen'}</small></li>)}</ul>
     {d.gegner.ausfaelle.length > 0 && <p>Beim Gegner fehlen: {d.gegner.ausfaelle.map(x => `${x.name} (${x.grund})`).join(', ')}.</p>}

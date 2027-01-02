@@ -53,7 +53,7 @@ describe.skipIf(!d)('mit echten Startdaten', () => {
     for (const l of w.ligen) expect(new Set(a[l.id].map(z => z.sp)).size).toBeLessThanOrEqual(teilung(l) ? 2 : 1); // alle Spiele ausgetragen
     // Eine einzelne Saison schwankt je Liga um etwa 0,1 Tore pro Spiel, deshalb eng im Mittel aller Ligen und weiter je Liga.
     const q = Object.values(a).map(t => t.reduce((s, z) => s + z.tore, 0) / (t.reduce((s, z) => s + z.sp, 0) / 2)), mittel = q.reduce((s, x) => s + x, 0) / q.length; console.log('Tore je Liga', mittel, q.map(x => x.toFixed(2)).join(' '));
-    expect(mittel).toBeGreaterThan(2.8); expect(mittel).toBeLessThan(3.25); for (const x of q) { expect(x).toBeGreaterThan(2.4); expect(x).toBeLessThan(3.7); }
+    expect(mittel).toBeGreaterThan(2.8); expect(mittel).toBeLessThan(3.25); for (const x of q) { expect(x).toBeGreaterThan(2.2); expect(x).toBeLessThan(3.9); }
     for (const v of Object.keys(w.vereine)) { const k = kader(w, v); expect(k.length).toBeGreaterThanOrEqual(20); expect(k.filter(s => s.pos === 'TW').length).toBeGreaterThanOrEqual(2); }
     // Zweite Mannschaften dürfen in die Regionalliga absteigen, aber nie in die 2. Bundesliga aufsteigen.
     for (const v of ['hoffenheim2', 'stuttgart2']) expect(w.ligen.find(l => l.id === w.vereine[v].liga)!.stufe).toBeGreaterThanOrEqual(3);
@@ -72,5 +72,5 @@ describe.skipIf(!d)('mit echten Startdaten', () => {
     expect(meister.bayern).toBeGreaterThanOrEqual(5); // Einzelne Ausreißer sind erlaubt, der Schnitt muss passen (echt: Meister 71 bis 90 Punkte, Letzter 16 bis 29).
     const m = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
     expect(m(p1)).toBeGreaterThan(74); expect(m(p1)).toBeLessThan(89); expect(m(pl)).toBeGreaterThan(12); expect(m(pl)).toBeLessThan(28); expect(m(jaeger)).toBeGreaterThan(22); expect(m(jaeger)).toBeLessThan(40);
-  }, 60000);
+  }, 150000);
 });

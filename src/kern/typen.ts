@@ -52,7 +52,7 @@ export interface Spieler {
   /** Hinterlegter Spielstil (Kennung aus stile.ts). Fehlt er, wird der Stil aus den Attributen abgeleitet. */
   stil?: string;
   aussehen?: Aussehen;
-  verein: string | null;
+  verein: string | null; /** Tag des letzten Vereinswechsels im Spiel, für die Eingewöhnung (chemie.ts) */ seit?: string;
   /** Bei Leihe der Stammverein (Kennung oder Name eines Vereins außerhalb des Spiels). */
   leiheVon: string | null; /** Verein, in dessen Jugend er war, falls er danach gewechselt ist */ ausbildung?: string; /** Jugendklubs und frühere Vereine aus der Kaderdatei, dazu jeder Verein, den er im Spiel verlassen hat */ jugendvereine?: string[]; frueher?: string[];
   /** An einen Verein außerhalb des Spiels verliehen. */
@@ -158,7 +158,7 @@ export interface Finanzen {
 }
 export interface Liga { id: string; name: string; land: string; stufe: number; /** Liga der U21-Mannschaften: Altersgrenze und Play-offs, kein Auf- und Abstieg */ art?: 'u21'; vereine: string[]; /** Bei mehreren Staffeln: Ligen darüber, in die man aufsteigt. Ohne Angabe alle der nächsthöheren Stufe. */ ueber?: string[] }
 export type EreignisArt = 'anstoss' | 'tor' | 'chance' | 'gelb' | 'rot' | 'verletzung' | 'wechsel' | 'halbzeit' | 'ende' | 'taktik'
-  | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Schuss im Elfmeterschießen */ 'elfer';
+  | 'nachspielzeit' | 'abseits' | 'elfmeter' | 'freistoss' | 'var' | 'unterbrechung' | /** Ein Spieler ist beflügelt, verunsichert oder gereizt */ 'emotion' | /** Schuss im Elfmeterschießen */ 'elfer';
 export interface Ereignis { min: string; art: EreignisArt; team: 0 | 1 | null; text: string; spieler?: string; vorlage?: string; /** Schuss im Elfmeterschießen verwandelt */ treffer?: boolean; /** Verletzung am Kopf */ kopf?: boolean; /** Kommentar von Grashalm Sport dazu */ stimme?: { name: string; text: string } }
 /** Wer ein Spiel für Grashalm Sport begleitet (grashalm.ts) */
 export interface Reportage { kommentar: string; experte: string; analyse?: { name: string; text: string } }
@@ -177,14 +177,21 @@ export interface Spielanalyse {
   /** Pässe zwischen zwei Spielern, in beide Richtungen zusammen */ netz: [number, number, number][];
   /** Spieler, Art (0 Lauf in die Tiefe, 1 Dribbling), von x, y nach x, y, gelungen */ laeufe: [number, 0 | 1, number, number, number, number, 0 | 1][];
   /** Je Team: Ballverluste in der eigenen Hälfte und das xG des Gegners unmittelbar danach in Tausendstel */ verluste: [[number, number], [number, number]];
-  /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
+  /** Taktik beim Anpfiff, fehlt in älteren Spielen */ anfang?: { pressing: Stufe; vorgaben: Vorgaben }[]; /** Taktik am Ende des Spiels */ taktik: { formation: string; ausrichtung: Stufe; pressing: Stufe; stil?: string; vorgaben: Vorgaben }[];
 }
-export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number; /** Steht im Messenger statt in der Mail */ chat?: boolean }
+export interface Nachricht { id: number; datum: string; titel: string; text: string; wichtig: boolean; gelesen: boolean; von?: string; spieler?: string; /** Zweiter Beteiligter bei einem Konflikt */ spieler2?: string; antworten?: Antwort[]; beantwortet?: number; gehalt?: number; /** Steht im Messenger statt in der Mail */ chat?: boolean }
 /** Freie Stelle bei einem Verein. `bis`: Tag der Neubesetzung, `antwortAm`: Antwort auf die Bewerbung des Nutzers */
 export interface Stelle { verein: string; amt: Amt; seit: string; bis: string; antwortAm?: string; abgelehnt?: boolean }
 export interface Job { id: number; verein: string; amt?: Amt; jahre: number; gehalt: number; frist: string }
+/** Ton einer Ansprache in der Kabine (kabine.ts) */
+export type Ton = 'motivieren' | 'beruhigen' | 'fordern' | 'kritisieren' | 'loben';
+export type Reaktion = 'zuendet' | 'gut' | 'nichts' | 'verunsichert' | 'sauer';
+/** Gehaltene Ansprache in einem laufenden Spiel. `wer` fehlt, wenn sie der ganzen Mannschaft galt. `wirkung`: Stärkepunkte je Spieler */
+export interface Ansprache { wann: 'vor' | 'pause'; ton: Ton; wer?: string; stand: [number, number]; wirkung: Record<string, number>; reaktion: Record<string, Reaktion> }
+/** Kabine beim Verein des Nutzers. `vertrauen`: in den Nutzer als Trainer, 0 bis 100, ohne Eintrag 50. `paare`: gemeinsame Spiele zweier Spieler. `reden`: die letzten Ansprachen */
+export interface Kabine { verein: string; seit: string; vertrauen: Record<string, number>; paare: Record<string, number>; kapitaen?: string; reden: { datum: string; gegner: string; wann: 'vor' | 'pause'; ton: Ton; wer?: string; gut: number; schlecht: number; erg: [number, number] }[]; /** Letzter Konflikt */ streit?: string }
 export interface Vorstand { vertrauen: number; seit: string; gewarnt?: string; /** Punkte, die in vier Ligaspielen geholt werden müssen */ frist?: { ab: string; punkte: number } }
-export interface Antwort { text: string; art: 'gestehen' | 'leugnen' | 'schweigen' | 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' }
+export interface Antwort { text: string; art: 'gestehen' | 'leugnen' | 'schweigen' | 'verlaengern' | 'auslaufen' | 'versprechen' | 'abwarten' | 'gehen' | 'entschuldigen' | 'hart' | 'plan' | 'abschied' | 'weitermachen' | 'trainerbleibt' | 'trainergeht' | 'schlichten' | 'ermahnen' | 'laufenlassen' }
 export type Wechselwunsch = 'spielzeit' | 'aufstieg' | 'geld';
 export interface Wechsel { /** Honorar der Berater, vom neuen Verein bezahlt */ provision?: number; /** Anteil des abgebenden Vereins am nächsten Verkauf */ weiter?: number; /** Zahlung an einen früheren Verein */ beteiligt?: { an: string; summe: number }; /** Ausstiegsklausel im neuen Vertrag */ neueKlausel?: number; /** Der Wechsel kam durch eine Ausstiegsklausel zustande */ gezogen?: boolean; /** Weitere Vereine, die sich bemüht haben */ rivalen?: number; id: number; spieler: string; name: string; von: string | null; nach: string; abloese: number; handgeld: number; gehalt: number; vertragBis: string; termin: string; leihe: boolean; vereinbart: string; vollzogen: boolean; /** War einer der 17 stärksten Spieler des abgebenden Vereins */ stamm?: boolean; /** Rückkehr am Ende der Laufbahn */ grund?: Verbindung }
 export type Verbindung = 'jugend' | 'frueher' | 'heimat';
@@ -399,6 +406,7 @@ export interface Spielerich {
   /** Turnier, zu dem die Nominierung schon gemeldet ist */ turnier?: string;
 }
 export interface Welt {
+  kabine?: Kabine; /** Nur für ein einzelnes Jugend- oder Länderspiel gebaut, wird nie gespeichert: ohne Kabine und Chemie */ nebenwelt?: true;
   /** Fehlt in älteren Spielständen, bis Zeit vergeht (privat.ts) */ privat?: Privat;
   geschichte?: Geschichte;
   /** Kennung der Kaderdatei, deren Angaben schon übernommen sind */ daten?: string;

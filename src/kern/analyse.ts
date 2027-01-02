@@ -24,7 +24,7 @@ interface Spur { team: 0 | 1; w: number[]; heat: number[]; /** Summe x, Summe y,
 /** Laufende Mitschrift eines Spiels, wird mit der Partie gespeichert */
 export interface Mitschrift {
   leute: Record<string, Spur>; netz: Record<string, number>; schuesse: [number, string, 0 | 1, string, number, number, number, number, number, number, string | null][];
-  laeufe: [string, 0 | 1, number, number, number, number, 0 | 1][]; verluste: [[number, number], [number, number]]; /** Letzter Ballverlust in der eigenen Hälfte */ offen: { team: 0 | 1; schritt: number } | null;
+  laeufe: [string, 0 | 1, number, number, number, number, 0 | 1][]; verluste: [[number, number], [number, number]]; /** Letzter Ballverlust in der eigenen Hälfte */ offen: { team: 0 | 1; schritt: number } | null; /** Taktik beim Anpfiff */ anfang?: Spielanalyse['anfang'];
 }
 export const beginne = (): Mitschrift => ({ leute: {}, netz: {}, schuesse: [], laeufe: [], verluste: [[0, 0], [0, 0]], offen: null });
 
@@ -160,7 +160,7 @@ export function analysiereSpiel(w: Welt, p: Partie, minuten: Map<string, number>
   const n = (id: string | null) => id ? nr.get(id) ?? -1 : -1;
   return {
     leute, ende: [Math.min(p.ende1, p.schritt), p.spielende ?? p.schritt], schuesse: a.schuesse.map(([s, min, t, wer, x, y, xg, aus, art, seite, v]) => [s, min, t, n(wer), x, y, xg, aus, art, seite, n(v)]),
-    netz: Object.entries(a.netz).map(([k, z]) => { const [x, y] = k.split('>'); return [n(x), n(y), z] as [number, number, number]; }).filter(([x, y]) => x >= 0 && y >= 0), laeufe: a.laeufe.flatMap(([id, ...r]) => nr.has(id) ? [[n(id), ...r] as Spielanalyse['laeufe'][0]] : []), verluste: a.verluste,
+    netz: Object.entries(a.netz).map(([k, z]) => { const [x, y] = k.split('>'); return [n(x), n(y), z] as [number, number, number]; }).filter(([x, y]) => x >= 0 && y >= 0), laeufe: a.laeufe.flatMap(([id, ...r]) => nr.has(id) ? [[n(id), ...r] as Spielanalyse['laeufe'][0]] : []), verluste: a.verluste, ...(a.anfang && { anfang: a.anfang }),
     taktik: p.teams.map(t => ({ formation: t.formation, ausrichtung: t.ausrichtung, pressing: t.pressing, ...(t.stil && { stil: t.stil }), vorgaben: { ...t.vorgaben } })),
   };
 }
@@ -181,7 +181,7 @@ export function schwaechen(a: Spielanalyse, team: 0 | 1): Befund[] {
   if (seiten[c] >= 0.55 && seiten[c] / spiel >= 0.5) fund(seiten[c], ['Die linke Seite war offen', 'Das Zentrum war offen', 'Die rechte Seite war offen'][c], `Von ${komma(spiel)} xG des Gegners aus dem Spiel entstanden ${komma(seiten[c])} ${['über die linke Abwehrseite', 'durch die Mitte', 'über die rechte Abwehrseite'][c]}.`, c === 1 ? 'Eine tiefere Abwehrlinie hält die Mitte dichter.' : 'Eine defensivere Ausrichtung sichert die Außen ab, kostet aber etwas Torgefahr.', ...(c === 1 ? ['linie', runter(v.linie)] : ['ausrichtung', runter(t.ausrichtung)]) as [Hebel['feld'], Stufe]);
   const tiefe = xg(s => s[8] === 1 || s[8] === 7); if (tiefe >= 0.45 && tiefe / alle >= 0.3) fund(tiefe * 1.1, 'Anfällig hinter der Abwehr', `Konter und Steilpässe brachten dem Gegner ${komma(tiefe)} xG.`, v.linie < 0 ? 'Die Abwehr steht schon tief. Schnellere Verteidiger oder weniger Pressing nehmen dem Gegner den Raum.' : 'Eine tiefere Abwehrlinie lässt weniger Raum für Steilpässe.', 'linie', runter(v.linie));
   const [zahl, danach] = a.verluste[team]; if (danach >= 400) fund(danach / 1000 * 1.2, 'Teure Ballverluste', `${zahl} Ballverluste in der eigenen Hälfte, unmittelbar danach ${komma(danach / 1000)} xG für den Gegner.`, 'Eine defensivere Ausrichtung lässt nach Ballverlusten mehr Spieler hinter dem Ball.', 'ausrichtung', runter(t.ausrichtung));
-  const flanken = xg(s => s[8] === 2); if (flanken >= 0.45 && flanken / alle >= 0.3) fund(flanken, 'Flanken nicht verteidigt', `Nach Flanken kam der Gegner auf ${komma(flanken)} xG.`, 'Eine tiefere Abwehrlinie lässt weniger Flanken durch. Kopfballstarke Innenverteidiger helfen im Strafraum.', 'linie', runter(v.linie));
+  const flanken = xg(s => s[8] === 2); if (flanken >= 0.45 && flanken / alle >= 0.3) fund(flanken, 'Flanken nicht verteidigt', `Nach Flanken kam der Gegner auf ${komma(flanken)} xG.`, 'Eine defensivere Ausrichtung sichert die Außen ab, kostet aber Torgefahr. Kopfballstarke Innenverteidiger helfen im Strafraum.', 'ausrichtung', runter(t.ausrichtung)); // Eine tiefere Linie allein hilft nicht: Der Gegner antwortet mit mehr Flügelspiel.
   const standard = xg(s => s[8] === 4 || s[8] === 6); if (standard >= 0.45) fund(standard, 'Schwach bei Standards', `Ecken und Freistöße brachten dem Gegner ${komma(standard)} xG. Eigene Fouls: ${summe('fouls')}.`, 'Vorsichtigere Zweikämpfe geben dem Gegner weniger Freistöße.', 'haerte', runter(v.haerte));
   if (a.ende[1] - a.ende[0] > 90) {
     // Letzte Viertelstunde: 45 Schritte vor dem Ende des Spiels
