@@ -144,7 +144,7 @@ export function Bericht({ id }: { id: string }) {
     {d.analyse && <div className="mitte"><Wahl name="Bericht" wert={sicht} optionen={[['verlauf', 'Überblick'], ['analyse', 'Analyse']]} onWahl={setSicht} /></div>}
     {d.analyse && sicht === 'analyse' ? <Analyse d={d.analyse} h={d.h} a={d.a} /> : <div className="raster">{d.werte && <Karte titel="Spielwerte"><Spielwerte w={d.werte} />{d.reportage?.analyse && <div className="analyse"><h3>Analyse von {d.reportage.analyse.name}</h3><p>{d.reportage.analyse.text}</p></div>}</Karte>}{d.ereignisse.length > 0 ? <Karte titel="Spielverlauf">{d.reportage && <Mikrofon r={d.reportage} />}<Ticker e={d.ereignisse} h={d.h} a={d.a} /></Karte> : <Karte><p className="leer">Den Spielverlauf gibt es nur für Spiele, die du angesehen oder geleitet hast.</p></Karte>}{d.andere.length > 0 && <Karte titel="Der Spieltag" eng>{d.andere.map(s => <Spielzeile key={s.id} s={s} />)}</Karte>}</div>}</>;
 }
-/** Alles, was nicht in der Leiste unten steht, nach Bereichen. Netzwerke, Mail und Messenger liegen auf dem Handy. */
+/** Alles, was nicht in der Leiste unten steht, nach Bereichen. Netzwerke, Mail, Messenger, Wetten und Casino liegen auf dem Handy. */
 export function Mehr({ zu, frei, spieler, ich }: { zu: () => void; frei: boolean; spieler: boolean; ich: boolean }) {
   const { gehe } = useApp(), gruppen: [string, [Seite, string][]][] = [
     ...(frei ? [] : [['Verein', [[{ art: 'personal' }, spieler ? 'Trainer und Mitarbeiter' : 'Personal und Ämter'], spieler ? [{ art: 'transfers' }, 'Transfers des Vereins'] : [{ art: 'scouting' }, 'Scouting'], [{ art: 'finanzen' }, 'Finanzen und Stadion'], [{ art: 'fans' }, 'Fans']]] as [string, [Seite, string][]]]),

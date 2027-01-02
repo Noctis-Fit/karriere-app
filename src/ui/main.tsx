@@ -5,6 +5,7 @@ import { kern } from './kern.ts';
 import './stil.css';
 import './netz.css';
 import './handy.css';
+import './spielgeld.css';
 beobachteLauf(() => { void kern.sichereJetzt().catch(() => {}); });
 createRoot(document.getElementById('app')!).render(<App />);
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !(globalThis as any).VORSCHAU) navigator.serviceWorker.register('sw.js').catch(() => {});
