@@ -56,7 +56,8 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/trainerteam.ts`, `trainerarbeit.ts`: Co-Trainer und Jugendtrainer als Ämter: wer aufstellt, Training, Rat an den Cheftrainer, Empfehlungen, Vertretung als Interimstrainer
 - `src/kern/schutz.ts`: Echte Minderjährige kommen nicht in Gerüchten, Kritik oder Streit vor
 - `src/ui/szenen.ts`, `src/ui/klang.ts`: gezeichnete Bilder und Videos, erzeugte Klänge
-- `src/3d`: 3D-Ansicht (three.js), wird erst geladen, wenn sie jemand auswählt. `aufnahme.ts` verfilmt die Laufwege der 2D-Bühne, `aussehen.ts` gibt jedem Spieler sein festes Gesicht, `szene.ts` zeichnet. Figuren und Frisuren baut `werkzeug/figuren3d.mjs` aus Formeln. Merkmale echter Spieler liegen im privaten Repository (aussehen.json) und kommen mit der Kaderdatei
+- `src/feld`: das Spielfeld in Echtzeit für die 3D-Ansicht, ohne Darstellung und ohne Speicher. `feldspiel.ts` führt die Spielzüge des Kerns aus, `laeufer.ts` bewegt die Spieler, `mannschaft.ts` ordnet Abwehr und Angriff, `pass.ts` wählt Anspiele, `ball.ts` rechnet Flug und Rollen, `standards.ts` stellt ruhende Bälle auf. Ergebnis, Noten und Statistik kommen weiter allein aus `src/kern/spiel.ts`. Nachmessen: `node --experimental-strip-types werkzeug/spielmessung.mjs 1`
+- `src/3d`: 3D-Ansicht (three.js), wird erst geladen, wenn sie jemand auswählt. `aufnahme.ts` verfilmt, was das Feldspiel rechnet, `aussehen.ts` gibt jedem Spieler sein festes Gesicht, `szene.ts` zeichnet. Figuren und Frisuren baut `werkzeug/figuren3d.mjs` aus Formeln. Merkmale echter Spieler liegen im privaten Repository (aussehen.json) und kommen mit der Kaderdatei
 - `test`: Tests. Mit `lokal/startdaten.json` wird zusätzlich gegen echte Bundesligawerte geprüft.
 
 Echte Kader gehören nicht in dieses Repository. Die Kaderdatei wird in der App als Datei geladen.
