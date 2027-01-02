@@ -3,8 +3,6 @@ import type { Sitzung } from '../sitzung.ts';
 import { untereLiga } from '../kern/regeln.ts';
 import { abstuerze, APPSTAND, leereProtokoll, protokollText } from './absturz.ts';
 import { sprache } from '../sprache/index.ts';
-import { Datenschutz } from './Datenschutz.tsx';
-import { STORE } from './fassung.ts';
 import { Sprachwahl } from './Einstellungen.tsx';
 import { kern } from './kern.ts';
 import { loescheVideos } from '../speicher/videos.ts';
@@ -34,15 +32,13 @@ export const DateiKnopf = ({ text, onDatei, haupt }: { text: string; onDatei: (f
 /** Beim Wechsel der Sprache entsteht die Seite neu, die Einstellungen sollen dabei offen bleiben. */
 let einstOffen = false;
 export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, ziel?: Seite) => void }) {
-  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, zeigeEinst] = useState(einstOffen), setEinst = (x: boolean) => { einstOffen = x; zeigeEinst(x); }, [abgleich, setAbgleich] = useState(false), [schutz, setSchutz] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
+  const { tu, melde } = useApp(), [l, setL] = useState<Lage | null>(null), [neu, setNeu] = useState<string | null>(null), [weg, setWeg] = useState<string | null>(null), [modus, setModus] = useState<Modus | null>(null), [einst, zeigeEinst] = useState(einstOffen), setEinst = (x: boolean) => { einstOffen = x; zeigeEinst(x); }, [abgleich, setAbgleich] = useState(false), [ansicht, setAnsicht] = useState(0), [kaputt, setKaputt] = useState(false), [laedt, setLaedt] = useState(''), beschaeftigt = useRef(false);
   const hole = useCallback(async () => {
     let x = await tu(kern.start());
     // Private Vorschau und Entwicklung bringen die Kaderdatei mit. Die veröffentlichte App enthält sie nicht.
     const mit = (globalThis as any).VORSCHAU;
     if (x && mit?.daten && (x.daten?.stand !== mit.daten.stand || x.daten?.spieler !== mit.daten.spieler.length)) { await tu(kern.ladeDaten(new Blob([JSON.stringify(mit.daten)]))); x = await tu(kern.start()); }
     else if (x && !x.daten && import.meta.env.DEV) { const r = await fetch('lokal/startdaten.json').catch(() => null); if (r?.ok) { await tu(kern.ladeDaten(await r.text())); x = await tu(kern.start()); } }
-    // Die Store-Fassung bringt ihre erfundenen Kader mit.
-    if (STORE && x && !x.daten) { const r = await fetch('kader.json').catch(() => null); if (r?.ok) { await tu(kern.ladeDaten(await r.text())); x = await tu(kern.start()); } }
     if (x) setL(x); else setKaputt(true);
   }, [tu]);
   useEffect(() => { hole(); }, [hole, ansicht]);
@@ -57,7 +53,7 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
   return <div className="start">
     <Held gruss={z ? 'Willkommen zurück,' : 'Willkommen im'} name={z ? z.name : 'Karrieremodus'}><div className="kopfzeile"><Logo />{sprache() === 'de' ? <span>Karriere<br />Modus</span> : <span style={{ width: 'min-content' }}>Karrieremodus</span>}<button aria-label="Einstellungen" onClick={() => setEinst(true)}><Zeichen n="zahnrad" /></button></div></Held>
     <div className="inhalt">
-      {!STORE && !l.daten && <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section>}
+      {!l.daten && <section className="karte"><h2>Kaderdatei laden</h2><p>Die App enthält keine echten Spieler. Lade einmalig die Datei startdaten.json, danach liegt sie auf diesem Gerät.</p><DateiKnopf haupt text="Datei auswählen" onDatei={daten} /></section>}
       {z && <Vereinskarte name={z.vereinName} v={{ kurz: lage?.kurz ?? '–', farbe: z.farbe }} l={lage} unter={zeige(z.datum)} onClick={() => lade(z.platz)} />}
       <div className="modi">{REIHE.map(m => { const n = l.plaetze.filter(p => p.modus === m && p.stand).length; return <button key={m} className="modus" style={{ backgroundImage: `linear-gradient(90deg, #111215 15%, #111215b8 60%, #11121566), url("${BILD[m]}")` }} onClick={() => setModus(m)}>
         <Zeichen n={BILDZEICHEN[m]} /><b>{MODI[m][0]}</b><span>{MODI[m][2]}</span><small>{n ? `${n} von 3 Karrieren` : 'Neue Karriere'}</small><i><Winkel /></i></button>; })}</div>
@@ -68,13 +64,12 @@ export function Start({ auf }: { auf: (live: boolean, hinweis?: string | null, z
       {l.plaetze.filter(p => p.modus === modus).map(p => p.stand
         ? <div key={p.platz} className="platz voll" style={{ '--verein': p.stand.farbe } as React.CSSProperties}><button onClick={() => lade(p.platz)}><b>{p.stand.vereinName}</b><span>{p.stand.name}{p.stand.amt && p.stand.amt !== MODI[modus][0] ? ` (${p.stand.amt})` : ''}, {zeige(p.stand.datum)}</span></button><button className="leise" aria-label={`Karriere ${p.stand.vereinName} verwalten`} onClick={() => { setModus(null); setWeg(p.platz); }}>Verwalten</button></div>
         : <div key={p.platz} className="platz"><button disabled={!l.daten} onClick={() => { setModus(null); setNeu(p.platz); }}><b>Neue Karriere</b><span>{l.daten ? `Platz ${p.nr} ist frei` : 'Zuerst die Kaderdatei laden'}</span></button></div>)}</Fenster>}
-    {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Sprache</h3><Sprachwahl />{STORE ? <><h3>Datenschutz</h3><p className="unter">Erfundene Vereine und Spieler. Ähnlichkeiten mit echten sind zufällig.</p><button onClick={() => { setEinst(false); setSchutz(true); }}>Datenschutzerklärung lesen</button></> : <><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} /></>}
+    {einst && <Fenster titel="Einstellungen" zu={() => setEinst(false)}><h3>Sprache</h3><Sprachwahl /><h3>Kaderdatei</h3><p className="unter">{l.daten ? `${l.daten.spieler} Spieler, Stand ${zeige(l.daten.stand)}, ${l.daten.status}` : 'Noch keine Kaderdatei geladen.'}</p><DateiKnopf text={l.daten ? 'Neue Kaderdatei laden' : 'Kaderdatei laden'} onDatei={async f => { await daten(f); setEinst(false); }} />
       <h3>Karrieren sichern</h3><p className="unter">Lege deine Karrieren in iCloud Drive ab und hole sie auf dem anderen Gerät. Löschen kannst du eine Karriere im jeweiligen Modus mit Verwalten.</p><button onClick={() => { setEinst(false); setAbgleich(true); }}>Sichern und übertragen</button>
       {fehler.length > 0 && <><h3>Fehlerprotokoll</h3><p className="unter">Beendet sich die App unerwartet oder scheitert eine Berechnung, steht es hier. Die Liste bleibt auf diesem Gerät. Kopiere sie, wenn du einen Fehler meldest.</p>
         <ul className="abstuerze">{fehler.slice(0, 8).map((a, i) => <li key={i}>{new Date(a.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: {a.art === 'fehler' ? 'Fehler' : 'beendet'} bei {a.schritt.split(' | ')[0].slice(0, 200)}{a.mal ? ` (${a.mal} Mal)` : ''}</li>)}</ul>{fehler.length > 8 && <p className="unter">Dazu {fehler.length - 8} ältere Einträge.</p>}
         <div className="fuss"><button onClick={() => { void navigator.clipboard.writeText(protokollText()).then(() => melde('Fehlerprotokoll kopiert.'), () => melde('Kopieren ist hier nicht erlaubt.')); }}>Protokoll kopieren</button><button onClick={() => { leereProtokoll(); setEinst(false); }}>Protokoll leeren</button></div></>}
       <p className="unter">App-Stand {APPSTAND}</p></Fenster>}
-    {STORE && schutz && <Datenschutz zu={() => setSchutz(false)} />}
     {abgleich && <Sicherung staende={staende} zu={() => setAbgleich(false)} frisch={frisch} />}
     {laedt && <div className="laedt" role="status">{laedt}</div>}
     {neu && <Neu l={l} platz={neu} zu={() => setNeu(null)} auf={() => auf(false)} frisch={frisch} />}

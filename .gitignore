@@ -3,6 +3,3 @@ dist
 lokal
 .vite
 dist-vorschau
-dist-store
-store/ios
-store/www
