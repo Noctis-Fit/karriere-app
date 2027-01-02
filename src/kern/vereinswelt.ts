@@ -12,6 +12,7 @@ import { niveau, selbst, zeigeGeld } from './markt.ts';
 import { poste, wuerfel } from './medien.ts';
 import type { Investor, Investorart, Liga, TabellenZeile, Verein, Vereinsweg, Vereinsziel, Welt, Weltereignis, Weltereignisart } from './typen.ts';
 import { meineLiga, nachricht, vereinsName } from './welt.ts';
+import { insolvenz } from './wirtschaft.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 const klemme = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), mittel = (l: number[]) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
@@ -86,7 +87,7 @@ function steigeAus(w: Welt, v: Verein, z: Zufall, enttaeuscht: boolean) {
 
 /* ---------- Finanzkrise und Umbau ---------- */
 /** Der Verein baut um: niedrigerer Gehaltsrahmen, Spieler mit hohen Gehältern kommen auf die Transferliste, die Gläubiger verzichten auf einen Teil. */
-function krise(w: Welt, v: Verein, z: Zufall, grund: string) {
+export function krise(w: Welt, v: Verein, z: Zufall, grund: string) {
   const weg = v.weg!, x = v.finanzen!, dauer = z.zahl(2, 3); weg.umbau = { seit: w.saison, bis: w.saison + dauer - 1 }; weg.schwung = Math.min(weg.schwung, -0.3); v.konto = Math.min(v.konto, Math.round(v.einnahmen * 0.05)); v.lohnrahmen = Math.round(v.lohnrahmen * (v.id === w.verein ? 0.92 : 0.84)); x.ruecklage = Math.round(x.ruecklage * 0.5); x.schulden = Math.round(x.schulden * 0.6); if (x.schulden) x.kredit = x.schulden; else delete x.kredit;
   // Im Verein des Nutzers entscheidet er selbst, wen er verkauft, außer er ist Trainer.
   if (!selbst(w, v.id)) for (const s of kader(w, v.id).filter(s => !s.leiheVon).sort((a, b) => b.gehalt - a.gehalt).slice(0, v.id === w.verein ? 3 : 5)) s.liste = true;
@@ -136,7 +137,7 @@ export function vereinsjahr(w: Welt, tabellen: Record<string, TabellenZeile[]>, 
     else if (!weg.umbau && !weg.investor) {
       if (x.schulden > v.einnahmen * 0.45) krise(w, v, z, `Die Schulden von ${v.name} sind auf ${zeigeGeld(x.schulden)} gestiegen.`);
       // Ohne eigenes Zutun trifft es den Verein des Nutzers nicht.
-      else if (!mein && z.chance(0.009 * (weg.schwung < -0.4 ? 2 : 1))) { x.schulden += Math.round(v.einnahmen * 0.35); v.einnahmen = Math.round(v.einnahmen * 0.92); krise(w, v, z, z.aus(FEHLER).replace('{v}', v.name)); }
+      else if (!mein && z.chance(0.009 * (weg.schwung < -0.4 ? 2 : 1))) { x.schulden += Math.round(v.einnahmen * 0.35); v.einnahmen = Math.round(v.einnahmen * 0.92); z.chance(v.niveau >= 72 ? 0.06 : 0.25) ? insolvenz(w, v) : krise(w, v, z, z.aus(FEHLER).replace('{v}', v.name)); }
     }
     // Den eigenen Verein führt vielleicht der Nutzer als Präsident, dann sucht er Investoren selbst.
     if (!weg.investor && !(mein && w.amt === 'praesident') && z.chance(einstiegschance(w, v))) steigeEin(w, v, z);

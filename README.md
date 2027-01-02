@@ -20,6 +20,7 @@ Private Fußball-Karrieresimulation für iPad und iPhone. Läuft vollständig au
 - `src/kern/emotion.ts`: Mut und Wut je Spieler im Spiel, wirken auf Leistung, Fouls und Karten
 - `src/kern/charakter.ts`: Charakter je Spieler, aus Kennung und mentalen Attributen abgeleitet, nicht gespeichert. Echte junge Spieler bleiben neutral
 - `src/kern/chemie.ts`: Eingewöhnung neuer Spieler bei allen Vereinen, beim eigenen Verein Zusammenspiel benachbarter Spieler (gemeinsame Spiele, Rollen, Wellenlänge)
+- `src/kern/wirtschaft.ts`: Fernsehgeld nach Verteilerschlüssel und Ligastärke, Trikotverkäufe, Kaderkostenregeln, Lizenzprüfung (März und Juni), Insolvenz und Punktabzüge (`Liga.strafen`). Die Buchungen selbst laufen über `finanzen.ts`
 - `src/kern/kabine.ts`, `src/kern/ansprache.ts`, `src/ui/Kabine.tsx`: Ansprachen vor dem Anpfiff und zur Halbzeit, Vertrauen, Kapitän und Konflikte. Während des Spiels steht alles in der Partie, `nachDerKabine` überträgt die Folgen nach dem Abpfiff
 - `src/kern/trainertaktik.ts`: übliche Taktik der KI-Trainer, Matchplan gegen den nächsten Gegner, Umstellung in der Krise und im Sommer. Echte Trainer stehen im Feld `trainer` der Kaderdatei
 - `src/kern/trainerwelt.ts`: Ruf, Verträge, Rücktritte, Nachfolger, Nationaltrainer und Rivalitäten aller Trainer, alles liegt in `w.trainerwelt` und in den Profilen. Der Wochenlauf dazu steht in `karriere.ts`. Alter, Herkunft und echte Nationaltrainer kommen aus dem Feld `trainerdaten` der Kaderdatei. Sichten in `src/traineransichten.ts`, Seite in `src/ui/Trainerwelt.tsx`

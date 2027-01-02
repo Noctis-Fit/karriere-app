@@ -11,6 +11,7 @@ import { amtRang, hatPraesident } from './stab.ts';
 import { istCoTrainer, istJugendtrainer, istSpieler } from './trainerteam.ts';
 import { AEMTER, type Amt, type Freigabe, type Fuehrung, type Spieler, type Strategie, type Verein, type Welt } from './typen.ts';
 import { nachricht, vereinsName } from './welt.ts';
+import { unterAuflagen } from './wirtschaft.ts';
 import { streuwert, Zufall } from './zufall.ts';
 
 export const AMTSNAME: Record<Amt, string> = { jugendtrainer: 'Jugendtrainer', cotrainer: 'Co-Trainer', trainer: 'Cheftrainer', sportdirektor: 'Sportdirektor', sportvorstand: 'Geschäftsführer Sport', geschaeftsfuehrer: 'Geschäftsführer', praesident: 'Präsident', spieler: 'Spieler' };
@@ -72,6 +73,7 @@ export function delegiere(w: Welt, an: boolean) { const f = fuehrung(w, 'sportvo
 /** Gehaltsrahmen einmal je Saison um 10 % verändern. */
 export function aendereRahmen(w: Welt, hoch: boolean) {
   const f = fuehrung(w, 'sportvorstand'), v = w.vereine[w.verein]; if (f.rahmen === w.saison) throw new Error('Den Gehaltsrahmen kannst du nur einmal je Saison ändern.');
+  if (hoch && unterAuflagen(v)) throw new Error('Die Lizenzauflagen erlauben keinen höheren Gehaltsrahmen.');
   const neu = Math.round(v.lohnrahmen * (hoch ? 1.1 : 0.9)); if (!hoch && neu < geplanterLohn(w, v.id)) throw new Error('Die Verträge der Spieler kosten schon mehr.'); if (hoch && neu > v.einnahmen * 0.85) throw new Error('Mehr als 85 % der Einnahmen dürfen nicht in Gehälter fließen.'); v.lohnrahmen = neu; f.rahmen = w.saison;
 }
 export function setzeAnspruch(w: Welt, a: -1 | 0 | 1) { const f = fuehrung(w, 'praesident'); if (![-1, 0, 1].includes(a)) throw new Error('Unbekannter Anspruch.'); f.anspruch = a; }
