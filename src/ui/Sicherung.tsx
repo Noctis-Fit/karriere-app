@@ -6,6 +6,7 @@ import type { Dateilage, Sitzung, Uebernahme } from '../sitzung.ts';
 import { istGesichert } from '../speicher/abgleich.ts';
 import type { Meta } from '../speicher/ablage.ts';
 import { loescheVideos } from '../speicher/videos.ts';
+import type { Zuwachs } from '../kern/bibliothek.ts';
 import { kern } from './kern.ts';
 import { Fenster, useApp, zeige } from './teile.tsx';
 
@@ -50,13 +51,13 @@ export function Sicherung({ staende, zu, frisch }: { staende: Meta[]; zu: () => 
       {staende.map(m => <label key={m.platz} className="sicherwahl" style={{ '--verein': m.farbe } as React.CSSProperties}><input type="checkbox" checked={wahl.includes(m.platz)} onChange={() => setWahl(w => w.includes(m.platz) ? w.filter(p => p !== m.platz) : [...w, m.platz])} /><span><b>{m.vereinName}</b><small>{m.amt ?? (m.modus === 'trainer' ? 'Cheftrainer' : 'Sportdirektor')}, {zeige(m.datum)}</small><small>{sicherungsstand(m)}</small></span></label>)}
       <div className="fuss"><SichernKnopf plaetze={staende.map(m => m.platz).filter(p => wahl.includes(p))} fertig={() => { setWahl([]); frisch(); }} /></div></>}
     <Holen frisch={frisch} />
-    <p className="unter">Eigene Videos bleiben auf dem Gerät, auf dem du sie aufgenommen hast. Das Spiel läuft auch ohne iCloud, gespeichert wird immer zuerst auf dem Gerät.</p>
+    <p className="unter">Gespeicherte Taktiken und eigene Formationen stecken in jeder Sicherung. Eigene Videos bleiben auf dem Gerät, auf dem du sie aufgenommen hast. Das Spiel läuft auch ohne iCloud, gespeichert wird immer zuerst auf dem Gerät.</p>
   </Fenster>;
 }
 
 interface Eintrag { datei: File; lage?: Dateilage; fehler?: string }
 function Holen({ frisch }: { frisch: () => void }) {
-  const { tu, melde } = useApp(), [l, setL] = useState<Eintrag[]>([]), [laedt, setLaedt] = useState('');
+  const { tu, melde } = useApp(), [l, setL] = useState<Eintrag[]>([]), [laedt, setLaedt] = useState(''), [erledigt, setErledigt] = useState<File[]>([]);
   const pruefe = async (dateien: File[]) => {
     setLaedt('Dateien werden geprüft …'); const e: Eintrag[] = [];
     for (const datei of dateien) try { e.push({ datei, lage: await kern.pruefeDatei(datei) }); } catch (f) { e.push({ datei, fehler: (f as Error).message }); }
@@ -66,21 +67,25 @@ function Holen({ frisch }: { frisch: () => void }) {
     setLaedt('Karriere wird übernommen …'); const platz = await tu(kern.uebernimm(e.datei, wie)); setLaedt(''); if (!platz) return;
     // Auf einem neu belegten Platz können noch Videos einer früheren Karriere liegen.
     if (wie === 'laden' || wie === 'beide') void loescheVideos(platz).catch(() => {});
-    melde(wie === 'behalten' ? 'Der Stand auf diesem Gerät gilt. Sichere ihn, damit das andere Gerät ihn holen kann.' : wie === 'beide' ? 'Beide Karrieren sind jetzt da.' : 'Karriere übernommen.'); frisch(); await pruefe(l.filter(x => x !== e).map(x => x.datei));
+    melde(wie === 'behalten' ? 'Der Stand auf diesem Gerät gilt. Sichere ihn, damit das andere Gerät ihn holen kann.' : wie === 'beide' ? 'Beide Karrieren sind jetzt da.' : 'Karriere übernommen.'); frisch(); setErledigt(x => [...x, e.datei]); await pruefe(l.map(x => x.datei));
   };
+  // Jede Datei enthält alle Taktiken ihres Geräts. Nur die neueste zählt, ältere brächten Gelöschtes zurück.
+  const t = l.find(e => e.lage), z = t?.lage?.taktiken, mengen = (x: Zuwachs) => [x.taktiken && (x.taktiken === 1 ? '1 Taktik' : `${x.taktiken} Taktiken`), x.formationen && (x.formationen === 1 ? '1 eigene Formation' : `${x.formationen} eigene Formationen`)].filter(Boolean).join(' und ');
+  const nimm = async () => { const r = await tu(kern.uebernimmTaktiken(t!.datei)); if (r) { melde(`${mengen(r)} übernommen.`); await pruefe(l.map(x => x.datei)); } };
   return <><h3>Vom anderen Gerät holen</h3><p className="unter">Wähle eine oder mehrere Sicherungen aus iCloud Drive. Das Spiel erkennt, welcher Stand neuer ist, und ändert nichts, bevor du es bestätigst.</p>
     <label className="knopf">Sicherung auswählen<input type="file" multiple onChange={e => { const f = [...e.target.files ?? []]; e.target.value = ''; if (f.length) void pruefe(f); }} /></label>
     {laedt && <div className="laedt" role="status">{laedt}</div>}
-    {l.map(e => <Fund key={`${e.datei.name}/${e.datei.lastModified}`} e={e} tue={wie => tue(e, wie)} />)}</>;
+    {z && (z.taktiken > 0 || z.formationen > 0 || z.voll > 0) && <div className="fund"><b>Gespeicherte Taktiken</b><p>{z.taktiken || z.formationen ? `${mengen(z)} aus der neuesten Datei ${z.taktiken + z.formationen === 1 ? 'fehlt' : 'fehlen'} auf diesem Gerät. Deine eigenen bleiben unverändert.` : ''}{z.voll > 0 && ` ${z.voll} weitere ${z.voll === 1 ? 'passt' : 'passen'} nicht mehr hinein, die Taktikbibliothek ist voll.`}</p>{(z.taktiken > 0 || z.formationen > 0) && <div className="fuss"><button onClick={nimm}>Taktiken übernehmen</button></div>}</div>}
+    {l.map(e => <Fund key={`${e.datei.name}/${e.datei.lastModified}`} e={e} fertig={erledigt.includes(e.datei)} tue={wie => tue(e, wie)} />)}</>;
 }
-function Fund({ e, tue }: { e: Eintrag; tue: (wie: Uebernahme) => void }) {
+function Fund({ e, fertig, tue }: { e: Eintrag; fertig: boolean; tue: (wie: Uebernahme) => void }) {
   const { lage: d } = e; if (!d) return <div className="fund" role="alert"><b>{e.datei.name}</b><p>{e.fehler}</p></div>;
   const { kopf: k, hier, frei } = d, von = k.geraet === 'iPhone' ? 'vom iPhone' : k.geraet === 'iPad' ? 'vom iPad' : 'aus der Datei', voll = `In diesem Modus sind alle drei Plätze belegt. Lösche zuerst eine Karriere als ${MODUSNAME[k.modus as Spielart] ?? 'Sportdirektor'}.`;
   const zweite = <button disabled={!frei} onClick={() => tue('beide')}>Beide behalten</button>;
   return <div className="fund" style={{ '--verein': k.farbe } as React.CSSProperties}><b>{k.vereinName}</b><small>{k.name}, {k.amt ?? (MODUSNAME[k.modus as Spielart] ?? 'Sportdirektor')}</small>
     <dl><div><dt>Stand {von}</dt><dd>{zeige(k.datum)}<small>{k.zeit ? `Gesichert am ${uhrzeit(k.zeit)}` : 'Zeitpunkt unbekannt'}</small></dd></div>
       {hier && <div><dt>Auf diesem Gerät</dt><dd>{zeige(hier.datum)}<small>Gespeichert am {uhrzeit(hier.gespeichert)}</small></dd></div>}</dl>
-    {d.stand === 'neu' ? <><p>{frei ? 'Diese Karriere gibt es hier noch nicht.' : voll}</p><div className="fuss"><button className="haupt" disabled={!frei} onClick={() => tue('laden')}>Auf dieses Gerät laden</button></div></>
+    {fertig ? <p>Erledigt.</p> : d.stand === 'neu' ? <><p>{frei ? 'Diese Karriere gibt es hier noch nicht.' : voll}</p><div className="fuss"><button className="haupt" disabled={!frei} onClick={() => tue('laden')}>Auf dieses Gerät laden</button></div></>
       : d.stand === 'gleich' ? <p>Dieser Stand ist schon auf diesem Gerät.</p>
       : d.stand === 'neuer' ? <><p><strong>Die Datei ist neuer.</strong> Sie setzt genau den Stand auf diesem Gerät fort. Der bisherige bleibt als ältere Sicherung erhalten.</p><div className="fuss"><button className="haupt" onClick={() => tue('ersetzen')}>Neueren Stand übernehmen</button></div></>
       : d.stand === 'aelter' ? <><p><strong>Dein Gerät ist weiter als die Datei.</strong> Du musst nichts tun. Willst du trotzdem zurück, bleibt der jetzige Stand als ältere Sicherung erhalten.</p><div className="fuss"><button onClick={() => tue('ersetzen')}>Zum älteren Stand zurück</button></div></>

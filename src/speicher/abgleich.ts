@@ -4,11 +4,12 @@
  * Wurde auf beiden Geräten weitergespielt, ist keiner der beiden Stände eine Fortsetzung des anderen.
  */
 import type { Kurzlage } from '../ansichten.ts';
+import type { Bibliothek } from '../kern/bibliothek.ts';
 import { geprueft, pruefsumme } from './ablage.ts';
 
 export interface Abgleich { /** Dieselbe Karriere hat auf jedem Gerät dieselbe Kennung */ id: string; /** Von alt nach neu */ marken: string[]; /** Seit der letzten Marke geändert */ offen: boolean; /** Letzte Sicherung, die der Nutzer wirklich abgelegt hat */ gesichert?: { zeit: string; datum: string; marke: string } }
 /** Angaben vorn in der Datei. Damit lässt sie sich beurteilen, ohne die ganze Spielwelt zu laden. */
-export interface Dateikopf { abgleich: Abgleich; name: string; vereinName: string; farbe: string; amt?: string; modus: string; datum: string; saison: number; zeit: string; geraet: string; lage?: Kurzlage | null; /** Laufendes Spiel, getrennt vom Spielstand gesichert */ spiel?: string }
+export interface Dateikopf { abgleich: Abgleich; name: string; vereinName: string; farbe: string; amt?: string; modus: string; datum: string; saison: number; zeit: string; geraet: string; lage?: Kurzlage | null; /** Laufendes Spiel, getrennt vom Spielstand gesichert */ spiel?: string; /** Gespeicherte Taktiken des Geräts, sie gelten für alle Karrieren */ taktiken?: Bibliothek }
 export type Verhaeltnis = 'gleich' | 'neuer' | 'aelter' | 'konflikt';
 
 /** Wie steht die Datei zum Stand auf diesem Gerät? `neuer` heißt: Die Datei setzt genau diesen Stand fort, es geht nichts verloren. */
